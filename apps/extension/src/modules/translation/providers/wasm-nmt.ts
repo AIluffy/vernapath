@@ -1,9 +1,9 @@
 import type {
   ProviderPairSupportResult,
-  TranslationProviderAdapter,
   TranslationProviderContext,
   TranslationProviderStatus,
 } from "~/modules/translation/providers/base";
+import type { TranslationTextRequest } from "~/modules/translation/types";
 import {
   ensureInitialized,
   getRuntimeState,
@@ -35,7 +35,7 @@ function getStatusDetail(state: Awaited<ReturnType<typeof getRuntimeState>>): st
   return state.lastError ?? "WASM NMT runtime failed to initialize.";
 }
 
-export const wasmNmtTranslationProvider: TranslationProviderAdapter = {
+export const wasmNmtTranslationProvider = {
   id: "wasm-nmt",
   kind: "wasm-runtime",
   label: "WASM NMT",
@@ -49,7 +49,11 @@ export const wasmNmtTranslationProvider: TranslationProviderAdapter = {
     const state = await getRuntimeState();
     return state.state === "ready";
   },
-  async supportsPair(sourceLanguage, targetLanguage): Promise<ProviderPairSupportResult> {
+  async supportsPair(
+    sourceLanguage: string | undefined,
+    targetLanguage: string,
+    _context?: TranslationProviderContext,
+  ): Promise<ProviderPairSupportResult> {
     const supported = await supportsPair(sourceLanguage, targetLanguage);
     return {
       supported,
@@ -58,7 +62,7 @@ export const wasmNmtTranslationProvider: TranslationProviderAdapter = {
         : "WASM NMT baseline only exposes a small curated set of offline language pairs.",
     };
   },
-  async initialize() {
+  async initialize(_context?: TranslationProviderContext) {
     await ensureInitialized();
     return this.getStatus();
   },
@@ -94,7 +98,7 @@ export const wasmNmtTranslationProvider: TranslationProviderAdapter = {
       supportedLanguagePairs: state.supportedLanguagePairs,
     };
   },
-  async translate(input) {
+  async translate(input: TranslationTextRequest, _context?: TranslationProviderContext) {
     const [translatedText] = await translateBatch([input.text], {
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,

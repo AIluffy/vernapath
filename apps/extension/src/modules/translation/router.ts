@@ -1,15 +1,13 @@
+import { getAiProviderById } from "~/modules/ai/registry";
+import { warmupWebLlmRuntime } from "~/modules/ai/runtime/webllm-runtime";
 import {
-  getRegisteredTranslationProviders,
-  getTranslationProviderById,
-  initializeTranslationProvider,
-} from "~/modules/translation/providers/registry";
-import type {
-  ProviderPairSupportResult,
-  TranslationProviderAdapter,
-  TranslationProviderContext,
-  TranslationProviderId,
-  TranslationProviderStatus,
+  type ProviderPairSupportResult,
+  type TranslationProviderContext,
+  type TranslationProviderId,
+  type TranslationProviderStatus,
+  toTranslationProviderStatusFromAiState,
 } from "~/modules/translation/providers/base";
+import { wasmNmtTranslationProvider } from "~/modules/translation/providers/wasm-nmt";
 import { getSettings, type ExtensionSettings } from "~/modules/storage/settings";
 import { getExtensionState } from "~/modules/storage/state";
 import { recordProviderSelection } from "~/modules/shared/metrics";
@@ -29,7 +27,7 @@ export interface ProviderAttemptTrace {
 }
 
 export interface TranslationRouteDecision {
-  provider: TranslationProviderAdapter;
+  providerId: TranslationProviderId;
   providerContext: TranslationProviderContext;
   attempts: ProviderAttemptTrace[];
   reason: string;
@@ -37,7 +35,7 @@ export interface TranslationRouteDecision {
 
 const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = ["ollama", "wasm-nmt", "webllm", "mock"];
 
-function dedupeProviderIds(providerIds: TranslationProviderId[]): TranslationProviderId[] {
+function dedupeProviderIds(providerIds: readonly TranslationProviderId[]): TranslationProviderId[] {
   return providerIds.filter(
     (providerId, index, collection) => collection.indexOf(providerId) === index,
   );
@@ -119,57 +117,104 @@ function buildProviderContext(
 }
 
 async function getPairSupport(
-  provider: TranslationProviderAdapter,
+  providerId: TranslationProviderId,
   sourceLanguage: string | undefined,
   targetLanguage: string,
   context: TranslationProviderContext,
 ): Promise<ProviderPairSupportResult> {
-  if (!provider.supportsPair) {
-    return {
-      supported: true,
-      reason: "Provider does not expose pair constraints and is treated as broadly capable.",
-    };
+  if (providerId === "wasm-nmt") {
+    return (
+      (await wasmNmtTranslationProvider.supportsPair?.(
+        sourceLanguage,
+        targetLanguage,
+        context,
+      )) ?? {
+        supported: true,
+        reason: "WASM NMT did not advertise pair constraints for this request.",
+      }
+    );
   }
 
-  return provider.supportsPair(sourceLanguage, targetLanguage, context);
+  return {
+    supported: true,
+    reason:
+      providerId === "mock"
+        ? "Mock translation accepts every language pair as a deterministic last resort."
+        : `${providerId} is treated as broadly capable when the provider is ready.`,
+  };
 }
 
-async function tryAutoInitializeProvider(
+async function getManagedProviderStatus(
   providerId: TranslationProviderId,
-  status: TranslationProviderStatus,
   settings: ExtensionSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
-  if (
-    providerId === "wasm-nmt" &&
-    settings.wasmNmtEnabled &&
-    settings.wasmNmtAutoInitialize &&
-    (status.state === "download-required" || status.state === "checking")
-  ) {
-    return (
-      (await initializeTranslationProvider("wasm-nmt", {
-        ...context,
-        enabled: settings.wasmNmtEnabled,
-      })) ?? status
-    );
+  if (providerId === "wasm-nmt") {
+    let status = await wasmNmtTranslationProvider.getStatus({
+      ...context,
+      enabled: settings.wasmNmtEnabled,
+    });
+
+    if (
+      settings.wasmNmtEnabled &&
+      settings.wasmNmtAutoInitialize &&
+      (status.state === "download-required" || status.state === "checking")
+    ) {
+      status =
+        (await wasmNmtTranslationProvider.initialize?.({
+          ...context,
+          enabled: settings.wasmNmtEnabled,
+        })) ?? status;
+    }
+
+    return status;
   }
+
+  const provider = getAiProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing AI provider ${providerId}`);
+  }
+
+  let status = toTranslationProviderStatusFromAiState(await provider.getStatus());
 
   if (
     providerId === "webllm" &&
     settings.webllmEnabled &&
     settings.webllmAutoWarmup &&
-    status.state === "download-required"
+    context.currentMode === "enhanced"
   ) {
-    return (
-      (await initializeTranslationProvider("webllm", {
-        ...context,
-        enabled: settings.webllmEnabled,
-        autoWarmup: settings.webllmAutoWarmup,
-      })) ?? status
-    );
+    if (status.state === "download-required" || status.state === "checking") {
+      await provider.ensureReady?.();
+      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
+    }
+
+    if (status.state === "ready") {
+      await warmupWebLlmRuntime(context.model);
+      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
+    }
   }
 
   return status;
+}
+
+async function getPassiveProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  if (providerId === "wasm-nmt") {
+    return wasmNmtTranslationProvider.getStatus({
+      ...context,
+      enabled: settings.wasmNmtEnabled,
+    });
+  }
+
+  const provider = getAiProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing AI provider ${providerId}`);
+  }
+
+  return toTranslationProviderStatusFromAiState(await provider.getStatus());
 }
 
 export async function resolveTranslationProviderRoute(
@@ -191,11 +236,6 @@ export async function resolveTranslationProviderRoute(
   const attempts: ProviderAttemptTrace[] = [];
 
   for (const providerId of priority) {
-    const provider = getTranslationProviderById(providerId);
-    if (!provider) {
-      continue;
-    }
-
     const providerEnabled =
       providerId === "webllm"
         ? settings.webllmEnabled
@@ -203,36 +243,35 @@ export async function resolveTranslationProviderRoute(
           ? settings.wasmNmtEnabled
           : true;
 
-    let status = await provider.getStatus({
+    const status = await getManagedProviderStatus(providerId, settings, {
       ...providerContext,
       enabled: providerEnabled,
     });
-    status = await tryAutoInitializeProvider(providerId, status, settings, {
-      ...providerContext,
-      enabled: providerEnabled,
-    });
+    const pairSupport = await getPairSupport(
+      providerId,
+      input.sourceLanguage,
+      input.targetLanguage,
+      {
+        ...providerContext,
+        enabled: providerEnabled,
+      },
+    );
 
-    const pairSupport = await getPairSupport(provider, input.sourceLanguage, input.targetLanguage, {
-      ...providerContext,
-      enabled: providerEnabled,
-    });
-
-    const available = status.available;
     attempts.push({
       providerId,
       status: status.state,
-      available,
+      available: status.available,
       pairSupported: pairSupport.supported,
       reason: !providerEnabled
-        ? `${provider.label} is disabled in settings.`
-        : !available
-          ? `${provider.label} is not ready: ${status.detail}`
+        ? `${status.label} is disabled in settings.`
+        : !status.available
+          ? `${status.label} is not ready: ${status.detail}`
           : !pairSupport.supported
             ? pairSupport.reason
-            : `${provider.label} is selected for ${currentMode} mode.`,
+            : `${status.label} is selected for ${currentMode} mode.`,
     });
 
-    if (providerEnabled && available && pairSupport.supported) {
+    if (providerEnabled && status.available && pairSupport.supported) {
       const reason =
         providerId === "wasm-nmt"
           ? "Selected WASM NMT because an offline deterministic fallback is available."
@@ -243,7 +282,7 @@ export async function resolveTranslationProviderRoute(
               : "Selected mock translation as the final deterministic fallback.";
       recordProviderSelection(providerId, reason);
       return {
-        provider,
+        providerId,
         providerContext: {
           ...providerContext,
           enabled: providerEnabled,
@@ -254,14 +293,13 @@ export async function resolveTranslationProviderRoute(
     }
   }
 
-  const mockProvider = getTranslationProviderById("mock") ?? getRegisteredTranslationProviders()[0];
-
   recordProviderSelection(
-    mockProvider.id,
+    "mock",
     "No higher-priority provider was both ready and compatible with the current language pair, so the router fell back to mock translation.",
   );
+
   return {
-    provider: mockProvider,
+    providerId: "mock",
     providerContext: {
       ...providerContext,
       enabled: true,
@@ -274,7 +312,7 @@ export async function resolveTranslationProviderRoute(
 
 export async function getFallbackProvider(
   context?: TranslationRouterContext,
-): Promise<TranslationProviderAdapter> {
+): Promise<TranslationProviderId> {
   return (
     await resolveTranslationProviderRoute(
       {
@@ -283,29 +321,40 @@ export async function getFallbackProvider(
       },
       context,
     )
-  ).provider;
+  ).providerId;
 }
 
 export async function getFallbackProviderStatuses(context?: TranslationRouterContext): Promise<
   Array<{
-    provider: TranslationProviderAdapter;
+    providerId: TranslationProviderId;
     available: boolean;
   }>
 > {
   const settings = context?.settings ?? (await getSettings());
-  const providerContext = buildProviderContext(settings, context);
+  const currentMode = context?.currentMode ?? (await resolveCurrentMode(settings));
+  const providerContext = buildProviderContext(settings, {
+    ...context,
+    currentMode,
+  });
+  const providerIds = dedupeProviderIds([
+    ...settings.providerPriorityOrder,
+    ...DEFAULT_PROVIDER_PRIORITY,
+  ]);
 
   return Promise.all(
-    getRegisteredTranslationProviders().map(async (provider) => ({
-      provider,
-      available: await provider.isAvailable(providerContext),
-    })),
+    providerIds.map(async (providerId) => {
+      const status = await getPassiveProviderStatus(providerId, settings, providerContext);
+      return {
+        providerId,
+        available: status.available,
+      };
+    }),
   );
 }
 
 export async function getTranslationProvider(
   context?: TranslationRouterContext,
-): Promise<TranslationProviderAdapter> {
+): Promise<TranslationProviderId> {
   return (
     await resolveTranslationProviderRoute(
       {
@@ -314,5 +363,5 @@ export async function getTranslationProvider(
       },
       context,
     )
-  ).provider;
+  ).providerId;
 }

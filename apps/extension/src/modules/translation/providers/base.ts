@@ -1,5 +1,4 @@
-import type { AiProviderId, AiProviderStatus } from "~/modules/ai/types";
-import type { TranslationTextRequest } from "~/modules/translation/types";
+import type { AiProviderId, AiProviderState, AiProviderStatus } from "~/modules/ai/types";
 
 export type ProviderState = AiProviderStatus | "not-installed";
 
@@ -40,20 +39,53 @@ export interface TranslationProviderStatus {
   supportedLanguagePairs?: TranslationLanguagePair[];
 }
 
-export interface TranslationProviderAdapter {
-  id: TranslationProviderId;
-  kind: TranslationProviderKind;
-  label: string;
-  description: string;
-  supportedLanguagePairs?: TranslationLanguagePair[];
-  isAvailable(context?: TranslationProviderContext): Promise<boolean>;
-  supportsPair?(
-    sourceLanguage: string | undefined,
-    targetLanguage: string,
-    context?: TranslationProviderContext,
-  ): Promise<ProviderPairSupportResult>;
-  initialize?(context?: TranslationProviderContext): Promise<TranslationProviderStatus>;
-  warmup?(context?: TranslationProviderContext): Promise<TranslationProviderStatus>;
-  translate(input: TranslationTextRequest, context?: TranslationProviderContext): Promise<string>;
-  getStatus(context?: TranslationProviderContext): Promise<TranslationProviderStatus>;
+const AI_TRANSLATION_PROVIDER_META = {
+  mock: {
+    kind: "mock",
+    label: "Mock Translation",
+    description:
+      "Simple local fallback that rewrites visible text so fallback behavior stays inspectable.",
+  },
+  ollama: {
+    kind: "local-server",
+    label: "Ollama",
+    description: "Local server provider used when a compatible Ollama endpoint is reachable.",
+  },
+  webllm: {
+    kind: "browser-runtime",
+    label: "WebLLM",
+    description:
+      "Browser-side enhanced provider with initialization and warmup lifecycle management.",
+  },
+} satisfies Record<
+  AiProviderId,
+  {
+    kind: TranslationProviderKind;
+    label: string;
+    description: string;
+  }
+>;
+
+export function isManagedAiTranslationProviderId(
+  providerId: TranslationProviderId,
+): providerId is AiProviderId {
+  return providerId === "mock" || providerId === "ollama" || providerId === "webllm";
+}
+
+export function toTranslationProviderStatusFromAiState(
+  state: AiProviderState,
+): TranslationProviderStatus {
+  const meta = AI_TRANSLATION_PROVIDER_META[state.id];
+
+  return {
+    id: state.id,
+    kind: meta.kind,
+    label: meta.label,
+    description: meta.description,
+    state: state.status,
+    available: state.available,
+    detail: state.message ?? `${meta.label} diagnostics are unavailable.`,
+    checkedAt: new Date(state.updatedAt).toISOString(),
+    supportedLanguagePairs: [{ source: "any", target: "any" }],
+  };
 }

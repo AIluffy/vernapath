@@ -1,6 +1,7 @@
 import { isAiProviderId } from "~/modules/ai/capabilities";
 import { translateWithAiUseCase } from "~/modules/ai/use-cases/translation";
 import { resolveTranslationProviderRoute } from "~/modules/translation/router";
+import { wasmNmtTranslationProvider } from "~/modules/translation/providers/wasm-nmt";
 import type { TranslationRequest, TranslationResult } from "~/modules/translation/types";
 import { normalizeWhitespace } from "~/modules/shared/utils";
 import { getSettings } from "~/modules/storage/settings";
@@ -71,7 +72,7 @@ export async function runTranslationPipeline(
     sourceLanguage: input.sourceLanguage,
     targetLanguage: input.targetLanguage,
   });
-  let provider = route.provider;
+  let providerId = route.providerId;
   let providerContext = route.providerContext;
   let selectionReason = route.reason;
   let attemptedProviders = [...route.attempts];
@@ -94,7 +95,7 @@ export async function runTranslationPipeline(
             window.location.href,
             originalText,
             input.targetLanguage,
-            provider.id,
+            providerId,
           )
         : { hit: false, entry: null };
 
@@ -114,10 +115,10 @@ export async function runTranslationPipeline(
       return;
     }
 
-    if (provider.id === "webllm" || provider.id === "wasm-nmt" || candidateTexts.length >= 8) {
+    if (providerId === "webllm" || providerId === "wasm-nmt" || candidateTexts.length >= 8) {
       const result = await requestOffscreenTask({
         task: "translation.batch",
-        providerId: provider.id,
+        providerId,
         sourceLanguage: input.sourceLanguage,
         targetLanguage: input.targetLanguage,
         texts: candidateTexts,
@@ -133,7 +134,7 @@ export async function runTranslationPipeline(
     }
 
     for (const originalText of candidateTexts) {
-      const translatedText = isAiProviderId(provider.id)
+      const translatedText = isAiProviderId(providerId)
         ? (
             await translateWithAiUseCase(
               {
@@ -142,11 +143,11 @@ export async function runTranslationPipeline(
                 text: originalText,
               },
               {
-                preferredProviderIds: [provider.id],
+                preferredProviderIds: [providerId],
               },
             )
           ).text
-        : await provider.translate(
+        : await wasmNmtTranslationProvider.translate(
             {
               sourceLanguage: input.sourceLanguage,
               targetLanguage: input.targetLanguage,
@@ -162,7 +163,7 @@ export async function runTranslationPipeline(
     await translateTexts(pendingTexts);
   } catch (error: unknown) {
     logger.warn("Primary translation provider failed, attempting fast fallback", {
-      providerId: provider.id,
+      providerId,
       error: error instanceof Error ? error.message : String(error),
     });
     incrementMetric("translation.provider.fast-fallback", 1);
@@ -171,10 +172,10 @@ export async function runTranslationPipeline(
       settings,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
-      excludedProviderIds: [provider.id],
+      excludedProviderIds: [providerId],
     });
 
-    provider = fallbackRoute.provider;
+    providerId = fallbackRoute.providerId;
     providerContext = fallbackRoute.providerContext;
     selectionReason = `${route.reason} Fast fallback engaged: ${fallbackRoute.reason}`;
     attemptedProviders = [...route.attempts, ...fallbackRoute.attempts];
@@ -197,7 +198,7 @@ export async function runTranslationPipeline(
         window.location.href,
         originalText,
         input.targetLanguage,
-        provider.id,
+        providerId,
         translatedText,
         settings.maxCacheEntries,
       );
@@ -214,7 +215,7 @@ export async function runTranslationPipeline(
 
   return {
     status: mutations.length > 0 ? "success" : "failed",
-    provider: provider.id,
+    provider: providerId,
     sourceLanguage: input.sourceLanguage,
     targetLanguage: input.targetLanguage,
     translatedNodes: mutations.length,

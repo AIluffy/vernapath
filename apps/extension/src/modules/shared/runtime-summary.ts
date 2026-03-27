@@ -36,11 +36,8 @@ import {
   resetProviderStates,
 } from "~/modules/runtime/reset-manager";
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/modules/shared/logger";
-import {
-  getTranslationProviderById,
-  initializeTranslationProvider,
-  warmupTranslationProvider,
-} from "~/modules/translation/providers/registry";
+import { getAiProviderById } from "~/modules/ai/registry";
+import { warmupWebLlmRuntime } from "~/modules/ai/runtime/webllm-runtime";
 import { getTranslationCacheSnapshot } from "~/modules/translation/cache";
 import type {
   ProviderState,
@@ -49,6 +46,8 @@ import type {
   TranslationProviderId,
   TranslationProviderStatus,
 } from "~/modules/translation/providers/base";
+import { toTranslationProviderStatusFromAiState } from "~/modules/translation/providers/base";
+import { wasmNmtTranslationProvider } from "~/modules/translation/providers/wasm-nmt";
 import {
   getSettings,
   setAllowRecipeAutoPromote,
@@ -392,11 +391,6 @@ async function getManagedProviderStatus(
   targetLanguage: string,
   currentMode: "lite" | "enhanced",
 ): Promise<TranslationProviderStatus | null> {
-  const provider = getTranslationProviderById(providerId);
-  if (!provider) {
-    return null;
-  }
-
   const context = createProviderContext(
     providerId,
     settings,
@@ -405,19 +399,29 @@ async function getManagedProviderStatus(
     currentMode,
   );
 
-  let status = await provider.getStatus(context);
+  if (providerId === "wasm-nmt") {
+    let status = await wasmNmtTranslationProvider.getStatus(context);
 
-  if (
-    providerId === "wasm-nmt" &&
-    settings.wasmNmtEnabled &&
-    settings.wasmNmtAutoInitialize &&
-    currentMode === "enhanced" &&
-    (status.state === "download-required" || status.state === "checking")
-  ) {
-    status =
-      (await initializeTranslationProvider(providerId, context)) ??
-      (await provider.getStatus(context));
+    if (
+      settings.wasmNmtEnabled &&
+      settings.wasmNmtAutoInitialize &&
+      currentMode === "enhanced" &&
+      (status.state === "download-required" || status.state === "checking")
+    ) {
+      status =
+        (await wasmNmtTranslationProvider.initialize?.(context)) ??
+        (await wasmNmtTranslationProvider.getStatus(context));
+    }
+
+    return status;
   }
+
+  const provider = getAiProviderById(providerId);
+  if (!provider) {
+    return null;
+  }
+
+  let status = toTranslationProviderStatusFromAiState(await provider.getStatus());
 
   if (
     providerId === "webllm" &&
@@ -425,16 +429,14 @@ async function getManagedProviderStatus(
     settings.webllmAutoWarmup &&
     currentMode === "enhanced"
   ) {
-    if (status.state === "download-required") {
-      status =
-        (await initializeTranslationProvider(providerId, context)) ??
-        (await provider.getStatus(context));
+    if (status.state === "download-required" || status.state === "checking") {
+      await provider.ensureReady?.();
+      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
     }
 
     if (status.state === "ready") {
-      status =
-        (await warmupTranslationProvider(providerId, context)) ??
-        (await provider.getStatus(context));
+      await warmupWebLlmRuntime(context.model);
+      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
     }
   }
 

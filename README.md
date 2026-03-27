@@ -16,9 +16,9 @@
 - 原生语言切换
   - 通过规则探针、DOM 菜单识别和 recipe hint 找到 trigger / item，再进行两阶段点击切换与验证。
 - 翻译 fallback
-  - 当原生切换不可用或失败时，按 provider 路由选择 `ollama / wasm-nmt / webllm / mock-translation` 进行文本翻译。
-- Provider registry
-  - 所有翻译 provider 都走统一注册、状态查询、初始化、能力判断和路由选择。
+  - 当原生切换不可用或失败时，按 provider 路由选择 `ollama / wasm-nmt / webllm / mock` 进行文本翻译。
+- AI access layer
+  - `ollama / webllm / mock` 通过统一 AI facade 和 provider registry 管理，`wasm-nmt` 保持独立的离线 fallback 角色。
 - Recipe cache
   - 复杂站点在成功识别或切换后会沉淀为可复用的 site recipe，后续优先命中，减少再次推断。
 - Diagnostics / Sidepanel
@@ -105,7 +105,7 @@ vp run extension#smoke
 
 - `native-site-switch`
   - 原生站点语言切换，不属于 translation provider，但属于整条能力链路的首选路径。
-- `mock-translation`
+- `mock`
   - 最终兜底 provider，永远可用，用于保证 fallback 链路闭环与可观察性。
 - `ollama`
   - 本地服务型 provider。若本机 `Ollama` 可访问，则在默认路由中优先级较高。

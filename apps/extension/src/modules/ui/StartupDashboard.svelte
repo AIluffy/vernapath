@@ -680,7 +680,7 @@
               <input
                 class="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-sand-500 focus:ring-2 focus:ring-sand-200"
                 bind:value={providerPriorityDraft}
-                placeholder="ollama, wasm-nmt, webllm, mock-translation"
+                placeholder="ollama, wasm-nmt, webllm, mock"
               />
               <button class="secondary-button shrink-0" type="button" onclick={handleSaveProviderPriorityOrder}>
                 Save

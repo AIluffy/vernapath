@@ -89,11 +89,15 @@ flowchart TD
 
 ## Provider 路由说明
 
-所有 fallback provider 都通过 [apps/extension/src/modules/translation/providers/registry.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation/providers/registry.ts) 统一注册和访问。
+translation fallback 现在由 [router.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation/router.ts) 直接编排。
+
+- `ollama`、`webllm`、`mock` 通过 [registry.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/ai/registry.ts) 统一管理
+- `wasm-nmt` 作为非 AI 的 deterministic offline fallback 单独保留
+- 旧的 `translation/providers/registry.ts` 兼容层已经移除
 
 ### Provider 列表
 
-- `mock-translation`
+- `mock`
   - 永远可用的最终兜底 provider。
 - `ollama`
   - 本地服务型 provider，可用时优先级较高。
@@ -109,14 +113,14 @@ flowchart TD
 1. `ollama`
 2. `wasm-nmt`
 3. `webllm`
-4. `mock-translation`
+4. `mock`
 
 实际路由还会结合这些因素：
 
 - provider 当前状态
 - 是否支持当前语言对
 - 用户设置中的 preferred provider
-- 当前运行模式 `lite / standard / enhanced / safe`
+- 当前运行模式 `lite / enhanced`
 - 是否偏好 offline fallback
 
 因此 translation router 会输出“为什么选这个 provider”的解释信息，而不是只给出最终结果。
