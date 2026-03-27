@@ -1,16 +1,9 @@
+import type { AiProviderId, AiProviderStatus } from "~/modules/ai/types";
 import type { TranslationTextRequest } from "~/modules/translation/types";
 
-export type ProviderState =
-  | "ready"
-  | "checking"
-  | "not-installed"
-  | "download-required"
-  | "warming-up"
-  | "offline"
-  | "unsupported"
-  | "error";
+export type ProviderState = AiProviderStatus | "not-installed";
 
-export type TranslationProviderId = "mock-translation" | "ollama" | "wasm-nmt" | "webllm";
+export type TranslationProviderId = AiProviderId | "wasm-nmt";
 
 export type TranslationProviderKind = "mock" | "local-server" | "wasm-runtime" | "browser-runtime";
 

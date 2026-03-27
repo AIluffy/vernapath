@@ -1,3 +1,5 @@
+import type { TranslationProviderId } from "~/modules/translation/providers/base";
+
 export interface TranslationTextRequest {
   sourceLanguage?: string;
   targetLanguage: string;
@@ -17,7 +19,7 @@ export interface TranslationMutation {
 
 export interface TranslationResult {
   status: "success" | "failed";
-  provider: string;
+  provider: TranslationProviderId;
   targetLanguage: string;
   translatedNodes: number;
   mutations: TranslationMutation[];
@@ -27,7 +29,7 @@ export interface TranslationResult {
   cacheMisses?: number;
   usedOffscreen?: boolean;
   attemptedProviders?: Array<{
-    providerId: string;
+    providerId: TranslationProviderId;
     state: string;
     available: boolean;
     pairSupported: boolean;

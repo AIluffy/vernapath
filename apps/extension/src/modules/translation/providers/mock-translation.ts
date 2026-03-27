@@ -1,3 +1,4 @@
+import { mockAiProvider } from "~/modules/ai/providers/mock";
 import type {
   ProviderPairSupportResult,
   TranslationLanguagePair,
@@ -9,7 +10,7 @@ const MOCK_SUPPORTED_LANGUAGE_PAIRS: TranslationLanguagePair[] = [{ source: "any
 
 function createStatus(): TranslationProviderStatus {
   return {
-    id: "mock-translation",
+    id: "mock",
     kind: "mock",
     label: "Mock Translation",
     description:
@@ -23,14 +24,14 @@ function createStatus(): TranslationProviderStatus {
 }
 
 export const mockTranslationProvider: TranslationProviderAdapter = {
-  id: "mock-translation",
+  id: "mock",
   kind: "mock",
   label: "Mock Translation",
   description:
     "Simple local fallback that rewrites text to make fallback behavior easy to inspect.",
   supportedLanguagePairs: MOCK_SUPPORTED_LANGUAGE_PAIRS,
   async isAvailable() {
-    return true;
+    return mockAiProvider.isAvailable();
   },
   async supportsPair(): Promise<ProviderPairSupportResult> {
     return {
@@ -45,9 +46,15 @@ export const mockTranslationProvider: TranslationProviderAdapter = {
     return createStatus();
   },
   async getStatus() {
+    await mockAiProvider.getStatus();
     return createStatus();
   },
   async translate(input) {
-    return `[translated: ${input.targetLanguage}] ${input.text}`;
+    const result = await mockAiProvider.translate({
+      sourceLang: input.sourceLanguage,
+      targetLang: input.targetLanguage,
+      text: input.text,
+    });
+    return result.text;
   },
 };

@@ -35,12 +35,7 @@ export interface TranslationRouteDecision {
   reason: string;
 }
 
-const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = [
-  "ollama",
-  "wasm-nmt",
-  "webllm",
-  "mock-translation",
-];
+const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = ["ollama", "wasm-nmt", "webllm", "mock"];
 
 function dedupeProviderIds(providerIds: TranslationProviderId[]): TranslationProviderId[] {
   return providerIds.filter(
@@ -97,7 +92,7 @@ export async function buildProviderPriority(
 
   if (settings.preferOfflineFallback) {
     priority = moveToFront(priority, "wasm-nmt");
-    priority = moveBefore(priority, "mock-translation", "webllm");
+    priority = moveBefore(priority, "mock", "webllm");
   }
 
   if (currentMode === "lite" && settings.preferredFallbackProvider !== "webllm") {
@@ -259,8 +254,7 @@ export async function resolveTranslationProviderRoute(
     }
   }
 
-  const mockProvider =
-    getTranslationProviderById("mock-translation") ?? getRegisteredTranslationProviders()[0];
+  const mockProvider = getTranslationProviderById("mock") ?? getRegisteredTranslationProviders()[0];
 
   recordProviderSelection(
     mockProvider.id,

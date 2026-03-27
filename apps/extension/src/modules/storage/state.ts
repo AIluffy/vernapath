@@ -1,7 +1,8 @@
+import type { AiProviderId, AiProviderState } from "~/modules/ai/types";
 import type { ProviderState } from "~/modules/translation/providers/base";
 import type { CachedSiteCapabilityEntry } from "~/modules/language/capability-cache";
 import type { SiteLanguageRecipe } from "~/modules/language/recipe-types";
-import type { StoredWebLlmRuntimeState } from "~/modules/translation/providers/webllm-runtime";
+import type { StoredWebLlmRuntimeState } from "~/modules/ai/runtime/webllm-runtime";
 import type { StoredWasmNmtRuntimeState } from "~/modules/translation/providers/wasm-nmt-runtime";
 import type { CachedTranslationResultEntry } from "~/modules/translation/cache";
 import type { MetricsSnapshot } from "~/modules/shared/metrics";
@@ -26,6 +27,7 @@ export interface RecentProviderSummary {
 export interface ExtensionState {
   lightweightMode: boolean;
   recentProviderSummary?: RecentProviderSummary;
+  aiProviderStates?: Partial<Record<AiProviderId, AiProviderState>>;
   webllmRuntimeState?: StoredWebLlmRuntimeState;
   wasmNmtRuntimeState?: StoredWasmNmtRuntimeState;
   runtimeModeState?: RuntimeModeState;
@@ -184,6 +186,7 @@ export async function clearStoredTabSessionStates(): Promise<void> {
 
 export async function clearStoredProviderStates(): Promise<ExtensionState> {
   return updateExtensionState({
+    aiProviderStates: undefined,
     webllmRuntimeState: undefined,
     wasmNmtRuntimeState: undefined,
     runtimeModeState: undefined,

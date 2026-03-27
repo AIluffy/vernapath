@@ -1,19 +1,28 @@
+import { webLlmAiProvider } from "~/modules/ai/providers/webllm";
+import { warmupWebLlmRuntime } from "~/modules/ai/runtime/webllm-runtime";
 import type {
   ProviderPairSupportResult,
   TranslationLanguagePair,
   TranslationProviderAdapter,
-  TranslationProviderContext,
   TranslationProviderStatus,
 } from "~/modules/translation/providers/base";
-import {
-  ensureInitialized,
-  getWebLlmProviderStatus,
-  translateWithRuntime,
-  warmupIfNeeded,
-} from "~/modules/translation/providers/webllm-runtime";
+import type { AiProviderState } from "~/modules/ai/types";
 
-function resolvePreferredModel(context?: TranslationProviderContext): string {
-  return context?.model || "Llama-3.2-1B-Instruct-q4f16_1-MLC";
+const SUPPORTED_LANGUAGE_PAIRS: TranslationLanguagePair[] = [{ source: "any", target: "any" }];
+
+function toStatus(state: AiProviderState): TranslationProviderStatus {
+  return {
+    id: "webllm",
+    kind: "browser-runtime",
+    label: "WebLLM",
+    description:
+      "Browser-side enhanced provider with a managed initialization and warmup lifecycle.",
+    state: state.status,
+    available: state.available,
+    detail: state.message ?? "No WebLLM diagnostics available.",
+    checkedAt: new Date(state.updatedAt).toISOString(),
+    supportedLanguagePairs: SUPPORTED_LANGUAGE_PAIRS,
+  };
 }
 
 export const webLlmTranslationProvider: TranslationProviderAdapter = {
@@ -22,13 +31,9 @@ export const webLlmTranslationProvider: TranslationProviderAdapter = {
   label: "WebLLM",
   description:
     "Browser-side translation placeholder with a staged state machine for future model download and warmup.",
-  supportedLanguagePairs: [{ source: "any", target: "any" }] as TranslationLanguagePair[],
-  async isAvailable(context?: TranslationProviderContext) {
-    if (context?.enabled === false) {
-      return false;
-    }
-    const status = await getWebLlmProviderStatus(resolvePreferredModel(context));
-    return status.available;
+  supportedLanguagePairs: SUPPORTED_LANGUAGE_PAIRS,
+  async isAvailable() {
+    return webLlmAiProvider.isAvailable();
   },
   async supportsPair(): Promise<ProviderPairSupportResult> {
     return {
@@ -36,43 +41,25 @@ export const webLlmTranslationProvider: TranslationProviderAdapter = {
       reason: "WebLLM is treated as theoretically capable when a compatible model is available.",
     };
   },
-  async initialize(context?: TranslationProviderContext) {
-    if (context?.enabled === false) {
-      return this.getStatus(context);
-    }
-    await ensureInitialized(resolvePreferredModel(context));
-    return this.getStatus(context);
+  async initialize() {
+    await webLlmAiProvider.ensureReady?.();
+    return this.getStatus();
   },
-  async warmup(context?: TranslationProviderContext) {
-    if (context?.enabled === false) {
-      return this.getStatus(context);
-    }
-    await warmupIfNeeded(resolvePreferredModel(context));
-    return this.getStatus(context);
+  async warmup() {
+    const status = await webLlmAiProvider.getStatus();
+    await warmupWebLlmRuntime(status.modelId);
+    return this.getStatus();
   },
-  async getStatus(context?: TranslationProviderContext): Promise<TranslationProviderStatus> {
-    if (context?.enabled === false) {
-      return {
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        description:
-          "Browser-side enhanced provider with a managed initialization and warmup lifecycle.",
-        state: "not-installed",
-        available: false,
-        detail: "WebLLM is disabled in settings.",
-        checkedAt: new Date().toISOString(),
-        supportedLanguagePairs: this.supportedLanguagePairs,
-      };
-    }
-
-    const status = await getWebLlmProviderStatus(resolvePreferredModel(context));
-    return {
-      ...status,
-      supportedLanguagePairs: this.supportedLanguagePairs,
-    };
+  async getStatus(): Promise<TranslationProviderStatus> {
+    return toStatus(await webLlmAiProvider.getStatus());
   },
   async translate(input, context) {
-    return translateWithRuntime(input, resolvePreferredModel(context));
+    const result = await webLlmAiProvider.translate({
+      sourceLang: input.sourceLanguage,
+      targetLang: input.targetLanguage,
+      text: input.text,
+      model: context?.model,
+    });
+    return result.text;
   },
 };

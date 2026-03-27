@@ -1,211 +1,27 @@
+import { ollamaAiProvider } from "~/modules/ai/providers/ollama";
 import type {
   ProviderPairSupportResult,
   TranslationLanguagePair,
   TranslationProviderAdapter,
-  TranslationProviderContext,
+  TranslationProviderStatus,
 } from "~/modules/translation/providers/base";
-import type { TranslationTextRequest } from "~/modules/translation/types";
+import type { AiProviderState } from "~/modules/ai/types";
 
-const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-const DEFAULT_TIMEOUT_MS = 1500;
+const SUPPORTED_LANGUAGE_PAIRS: TranslationLanguagePair[] = [{ source: "any", target: "any" }];
 
-interface OllamaModelListResponse {
-  models?: Array<{ name?: string; id?: string }>;
-}
-
-interface OllamaTagsResponse {
-  models?: Array<{ name?: string; model?: string }>;
-}
-
-function normalizeBaseUrl(baseUrl?: string): string {
-  return (baseUrl || DEFAULT_OLLAMA_BASE_URL).replace(/\/+$/, "");
-}
-
-async function fetchWithTimeout(
-  input: string,
-  init: RequestInit,
-  timeoutMs: number,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    return await fetch(input, {
-      ...init,
-      signal: controller.signal,
-    });
-  } finally {
-    globalThis.clearTimeout(timeoutId);
-  }
-}
-
-async function probeEndpoint(baseUrl: string, path: string, timeoutMs: number): Promise<boolean> {
-  try {
-    const response = await fetchWithTimeout(
-      `${baseUrl}${path}`,
-      {
-        method: "GET",
-      },
-      timeoutMs,
-    );
-
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function detectAvailableEndpoint(
-  context?: TranslationProviderContext,
-): Promise<{ available: boolean; baseUrl: string }> {
-  const baseUrl = normalizeBaseUrl(context?.baseUrl);
-  const timeoutMs = context?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-
-  for (const path of ["/api/tags", "/v1/models", "/models"]) {
-    if (await probeEndpoint(baseUrl, path, timeoutMs)) {
-      return { available: true, baseUrl };
-    }
-  }
-
-  return { available: false, baseUrl };
-}
-
-async function tryGenerateWithApi(
-  input: TranslationTextRequest,
-  context?: TranslationProviderContext,
-): Promise<string | null> {
-  const baseUrl = normalizeBaseUrl(context?.baseUrl);
-  const timeoutMs = context?.timeoutMs ?? DEFAULT_TIMEOUT_MS * 2;
-
-  try {
-    const response = await fetchWithTimeout(
-      `${baseUrl}/api/generate`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "llama3.2:3b",
-          stream: false,
-          prompt: [
-            "Translate the following text.",
-            `Target language: ${input.targetLanguage}`,
-            input.sourceLanguage ? `Source language: ${input.sourceLanguage}` : undefined,
-            "Return only the translated text.",
-            "",
-            input.text,
-          ]
-            .filter(Boolean)
-            .join("\n"),
-        }),
-      },
-      timeoutMs,
-    );
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const payload = (await response.json()) as { response?: string };
-    return payload.response?.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-async function tryGenerateWithOpenAiCompat(
-  input: TranslationTextRequest,
-  context?: TranslationProviderContext,
-): Promise<string | null> {
-  const baseUrl = normalizeBaseUrl(context?.baseUrl);
-  const timeoutMs = context?.timeoutMs ?? DEFAULT_TIMEOUT_MS * 2;
-
-  try {
-    const response = await fetchWithTimeout(
-      `${baseUrl}/v1/chat/completions`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "ollama",
-          messages: [
-            {
-              role: "system",
-              content: "You translate text. Return only the translated text.",
-            },
-            {
-              role: "user",
-              content: [
-                `Target language: ${input.targetLanguage}`,
-                input.sourceLanguage ? `Source language: ${input.sourceLanguage}` : undefined,
-                input.text,
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            },
-          ],
-        }),
-      },
-      timeoutMs,
-    );
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const payload = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    return payload.choices?.[0]?.message?.content?.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-async function getModelDetail(context?: TranslationProviderContext): Promise<string | undefined> {
-  const baseUrl = normalizeBaseUrl(context?.baseUrl);
-  const timeoutMs = context?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-
-  try {
-    const tagsResponse = await fetchWithTimeout(
-      `${baseUrl}/api/tags`,
-      { method: "GET" },
-      timeoutMs,
-    );
-
-    if (tagsResponse.ok) {
-      const payload = (await tagsResponse.json()) as OllamaTagsResponse;
-      const modelName = payload.models?.[0]?.name ?? payload.models?.[0]?.model;
-      if (modelName) {
-        return modelName;
-      }
-    }
-  } catch {
-    return undefined;
-  }
-
-  try {
-    const modelsResponse = await fetchWithTimeout(
-      `${baseUrl}/v1/models`,
-      { method: "GET" },
-      timeoutMs,
-    );
-
-    if (modelsResponse.ok) {
-      const payload = (await modelsResponse.json()) as OllamaModelListResponse;
-      const modelName = payload.models?.[0]?.name ?? payload.models?.[0]?.id;
-      if (modelName) {
-        return modelName;
-      }
-    }
-  } catch {
-    return undefined;
-  }
-
-  return undefined;
+function toStatus(state: AiProviderState): TranslationProviderStatus {
+  return {
+    id: "ollama",
+    kind: "local-server",
+    label: "Ollama",
+    description:
+      "Local translation adapter with a minimal health check and a future-ready OpenAI-compatible request shape.",
+    state: state.status,
+    available: state.available,
+    detail: state.message ?? "No Ollama diagnostics available.",
+    checkedAt: new Date(state.updatedAt).toISOString(),
+    supportedLanguagePairs: SUPPORTED_LANGUAGE_PAIRS,
+  };
 }
 
 export const ollamaTranslationProvider: TranslationProviderAdapter = {
@@ -214,10 +30,9 @@ export const ollamaTranslationProvider: TranslationProviderAdapter = {
   label: "Ollama",
   description:
     "Local translation adapter with a minimal health check and a future-ready OpenAI-compatible request shape.",
-  supportedLanguagePairs: [{ source: "any", target: "any" }] as TranslationLanguagePair[],
-  async isAvailable(context) {
-    const { available } = await detectAvailableEndpoint(context);
-    return available;
+  supportedLanguagePairs: SUPPORTED_LANGUAGE_PAIRS,
+  async isAvailable() {
+    return ollamaAiProvider.isAvailable();
   },
   async supportsPair(): Promise<ProviderPairSupportResult> {
     return {
@@ -225,40 +40,22 @@ export const ollamaTranslationProvider: TranslationProviderAdapter = {
       reason: "Ollama is treated as broadly capable when a local endpoint is reachable.",
     };
   },
-  async initialize(context) {
-    return this.getStatus(context);
+  async initialize() {
+    await ollamaAiProvider.ensureReady?.();
+    return this.getStatus();
   },
-  async warmup(context) {
-    return this.getStatus(context);
+  async warmup() {
+    return this.getStatus();
   },
-  async getStatus(context) {
-    const { available, baseUrl } = await detectAvailableEndpoint(context);
-    const modelDetail = available ? await getModelDetail(context) : undefined;
-
-    return {
-      id: "ollama",
-      kind: "local-server",
-      label: "Ollama",
-      description:
-        "Local translation adapter with a minimal health check and a future-ready OpenAI-compatible request shape.",
-      state: available ? "ready" : "offline",
-      available,
-      detail: available
-        ? `Detected local Ollama service at ${baseUrl}${modelDetail ? ` with model ${modelDetail}` : ""}.`
-        : `No reachable Ollama service detected at ${baseUrl}.`,
-      checkedAt: new Date().toISOString(),
-      supportedLanguagePairs: this.supportedLanguagePairs,
-    };
+  async getStatus() {
+    return toStatus(await ollamaAiProvider.getStatus());
   },
-  async translate(input, context) {
-    const generatedText =
-      (await tryGenerateWithApi(input, context)) ??
-      (await tryGenerateWithOpenAiCompat(input, context));
-
-    if (generatedText) {
-      return generatedText;
-    }
-
-    return `[translated by ollama: ${input.targetLanguage}] ${input.text}`;
+  async translate(input) {
+    const result = await ollamaAiProvider.translate({
+      sourceLang: input.sourceLanguage,
+      targetLang: input.targetLanguage,
+      text: input.text,
+    });
+    return result.text;
   },
 };

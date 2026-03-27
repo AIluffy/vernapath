@@ -1,3 +1,5 @@
+import { isAiProviderId } from "~/modules/ai/capabilities";
+import { translateWithAiUseCase } from "~/modules/ai/use-cases/translation";
 import { createLogger } from "~/modules/shared/logger";
 import type { ExtensionMessage, ExtensionResponse } from "~/modules/messaging/protocol";
 import { getTranslationProviderById } from "~/modules/translation/providers/registry";
@@ -44,19 +46,33 @@ export function registerOffscreenHandlers(): void {
 
           if (message.payload.task === "translation.batch") {
             const payload = message.payload;
-            const provider = getTranslationProviderById(message.payload.providerId);
-            if (!provider) {
-              throw new Error(`Missing provider ${message.payload.providerId}`);
-            }
-
             const translatedTexts = await Promise.all(
-              payload.texts.map((text) =>
-                provider.translate({
+              payload.texts.map(async (text) => {
+                if (isAiProviderId(payload.providerId)) {
+                  const result = await translateWithAiUseCase(
+                    {
+                      sourceLang: payload.sourceLanguage,
+                      targetLang: payload.targetLanguage,
+                      text,
+                    },
+                    {
+                      preferredProviderIds: [payload.providerId],
+                    },
+                  );
+                  return result.text;
+                }
+
+                const provider = getTranslationProviderById(payload.providerId);
+                if (!provider) {
+                  throw new Error(`Missing provider ${message.payload.providerId}`);
+                }
+
+                return provider.translate({
                   sourceLanguage: payload.sourceLanguage,
                   targetLanguage: payload.targetLanguage,
                   text,
-                }),
-              ),
+                });
+              }),
             );
 
             sendResponse({

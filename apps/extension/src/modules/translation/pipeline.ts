@@ -1,3 +1,5 @@
+import { isAiProviderId } from "~/modules/ai/capabilities";
+import { translateWithAiUseCase } from "~/modules/ai/use-cases/translation";
 import { resolveTranslationProviderRoute } from "~/modules/translation/router";
 import type { TranslationRequest, TranslationResult } from "~/modules/translation/types";
 import { normalizeWhitespace } from "~/modules/shared/utils";
@@ -131,14 +133,27 @@ export async function runTranslationPipeline(
     }
 
     for (const originalText of candidateTexts) {
-      const translatedText = await provider.translate(
-        {
-          sourceLanguage: input.sourceLanguage,
-          targetLanguage: input.targetLanguage,
-          text: originalText,
-        },
-        providerContext,
-      );
+      const translatedText = isAiProviderId(provider.id)
+        ? (
+            await translateWithAiUseCase(
+              {
+                sourceLang: input.sourceLanguage,
+                targetLang: input.targetLanguage,
+                text: originalText,
+              },
+              {
+                preferredProviderIds: [provider.id],
+              },
+            )
+          ).text
+        : await provider.translate(
+            {
+              sourceLanguage: input.sourceLanguage,
+              targetLanguage: input.targetLanguage,
+              text: originalText,
+            },
+            providerContext,
+          );
       translationMap.set(originalText, translatedText);
     }
   }

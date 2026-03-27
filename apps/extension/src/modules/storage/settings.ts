@@ -1,9 +1,24 @@
+import { normalizeAiProviderId } from "~/modules/ai/capabilities";
 import appConfig from "~/app.config";
 import { STORAGE_KEYS } from "~/modules/storage/keys";
 import type { TranslationProviderId } from "~/modules/translation/providers/base";
 
 export type DefaultFallbackProvider = TranslationProviderId;
 export type StartupMode = "lite" | "auto" | "enhanced";
+
+function normalizeTranslationProviderId(
+  providerId: string | undefined,
+): TranslationProviderId | undefined {
+  if (!providerId) {
+    return undefined;
+  }
+
+  if (providerId === "wasm-nmt") {
+    return "wasm-nmt";
+  }
+
+  return normalizeAiProviderId(providerId) ?? undefined;
+}
 
 export interface ExtensionSettings {
   sourceLanguage: string;
@@ -45,8 +60,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   defaultTargetLanguage: appConfig.defaultTargetLanguage,
   nativeFirst: true,
   debug: false,
-  defaultFallbackProvider: "mock-translation",
-  preferredFallbackProvider: "mock-translation",
+  defaultFallbackProvider: "mock",
+  preferredFallbackProvider: "mock",
   preferOllama: true,
   ollamaBaseUrl: "http://127.0.0.1:11434",
   enableSiteRecipeCache: true,
@@ -57,7 +72,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   wasmNmtEnabled: true,
   wasmNmtAutoInitialize: true,
   preferOfflineFallback: false,
-  providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "mock-translation"],
+  providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "mock"],
   llmRecipeAssistEnabled: true,
   recipeCacheEnabled: true,
   recipeCacheTtlHours: 168,
@@ -80,6 +95,22 @@ export async function getSettings(): Promise<ExtensionSettings> {
 
   if (typeof merged.enableSiteRecipeCache === "boolean") {
     merged.recipeCacheEnabled = merged.enableSiteRecipeCache;
+  }
+
+  merged.defaultFallbackProvider =
+    normalizeTranslationProviderId(merged.defaultFallbackProvider) ??
+    DEFAULT_SETTINGS.defaultFallbackProvider;
+  merged.preferredFallbackProvider =
+    normalizeTranslationProviderId(merged.preferredFallbackProvider) ??
+    merged.defaultFallbackProvider;
+  merged.providerPriorityOrder = (
+    merged.providerPriorityOrder
+      ?.map((providerId) => normalizeTranslationProviderId(providerId))
+      .filter((providerId): providerId is TranslationProviderId => Boolean(providerId)) ?? []
+  ).filter((providerId, index, collection) => collection.indexOf(providerId) === index);
+
+  if (merged.providerPriorityOrder.length === 0) {
+    merged.providerPriorityOrder = [...DEFAULT_SETTINGS.providerPriorityOrder];
   }
 
   return merged as ExtensionSettings;

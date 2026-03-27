@@ -57,7 +57,7 @@ export async function warmupTranslationProvider(
   return provider.warmup(context);
 }
 
-registerTranslationProvider(mockTranslationProvider);
 registerTranslationProvider(ollamaTranslationProvider);
-registerTranslationProvider(wasmNmtTranslationProvider);
 registerTranslationProvider(webLlmTranslationProvider);
+registerTranslationProvider(mockTranslationProvider);
+registerTranslationProvider(wasmNmtTranslationProvider);

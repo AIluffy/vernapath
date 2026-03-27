@@ -92,7 +92,7 @@ const logger = createLogger("runtime-summary");
 
 export type ProviderId =
   | "native-site-switch"
-  | "mock-translation"
+  | "mock"
   | "ollama"
   | "wasm-nmt"
   | "lmstudio"
@@ -194,7 +194,7 @@ export const FALLBACK_PROVIDER_OPTIONS: Array<{
   { value: "ollama", label: "Ollama" },
   { value: "wasm-nmt", label: "WASM NMT" },
   { value: "webllm", label: "WebLLM" },
-  { value: "mock-translation", label: "Mock Translation" },
+  { value: "mock", label: "Mock Translation" },
 ];
 
 export const PROVIDER_PRIORITY_OPTIONS = FALLBACK_PROVIDER_OPTIONS.map((option) => option.value);
@@ -454,7 +454,7 @@ async function buildProviderSummaries(
   const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
 
   const providerStatuses = await Promise.all(
-    (["mock-translation", "ollama", "wasm-nmt", "webllm"] as const).map(
+    (["mock", "ollama", "wasm-nmt", "webllm"] as const).map(
       async (providerId) =>
         [
           providerId,
@@ -469,7 +469,7 @@ async function buildProviderSummaries(
     ),
   );
   const providerStatusMap = new Map(providerStatuses);
-  const mockStatus = providerStatusMap.get("mock-translation") ?? null;
+  const mockStatus = providerStatusMap.get("mock") ?? null;
   const ollamaStatus = providerStatusMap.get("ollama") ?? null;
   const wasmStatus = providerStatusMap.get("wasm-nmt") ?? null;
   const webllmStatus = providerStatusMap.get("webllm") ?? null;
@@ -477,7 +477,7 @@ async function buildProviderSummaries(
   const nativePair = getPairSupport(
     "native-site-switch",
     {
-      id: "mock-translation",
+      id: "mock",
       kind: "mock",
       label: "Native Site Switch",
       description: "",
@@ -489,7 +489,7 @@ async function buildProviderSummaries(
     sourceLanguage,
     targetLanguage,
   );
-  const mockPair = getPairSupport("mock-translation", mockStatus, sourceLanguage, targetLanguage);
+  const mockPair = getPairSupport("mock", mockStatus, sourceLanguage, targetLanguage);
   const ollamaPair = getPairSupport("ollama", ollamaStatus, sourceLanguage, targetLanguage);
   const wasmPair = getPairSupport("wasm-nmt", wasmStatus, sourceLanguage, targetLanguage);
   const webllmPair = getPairSupport("webllm", webllmStatus, sourceLanguage, targetLanguage);
@@ -512,7 +512,7 @@ async function buildProviderSummaries(
       level: 1,
     },
     {
-      id: "mock-translation",
+      id: "mock",
       name: mockStatus?.label ?? "Mock Translation",
       state: mockStatus?.state ?? "ready",
       description:
@@ -520,9 +520,7 @@ async function buildProviderSummaries(
         "Simple local fallback that rewrites visible text so fallback behavior stays inspectable.",
       detail: mockStatus?.detail ?? "Always available as the deterministic last fallback provider.",
       actionLabel:
-        settings.preferredFallbackProvider === "mock-translation"
-          ? "Selected fallback"
-          : "Always available",
+        settings.preferredFallbackProvider === "mock" ? "Selected fallback" : "Always available",
       supported: true,
       pairSupported: mockPair.pairSupported,
       pairSupportReason: mockPair.pairSupportReason,
