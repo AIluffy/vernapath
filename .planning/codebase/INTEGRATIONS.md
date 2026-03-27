@@ -4,85 +4,97 @@
 
 ## APIs & External Services
 
-**Local LLM / Translation Service:**
+**Local Ollama Service:**
 
-- Ollama - Local translation/provider backend used as a preferred fallback provider
-  - SDK/Client: custom fetch-based provider in `apps/extension/src/modules/translation/providers/ollama.ts`
-  - Auth: none by default; endpoint configured via `ollamaBaseUrl`
-  - Base URL: defaults to `http://127.0.0.1:11434` from `apps/extension/src/modules/storage/settings.ts`
+- Ollama is the primary external LLM/translation endpoint supported by the extension
+  - Client: fetch-based provider in [apps/extension/src/modules/ai/providers/ollama.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/ai/providers/ollama.ts)
+  - Endpoint discovery: probes `http://127.0.0.1:11434` and checks `/api/tags`, `/v1/models`, and request paths used for generation
+  - Request surface: `/api/generate` and `/v1/chat/completions`
+  - Configuration: `ollamaBaseUrl` in [apps/extension/src/modules/storage/settings.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/storage/settings.ts)
+  - Auth: none by default; it assumes a local, unauthenticated Ollama instance
 
-**External Websites:**
+**Browser-side WebLLM Runtime:**
 
-- Arbitrary web pages - The extension attaches a content script to `"<all_urls>"` as declared in `apps/extension/wxt.config.ts`
-  - Integration method: DOM inspection, heuristic probing, query/url switching, and click automation
-  - Risk profile: depends on page structure stability and browser permissions rather than a formal API contract
+- WebLLM is treated as an in-browser enhancement provider, not a cloud integration
+  - Runtime: [apps/extension/src/modules/ai/runtime/webllm-runtime.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/ai/runtime/webllm-runtime.ts)
+  - Provider wrapper: [apps/extension/src/modules/ai/providers/webllm.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/ai/providers/webllm.ts)
+  - Integration shape: optional `CreateMLCEngine` / `webllm.CreateMLCEngine` global is detected if present; otherwise the runtime falls back to an internal placeholder engine
+  - Configuration: `preferredWebllmModel`, `webllmEnabled`, and `webllmAutoWarmup` in [apps/extension/src/modules/storage/settings.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/storage/settings.ts)
+
+**Arbitrary Web Pages:**
+
+- The extension integrates with arbitrary pages by injecting a content script on `"<all_urls>"`
+  - Declared in [apps/extension/wxt.config.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/wxt.config.ts)
+  - Integration method: DOM inspection, heuristic capability detection, native language menu probing, and page-level translation fallback
+  - Risk profile: page-structure dependent rather than API-contract driven
 
 ## Data Storage
 
-**Databases:**
+**Persistent Browser Storage:**
+
+- `browser.storage.local` is the main persistence layer for settings, runtime state, caches, logs, and provider snapshots
+  - Settings: [apps/extension/src/modules/storage/settings.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/storage/settings.ts)
+  - State snapshots: [apps/extension/src/modules/storage/state.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/storage/state.ts)
+  - Cache layers: capability cache, recipe cache, translation cache, runtime logs, tab session state
+
+**In-memory / Runtime State:**
+
+- AI provider state caching is handled in `apps/extension/src/modules/ai/runtime/model-state.ts`
+- WASM NMT runtime state is stored in `apps/extension/src/modules/translation/providers/wasm-nmt-runtime.ts`
+- Short-lived orchestration caches live in modules such as `apps/extension/src/modules/language/orchestrator.ts`
+
+**Databases / Object Storage:**
 
 - None found in this repository
-- No SQL/ORM/migration directories were present in this pass
-
-**File Storage:**
-
-- No external blob or object storage integrations were found
-
-**Caching:**
-
-- Browser local storage - Primary persistence layer for settings, runtime state, recent logs, and caches
-  - Client: `browser.storage.local`
-  - Implemented in `apps/extension/src/modules/storage/settings.ts` and `apps/extension/src/modules/storage/state.ts`
-- In-memory maps - Short-lived process/session caches such as `inFlightSwitches` in `apps/extension/src/modules/language/orchestrator.ts`
+- No SQL, ORM, migrations, or external blob storage integrations were present
 
 ## Authentication & Identity
 
 **Auth Provider:**
 
 - None found
-- This extension does not currently integrate with a user account, SaaS auth provider, or OAuth identity flow
+- There is no account system, OAuth flow, or external identity provider integration
 
 ## Monitoring & Observability
 
+**Logging:**
+
+- Runtime logs are emitted through `apps/extension/src/modules/shared/logger.ts`
+- Recent log events are mirrored into browser storage for UI diagnostics and summary views
+
+**Metrics:**
+
+- Internal operational metrics are stored through `apps/extension/src/modules/shared/metrics.ts`
+- Provider selection and cache behavior are tracked internally; no external analytics SDK was found
+
 **Error Tracking:**
 
-- No third-party error tracking service such as Sentry was found
-- Runtime events are retained internally through `apps/extension/src/modules/shared/logger.ts`
-
-**Analytics:**
-
-- No external analytics provider was found
-- Internal operational metrics are stored through `apps/extension/src/modules/shared/metrics.ts`
-
-**Logs:**
-
-- Console logging in runtime contexts via `createLogger(...)`
-- Recent logs are mirrored into browser storage for UI diagnostics
+- No third-party error tracking service was found
 
 ## CI/CD & Deployment
 
 **Hosting:**
 
-- No external hosting or deployment platform was found for the extension runtime itself
-- `apps/website` can be built with Vite, but no deployment adapter/config was found
+- No external hosting platform is wired into the extension runtime
+- `apps/website` can be built and previewed as a standalone Vite app, but no deployment adapter is present
 
 **CI Pipeline:**
 
-- No `.github/workflows/*` files were found during this mapping pass
-- Validation appears intended to be local-first through `vp check`, `vp run extension#check`, and `vp run extension#build`
+- No `.github/workflows/*` files were found in this repository
+- Validation is intended to be local-first through `vp run extension#check`, `vp run extension#build`, and workspace-level `vp` commands
 
 ## Environment Configuration
 
-**Development:**
+**Development / Runtime Knobs:**
 
-- Key runtime knobs live in extension settings rather than environment variables
-- Browser capability detection, offscreen availability, and provider enablement are all dynamic at runtime
-- Mock translation is available as a built-in final fallback via `apps/extension/src/modules/translation/providers/mock-translation.ts`
+- Most runtime configuration is stored in extension settings rather than environment variables
+- Key knobs include native-first mode, provider ordering, Ollama base URL, WebLLM enablement, and WASM NMT enablement
+- The current AI stack is explicitly local-first: `ollama`, browser-side `webllm`, and internal `mock`/`wasm-nmt` fallbacks
 
-**Production:**
+**Secrets:**
 
 - No dedicated secret-management system is present in-repo
-- Any deployment/runtime secrets for local providers would need to be configured outside the repo
+- Any credentials for future integrations would need to be supplied outside the repository
 
 ## Webhooks & Callbacks
 
@@ -92,23 +104,24 @@
 
 **Outgoing:**
 
-- None found beyond direct HTTP/provider access from the browser extension runtime
+- No webhook destinations or callback URLs were found
+- Direct HTTP access is only used for local provider probing and inference requests
 
 ## Browser-Platform Integrations
 
 **Extension APIs:**
 
-- `browser.runtime` messaging used across `apps/extension/src/modules/messaging/*`
-- `browser.storage.local` used for persistent state and settings
-- `tabs`, `activeTab`, `sidePanel`, and `offscreen` permissions declared in `apps/extension/wxt.config.ts`
+- `browser.runtime` messaging is used across `apps/extension/src/modules/messaging/*`
+- `browser.storage.local` backs persistent settings, caches, and runtime summary state
+- `tabs`, `activeTab`, `sidePanel`, `offscreen`, and `scripting` permissions are declared in [apps/extension/wxt.config.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/wxt.config.ts)
 
 **Offscreen Runtime:**
 
-- Chrome offscreen document API used in `apps/extension/src/modules/browser/offscreen.ts`
-  - Justification: run heavier translation/runtime work away from popup/content surfaces
-  - Fallback behavior: silently no-op when unsupported
+- Chrome offscreen documents are used to keep heavier provider work away from popup/content UI surfaces
+  - Entry point: [apps/extension/src/entrypoints/offscreen/main.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/offscreen/main.ts)
+  - Message handling: [apps/extension/src/modules/messaging/offscreen-handlers.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/messaging/offscreen-handlers.ts)
 
 ---
 
 _Integration audit: 2026-03-27_
-_Update when adding/removing external services_
+_Refresh after AI runtime and offscreen integration refactor_

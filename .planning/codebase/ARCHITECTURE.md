@@ -4,95 +4,94 @@
 
 ## Pattern Overview
 
-**Overall:** Monorepo-style Vite+ workspace centered on a browser extension with modular domain services and thin UI entrypoints
+**Overall:** WXT-based browser extension with a Native First product flow, domain modules for behavior, and a dedicated AI access layer for fallback and enhancement only
 
 **Key Characteristics:**
 
-- Product logic is concentrated in `apps/extension/src/modules/*`, while entrypoints mostly wire UI/runtime surfaces together
-- The primary product path is "native site language switching first, translation fallback second"
-- Runtime spans multiple browser contexts: content script, background, offscreen, popup/options/sidepanel
-- Workspace also contains a small `apps/website` app that is currently a starter scaffold, not an integrated product surface
+- Core product logic lives in `apps/extension/src/modules/*`; entrypoints are thin bootstraps around those modules
+- The primary user path remains `resolve site capability -> native switch -> verify -> translation fallback`
+- AI is now a separate access layer under `apps/extension/src/modules/ai/*`, not the main orchestrator
+- `wasm-nmt` remains a deterministic non-AI fallback in `apps/extension/src/modules/translation/providers/wasm-nmt.ts`
+- `apps/website/` is a separate Vite app and does not participate in the extension runtime
 
 ## Layers
 
-**Entrypoint Layer:**
+**Entrypoint Layer**
 
 - Purpose: Register browser/runtime entrypoints and mount UI surfaces
-- Contains: background entry, content script, popup, options, sidepanel, offscreen bootstrap
-- Location: `apps/extension/src/entrypoints/*`
-- Depends on: messaging layer, modules layer, shared UI/styling
-- Used by: WXT runtime via `apps/extension/wxt.config.ts`
+- Locations: `apps/extension/src/entrypoints/background.ts`, `apps/extension/src/entrypoints/page-language.content/index.ts`, `apps/extension/src/entrypoints/offscreen/main.ts`, `apps/extension/src/entrypoints/popup/main.ts`, `apps/extension/src/entrypoints/options/main.ts`, `apps/extension/src/entrypoints/sidepanel/main.ts`
+- Depends on: `apps/extension/src/modules/messaging/*`, `apps/extension/src/modules/ui/*`, and domain modules
+- Used by: WXT build/runtime wiring from `apps/extension/wxt.config.ts`
 
-**Domain Module Layer:**
+**Product Flow Layer**
 
-- Purpose: Hold the extension's real behavior and policies
-- Contains: language detection/switching, translation pipeline, runtime mode/session management, browser adapters, storage, messaging, diagnostics
-- Location: `apps/extension/src/modules/*`
-- Depends on: browser APIs, shared helpers, provider implementations
-- Used by: entrypoints and other modules
+- Purpose: Own site capability detection, native switching, fallback selection, cache updates, and runtime coordination
+- Locations: `apps/extension/src/modules/language/*`, `apps/extension/src/modules/translation/router.ts`, `apps/extension/src/modules/translation/pipeline.ts`, `apps/extension/src/modules/runtime/*`
+- Depends on: browser adapters, storage, messaging, AI facade/use-cases, and `wasm-nmt`
+- Used by: background handlers, content script handlers, and diagnostics surfaces
 
-**Provider / Adapter Layer:**
+**AI Access Layer**
 
-- Purpose: Abstract external translation/runtime capabilities behind a common interface
-- Contains: `ollama`, `webllm`, `wasm-nmt`, and `mock-translation` adapters
-- Location: `apps/extension/src/modules/translation/providers/*`
-- Depends on: routing decisions, browser/offscreen runtime, local settings
-- Used by: `translation/router.ts`, `translation/pipeline.ts`, runtime summary
+- Purpose: Provide a unified internal API for enhancement/fallback AI calls without becoming the main product orchestrator
+- Locations: `apps/extension/src/modules/ai/facade.ts`, `apps/extension/src/modules/ai/registry.ts`, `apps/extension/src/modules/ai/providers/*`, `apps/extension/src/modules/ai/runtime/*`, `apps/extension/src/modules/ai/use-cases/*`
+- Depends on: storage settings, runtime state persistence, browser capability checks, and local endpoints such as Ollama
+- Used by: `apps/extension/src/modules/language/inference/llm-detector.ts`, `apps/extension/src/modules/translation/pipeline.ts`, `apps/extension/src/modules/messaging/offscreen-handlers.ts`, and `apps/extension/src/modules/shared/runtime-summary.ts`
 
-**Persistence / Observability Layer:**
+**Persistence / Observability Layer**
 
-- Purpose: Persist extension state and expose diagnostics
-- Contains: settings/state storage, metrics, recent logs, runtime summary, release checklist
-- Location: `apps/extension/src/modules/storage/*` and `apps/extension/src/modules/shared/*`
-- Depends on: browser storage and other modules publishing events
-- Used by: popup/options/sidepanel and background/content flows
+- Purpose: Persist extension state and expose diagnostics/read models
+- Locations: `apps/extension/src/modules/storage/*`, `apps/extension/src/modules/shared/*`
+- Depends on: browser storage, metrics/log helpers, runtime summaries, and tab session state
+- Used by: popup/options/sidepanel surfaces and background/content flows
 
 ## Data Flow
 
-**Language Resolve Flow:**
+**Language Resolve Flow**
 
-1. A UI surface or background process requests language resolution through `apps/extension/src/modules/messaging/rpc.ts`
-2. The content script resolves the current page locally using `apps/extension/src/modules/language/resolver.ts`
-3. Resolver consults session state, recipe cache, capability cache, heuristic detectors, and optional LLM assist
-4. The resulting capability is sent back through typed messaging contracts in `apps/extension/src/modules/messaging/protocol.ts`
-5. Background/runtime summary persists the result into tab session state for later reuse
+1. A UI surface or background process sends a typed message through `apps/extension/src/modules/messaging/rpc.ts`
+2. The content script resolves the active page locally in `apps/extension/src/modules/language/resolver.ts`
+3. Resolver consults session state, capability cache, recipe cache, detection heuristics, and optional LLM-assisted detection through `apps/extension/src/modules/ai/use-cases/llm-detection.ts`
+4. Results are returned through `apps/extension/src/modules/messaging/protocol.ts`
+5. Background/runtime summary persists the result into tab session state for reuse
 
-**Native Switch Then Fallback Flow:**
+**Native Switch Then Fallback Flow**
 
 1. Background receives a `language.switch` request in `apps/extension/src/modules/messaging/background-handlers.ts`
-2. It asks the content script to attempt native switching through the orchestrator
-3. `apps/extension/src/modules/language/orchestrator.ts` iterates DOM/url/query/hreflang switch strategies and verifies the outcome
-4. If native switching succeeds, session state is updated and provider remains `native-site-switch`
-5. If native switching fails, background triggers translation fallback, which routes to a provider and mutates page text nodes
+2. It asks the content script to attempt native switching through `apps/extension/src/modules/language/orchestrator.ts`
+3. The orchestrator tries DOM/url/query/hreflang switch strategies and verifies the outcome in `apps/extension/src/modules/language/switching/*`
+4. If native switching succeeds, session state is updated and the active provider remains `native-site-switch`
+5. If native switching fails, `apps/extension/src/modules/translation/pipeline.ts` routes to either an AI provider via `apps/extension/src/modules/ai/use-cases/translation.ts` or to `wasm-nmt`
 
-**Diagnostics Flow:**
+**AI Selection Flow**
+
+1. `apps/extension/src/modules/translation/router.ts` builds provider priority from settings and runtime mode
+2. The router queries AI provider state through `apps/extension/src/modules/ai/registry.ts` and AI provider implementations in `apps/extension/src/modules/ai/providers/*`
+3. `ollama` and `webllm` are used when they are ready and selected by priority
+4. `mock` remains the last deterministic AI fallback
+5. `wasm-nmt` is handled separately as the non-AI offline baseline
+
+**Diagnostics Flow**
 
 1. Operational code records logs and metrics through `apps/extension/src/modules/shared/logger.ts` and `apps/extension/src/modules/shared/metrics.ts`
 2. State snapshots are stored through `apps/extension/src/modules/storage/state.ts`
-3. `apps/extension/src/modules/shared/runtime-summary.ts` aggregates capabilities, provider statuses, caches, permissions, and logs
-4. Options/sidepanel surfaces consume the summary for user-facing diagnostics and reset actions
-
-**State Management:**
-
-- Persistent state is browser-storage based, not server-backed
-- Cross-context coordination relies on extension messaging rather than shared in-memory state
-- Some transient protection exists in-memory, such as the `inFlightSwitches` map in the orchestrator
+3. `apps/extension/src/modules/shared/runtime-summary.ts` aggregates capability, provider, cache, permission, and log data
+4. Popup/options/sidepanel surfaces consume the summary for user-facing diagnostics and reset actions
 
 ## Key Abstractions
 
-**Site Language Capability:**
+**Site Language Capability**
 
 - Purpose: Represent whether a site supports native switching and how confident the system is
-- Examples: `SiteLanguageCapability`, `ResolvedLanguageEntry`, detection probes in `apps/extension/src/modules/language/types.ts`
+- Examples: `SiteLanguageCapability`, `ResolvedLanguageEntry`, detectors in `apps/extension/src/modules/language/detection/*`
 - Pattern: domain model passed across resolver, orchestrator, messaging, and UI
 
-**Translation Provider Adapter:**
+**AI Provider State**
 
-- Purpose: Normalize multiple translation backends under one registry/route contract
-- Examples: `ollama`, `wasm-nmt`, `webllm`, `mock-translation`
-- Pattern: registry + routing + provider-specific context objects
+- Purpose: Normalize local AI provider readiness, model metadata, and lifecycle status
+- Examples: `AiProviderState`, `AiProviderStatus`, providers in `apps/extension/src/modules/ai/providers/*`
+- Pattern: registry + facade + use-case layer, with provider readiness checked before calls
 
-**Runtime Summary:**
+**Runtime Summary**
 
 - Purpose: Aggregate many subsystems into one diagnostics payload
 - Examples: provider summaries, cache stats, permission summaries, recent logs
@@ -100,19 +99,25 @@
 
 ## Entry Points
 
-**Background Runtime:**
+**Background Runtime**
 
 - Location: `apps/extension/src/entrypoints/background.ts`
 - Triggers: extension lifecycle and background messaging
 - Responsibilities: register handlers, coordinate end-to-end language operations, update tab session state
 
-**Content Script:**
+**Content Script**
 
 - Location: `apps/extension/src/entrypoints/page-language.content/index.ts`
 - Triggers: injected on arbitrary pages via WXT
 - Responsibilities: resolve current page language capability, mount inline UI, perform local switching/fallback work
 
-**User-Facing Surfaces:**
+**Offscreen Runtime**
+
+- Location: `apps/extension/src/entrypoints/offscreen/main.ts`
+- Triggers: explicit offscreen tasks from background/content flows
+- Responsibilities: provider status/init/warmup tasks and batch translation work that should not run inline
+
+**User-Facing Surfaces**
 
 - Location: `apps/extension/src/entrypoints/popup/*`, `apps/extension/src/entrypoints/options/*`, `apps/extension/src/entrypoints/sidepanel/*`
 - Triggers: user opens popup/settings/sidepanel
@@ -124,9 +129,10 @@
 
 **Patterns:**
 
-- `background-handlers.ts` converts exceptions into `MessageErrorResponse`
-- Runtime mode manager downgrades mode after repeated failures instead of assuming hard-fail only
-- Offscreen integration throws on failed task responses but quietly no-ops when offscreen is unsupported
+- `apps/extension/src/modules/messaging/background-handlers.ts` converts exceptions into `MessageErrorResponse`
+- `apps/extension/src/modules/ai/facade.ts` tries provider fallback and normalizes provider readiness failures
+- Runtime mode manager can downgrade mode after repeated failures instead of assuming hard-fail only
+- Offscreen handlers surface task failures explicitly when provider actions fail
 
 ## Cross-Cutting Concerns
 
@@ -136,7 +142,7 @@
 
 **Validation:**
 
-- TypeScript types do most of the enforcement; there was no dedicated runtime schema library in the main runtime paths inspected
+- TypeScript types do most of the enforcement; the current runtime paths rely on typed payloads rather than a separate schema runtime
 
 **Permissions / Browser Compatibility:**
 
@@ -146,4 +152,4 @@
 ---
 
 _Architecture analysis: 2026-03-27_
-_Update when major patterns change_
+_Refresh when major module boundaries or provider flows change_
