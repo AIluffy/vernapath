@@ -1,0 +1,150 @@
+import { createRecipePathPattern } from "~/lib/language/recipe-cache";
+import { incrementMetric } from "~/lib/shared/metrics";
+import { getStoredTranslationCache, setStoredTranslationCache } from "~/lib/storage/state";
+
+export interface CachedTranslationResultEntry {
+  key: string;
+  scope: string;
+  sourceTextHash: string;
+  targetLanguage: string;
+  providerId: string;
+  translatedText: string;
+  createdAt: string;
+  expiresAt: number;
+}
+
+export interface TranslationCacheLookupResult {
+  hit: boolean;
+  entry: CachedTranslationResultEntry | null;
+}
+
+const TRANSLATION_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 3;
+const translationCache = new Map<string, CachedTranslationResultEntry>();
+
+function createScope(url: string): string {
+  try {
+    const parsedUrl = new URL(url);
+    return `${parsedUrl.origin}${createRecipePathPattern(parsedUrl.pathname)}`;
+  } catch {
+    return url;
+  }
+}
+
+function hashSourceText(text: string): string {
+  let hash = 5381;
+
+  for (const character of text) {
+    hash = (hash * 33) ^ character.charCodeAt(0);
+  }
+
+  return (hash >>> 0).toString(16);
+}
+
+function createTranslationCacheKey(
+  url: string,
+  text: string,
+  targetLanguage: string,
+  providerId: string,
+): string {
+  return [createScope(url), hashSourceText(text), targetLanguage, providerId].join("::");
+}
+
+function isFreshEntry(entry: CachedTranslationResultEntry): boolean {
+  return entry.expiresAt > Date.now();
+}
+
+async function hydrateTranslationCache(): Promise<void> {
+  if (translationCache.size > 0) {
+    return;
+  }
+
+  const stored = await getStoredTranslationCache();
+  for (const entry of Object.values(stored)) {
+    if (isFreshEntry(entry)) {
+      translationCache.set(entry.key, entry);
+    }
+  }
+}
+
+async function persistTranslationCache(maxEntries = 200): Promise<void> {
+  const sortedEntries = Array.from(translationCache.values())
+    .filter(isFreshEntry)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, maxEntries);
+
+  translationCache.clear();
+  for (const entry of sortedEntries) {
+    translationCache.set(entry.key, entry);
+  }
+
+  await setStoredTranslationCache(
+    Object.fromEntries(sortedEntries.map((entry) => [entry.key, entry])),
+  );
+}
+
+export async function getCachedTranslationResult(
+  url: string,
+  text: string,
+  targetLanguage: string,
+  providerId: string,
+): Promise<TranslationCacheLookupResult> {
+  await hydrateTranslationCache();
+
+  const key = createTranslationCacheKey(url, text, targetLanguage, providerId);
+  const entry = translationCache.get(key);
+
+  if (!entry || !isFreshEntry(entry)) {
+    translationCache.delete(key);
+    incrementMetric("cache.translation.miss", 1);
+    return {
+      hit: false,
+      entry: null,
+    };
+  }
+
+  incrementMetric("cache.translation.hit", 1);
+  return {
+    hit: true,
+    entry,
+  };
+}
+
+export async function setCachedTranslationResult(
+  url: string,
+  text: string,
+  targetLanguage: string,
+  providerId: string,
+  translatedText: string,
+  maxEntries = 200,
+): Promise<CachedTranslationResultEntry> {
+  await hydrateTranslationCache();
+
+  const entry: CachedTranslationResultEntry = {
+    key: createTranslationCacheKey(url, text, targetLanguage, providerId),
+    scope: createScope(url),
+    sourceTextHash: hashSourceText(text),
+    targetLanguage,
+    providerId,
+    translatedText,
+    createdAt: new Date().toISOString(),
+    expiresAt: Date.now() + TRANSLATION_CACHE_TTL_MS,
+  };
+
+  translationCache.set(entry.key, entry);
+  await persistTranslationCache(maxEntries);
+  return entry;
+}
+
+export async function getTranslationCacheSnapshot(): Promise<{
+  entries: number;
+}> {
+  await hydrateTranslationCache();
+  return {
+    entries: Array.from(translationCache.values()).filter(isFreshEntry).length,
+  };
+}
+
+export async function clearTranslationCache(): Promise<void> {
+  translationCache.clear();
+  await setStoredTranslationCache({});
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import appConfig from "~/app.config";
-  import StartupDashboard from "~/modules/ui/StartupDashboard.svelte";
+  import StartupDashboard from "~/components/dashboard/StartupDashboard.svelte";
 </script>
 
 <StartupDashboard

@@ -2,7 +2,10 @@
 export default {
   content: [
     "./src/entrypoints/**/*.{html,ts,svelte}",
-    "./src/modules/**/*.{ts,svelte,css}",
+    "./src/components/**/*.{ts,svelte,css}",
+    "./src/lib/**/*.{ts,svelte,css}",
+    "./src/utils/**/*.{ts,svelte,css}",
+    "./src/assets/styles/**/*.css",
     "./src/app.config.ts",
   ],
   theme: {

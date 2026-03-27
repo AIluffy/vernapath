@@ -1,0 +1,488 @@
+import type {
+  DetectionProbeResult,
+  LanguageOption,
+  SiteLanguageCapability,
+} from "~/lib/language/types";
+import { clamp, uniqueBy } from "~/utils";
+import {
+  getCapabilityCacheSnapshot,
+  getCachedCapability,
+  setCachedCapability,
+} from "~/lib/language/capability-cache";
+import { detectDomLanguageMenu } from "~/lib/language/detection/dom-language-menu";
+import { detectHtmlLang } from "~/lib/language/detection/html-lang";
+import { detectHreflangAlternates } from "~/lib/language/detection/hreflang";
+import { detectLocaleFromQuery } from "~/lib/language/detection/locale-query";
+import { detectLocaleFromUrl } from "~/lib/language/detection/locale-url";
+import { detectTextSampleLanguage } from "~/lib/language/detection/text-sampling";
+import { getCachedRecipe, recipeToCapability, setCachedRecipe } from "~/lib/language/recipe-cache";
+import { getLocaleLabel, matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
+import { LANGUAGE_SWITCH_PRIORITY } from "~/lib/language/normalization/locale-map";
+import { normalizeLocaleCode } from "~/lib/language/normalization/locale-normalizer";
+import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
+import { inferLanguageCapabilityWithLlm } from "~/lib/language/inference/llm-detector";
+import { generateRecipeFromLlmResult } from "~/lib/language/inference/recipe-generator";
+import { createLogger } from "~/lib/shared/logger";
+import { findTabSessionStateByUrl } from "~/lib/runtime/session-state";
+import { incrementMetric, recordDetectorSummary, recordDuration } from "~/lib/shared/metrics";
+
+const logger = createLogger("language-resolver");
+const inFlightCapabilityResolves = new Map<string, Promise<SiteLanguageCapability>>();
+
+export interface ResolverOptions {
+  useRecipeCache?: boolean;
+  settings?: ExtensionSettings;
+}
+
+const DETECTOR_WEIGHTS: Record<string, number> = {
+  "html-lang": 1.2,
+  "dom-language-menu": 1.1,
+  hreflang: 0.95,
+  "locale-url": 0.85,
+  "locale-query": 0.8,
+  "text-sampling": 0.5,
+  "llm-detector": 0.65,
+};
+
+const PAGE_LANGUAGE_PRIORITY = [
+  "html-lang",
+  "text-sampling",
+  "locale-url",
+  "locale-query",
+  "hreflang",
+] as const;
+
+function hasActionableLanguages(probe: DetectionProbeResult): boolean {
+  return (
+    probe.languages.length > 0 && probe.switchMode !== undefined && probe.switchMode !== "unknown"
+  );
+}
+
+function normalizeProbeLanguages(probe: DetectionProbeResult): DetectionProbeResult {
+  return {
+    ...probe,
+    languages: uniqueBy(
+      probe.languages
+        .map((language) => normalizeLocaleCode(language))
+        .filter((language): language is string => Boolean(language)),
+      (language) => language,
+    ),
+  };
+}
+
+export function collectDetectionProbes(
+  url: string,
+  documentRef: Document,
+  cachedRecipe = getCachedRecipe(url),
+): DetectionProbeResult[] {
+  return [
+    detectHtmlLang(documentRef.documentElement),
+    detectHreflangAlternates(documentRef),
+    detectLocaleFromUrl(url),
+    detectLocaleFromQuery(url),
+    detectDomLanguageMenu(documentRef, cachedRecipe),
+    detectTextSampleLanguage(documentRef),
+  ].map(normalizeProbeLanguages);
+}
+
+export function inferPageLanguage(probes: DetectionProbeResult[]): string | undefined {
+  for (const detector of PAGE_LANGUAGE_PRIORITY) {
+    const probe = probes.find((candidate) => candidate.detector === detector);
+    const language = probe?.languages[0];
+    if (language) {
+      return language;
+    }
+  }
+
+  return undefined;
+}
+
+export function resolvePrimarySwitchMode(
+  probes: DetectionProbeResult[],
+): SiteLanguageCapability["switchMode"] {
+  for (const mode of LANGUAGE_SWITCH_PRIORITY) {
+    const match = probes.find(
+      (probe) => probe.switchMode === mode && hasActionableLanguages(probe),
+    );
+    if (match) {
+      return mode;
+    }
+  }
+
+  return "unknown";
+}
+
+function buildLanguageOptions(
+  pageLang: string | undefined,
+  probes: DetectionProbeResult[],
+  cachedCapability: SiteLanguageCapability | null,
+): LanguageOption[] {
+  const optionMap = new Map<string, LanguageOption>();
+
+  for (const option of cachedCapability?.supportedLanguages ?? []) {
+    optionMap.set(option.code, {
+      ...option,
+      source: "site",
+    });
+  }
+
+  for (const probe of probes) {
+    for (const language of probe.languages) {
+      const code = normalizeLocaleCode(language);
+      if (!code) {
+        continue;
+      }
+
+      const nextOption: LanguageOption = optionMap.get(code) ?? {
+        code,
+        label: getLocaleLabel(code),
+        source: "site",
+        available: hasActionableLanguages(probe),
+      };
+
+      nextOption.available = nextOption.available || hasActionableLanguages(probe);
+      optionMap.set(code, nextOption);
+    }
+  }
+
+  if (pageLang && !optionMap.has(pageLang)) {
+    optionMap.set(pageLang, {
+      code: pageLang,
+      label: getLocaleLabel(pageLang),
+      source: "site",
+      available: false,
+      active: true,
+    });
+  }
+
+  return Array.from(optionMap.values())
+    .map((option) => ({
+      ...option,
+      active: pageLang ? Boolean(matchLocaleLoose(pageLang, [option.code])) : false,
+    }))
+    .sort((left, right) => Number(Boolean(right.active)) - Number(Boolean(left.active)));
+}
+
+function buildHeuristicCapability(
+  probes: DetectionProbeResult[],
+  cachedCapability: SiteLanguageCapability | null,
+): SiteLanguageCapability {
+  const pageLang = inferPageLanguage(probes);
+  const supportedLanguages = buildLanguageOptions(pageLang, probes, cachedCapability);
+  const weightedTotal = probes.reduce(
+    (total, probe) => total + probe.confidence * (DETECTOR_WEIGHTS[probe.detector] ?? 0.5),
+    0,
+  );
+  const totalWeight = probes.reduce(
+    (total, probe) => total + (DETECTOR_WEIGHTS[probe.detector] ?? 0.5),
+    0,
+  );
+
+  const domMetadata = probes.find((probe) => probe.detector === "dom-language-menu")?.metadata as
+    | {
+        triggerSelectorHint?: string;
+        itemSelectorHint?: string;
+        languageElementMap?: Record<string, string>;
+      }
+    | undefined;
+
+  return {
+    pageLang,
+    supportedLanguages,
+    switchMode:
+      resolvePrimarySwitchMode(probes) !== "unknown"
+        ? resolvePrimarySwitchMode(probes)
+        : (cachedCapability?.switchMode ?? "unknown"),
+    confidence: clamp(
+      totalWeight > 0
+        ? Math.max(weightedTotal / totalWeight, cachedCapability?.confidence ?? 0)
+        : (cachedCapability?.confidence ?? 0),
+    ),
+    capabilitySource: "heuristic",
+    detectorHits: uniqueBy(
+      probes
+        .filter((probe) => probe.languages.length > 0 || probe.confidence > 0)
+        .map((probe) => probe.detector),
+      (value) => value,
+    ),
+    recipeMatched: false,
+    recipeConfidence: cachedCapability?.recipeConfidence,
+    lastRecipeVerification: cachedCapability?.lastRecipeVerification ?? "none",
+    triggerSelectorHint: domMetadata?.triggerSelectorHint ?? cachedCapability?.triggerSelectorHint,
+    itemSelectorHint: domMetadata?.itemSelectorHint ?? cachedCapability?.itemSelectorHint,
+    localeMap: {
+      ...cachedCapability?.localeMap,
+      ...domMetadata?.languageElementMap,
+    },
+    evidence: ["Heuristic detector aggregation"],
+  };
+}
+
+function findConflictingDetectors(probes: DetectionProbeResult[]): string[] {
+  const strongestSignals = uniqueBy(
+    probes
+      .filter((probe) => probe.languages[0] && probe.confidence >= 0.45)
+      .map((probe) => `${probe.detector}:${probe.languages[0]}`),
+    (value) => value,
+  );
+
+  return strongestSignals.length > 1 ? strongestSignals : [];
+}
+
+function shouldUseLlmAssist(
+  probes: DetectionProbeResult[],
+  capability: SiteLanguageCapability,
+  settings: ExtensionSettings,
+): boolean {
+  if (!settings.llmRecipeAssistEnabled) {
+    return false;
+  }
+
+  if (capability.confidence >= settings.minConfidenceForSkippingLlm) {
+    return false;
+  }
+
+  const conflictingDetectors = findConflictingDetectors(probes);
+  if (conflictingDetectors.length > 1) {
+    return true;
+  }
+
+  const actionableSwitchModes = uniqueBy(
+    probes
+      .filter((probe) => hasActionableLanguages(probe))
+      .map((probe) => probe.switchMode ?? "unknown"),
+    (mode) => mode,
+  );
+
+  const domProbe = probes.find((probe) => probe.detector === "dom-language-menu");
+  const domMetadata = domProbe?.metadata as
+    | {
+        itemCandidates?: unknown[];
+      }
+    | undefined;
+
+  return (
+    actionableSwitchModes.length > 1 ||
+    Boolean(domProbe && domProbe.confidence < 0.62) ||
+    (domMetadata?.itemCandidates?.length ?? 0) >= 6
+  );
+}
+
+function createLlmProbe(
+  output: Awaited<ReturnType<typeof inferLanguageCapabilityWithLlm>>["output"],
+): DetectionProbeResult | null {
+  if (!output) {
+    return null;
+  }
+
+  return {
+    detector: "llm-detector",
+    languages: output.supportedLanguages,
+    switchMode: output.switchMode,
+    confidence: output.confidence,
+    metadata: output as unknown as Record<string, unknown>,
+  };
+}
+
+function reconcileCapability(
+  heuristicCapability: SiteLanguageCapability,
+  llmOutput: NonNullable<Awaited<ReturnType<typeof inferLanguageCapabilityWithLlm>>["output"]>,
+): SiteLanguageCapability {
+  const pageLang =
+    heuristicCapability.pageLang && heuristicCapability.confidence >= 0.62
+      ? heuristicCapability.pageLang
+      : (llmOutput.currentLanguage ?? heuristicCapability.pageLang);
+  const supportedLanguages = uniqueBy(
+    [
+      ...heuristicCapability.supportedLanguages,
+      ...llmOutput.supportedLanguages.map((code) => ({
+        code,
+        label: getLocaleLabel(code),
+        source: "site" as const,
+        available: Boolean(llmOutput.hasLanguageSwitcher),
+        active: pageLang === code,
+      })),
+    ],
+    (language) => language.code,
+  );
+  const switchMode =
+    heuristicCapability.switchMode && heuristicCapability.switchMode !== "unknown"
+      ? heuristicCapability.switchMode
+      : (llmOutput.switchMode ?? "unknown");
+
+  return {
+    ...heuristicCapability,
+    pageLang,
+    supportedLanguages,
+    switchMode,
+    confidence: Math.max(heuristicCapability.confidence, llmOutput.confidence),
+    capabilitySource: "heuristic+llm",
+    triggerSelectorHint: heuristicCapability.triggerSelectorHint ?? llmOutput.triggerSelectorHint,
+    itemSelectorHint: heuristicCapability.itemSelectorHint ?? llmOutput.itemSelectorHint,
+    localeMap: {
+      ...heuristicCapability.localeMap,
+      ...llmOutput.localeMap,
+    },
+    evidence: [...(heuristicCapability.evidence ?? []), ...llmOutput.reasoning],
+  };
+}
+
+export async function resolveSiteLanguageCapability(
+  documentRef: Document = document,
+  url = window.location.href,
+  options: ResolverOptions | boolean = true,
+): Promise<SiteLanguageCapability> {
+  const existingResolve = inFlightCapabilityResolves.get(url);
+  if (existingResolve) {
+    incrementMetric("resolver.inflight.reused", 1);
+    return existingResolve;
+  }
+
+  const resolveTask = (async (): Promise<SiteLanguageCapability> => {
+    const startedAt = performance.now();
+    const settings =
+      typeof options === "object" && options.settings ? options.settings : await getSettings();
+    const useRecipeCache =
+      typeof options === "boolean"
+        ? options
+        : (options.useRecipeCache ?? settings.recipeCacheEnabled);
+    const cacheEnabled = settings.cacheEnabled;
+
+    const sessionState = await findTabSessionStateByUrl(url);
+    if (
+      cacheEnabled &&
+      sessionState?.lastCapability &&
+      sessionState.url === url &&
+      sessionState.lastCapabilityAt &&
+      Date.now() - new Date(sessionState.lastCapabilityAt).getTime() < 20_000
+    ) {
+      incrementMetric("cache.session.hit", 1);
+      recordDuration("capability.resolve.duration", performance.now() - startedAt);
+      return sessionState.lastCapability;
+    }
+    incrementMetric("cache.session.miss", 1);
+
+    const recipe = useRecipeCache
+      ? getCachedRecipe(url, {
+          enabled: cacheEnabled && settings.recipeCacheEnabled,
+          ttlHours: settings.recipeCacheTtlHours,
+          minConfidence: settings.minConfidenceForSkippingLlm,
+        })
+      : null;
+
+    if (recipe) {
+      const hydrated = recipeToCapability(recipe);
+      if (cacheEnabled) {
+        await setCachedCapability(url, hydrated.capability, []);
+      }
+      logger.info("Resolved capability from recipe cache", {
+        url,
+        confidence: hydrated.capability.confidence,
+      });
+      recordDuration("capability.resolve.duration", performance.now() - startedAt);
+      return hydrated.capability;
+    }
+
+    const probes = collectDetectionProbes(url, documentRef, null);
+    recordDetectorSummary(probes);
+    const cachedCapability = cacheEnabled ? getCachedCapability(url) : null;
+    const heuristicCapability = buildHeuristicCapability(probes, cachedCapability);
+
+    if (!shouldUseLlmAssist(probes, heuristicCapability, settings)) {
+      if (cacheEnabled) {
+        await setCachedCapability(url, heuristicCapability, probes);
+      }
+      if (useRecipeCache && cacheEnabled && settings.recipeCacheEnabled) {
+        await setCachedRecipe(url, heuristicCapability, probes, {
+          enabled: settings.recipeCacheEnabled,
+          ttlHours: settings.recipeCacheTtlHours,
+          source: "heuristic",
+        });
+      }
+
+      logger.debug("Resolved capability from heuristic detectors", {
+        url,
+        confidence: heuristicCapability.confidence,
+        switchMode: heuristicCapability.switchMode,
+      });
+      recordDuration("capability.resolve.duration", performance.now() - startedAt);
+      return heuristicCapability;
+    }
+
+    incrementMetric("llm.assist.invoked", 1);
+    const llmResult = await inferLanguageCapabilityWithLlm({
+      settings,
+      url,
+      documentRef,
+      probes,
+      capability: heuristicCapability,
+    });
+
+    if (!llmResult.enabled || !llmResult.output) {
+      const capability: SiteLanguageCapability = {
+        ...heuristicCapability,
+        evidence: [...(heuristicCapability.evidence ?? []), llmResult.reason],
+      };
+
+      if (cacheEnabled) {
+        await setCachedCapability(url, capability, probes);
+      }
+      if (useRecipeCache && cacheEnabled && settings.recipeCacheEnabled) {
+        await setCachedRecipe(url, capability, probes, {
+          enabled: settings.recipeCacheEnabled,
+          ttlHours: settings.recipeCacheTtlHours,
+          source: "heuristic",
+        });
+      }
+
+      logger.info("LLM assist skipped or unavailable; heuristic capability retained", {
+        url,
+        reason: llmResult.reason,
+      });
+      recordDuration("capability.resolve.duration", performance.now() - startedAt);
+      return capability;
+    }
+
+    const llmProbe = createLlmProbe(llmResult.output);
+    const reconciledCapability = reconcileCapability(
+      {
+        ...heuristicCapability,
+        evidence: [...(heuristicCapability.evidence ?? []), llmResult.reason],
+      },
+      llmResult.output,
+    );
+    const probeSet = llmProbe ? [...probes, llmProbe] : probes;
+
+    if (cacheEnabled) {
+      await setCachedCapability(url, reconciledCapability, probeSet);
+    }
+    if (useRecipeCache && cacheEnabled && settings.recipeCacheEnabled) {
+      await generateRecipeFromLlmResult({
+        url,
+        baseCapability: reconciledCapability,
+        probes: probeSet,
+        llmOutput: llmResult.output,
+        cacheOptions: {
+          enabled: settings.recipeCacheEnabled,
+          ttlHours: settings.recipeCacheTtlHours,
+        },
+      });
+    }
+
+    logger.info("Resolved capability with heuristic and LLM assist", {
+      url,
+      confidence: reconciledCapability.confidence,
+    });
+    void getCapabilityCacheSnapshot();
+    recordDuration("capability.resolve.duration", performance.now() - startedAt);
+    return reconciledCapability;
+  })();
+
+  inFlightCapabilityResolves.set(url, resolveTask);
+
+  try {
+    return await resolveTask;
+  } finally {
+    inFlightCapabilityResolves.delete(url);
+  }
+}

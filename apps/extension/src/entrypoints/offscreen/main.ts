@@ -1,6 +1,6 @@
-import "~/modules/ui/app.css";
+import "~/assets/styles/app.css";
 import appConfig from "~/app.config";
-import { registerOffscreenHandlers } from "~/modules/messaging/offscreen-handlers";
+import { registerOffscreenHandlers } from "~/lib/messaging/offscreen-handlers";
 
 registerOffscreenHandlers();
 

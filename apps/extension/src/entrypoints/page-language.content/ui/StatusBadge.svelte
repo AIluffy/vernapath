@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { LanguageUiStatus } from "~/modules/language/types";
+  import type { LanguageUiStatus } from "~/lib/language/types";
 
   interface Props {
     status?: LanguageUiStatus;

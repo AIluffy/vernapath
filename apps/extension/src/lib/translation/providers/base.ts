@@ -1,0 +1,91 @@
+import type { AiProviderId, AiProviderState, AiProviderStatus } from "~/lib/ai/types";
+
+export type ProviderState = AiProviderStatus | "not-installed";
+
+export type TranslationProviderId = AiProviderId | "wasm-nmt";
+
+export type TranslationProviderKind = "mock" | "local-server" | "wasm-runtime" | "browser-runtime";
+
+export interface TranslationLanguagePair {
+  source: string;
+  target: string;
+}
+
+export interface ProviderPairSupportResult {
+  supported: boolean;
+  reason: string;
+}
+
+export interface TranslationProviderContext {
+  baseUrl?: string;
+  model?: string;
+  enabled?: boolean;
+  autoWarmup?: boolean;
+  sourceLanguage?: string;
+  targetLanguage?: string;
+  currentMode?: "lite" | "enhanced";
+  timeoutMs?: number;
+}
+
+export interface TranslationProviderStatus {
+  id: TranslationProviderId;
+  kind: TranslationProviderKind;
+  label: string;
+  description: string;
+  state: ProviderState;
+  available: boolean;
+  detail: string;
+  checkedAt: string;
+  supportedLanguagePairs?: TranslationLanguagePair[];
+}
+
+const AI_TRANSLATION_PROVIDER_META = {
+  mock: {
+    kind: "mock",
+    label: "Mock Translation",
+    description:
+      "Simple local fallback that rewrites visible text so fallback behavior stays inspectable.",
+  },
+  ollama: {
+    kind: "local-server",
+    label: "Ollama",
+    description: "Local server provider used when a compatible Ollama endpoint is reachable.",
+  },
+  webllm: {
+    kind: "browser-runtime",
+    label: "WebLLM",
+    description:
+      "Browser-side enhanced provider with initialization and warmup lifecycle management.",
+  },
+} satisfies Record<
+  AiProviderId,
+  {
+    kind: TranslationProviderKind;
+    label: string;
+    description: string;
+  }
+>;
+
+export function isManagedAiTranslationProviderId(
+  providerId: TranslationProviderId,
+): providerId is AiProviderId {
+  return providerId === "mock" || providerId === "ollama" || providerId === "webllm";
+}
+
+export function toTranslationProviderStatusFromAiState(
+  state: AiProviderState,
+): TranslationProviderStatus {
+  const meta = AI_TRANSLATION_PROVIDER_META[state.id];
+
+  return {
+    id: state.id,
+    kind: meta.kind,
+    label: meta.label,
+    description: meta.description,
+    state: state.status,
+    available: state.available,
+    detail: state.message ?? `${meta.label} diagnostics are unavailable.`,
+    checkedAt: new Date(state.updatedAt).toISOString(),
+    supportedLanguagePairs: [{ source: "any", target: "any" }],
+  };
+}

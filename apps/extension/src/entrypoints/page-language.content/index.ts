@@ -1,12 +1,12 @@
 import { mount, unmount } from "svelte";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
-import "~/modules/ui/app.css";
-import { hydrateCapabilityCache } from "~/modules/language/capability-cache";
-import { hydrateRecipeCache } from "~/modules/language/recipe-cache";
-import { registerContentHandlers } from "~/modules/messaging/content-handlers";
-import { requestLanguageResolve } from "~/modules/messaging/rpc";
-import { createLogger } from "~/modules/shared/logger";
-import { getSettings } from "~/modules/storage/settings";
+import "~/assets/styles/app.css";
+import { hydrateCapabilityCache } from "~/lib/language/capability-cache";
+import { hydrateRecipeCache } from "~/lib/language/recipe-cache";
+import { registerContentHandlers } from "~/lib/messaging/content-handlers";
+import { requestLanguageResolve } from "~/lib/messaging/rpc";
+import { createLogger } from "~/lib/shared/logger";
+import { getSettings } from "~/lib/storage/settings";
 import "./style.css";
 import LanguageSwitcher from "./ui/LanguageSwitcher.svelte";
 

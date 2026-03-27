@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ResolvedLanguageEntry } from "~/modules/language/types";
+  import type { ResolvedLanguageEntry } from "~/lib/language/types";
 
   interface Props {
     options?: ResolvedLanguageEntry[];

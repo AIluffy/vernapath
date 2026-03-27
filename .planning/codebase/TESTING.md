@@ -2,112 +2,191 @@
 
 **Analysis Date:** 2026-03-27
 
-## Current Test Reality
+## Test Framework
 
-**Runner**
+**Runner:**
 
-- There is no active unit, integration, or E2E test suite in the repository today
-- `vp test` exists at the workspace level, but current runs report that no test files are present
+- No checked-in unit, integration, or end-to-end test suite exists in the current repository state.
+- Vite+ provides the standard `vp test` entrypoint and `pnpm-workspace.yaml` carries a `vitest` catalog entry, but there is no `vitest.config.*`, no `playwright.config.*`, and no test files for the runner to discover.
+- Extension validation currently relies on package scripts in `apps/extension/package.json`: `check`, `build`, and `smoke`.
 
-**Assertion library**
+**Assertion Library:**
 
-- No assertion library is currently in active use because there is no checked-in test suite
+- No assertion library is in active use because there are no checked-in tests yet.
+- When tests are added, project-wide guidance in `AGENTS.md` means JavaScript tests should import from `vite-plus/test`, not from `vitest` directly.
 
-**Current validation commands**
+**Run Commands:**
 
 ```bash
-vp run extension#check
-vp run extension#build
-vp run extension#smoke
-vp test
-vp run test -r
+vp check                         # Repo-wide format/lint/type checks
+vp run extension#check          # Svelte + TS validation for the extension
+vp run extension#build          # WXT production build smoke test
+vp run extension#smoke          # extension check + build
+vp test                         # Test runner entrypoint exists, but no tests are present today
 ```
 
-## What Is Actually Verified
+## Test File Organization
 
-**Extension smoke checks**
+**Location:**
 
-- `vp run extension#check` runs `svelte-check` for [apps/extension](/Users/zhangxueai/Projects/idea/translate/apps/extension)
-- `vp run extension#build` runs the WXT production build and is the main packaging smoke test
-- `vp run extension#smoke` chains check + build for a quick local regression pass
+- A repository search found no `tests/`, `__tests__/`, `*.test.*`, or `*.spec.*` files in the current tree.
+- If tests are introduced, the current source layout suggests co-locating them beside the code they protect under `apps/extension/src/lib`, `apps/extension/src/components`, and `apps/extension/src/utils`.
 
-**Manual verification**
+**Naming:**
 
-- The extension is still validated manually in the browser after build
-- Entry points that typically need manual inspection are [apps/extension/src/entrypoints/popup](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/popup), [apps/extension/src/entrypoints/options](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/options), [apps/extension/src/entrypoints/sidepanel](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/sidepanel), and [apps/extension/src/entrypoints/page-language.content](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/page-language.content)
+- No naming convention is established yet because no tests exist.
+- The least disruptive fit would be co-located names like `resolver.test.ts`, `router.test.ts`, or `StartupDashboard.test.ts`.
+- If browser-driven extension tests are added later, a dedicated top-level `e2e/` or app-scoped `apps/extension/e2e/` directory would be cleaner than mixing them into `src`.
 
-## Test Organization Gap
+**Structure:**
 
-**Current state**
+```text
+apps/extension/src/
+  lib/
+    language/
+      resolver.ts
+      resolver.test.ts
+  components/
+    dashboard/
+      StartupDashboard.svelte
+      StartupDashboard.test.ts
+  utils/
+    index.ts
+    index.test.ts
+```
 
-- No `tests/`, `__tests__/`, `*.test.*`, or `*.spec.*` files were found in the current repository map
-- There is no dedicated `vitest.config.ts`, `playwright.config.ts`, or similar test runner config in the extension
+## Test Structure
 
-**Likely future shape**
+**Suite Organization:**
 
-- Pure module tests would fit naturally beside the code they protect under [apps/extension/src/modules](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules)
-- Browser-flow tests would likely need a dedicated E2E workspace if extension automation is introduced later
-- UI component tests would likely live next to the corresponding Svelte entrypoint or in a small co-located `*.test.ts` file
+```ts
+import { describe, expect, it } from "vite-plus/test";
+import { buildProviderPriority } from "~/lib/translation/router";
 
-## High-Value Targets
+describe("buildProviderPriority", () => {
+  it("keeps preferred fallback providers near the front", async () => {
+    const result = await buildProviderPriority(settings, "lite");
+    expect(result[0]).toBe("wasm-nmt");
+  });
+});
+```
 
-**Best first candidates for unit coverage**
+**Patterns:**
 
-- [apps/extension/src/modules/language/normalization](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/language/normalization)
-- [apps/extension/src/modules/language/resolver.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/language/resolver.ts)
-- [apps/extension/src/modules/language/orchestrator.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/language/orchestrator.ts)
-- [apps/extension/src/modules/translation/router.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation/router.ts)
-- [apps/extension/src/modules/translation/pipeline.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation/pipeline.ts)
-- [apps/extension/src/modules/shared/runtime-summary.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/shared/runtime-summary.ts)
+- There is no existing suite structure to mirror exactly.
+- The most natural fit for this repo is small, focused tests around pure logic and decision outputs, especially functions that return typed `status` and `reason` fields.
+- Use `beforeEach` and `afterEach` only when shared browser or storage mocks need reset; many helpers can stay single-test and data-driven.
 
-**Best integration targets**
+## Mocking
 
-- Messaging contracts in [apps/extension/src/modules/messaging](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/messaging)
-- Browser capability helpers in [apps/extension/src/modules/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/browser)
-- AI provider selection and readiness flows in [apps/extension/src/modules/ai](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/ai)
+**Framework:**
 
-## Mocking And Fixtures
+- No active mocking setup exists today.
+- Future tests should use `vite-plus/test` mocking utilities so they stay aligned with the project toolchain.
 
-**What will need mocking**
+**Patterns:**
 
-- `browser.*` extension APIs
-- Offscreen document behavior in [apps/extension/src/modules/browser/offscreen.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/browser/offscreen.ts)
-- Tab messaging in [apps/extension/src/modules/messaging/rpc.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/messaging/rpc.ts)
-- Local provider reachability and model readiness, especially Ollama and WebLLM flows
+```ts
+import { vi } from "vite-plus/test";
 
-**What can stay real longer**
+vi.mock("~/lib/messaging/rpc", () => ({
+  requestOffscreenTask: vi.fn(),
+}));
+```
 
-- Locale normalization helpers
-- Cache key derivation
-- Route selection policy in [apps/extension/src/modules/translation/router.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation/router.ts)
-- Pure formatting and summary assembly in [apps/extension/src/modules/shared/runtime-summary.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/shared/runtime-summary.ts)
+**What to Mock:**
 
-**Fixture ideas**
+- `browser.*` extension APIs used in `apps/extension/src/lib/browser`, `apps/extension/src/lib/storage`, and message handlers
+- Offscreen behavior and message transport in `apps/extension/src/lib/browser/offscreen.ts` and `apps/extension/src/lib/messaging/rpc.ts`
+- Provider readiness and network-bound flows for `ollama`, `webllm`, and `wasm-nmt`
+- DOM-heavy detection inputs when testing `apps/extension/src/lib/language/detection/dom-language-menu.ts`
 
-- HTML fixture pages for language menu detection
-- Provider state snapshots for AI and `wasm-nmt`
-- Tab/session snapshots for runtime summary rendering
+**What NOT to Mock:**
 
-## Coverage Gap
+- Pure normalization and matching helpers under `apps/extension/src/lib/language/normalization`
+- Generic helpers in `apps/extension/src/utils/index.ts`
+- Route and cache-key calculations when inputs can be constructed directly
 
-- No coverage threshold is enforced today
-- The largest gap is the absence of executable behavioral tests around the Native First and fallback decision tree
-- The current codebase relies on smoke validation rather than assertion-based regression protection
+## Fixtures and Factories
 
-## Verification Workflow
+**Test Data:**
 
-**Current practice**
+```ts
+function createTranslationRequest(overrides = {}) {
+  return {
+    targetLanguage: "en",
+    sourceLanguage: "auto",
+    ...overrides,
+  };
+}
+```
 
-1. Make the change
-2. Run `vp run extension#check`
-3. Run `vp run extension#build`
-4. Manually inspect the extension in the browser if the change affects runtime behavior
+**Location:**
 
-**Useful command references**
+- No shared fixtures or factories exist today.
+- Small factories can be co-located beside tests at first.
+- If repeated DOM or provider-state fixtures appear, a shared test helper area under `apps/extension/src/test` would fit the current app-centric layout.
 
-- [package.json](/Users/zhangxueai/Projects/idea/translate/package.json) defines the workspace-level `ready` script
-- [apps/extension/package.json](/Users/zhangxueai/Projects/idea/translate/apps/extension/package.json) defines `check`, `build`, and `smoke`
-- [apps/extension/AGENTS.md](/Users/zhangxueai/Projects/idea/translate/apps/extension/AGENTS.md) recommends `vp run extension#check` and `vp run extension#build` before wrapping up extension work
+## Coverage
+
+**Requirements:**
+
+- No coverage target or enforcement exists today.
+- No CI gate references coverage in the current repository files.
+
+**Configuration:**
+
+- There is no dedicated coverage config because there is no checked-in test suite.
+- Coverage should be treated as future work after executable tests exist.
+
+**View Coverage:**
+
+```bash
+# Not wired today because the repo has no test suite yet.
+vp test
+```
+
+## Test Types
+
+**Unit Tests:**
+
+- Best first candidates are pure and near-pure helpers such as `apps/extension/src/lib/language/normalization/locale-normalizer.ts`, `apps/extension/src/lib/language/resolver.ts`, `apps/extension/src/lib/translation/router.ts`, and `apps/extension/src/utils/index.ts`.
+- These areas have clear inputs and outputs and minimal browser coupling.
+
+**Integration Tests:**
+
+- Highest-value integration targets are message and runtime boundaries in `apps/extension/src/lib/messaging`, `apps/extension/src/lib/browser/offscreen.ts`, and `apps/extension/src/lib/shared/runtime-summary.ts`.
+- These flows exercise the Native First path, fallback routing, and extension status aggregation without requiring a full browser harness immediately.
+
+**E2E Tests:**
+
+- No E2E harness exists today.
+- If added, focus on the runtime surfaces under `apps/extension/src/entrypoints/popup`, `apps/extension/src/entrypoints/options`, `apps/extension/src/entrypoints/sidepanel`, and `apps/extension/src/entrypoints/page-language.content`.
+
+## Common Patterns
+
+**Async Testing:**
+
+```ts
+it("returns a structured route decision", async () => {
+  const result = await resolveTranslationProviderRoute(request, context);
+  expect(result.reason.length).toBeGreaterThan(0);
+});
+```
+
+**Error Testing:**
+
+```ts
+it("rejects when a provider is missing", async () => {
+  await expect(runOffscreenTask(payload)).rejects.toThrow("Missing provider");
+});
+```
+
+## Current Verification Workflow
+
+- For now, the practical regression gate is `vp run extension#check` followed by `vp run extension#build`.
+- Manual runtime checks are still necessary for content-script UI, popup/options/sidepanel rendering, browser permissions, and Native First vs fallback behavior.
+- The repo-level `ready` script in `package.json` assumes a broader future validation story, but today the extension smoke commands are the only established executable checks.
 
 ---
 

@@ -3,9 +3,9 @@
     LanguageUiStatus,
     ResolvedLanguageEntry,
     SiteLanguageCapability,
-  } from "~/modules/language/types";
-  import { subscribeLanguageStatus } from "~/modules/messaging/content-handlers";
-  import { requestLanguageSwitch } from "~/modules/messaging/rpc";
+  } from "~/lib/language/types";
+  import { subscribeLanguageStatus } from "~/lib/messaging/content-handlers";
+  import { requestLanguageSwitch } from "~/lib/messaging/rpc";
   import LanguageDropdown from "./LanguageDropdown.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 

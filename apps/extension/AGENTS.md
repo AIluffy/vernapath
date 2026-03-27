@@ -6,13 +6,20 @@ This file applies specifically to [apps/extension](/Users/zhangxueai/Projects/id
 
 - Extension source lives under [src](/Users/zhangxueai/Projects/idea/translate/apps/extension/src).
 - WXT entrypoints live under [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints).
-- Shared feature modules live under [src/modules](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules).
+- Shared extension logic lives under [src/lib](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib).
+- Shared Svelte components live under [src/components](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/components).
+- Shared processed styles live under [src/assets/styles](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/assets/styles).
+- Generic helpers live under [src/utils](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/utils).
 - Extension runtime config lives at [src/app.config.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/app.config.ts).
+- Project-root `modules/` is reserved for local WXT modules and must not be reused for app business code.
 
 ## Import Conventions
 
-- Inside [src/modules](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules), use `~/*` imports consistently.
-- From [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints) into shared modules, use `~/*`.
+- Inside shared source directories, use `~/*` imports consistently.
+- Shared business code should import from `~/lib/*`.
+- Shared reusable Svelte components should import from `~/components/*`.
+- Generic helpers should import from `~/utils`.
+- From [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints) into shared code, use `~/*`.
 - Local UI composition within a single entrypoint folder may keep relative imports such as `./App.svelte` or `./ui/LanguageSwitcher.svelte`.
 - Do not reintroduce mixed alias and deep relative imports in the same module tree unless there is a very local reason.
 
@@ -28,15 +35,15 @@ Current expectations:
 
 - `wxt.config.ts` uses `srcDir: "src"`
 - `tsconfig.json` maps `~/*` to `./src/*`
-- `tailwind.config.js` scans `./src/entrypoints/**/*` and `./src/modules/**/*`
+- `tailwind.config.js` scans `./src/entrypoints/**/*`, `./src/components/**/*`, `./src/lib/**/*`, `./src/utils/**/*`, and `./src/assets/styles/**/*`
 
 ## Product Flow Guardrails
 
 - Preserve `Native First`: resolve native site capability before attempting fallback translation.
 - Preserve `Translation Fallback`: translation providers are fallback only, not the primary path.
 - Preserve `LLM as enhancer`: LLM-assisted detection supplements heuristic evidence and must not replace the resolver pipeline.
-- Keep browser capability and permission checks inside [src/modules/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/browser).
-- Keep UI surfaces focused on display and user actions. Heavy logic belongs in `modules`, `background`, or `offscreen`.
+- Keep browser capability and permission checks inside [src/lib/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/browser).
+- Keep UI surfaces focused on display and user actions. Heavy logic belongs in `lib`, `background`, or `offscreen`.
 
 ## Verification Expectations
 

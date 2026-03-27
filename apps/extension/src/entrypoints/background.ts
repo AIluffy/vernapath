@@ -1,6 +1,6 @@
-import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/modules/language/orchestrator";
-import { registerBackgroundHandlers } from "~/modules/messaging/background-handlers";
-import { createLogger } from "~/modules/shared/logger";
+import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/language/orchestrator";
+import { registerBackgroundHandlers } from "~/lib/messaging/background-handlers";
+import { createLogger } from "~/lib/shared/logger";
 
 const logger = createLogger("background");
 
