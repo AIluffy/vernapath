@@ -1,0 +1,22 @@
+{
+  "name": "translate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ready": "vp fmt && vp lint && vp run extension#check && vp run test -r && vp run build -r",
+    "dev": "vp run website#dev",
+    "dev:extension": "vp run extension#dev",
+    "build:extension": "vp run extension#build",
+    "check:extension": "vp run extension#check",
+    "zip:extension": "vp run extension#zip",
+    "prepare": "vp config"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@10.33.0"
+}
