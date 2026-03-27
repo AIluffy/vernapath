@@ -86,3 +86,7 @@ For GitHub Actions, consider using [`voidzero-dev/setup-vp`](https://github.com/
 - [ ] Run `vp install` after pulling remote changes and before getting started.
 - [ ] Run `vp check` and `vp test` to validate changes.
 <!--VITE PLUS END-->
+
+# Project Notes
+
+- Extension-specific source layout, import rules, workflow guardrails, and verification steps live in [apps/extension/AGENTS.md](/Users/zhangxueai/Projects/idea/translate/apps/extension/AGENTS.md).

@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(circle at top, rgba(251, 191, 36, 0.14), transparent 30%),
+      linear-gradient(180deg, #f8f4ec 0%, #f7f1e6 100%);
+    color: #292524;
+  }
+
+  body {
+    @apply m-0 min-h-screen bg-transparent text-stone-800 antialiased;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .app-shell {
+    @apply min-h-screen p-4;
+  }
+
+  .card-surface {
+    @apply rounded-[28px] border border-stone-200/80 bg-white/85 p-5 shadow-float backdrop-blur;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.24em] text-sand-700;
+  }
+
+  .panel-title {
+    @apply mt-2 text-2xl font-semibold tracking-tight text-stone-900;
+  }
+
+  .panel-copy {
+    @apply mt-3 text-sm leading-6 text-stone-600;
+  }
+
+  .info-grid {
+    @apply mt-4 space-y-2 rounded-2xl border border-stone-200/80 bg-stone-50/80 p-3;
+  }
+
+  .info-row {
+    @apply flex items-center justify-between gap-3 text-sm text-stone-600;
+  }
+
+  .info-row strong {
+    @apply font-semibold text-stone-900;
+  }
+
+  .primary-button {
+    @apply inline-flex items-center justify-center rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800;
+  }
+
+  .secondary-button {
+    @apply inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}

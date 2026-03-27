@@ -1,0 +1,161 @@
+import {
+  DEFAULT_FALLBACK_LANGUAGE_CODES,
+  resolveLanguageEntries,
+  switchPageLanguage,
+} from "~/modules/language/orchestrator";
+import { resolveSiteLanguageCapability } from "~/modules/language/resolver";
+import { createLogger } from "~/modules/shared/logger";
+import { getSettings } from "~/modules/storage/settings";
+import { runTranslationPipeline } from "~/modules/translation/pipeline";
+import type {
+  ExtensionMessage,
+  ExtensionResponse,
+  LanguageStatusMessage,
+} from "~/modules/messaging/protocol";
+
+const logger = createLogger("content-handlers");
+const statusListeners = new Set<(payload: LanguageStatusMessage["payload"]) => void>();
+let handlersRegistered = false;
+
+export function subscribeLanguageStatus(
+  listener: (payload: LanguageStatusMessage["payload"]) => void,
+): () => void {
+  statusListeners.add(listener);
+  return () => statusListeners.delete(listener);
+}
+
+function emitStatus(payload: LanguageStatusMessage["payload"]): void {
+  for (const listener of statusListeners) {
+    listener(payload);
+  }
+}
+
+export function registerContentHandlers(): void {
+  if (handlersRegistered) {
+    return;
+  }
+
+  browser.runtime.onMessage.addListener(
+    (message: ExtensionMessage, _sender, sendResponse: (response: ExtensionResponse) => void) => {
+      if (message.type === "language.resolve.local") {
+        void getSettings()
+          .then((settings) => {
+            return resolveSiteLanguageCapability(document, window.location.href, {
+              useRecipeCache: settings.recipeCacheEnabled,
+              settings,
+            });
+          })
+          .then((capability) => {
+            sendResponse({
+              ok: true,
+              type: "language.resolve.local",
+              data: {
+                capability,
+                entries: resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
+              },
+            });
+          })
+          .catch((error: unknown) => {
+            sendResponse({
+              ok: false,
+              type: message.type,
+              error: error instanceof Error ? error.message : "Local capability resolve failed",
+            });
+          });
+        return true;
+      }
+
+      if (message.type === "language.switch.local") {
+        void getSettings()
+          .then((settings) =>
+            switchPageLanguage(
+              message.payload.targetLanguage,
+              document,
+              window.location.href,
+              settings.recipeCacheEnabled,
+              settings,
+            ),
+          )
+          .then((nativeResult) => {
+            sendResponse({
+              ok: true,
+              type: "language.switch.local",
+              data: {
+                status:
+                  nativeResult.status === "success" || nativeResult.status === "partial"
+                    ? "success"
+                    : "failed",
+                targetLanguage: nativeResult.targetLanguage,
+                capability: nativeResult.capability,
+                entries: resolveLanguageEntries(nativeResult.capability, [
+                  ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+                ]),
+                nativeResult,
+              },
+            });
+          })
+          .catch((error: unknown) => {
+            sendResponse({
+              ok: false,
+              type: message.type,
+              error: error instanceof Error ? error.message : "Local switch failed",
+            });
+          });
+        return true;
+      }
+
+      if (message.type === "translation.fallback.local") {
+        void (async () => {
+          try {
+            const settings = await getSettings();
+            const capability = await resolveSiteLanguageCapability(document, window.location.href, {
+              useRecipeCache: settings.recipeCacheEnabled,
+              settings,
+            });
+            const translationResult = await runTranslationPipeline(message.payload, document);
+            const fallbackCapability = {
+              ...capability,
+              pageLang: message.payload.targetLanguage,
+            };
+
+            sendResponse({
+              ok: true,
+              type: "translation.fallback.local",
+              data: {
+                status: translationResult.status === "success" ? "fallback" : "failed",
+                targetLanguage: message.payload.targetLanguage,
+                capability: fallbackCapability,
+                entries: resolveLanguageEntries(fallbackCapability, [
+                  ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+                ]),
+                translationResult,
+              },
+            });
+          } catch (error: unknown) {
+            sendResponse({
+              ok: false,
+              type: message.type,
+              error: error instanceof Error ? error.message : "Local translation failed",
+            });
+          }
+        })();
+        return true;
+      }
+
+      if (message.type === "language.status") {
+        emitStatus(message.payload);
+        sendResponse({
+          ok: true,
+          type: "language.status",
+          data: message.payload,
+        });
+        return false;
+      }
+
+      return false;
+    },
+  );
+
+  handlersRegistered = true;
+  logger.debug("Content handlers ready");
+}
