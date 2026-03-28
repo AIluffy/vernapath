@@ -6,11 +6,17 @@ import {
   type WebLlmEngineChatCompletion,
   type WebLlmEngineChatCompletionRequest,
 } from "~/lib/ai/runtime/webllm-engine";
-import type { AiGenerateInput, AiMessage, StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type {
+  AiGenerateInput,
+  AiMessage,
+  WebLlmRuntimeLoadSource,
+  StoredWebLlmRuntimeState,
+} from "~/lib/ai/types";
 import { getStoredWebLlmRuntimeState, setStoredWebLlmRuntimeState } from "~/lib/storage/state";
 
 const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 const WARMUP_PROMPT = "warmup";
+const HOST_SESSION_ID = createHostSessionId();
 
 export interface WebLlmHostGenerateResult {
   model: string;
@@ -24,6 +30,17 @@ let runtimeEngine: WebLlmEngineAdapter | null = null;
 let initializationTask: Promise<StoredWebLlmRuntimeState> | null = null;
 let warmupTask: Promise<StoredWebLlmRuntimeState> | null = null;
 
+function createHostSessionId(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `offscreen-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  );
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
 function createDefaultRuntimeState(model: string): StoredWebLlmRuntimeState {
   const supported = supportsWebGpu();
 
@@ -31,22 +48,44 @@ function createDefaultRuntimeState(model: string): StoredWebLlmRuntimeState {
     state: supported ? "download-required" : "unsupported",
     model,
     supported,
+    host: "offscreen",
+    hostSessionId: HOST_SESSION_ID,
+    hostCheckedAt: nowIso(),
     transport: "none",
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowIso(),
   };
 }
 
 async function persistRuntimeState(
   patch: Partial<StoredWebLlmRuntimeState> = {},
 ): Promise<StoredWebLlmRuntimeState> {
+  const timestamp = nowIso();
   runtimeState = {
     ...runtimeState,
     ...patch,
-    updatedAt: new Date().toISOString(),
+    host: "offscreen",
+    hostSessionId: HOST_SESSION_ID,
+    hostCheckedAt: timestamp,
+    updatedAt: timestamp,
   };
 
   await setStoredWebLlmRuntimeState(runtimeState);
   return runtimeState;
+}
+
+function getRecoveredLoadSource(
+  storedState: StoredWebLlmRuntimeState | null,
+  preferredModel: string,
+): WebLlmRuntimeLoadSource | undefined {
+  if (!storedState?.initializedAt || storedState.model !== preferredModel) {
+    return undefined;
+  }
+
+  if (storedState.hostSessionId && storedState.hostSessionId !== HOST_SESSION_ID) {
+    return "host-rebuild";
+  }
+
+  return storedState.loadSource ?? "cache-reused";
 }
 
 async function captureDiagnostics(): Promise<StoredWebLlmRuntimeState["diagnostics"]> {
@@ -107,12 +146,13 @@ async function syncRuntimeState(
 ): Promise<StoredWebLlmRuntimeState> {
   const storedState = await getStoredWebLlmRuntimeState();
   const supported = supportsWebGpu();
+  const recoveredLoadSource = getRecoveredLoadSource(storedState, preferredModel);
 
   runtimeState = {
     ...(storedState ?? createDefaultRuntimeState(preferredModel)),
     model: preferredModel,
     supported,
-    updatedAt: storedState?.updatedAt ?? new Date().toISOString(),
+    updatedAt: storedState?.updatedAt ?? nowIso(),
   };
 
   if (!supported) {
@@ -123,6 +163,7 @@ async function syncRuntimeState(
       progress: undefined,
       progressLabel: undefined,
       progressElapsedMs: undefined,
+      loadSource: recoveredLoadSource,
     });
   }
 
@@ -140,6 +181,7 @@ async function syncRuntimeState(
       transport: "official-engine",
       model: preferredModel,
       supported,
+      loadSource: recoveredLoadSource ?? runtimeState.loadSource,
     });
   }
 
@@ -151,6 +193,7 @@ async function syncRuntimeState(
       progress: undefined,
       progressLabel: undefined,
       progressElapsedMs: undefined,
+      loadSource: recoveredLoadSource ?? runtimeState.loadSource,
     });
   }
 
@@ -163,10 +206,14 @@ async function syncRuntimeState(
     progress: undefined,
     progressLabel: undefined,
     progressElapsedMs: undefined,
+    loadSource: recoveredLoadSource ?? runtimeState.loadSource,
   });
 }
 
-async function resetRuntimeAfterFailure(message: string): Promise<StoredWebLlmRuntimeState> {
+async function resetRuntimeAfterFailure(
+  message: string,
+  patch: Partial<StoredWebLlmRuntimeState> = {},
+): Promise<StoredWebLlmRuntimeState> {
   const engine = runtimeEngine;
   runtimeEngine = null;
 
@@ -181,6 +228,7 @@ async function resetRuntimeAfterFailure(message: string): Promise<StoredWebLlmRu
     progress: undefined,
     progressLabel: undefined,
     progressElapsedMs: undefined,
+    ...patch,
   });
 }
 
@@ -193,7 +241,14 @@ export async function getWebLlmHostState(
 export async function initializeWebLlmHost(
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<StoredWebLlmRuntimeState> {
+  const previousState = await getStoredWebLlmRuntimeState();
   const currentState = await syncRuntimeState(preferredModel);
+  const nextLoadSource =
+    !previousState?.initializedAt || previousState.model !== preferredModel
+      ? "cold-start"
+      : previousState.hostSessionId && previousState.hostSessionId !== HOST_SESSION_ID
+        ? "host-rebuild"
+        : "cache-reused";
 
   if (!currentState.supported) {
     return currentState;
@@ -211,6 +266,7 @@ export async function initializeWebLlmHost(
     const engine = ensureRuntimeEngine();
     const loadedModel = engine.getLoadedModel();
     const shouldReload = Boolean(loadedModel);
+    const loadStartedAt = Date.now();
 
     await persistRuntimeState({
       state: "initializing",
@@ -222,6 +278,8 @@ export async function initializeWebLlmHost(
       progressLabel: "Loading WebLLM model...",
       progressElapsedMs: 0,
       warmedUpAt: undefined,
+      loadSource: nextLoadSource,
+      lastLoadDurationMs: undefined,
     });
 
     try {
@@ -241,11 +299,17 @@ export async function initializeWebLlmHost(
         progress: undefined,
         progressLabel: undefined,
         progressElapsedMs: undefined,
+        loadSource: nextLoadSource,
+        lastLoadDurationMs: Date.now() - loadStartedAt,
         diagnostics: await captureDiagnostics(),
       });
     } catch (error: unknown) {
       return resetRuntimeAfterFailure(
         error instanceof Error ? error.message : "Unknown WebLLM error",
+        {
+          loadSource: nextLoadSource,
+          lastLoadDurationMs: Date.now() - loadStartedAt,
+        },
       );
     } finally {
       initializationTask = null;

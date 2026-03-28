@@ -24,6 +24,7 @@ function createDefaultRuntimeState(model: string): StoredWebLlmRuntimeState {
     state: supported ? "download-required" : "unsupported",
     model,
     supported,
+    host: "none",
     transport: "none",
     updatedAt: new Date().toISOString(),
   };
@@ -83,10 +84,28 @@ async function syncRuntimeState(
     });
   }
 
+  if (
+    runtimeState.state === "ready" ||
+    runtimeState.state === "warming-up" ||
+    runtimeState.state === "initializing" ||
+    runtimeState.state === "checking"
+  ) {
+    return persistRuntimeState({
+      model: preferredModel,
+      supported,
+      state: "download-required",
+      transport: "none",
+      progress: undefined,
+      progressLabel: undefined,
+      progressElapsedMs: undefined,
+    });
+  }
+
   return persistRuntimeState({
     ...(storedState ?? createDefaultRuntimeState(preferredModel)),
     model: preferredModel,
     supported,
+    state: runtimeState.state === "unsupported" ? "download-required" : runtimeState.state,
   });
 }
 

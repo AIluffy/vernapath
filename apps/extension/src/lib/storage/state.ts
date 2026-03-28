@@ -36,6 +36,49 @@ export const DEFAULT_EXTENSION_STATE: ExtensionState = {
   lightweightMode: true,
 };
 
+function normalizeStoredWebLlmRuntimeState(snapshot: unknown): StoredWebLlmRuntimeState | null {
+  if (!snapshot || typeof snapshot !== "object") {
+    return null;
+  }
+
+  const state = snapshot as Partial<StoredWebLlmRuntimeState>;
+  if (
+    typeof state.state !== "string" ||
+    typeof state.model !== "string" ||
+    typeof state.supported !== "boolean"
+  ) {
+    return null;
+  }
+
+  return {
+    state: state.state,
+    model: state.model,
+    supported: state.supported,
+    host: state.host === "offscreen" ? "offscreen" : "none",
+    hostSessionId: typeof state.hostSessionId === "string" ? state.hostSessionId : undefined,
+    hostCheckedAt: typeof state.hostCheckedAt === "string" ? state.hostCheckedAt : undefined,
+    initializedAt: typeof state.initializedAt === "string" ? state.initializedAt : undefined,
+    warmedUpAt: typeof state.warmedUpAt === "string" ? state.warmedUpAt : undefined,
+    lastError: typeof state.lastError === "string" ? state.lastError : undefined,
+    loadSource:
+      state.loadSource === "cold-start" ||
+      state.loadSource === "cache-reused" ||
+      state.loadSource === "host-rebuild"
+        ? state.loadSource
+        : undefined,
+    lastLoadDurationMs:
+      typeof state.lastLoadDurationMs === "number" ? state.lastLoadDurationMs : undefined,
+    transport: state.transport ?? "none",
+    progress: typeof state.progress === "number" ? state.progress : undefined,
+    progressLabel: typeof state.progressLabel === "string" ? state.progressLabel : undefined,
+    progressElapsedMs:
+      typeof state.progressElapsedMs === "number" ? state.progressElapsedMs : undefined,
+    diagnostics:
+      state.diagnostics && typeof state.diagnostics === "object" ? state.diagnostics : undefined,
+    updatedAt: typeof state.updatedAt === "string" ? state.updatedAt : new Date().toISOString(),
+  };
+}
+
 export async function getExtensionState(): Promise<ExtensionState> {
   const stored = await browser.storage.local.get(STORAGE_KEYS.state);
 
@@ -103,13 +146,15 @@ export async function setStoredRecipeCache(
 }
 
 export async function getStoredWebLlmRuntimeState(): Promise<StoredWebLlmRuntimeState | null> {
-  return (await getExtensionState()).webllmRuntimeState ?? null;
+  return normalizeStoredWebLlmRuntimeState((await getExtensionState()).webllmRuntimeState);
 }
 
 export async function setStoredWebLlmRuntimeState(
   webllmRuntimeState: StoredWebLlmRuntimeState,
 ): Promise<ExtensionState> {
-  return updateExtensionState({ webllmRuntimeState });
+  return updateExtensionState({
+    webllmRuntimeState: normalizeStoredWebLlmRuntimeState(webllmRuntimeState) ?? webllmRuntimeState,
+  });
 }
 
 export async function getStoredWasmNmtRuntimeState(): Promise<StoredWasmNmtRuntimeState | null> {

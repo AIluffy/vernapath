@@ -216,12 +216,30 @@ function getWebLlmDetail(
   status: TranslationProviderStatus,
   runtimeState: StoredWebLlmRuntimeState | null,
 ): string {
+  const loadDetail =
+    runtimeState?.loadSource === "cold-start"
+      ? "This looks like the first local model load for the current profile."
+      : runtimeState?.loadSource === "cache-reused"
+        ? "Cached WebLLM model assets should be reusable in this host."
+        : runtimeState?.loadSource === "host-rebuild"
+          ? "The offscreen host was rebuilt, so the model must be reattached even though cached assets can be reused."
+          : undefined;
+  const hostDetail = runtimeState?.hostCheckedAt
+    ? `Last host check: ${runtimeState.hostCheckedAt}.`
+    : undefined;
+
   if (!runtimeState) {
     return status.detail ?? "Model assets and runtime wiring are not ready yet.";
   }
 
   if (runtimeState.state === "download-required") {
-    return `Model ${runtimeState.model} is configured, but the current extension runtime still needs to load it.`;
+    return [
+      `Model ${runtimeState.model} is configured, but the current extension runtime still needs to load it.`,
+      loadDetail,
+      hostDetail,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (runtimeState.state === "initializing") {
@@ -229,25 +247,57 @@ function getWebLlmDetail(
       typeof runtimeState.progress === "number"
         ? ` ${Math.round(runtimeState.progress * 100)}%`
         : "";
-    return `${runtimeState.progressLabel ?? `Initializing model ${runtimeState.model}.`}${progress}`;
+    return [
+      `${runtimeState.progressLabel ?? `Initializing model ${runtimeState.model}.`}${progress}`,
+      loadDetail,
+      hostDetail,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (runtimeState.state === "warming-up") {
-    return runtimeState.progressLabel ?? `WebLLM is warming up model ${runtimeState.model}.`;
+    return [
+      runtimeState.progressLabel ?? `WebLLM is warming up model ${runtimeState.model}.`,
+      loadDetail,
+      hostDetail,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (runtimeState.state === "ready") {
     const gpuVendor = runtimeState.diagnostics?.gpuVendor?.trim();
     return runtimeState.warmedUpAt
-      ? `WebLLM is warmed up and ready with model ${runtimeState.model}${gpuVendor ? ` on ${gpuVendor}` : ""}.`
-      : `WebLLM has loaded model ${runtimeState.model}${gpuVendor ? ` on ${gpuVendor}` : ""}, but warmup has not run yet.`;
+      ? [
+          `WebLLM is warmed up and ready with model ${runtimeState.model}${gpuVendor ? ` on ${gpuVendor}` : ""}.`,
+          loadDetail,
+          hostDetail,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : [
+          `WebLLM has loaded model ${runtimeState.model}${gpuVendor ? ` on ${gpuVendor}` : ""}, but warmup has not run yet.`,
+          loadDetail,
+          hostDetail,
+        ]
+          .filter(Boolean)
+          .join(" ");
   }
 
   if (runtimeState.state === "error") {
-    return runtimeState.lastError ?? status.detail;
+    return [runtimeState.lastError ?? status.detail, loadDetail, hostDetail]
+      .filter(Boolean)
+      .join(" ");
   }
 
-  return status.detail ?? "Model assets and runtime wiring are not ready yet.";
+  return [
+    status.detail ?? "Model assets and runtime wiring are not ready yet.",
+    loadDetail,
+    hostDetail,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function createNativeSiteSummary(

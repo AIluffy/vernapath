@@ -20,6 +20,8 @@ export type WebLlmRuntimeStatus =
   | "error";
 
 export type WebLlmRuntimeTransport = "none" | "official-engine" | "placeholder" | "external";
+export type WebLlmRuntimeHost = "none" | "offscreen";
+export type WebLlmRuntimeLoadSource = "cold-start" | "cache-reused" | "host-rebuild";
 
 export interface WebLlmRuntimeDiagnostics {
   gpuVendor?: string;
@@ -30,9 +32,14 @@ export interface StoredWebLlmRuntimeState {
   state: WebLlmRuntimeStatus;
   model: string;
   supported: boolean;
+  host: WebLlmRuntimeHost;
+  hostSessionId?: string;
+  hostCheckedAt?: string;
   initializedAt?: string;
   warmedUpAt?: string;
   lastError?: string;
+  loadSource?: WebLlmRuntimeLoadSource;
+  lastLoadDurationMs?: number;
   transport: WebLlmRuntimeTransport;
   progress?: number;
   progressLabel?: string;

@@ -64,6 +64,7 @@ import {
 } from "~/lib/storage/settings";
 import {
   getExtensionState,
+  getStoredWebLlmRuntimeState,
   setLightweightMode,
   storeRecentProviderSummary,
   type RecentProviderSummary,
@@ -141,6 +142,7 @@ export interface RuntimeSummary {
   releaseChecklist: ReleaseChecklistItem[];
   providers: ProviderSummary[];
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
+  webllmRuntimeNote: string | null;
   recentProviderSummary?: RecentProviderSummary;
 }
 
@@ -282,16 +284,48 @@ async function refreshRuntimeSummaryAfterProviderTask(
   });
 }
 
+function getWebLlmRuntimeNote(runtimeState: StoredWebLlmRuntimeState | null): string | null {
+  if (!runtimeState) {
+    return null;
+  }
+
+  const sourceNote =
+    runtimeState.loadSource === "cold-start"
+      ? "First model load expected."
+      : runtimeState.loadSource === "cache-reused"
+        ? "Cached model assets are reusable."
+        : runtimeState.loadSource === "host-rebuild"
+          ? "Offscreen host was rebuilt and needs model reattachment."
+          : undefined;
+  const hostNote =
+    runtimeState.host === "offscreen"
+      ? runtimeState.hostCheckedAt
+        ? `Hosted in offscreen; last checked ${runtimeState.hostCheckedAt}.`
+        : "Hosted in offscreen."
+      : runtimeState.hostCheckedAt
+        ? `No live host confirmed; last known check ${runtimeState.hostCheckedAt}.`
+        : undefined;
+
+  return [sourceNote, hostNote].filter(Boolean).join(" ") || null;
+}
+
 export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   const settings = await getSettings();
-  const [extensionState, activeTabState, metrics, recentSessions, runtimeModeState] =
-    await Promise.all([
-      getExtensionState(),
-      resolveCapabilityFromActiveTab(),
-      getMetricsSnapshot(),
-      listTabSessionStates(),
-      resolveRuntimeMode(settings),
-    ]);
+  const [
+    extensionState,
+    activeTabState,
+    metrics,
+    recentSessions,
+    runtimeModeState,
+    webllmRuntimeState,
+  ] = await Promise.all([
+    getExtensionState(),
+    resolveCapabilityFromActiveTab(),
+    getMetricsSnapshot(),
+    listTabSessionStates(),
+    resolveRuntimeMode(settings),
+    getStoredWebLlmRuntimeState(),
+  ]);
 
   const requestedMode =
     extensionState.lightweightMode || settings.startupMode === "lite" ? "lite" : "enhanced";
@@ -399,7 +433,8 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     recentTabSessions: recentSessions.slice(0, 6),
     releaseChecklist: RELEASE_CHECKLIST,
     providers,
-    webllmRuntimeState: extensionState.webllmRuntimeState ?? null,
+    webllmRuntimeState,
+    webllmRuntimeNote: getWebLlmRuntimeNote(webllmRuntimeState),
     recentProviderSummary: extensionState.recentProviderSummary,
   };
 
