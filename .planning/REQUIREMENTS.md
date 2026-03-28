@@ -13,9 +13,9 @@
 
 ### Cache and Hosting
 
-- [ ] **CACHE-01**: WebLLM 模型资源可以复用 IndexedDB 或等效本地缓存，避免每次都重新下载或完整重载。
-- [ ] **CACHE-02**: WebLLM 的初始化、预热、重试和批量任务运行在 offscreen/worker 承载点，而不是阻塞可见 UI。
-- [ ] **CACHE-03**: 扩展可以持久化最近一次 WebLLM runtime 快照，包括状态、模型、错误、初始化时间和预热时间。
+- [x] **CACHE-01**: WebLLM 模型资源可以复用 IndexedDB 或等效本地缓存，避免每次都重新下载或完整重载。
+- [x] **CACHE-02**: WebLLM 的初始化、预热、重试和批量任务运行在 offscreen/worker 承载点，而不是阻塞可见 UI。
+- [x] **CACHE-03**: 扩展可以持久化最近一次 WebLLM runtime 快照，包括状态、模型、错误、初始化时间和预热时间。
 
 ### Structured Inference
 
@@ -57,9 +57,9 @@
 | RUNTIME-01  | Phase 1 | Complete |
 | RUNTIME-02  | Phase 1 | Complete |
 | RUNTIME-03  | Phase 1 | Complete |
-| CACHE-01    | Phase 2 | Pending  |
-| CACHE-02    | Phase 2 | Pending  |
-| CACHE-03    | Phase 2 | Pending  |
+| CACHE-01    | Phase 2 | Complete |
+| CACHE-02    | Phase 2 | Complete |
+| CACHE-03    | Phase 2 | Complete |
 | INFER-01    | Phase 3 | Pending  |
 | INFER-02    | Phase 3 | Pending  |
 | INFER-03    | Phase 3 | Pending  |
@@ -77,4 +77,4 @@
 ---
 
 _Requirements defined: 2026-03-28_
-_Last updated: 2026-03-28 after initialization_
+_Last updated: 2026-03-28 after Phase 02 execution_

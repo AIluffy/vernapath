@@ -11,8 +11,8 @@
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 1: Official Engine Foundation** - Replace the placeholder-style WebLLM hookup with an official MLCEngine-based runtime core.
-- [ ] **Phase 2: Offscreen Runtime and Cache** - Move heavy WebLLM tasks into the host layer and formalize cache/recovery behavior.
+- [x] **Phase 1: Official Engine Foundation** - Replace the placeholder-style WebLLM hookup with an official MLCEngine-based runtime core.
+- [x] **Phase 2: Offscreen Runtime and Cache** - Move heavy WebLLM tasks into the host layer and formalize cache/recovery behavior.
 - [ ] **Phase 3: Structured Inference Integration** - Use real WebLLM generation capabilities for detection tasks without introducing chat flows.
 - [ ] **Phase 4: Translation Routing Upgrade** - Integrate WebLLM into guarded translation fallback policy and route tracing.
 - [ ] **Phase 5: Diagnostics and Hardening** - Expose hardware/runtime visibility and verify the full enhancement path end to end.
@@ -52,8 +52,8 @@ Plans:
 
 Plans:
 
-- [ ] 02-01: Extend offscreen task contracts to cover the full WebLLM runtime lifecycle.
-- [ ] 02-02: Add cache configuration, persisted runtime snapshots, and host recovery checks.
+- [x] 02-01: Extend offscreen task contracts to cover the full WebLLM runtime lifecycle.
+- [x] 02-02: Add cache configuration, persisted runtime snapshots, and host recovery checks.
 
 ### Phase 3: Structured Inference Integration
 
@@ -114,10 +114,10 @@ Plans:
 **Execution Order:**
 Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 
-| Phase                               | Plans Complete | Status      | Completed |
-| ----------------------------------- | -------------- | ----------- | --------- |
-| 1. Official Engine Foundation       | 0/2            | Not started | -         |
-| 2. Offscreen Runtime and Cache      | 0/2            | Not started | -         |
-| 3. Structured Inference Integration | 0/2            | Not started | -         |
-| 4. Translation Routing Upgrade      | 0/2            | Not started | -         |
-| 5. Diagnostics and Hardening        | 0/2            | Not started | -         |
+| Phase                               | Plans Complete | Status      | Completed  |
+| ----------------------------------- | -------------- | ----------- | ---------- |
+| 1. Official Engine Foundation       | 2/2            | Complete    | 2026-03-28 |
+| 2. Offscreen Runtime and Cache      | 2/2            | Complete    | 2026-03-28 |
+| 3. Structured Inference Integration | 0/2            | Not started | -          |
+| 4. Translation Routing Upgrade      | 0/2            | Not started | -          |
+| 5. Diagnostics and Hardening        | 0/2            | Not started | -          |
