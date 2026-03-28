@@ -1,4 +1,5 @@
 import { getActiveTab } from "~/lib/browser/tabs";
+import type { StoredWebLlmRuntimeState } from "~/lib/ai/types";
 import {
   getPermissionStatusSummary,
   type PermissionStatusSummary,
@@ -29,18 +30,9 @@ import {
 } from "~/lib/runtime/mode-manager";
 import { resetAllSettings, resetCaches, resetProviderStates } from "~/lib/runtime/reset-manager";
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
-import { getAiProviderById } from "~/lib/ai/registry";
-import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
 import { getTranslationCacheSnapshot } from "~/lib/translation/cache";
-import type {
-  ProviderState,
-  TranslationLanguagePair,
-  TranslationProviderContext,
-  TranslationProviderId,
-  TranslationProviderStatus,
-} from "~/lib/translation/providers/base";
-import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
-import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
+import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
+import type { TranslationProviderId } from "~/lib/translation/providers/base";
 import {
   getSettings,
   setAllowRecipeAutoPromote,
@@ -68,7 +60,6 @@ import {
   setWasmNmtEnabled,
   setWebllmAutoWarmup,
   setWebllmEnabled,
-  type ExtensionSettings,
   type StartupMode,
 } from "~/lib/storage/settings";
 import {
@@ -82,29 +73,7 @@ import { RELEASE_CHECKLIST, type ReleaseChecklistItem } from "~/lib/shared/relea
 
 const logger = createLogger("runtime-summary");
 
-export type ProviderId =
-  | "native-site-switch"
-  | "mock"
-  | "ollama"
-  | "wasm-nmt"
-  | "lmstudio"
-  | "webllm";
-
-export interface ProviderSummary {
-  id: ProviderId;
-  name: string;
-  state: ProviderState;
-  description: string;
-  detail: string;
-  actionLabel: string;
-  supported?: boolean;
-  pairSupported?: boolean;
-  pairSupportReason?: string;
-  canInitialize?: boolean;
-  canWarmup?: boolean;
-  canRetry?: boolean;
-  level: 1 | 2 | 3;
-}
+export type { ProviderId, ProviderSummary } from "~/lib/shared/provider-summary";
 
 export interface RuntimeSummary {
   generatedAt: string;
@@ -171,6 +140,7 @@ export interface RuntimeSummary {
   recentTabSessions: TabRuntimeSessionState[];
   releaseChecklist: ReleaseChecklistItem[];
   providers: ProviderSummary[];
+  webllmRuntimeState: StoredWebLlmRuntimeState | null;
   recentProviderSummary?: RecentProviderSummary;
 }
 
@@ -196,102 +166,6 @@ function createEmptyCapability(): SiteLanguageCapability {
     supportedLanguages: [],
     switchMode: "unknown",
     confidence: 0,
-  };
-}
-
-function createProviderContext(
-  providerId: TranslationProviderId,
-  settings: ExtensionSettings,
-  sourceLanguage: string | undefined,
-  targetLanguage: string,
-  currentMode: "lite" | "enhanced",
-): TranslationProviderContext {
-  if (providerId === "ollama") {
-    return {
-      baseUrl: settings.ollamaBaseUrl,
-      sourceLanguage,
-      targetLanguage,
-      currentMode,
-      enabled: true,
-    };
-  }
-
-  if (providerId === "wasm-nmt") {
-    return {
-      sourceLanguage,
-      targetLanguage,
-      currentMode,
-      enabled: settings.wasmNmtEnabled,
-    };
-  }
-
-  if (providerId === "webllm") {
-    return {
-      sourceLanguage,
-      targetLanguage,
-      currentMode,
-      model: settings.preferredWebllmModel,
-      enabled: settings.webllmEnabled,
-      autoWarmup: settings.webllmAutoWarmup,
-    };
-  }
-
-  return {
-    sourceLanguage,
-    targetLanguage,
-    currentMode,
-    enabled: true,
-  };
-}
-
-function doesPairMatch(
-  pair: TranslationLanguagePair,
-  sourceLanguage: string | undefined,
-  targetLanguage: string,
-): boolean {
-  const sourceMatches =
-    pair.source === "any" ||
-    !sourceLanguage ||
-    sourceLanguage === "auto" ||
-    pair.source === sourceLanguage;
-  const targetMatches = pair.target === "any" || pair.target === targetLanguage;
-
-  return sourceMatches && targetMatches;
-}
-
-function getPairSupport(
-  providerId: ProviderId,
-  status: TranslationProviderStatus | null,
-  sourceLanguage: string | undefined,
-  targetLanguage: string,
-): { pairSupported: boolean; pairSupportReason: string } {
-  const pairs = status?.supportedLanguagePairs ?? [];
-
-  if (providerId === "native-site-switch") {
-    return {
-      pairSupported: status?.available ?? false,
-      pairSupportReason:
-        status?.available === false
-          ? "Current site does not expose a native language switching path."
-          : "Current site exposes a native switching path.",
-    };
-  }
-
-  if (pairs.length === 0) {
-    return {
-      pairSupported: status?.available ?? false,
-      pairSupportReason:
-        "Provider does not expose explicit pair constraints and is treated as broadly capable when ready.",
-    };
-  }
-
-  const pairSupported = pairs.some((pair) => doesPairMatch(pair, sourceLanguage, targetLanguage));
-
-  return {
-    pairSupported,
-    pairSupportReason: pairSupported
-      ? `Current pair ${sourceLanguage ?? "auto"} -> ${targetLanguage} is supported.`
-      : `Current pair ${sourceLanguage ?? "auto"} -> ${targetLanguage} is not in the advertised supported set.`,
   };
 }
 
@@ -377,235 +251,35 @@ async function resolveCapabilityFromActiveTab(): Promise<{
   }
 }
 
-async function getManagedProviderStatus(
-  providerId: TranslationProviderId,
-  settings: ExtensionSettings,
-  sourceLanguage: string | undefined,
-  targetLanguage: string,
-  currentMode: "lite" | "enhanced",
-): Promise<TranslationProviderStatus | null> {
-  const context = createProviderContext(
-    providerId,
-    settings,
-    sourceLanguage,
-    targetLanguage,
-    currentMode,
-  );
-
-  if (providerId === "wasm-nmt") {
-    let status = await wasmNmtTranslationProvider.getStatus(context);
-
-    if (
-      settings.wasmNmtEnabled &&
-      settings.wasmNmtAutoInitialize &&
-      currentMode === "enhanced" &&
-      (status.state === "download-required" || status.state === "checking")
-    ) {
-      status =
-        (await wasmNmtTranslationProvider.initialize?.(context)) ??
-        (await wasmNmtTranslationProvider.getStatus(context));
-    }
-
-    return status;
-  }
-
-  const provider = getAiProviderById(providerId);
-  if (!provider) {
-    return null;
-  }
-
-  let status = toTranslationProviderStatusFromAiState(await provider.getStatus());
-
-  if (
-    providerId === "webllm" &&
-    settings.webllmEnabled &&
-    settings.webllmAutoWarmup &&
-    currentMode === "enhanced"
-  ) {
-    if (status.state === "download-required" || status.state === "checking") {
-      await provider.ensureReady?.();
-      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
-    }
-
-    if (status.state === "ready") {
-      await warmupWebLlmRuntime(context.model);
-      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
-    }
-  }
-
-  return status;
-}
-
-async function buildProviderSummaries(
-  capability: SiteLanguageCapability | null,
-  settings: ExtensionSettings,
-  currentMode: "lite" | "enhanced",
-): Promise<ProviderSummary[]> {
-  const nativeSupported = Boolean(
-    capability?.supportedLanguages.some((option) => option.available),
-  );
-  const sourceLanguage = capability?.pageLang;
-  const targetLanguage = settings.defaultTargetLanguage;
-  const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
-
-  const providerStatuses = await Promise.all(
-    (["mock", "ollama", "wasm-nmt", "webllm"] as const).map(
-      async (providerId) =>
-        [
-          providerId,
-          await getManagedProviderStatus(
-            providerId,
-            settings,
-            sourceLanguage,
-            targetLanguage,
-            currentMode,
-          ),
-        ] as const,
-    ),
-  );
-  const providerStatusMap = new Map(providerStatuses);
-  const mockStatus = providerStatusMap.get("mock") ?? null;
-  const ollamaStatus = providerStatusMap.get("ollama") ?? null;
-  const wasmStatus = providerStatusMap.get("wasm-nmt") ?? null;
-  const webllmStatus = providerStatusMap.get("webllm") ?? null;
-
-  const nativePair = getPairSupport(
-    "native-site-switch",
-    {
-      id: "mock",
-      kind: "mock",
-      label: "Native Site Switch",
-      description: "",
-      state: nativeSupported ? "ready" : "unsupported",
-      available: nativeSupported,
-      detail: "",
-      checkedAt: new Date().toISOString(),
-    },
-    sourceLanguage,
-    targetLanguage,
-  );
-  const mockPair = getPairSupport("mock", mockStatus, sourceLanguage, targetLanguage);
-  const ollamaPair = getPairSupport("ollama", ollamaStatus, sourceLanguage, targetLanguage);
-  const wasmPair = getPairSupport("wasm-nmt", wasmStatus, sourceLanguage, targetLanguage);
-  const webllmPair = getPairSupport("webllm", webllmStatus, sourceLanguage, targetLanguage);
-
-  return [
-    {
-      id: "native-site-switch",
-      name: "Native Site Switch",
-      state: nativeSupported ? (settings.nativeFirst ? "ready" : "checking") : "unsupported",
-      description: "Use the website's own language switcher whenever possible.",
-      detail: nativeSupported
-        ? settings.nativeFirst
-          ? "Current page exposes native language controls."
-          : "Native capability is detected, but native-first is currently disabled."
-        : "Current page does not expose a reliable native language switch.",
-      actionLabel: nativeSupported ? "Available now" : "Unavailable here",
-      supported: nativeSupported,
-      pairSupported: nativePair.pairSupported,
-      pairSupportReason: nativePair.pairSupportReason,
-      level: 1,
-    },
-    {
-      id: "mock",
-      name: mockStatus?.label ?? "Mock Translation",
-      state: mockStatus?.state ?? "ready",
-      description:
-        mockStatus?.description ??
-        "Simple local fallback that rewrites visible text so fallback behavior stays inspectable.",
-      detail: mockStatus?.detail ?? "Always available as the deterministic last fallback provider.",
-      actionLabel:
-        settings.preferredFallbackProvider === "mock" ? "Selected fallback" : "Always available",
-      supported: true,
-      pairSupported: mockPair.pairSupported,
-      pairSupportReason: mockPair.pairSupportReason,
-      level: 1,
-    },
-    {
-      id: "ollama",
-      name: ollamaStatus?.label ?? "Ollama",
-      state: ollamaStatus?.state ?? "offline",
-      description:
-        ollamaStatus?.description ??
-        "Local server provider used when a compatible Ollama endpoint is reachable.",
-      detail:
-        ollamaStatus?.detail ??
-        `No reachable Ollama service detected at ${settings.ollamaBaseUrl}.`,
-      actionLabel:
-        settings.preferredFallbackProvider === "ollama" || settings.preferOllama
-          ? "Preferred when ready"
-          : "Optional local fallback",
-      supported: Boolean(ollamaStatus?.available),
-      pairSupported: ollamaPair.pairSupported,
-      pairSupportReason: ollamaPair.pairSupportReason,
-      level: 2,
-    },
-    {
-      id: "wasm-nmt",
-      name: wasmStatus?.label ?? "WASM NMT",
-      state: wasmStatus?.state ?? "unsupported",
-      description:
-        wasmStatus?.description ??
-        "Lightweight offline translation baseline for deterministic browser-side fallback.",
-      detail: wasmStatus?.detail ?? "WASM NMT baseline is not ready yet.",
-      actionLabel:
-        settings.preferredFallbackProvider === "wasm-nmt" || settings.preferOfflineFallback
-          ? "Preferred offline fallback"
-          : "Offline baseline",
-      supported: wasmStatus?.state !== "unsupported",
-      pairSupported: wasmPair.pairSupported,
-      pairSupportReason: wasmPair.pairSupportReason,
-      canInitialize:
-        settings.wasmNmtEnabled &&
-        wasmStatus?.state !== "ready" &&
-        wasmStatus?.state !== "unsupported",
-      canRetry: settings.wasmNmtEnabled && wasmStatus?.state === "error",
-      level: 2,
-    },
-    {
-      id: "lmstudio",
-      name: "LM Studio",
-      state: isOnline ? "not-installed" : "offline",
-      description:
-        "Desktop model host placeholder reserved for a future local provider integration.",
-      detail: isOnline
-        ? "Not connected in this phase; the card remains as an architectural placeholder."
-        : "Offline environment detected; no local LM Studio checks were attempted.",
-      actionLabel: "Future support",
-      supported: false,
-      pairSupported: false,
-      pairSupportReason: "LM Studio is not integrated in this phase.",
-      level: 2,
-    },
-    {
-      id: "webllm",
-      name: webllmStatus?.label ?? "WebLLM",
-      state: webllmStatus?.state ?? "unsupported",
-      description:
-        webllmStatus?.description ??
-        "Browser-side enhanced provider with initialization and warmup lifecycle management.",
-      detail: webllmStatus?.detail ?? "Model assets and runtime wiring are not ready yet.",
-      actionLabel:
-        settings.preferredFallbackProvider === "webllm"
-          ? "Selected enhanced fallback"
-          : "Enhanced fallback",
-      supported: webllmStatus?.state !== "unsupported" && webllmStatus?.state !== "not-installed",
-      pairSupported: webllmPair.pairSupported,
-      pairSupportReason: webllmPair.pairSupportReason,
-      canInitialize:
-        settings.webllmEnabled &&
-        webllmStatus?.state !== "ready" &&
-        webllmStatus?.state !== "unsupported" &&
-        webllmStatus?.state !== "not-installed",
-      canWarmup: settings.webllmEnabled && webllmStatus?.state === "ready",
-      canRetry: settings.webllmEnabled && webllmStatus?.state === "error",
-      level: 3,
-    },
-  ];
-}
-
 function getCounter(metrics: MetricsSnapshot, counterName: string): number {
   return metrics.counters[counterName] ?? 0;
+}
+
+async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<RuntimeSummary> {
+  await action();
+  return getRuntimeSummary();
+}
+
+async function refreshRuntimeSummaryAfterProviderTask(
+  task: "provider.initialize",
+  providerId: "webllm" | "wasm-nmt",
+): Promise<RuntimeSummary>;
+async function refreshRuntimeSummaryAfterProviderTask(
+  task: "provider.warmup",
+  providerId: "webllm",
+): Promise<RuntimeSummary>;
+async function refreshRuntimeSummaryAfterProviderTask(
+  task: "provider.initialize" | "provider.warmup",
+  providerId: "webllm" | "wasm-nmt",
+): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    if (task === "provider.warmup") {
+      await requestOffscreenTask({ task, providerId: "webllm" });
+      return;
+    }
+
+    await requestOffscreenTask({ task, providerId });
+  });
 }
 
 export async function getRuntimeSummary(): Promise<RuntimeSummary> {
@@ -725,6 +399,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     recentTabSessions: recentSessions.slice(0, 6),
     releaseChecklist: RELEASE_CHECKLIST,
     providers,
+    webllmRuntimeState: extensionState.webllmRuntimeState ?? null,
     recentProviderSummary: extensionState.recentProviderSummary,
   };
 
@@ -743,197 +418,220 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
 }
 
 export async function saveDefaultTargetLanguage(code: string): Promise<RuntimeSummary> {
-  await setDefaultTargetLanguage(code);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setDefaultTargetLanguage(code);
+  });
 }
 
 export async function saveNativeFirst(nativeFirst: boolean): Promise<RuntimeSummary> {
-  await setNativeFirst(nativeFirst);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setNativeFirst(nativeFirst);
+  });
 }
 
 export async function saveDebug(debug: boolean): Promise<RuntimeSummary> {
-  await setDebug(debug);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setDebug(debug);
+  });
 }
 
 export async function saveLightweightMode(lightweightMode: boolean): Promise<RuntimeSummary> {
-  await setLightweightMode(lightweightMode);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setLightweightMode(lightweightMode);
+  });
 }
 
 export async function savePreferredFallbackProvider(
   preferredFallbackProvider: TranslationProviderId,
 ): Promise<RuntimeSummary> {
-  await setPreferredFallbackProvider(preferredFallbackProvider);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setPreferredFallbackProvider(preferredFallbackProvider);
+  });
 }
 
 export async function savePreferOllama(preferOllama: boolean): Promise<RuntimeSummary> {
-  await setPreferOllama(preferOllama);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setPreferOllama(preferOllama);
+  });
 }
 
 export async function saveOllamaBaseUrl(ollamaBaseUrl: string): Promise<RuntimeSummary> {
-  await setOllamaBaseUrl(ollamaBaseUrl);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setOllamaBaseUrl(ollamaBaseUrl);
+  });
 }
 
 export async function saveRecipeCacheEnabled(recipeCacheEnabled: boolean): Promise<RuntimeSummary> {
-  await setRecipeCacheEnabled(recipeCacheEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setRecipeCacheEnabled(recipeCacheEnabled);
+  });
 }
 
 export async function saveRecipeCacheTtlHours(
   recipeCacheTtlHours: number,
 ): Promise<RuntimeSummary> {
-  await setRecipeCacheTtlHours(recipeCacheTtlHours);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setRecipeCacheTtlHours(recipeCacheTtlHours);
+  });
 }
 
 export async function saveLlmRecipeAssistEnabled(
   llmRecipeAssistEnabled: boolean,
 ): Promise<RuntimeSummary> {
-  await setLlmRecipeAssistEnabled(llmRecipeAssistEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setLlmRecipeAssistEnabled(llmRecipeAssistEnabled);
+  });
 }
 
 export async function saveMinConfidenceForSkippingLlm(
   minConfidenceForSkippingLlm: number,
 ): Promise<RuntimeSummary> {
-  await setMinConfidenceForSkippingLlm(minConfidenceForSkippingLlm);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setMinConfidenceForSkippingLlm(minConfidenceForSkippingLlm);
+  });
 }
 
 export async function saveAllowRecipeAutoPromote(
   allowRecipeAutoPromote: boolean,
 ): Promise<RuntimeSummary> {
-  await setAllowRecipeAutoPromote(allowRecipeAutoPromote);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setAllowRecipeAutoPromote(allowRecipeAutoPromote);
+  });
 }
 
 export async function saveWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<RuntimeSummary> {
-  await setWasmNmtEnabled(wasmNmtEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setWasmNmtEnabled(wasmNmtEnabled);
+  });
 }
 
 export async function saveWasmNmtAutoInitialize(
   wasmNmtAutoInitialize: boolean,
 ): Promise<RuntimeSummary> {
-  await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
+  });
 }
 
 export async function savePreferOfflineFallback(
   preferOfflineFallback: boolean,
 ): Promise<RuntimeSummary> {
-  await setPreferOfflineFallback(preferOfflineFallback);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setPreferOfflineFallback(preferOfflineFallback);
+  });
 }
 
 export async function saveProviderPriorityOrder(
   providerPriorityOrder: TranslationProviderId[],
 ): Promise<RuntimeSummary> {
-  await setProviderPriorityOrder(providerPriorityOrder);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setProviderPriorityOrder(providerPriorityOrder);
+  });
 }
 
 export async function saveWebllmEnabled(webllmEnabled: boolean): Promise<RuntimeSummary> {
-  await setWebllmEnabled(webllmEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setWebllmEnabled(webllmEnabled);
+  });
 }
 
 export async function saveWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<RuntimeSummary> {
-  await setWebllmAutoWarmup(webllmAutoWarmup);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setWebllmAutoWarmup(webllmAutoWarmup);
+  });
 }
 
 export async function savePreferredWebllmModel(
   preferredWebllmModel: string,
 ): Promise<RuntimeSummary> {
-  await setPreferredWebllmModel(preferredWebllmModel);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setPreferredWebllmModel(preferredWebllmModel);
+  });
 }
 
 export async function saveStartupMode(startupMode: StartupMode): Promise<RuntimeSummary> {
-  await setStartupMode(startupMode);
-  await clearRuntimeModeOverride();
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setStartupMode(startupMode);
+    await clearRuntimeModeOverride();
+  });
 }
 
 export async function saveDiagnosticsEnabled(diagnosticsEnabled: boolean): Promise<RuntimeSummary> {
-  await setDiagnosticsEnabled(diagnosticsEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setDiagnosticsEnabled(diagnosticsEnabled);
+  });
 }
 
 export async function savePerformanceTracingEnabled(
   performanceTracingEnabled: boolean,
 ): Promise<RuntimeSummary> {
-  await setPerformanceTracingEnabled(performanceTracingEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setPerformanceTracingEnabled(performanceTracingEnabled);
+  });
 }
 
 export async function saveCacheEnabled(cacheEnabled: boolean): Promise<RuntimeSummary> {
-  await setCacheEnabled(cacheEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setCacheEnabled(cacheEnabled);
+  });
 }
 
 export async function saveTranslationCacheEnabled(
   translationCacheEnabled: boolean,
 ): Promise<RuntimeSummary> {
-  await setTranslationCacheEnabled(translationCacheEnabled);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setTranslationCacheEnabled(translationCacheEnabled);
+  });
 }
 
 export async function saveMaxRecentLogs(maxRecentLogs: number): Promise<RuntimeSummary> {
-  await setMaxRecentLogs(maxRecentLogs);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setMaxRecentLogs(maxRecentLogs);
+  });
 }
 
 export async function saveMaxCacheEntries(maxCacheEntries: number): Promise<RuntimeSummary> {
-  await setMaxCacheEntries(maxCacheEntries);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setMaxCacheEntries(maxCacheEntries);
+  });
 }
 
 export async function saveRuntimeMode(runtimeMode: RuntimeMode): Promise<RuntimeSummary> {
-  await setRuntimeMode(runtimeMode, `Runtime mode manually switched to ${runtimeMode}.`);
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setRuntimeMode(runtimeMode, `Runtime mode manually switched to ${runtimeMode}.`);
+  });
 }
 
 export async function resetRuntimeMode(): Promise<RuntimeSummary> {
-  await resetRuntimeModeState();
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetRuntimeModeState();
+  });
 }
 
 export async function runResetCaches(): Promise<RuntimeSummary> {
-  await resetCaches();
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetCaches();
+  });
 }
 
 export async function runResetProviderStates(): Promise<RuntimeSummary> {
-  await resetProviderStates();
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetProviderStates();
+  });
 }
 
 export async function runResetAllSettings(): Promise<RuntimeSummary> {
-  await resetAllSettings();
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetAllSettings();
+  });
 }
 
 export async function initializeWebLlm(): Promise<RuntimeSummary> {
-  await requestOffscreenTask({
-    task: "provider.initialize",
-    providerId: "webllm",
-  });
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "webllm");
 }
 
 export async function warmupWebLlm(): Promise<RuntimeSummary> {
-  await requestOffscreenTask({
-    task: "provider.warmup",
-    providerId: "webllm",
-  });
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfterProviderTask("provider.warmup", "webllm");
 }
 
 export async function retryWebLlm(): Promise<RuntimeSummary> {
@@ -941,11 +639,7 @@ export async function retryWebLlm(): Promise<RuntimeSummary> {
 }
 
 export async function initializeWasmNmt(): Promise<RuntimeSummary> {
-  await requestOffscreenTask({
-    task: "provider.initialize",
-    providerId: "wasm-nmt",
-  });
-  return getRuntimeSummary();
+  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "wasm-nmt");
 }
 
 export async function retryWasmNmt(): Promise<RuntimeSummary> {
