@@ -35,7 +35,7 @@
 Plans:
 
 - [x] 01-01: Add the official WebLLM dependency and introduce an engine adapter around `MLCEngine`.
-- [ ] 01-02: Rebuild the WebLLM runtime state machine and provider contract around real lifecycle events.
+- [x] 01-02: Rebuild the WebLLM runtime state machine and provider contract around real lifecycle events.
 
 ### Phase 2: Offscreen Runtime and Cache
 

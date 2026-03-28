@@ -9,7 +9,7 @@
 
 - [x] **RUNTIME-01**: 用户可以基于设置里的首选模型初始化官方 WebLLM 引擎，并看到明确的初始化进度与最终状态。
 - [x] **RUNTIME-02**: 扩展可以对 WebLLM 模型执行 `reload` 或 `unload`，且不会留下脏状态或错误的 ready 标记。
-- [ ] **RUNTIME-03**: 当 WebGPU 不可用、模型下载失败或后台上下文丢失时，扩展仍然保持可用，并给出可解释的 WebLLM 状态。
+- [x] **RUNTIME-03**: 当 WebGPU 不可用、模型下载失败或后台上下文丢失时，扩展仍然保持可用，并给出可解释的 WebLLM 状态。
 
 ### Cache and Hosting
 
@@ -56,7 +56,7 @@
 | ----------- | ------- | -------- |
 | RUNTIME-01  | Phase 1 | Complete |
 | RUNTIME-02  | Phase 1 | Complete |
-| RUNTIME-03  | Phase 1 | Pending  |
+| RUNTIME-03  | Phase 1 | Complete |
 | CACHE-01    | Phase 2 | Pending  |
 | CACHE-02    | Phase 2 | Pending  |
 | CACHE-03    | Phase 2 | Pending  |
