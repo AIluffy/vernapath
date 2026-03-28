@@ -1,8 +1,7 @@
-import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
+import type { AiProviderId, AiProviderState, StoredWebLlmRuntimeState } from "~/lib/ai/types";
 import type { ProviderState } from "~/lib/translation/providers/base";
 import type { CachedSiteCapabilityEntry } from "~/lib/language/capability-cache";
 import type { SiteLanguageRecipe } from "~/lib/language/recipe-types";
-import type { StoredWebLlmRuntimeState } from "~/lib/ai/runtime/webllm-runtime";
 import type { StoredWasmNmtRuntimeState } from "~/lib/translation/providers/wasm-nmt-runtime";
 import type { CachedTranslationResultEntry } from "~/lib/translation/cache";
 import type { MetricsSnapshot } from "~/lib/shared/metrics";

@@ -5,6 +5,9 @@ import type {
   AiProviderState,
   AiTranslateInput,
   AiTranslateResult,
+  StoredWebLlmRuntimeState,
+  WebLlmRuntimeStatus,
+  WebLlmRuntimeTransport,
 } from "~/lib/ai/types";
 import { getStoredWebLlmRuntimeState, setStoredWebLlmRuntimeState } from "~/lib/storage/state";
 import { sleep } from "~/utils";
@@ -27,24 +30,13 @@ interface ExternalWebLlmEngine {
 }
 
 interface WebLlmRuntimeInternalState {
-  state: AiProviderState["status"];
+  state: WebLlmRuntimeStatus;
   model: string;
   supported: boolean;
   initializedAt?: string;
   warmedUpAt?: string;
   lastError?: string;
-  transport: "none" | "placeholder" | "external";
-}
-
-export interface StoredWebLlmRuntimeState {
-  state: AiProviderState["status"];
-  model: string;
-  supported: boolean;
-  initializedAt?: string;
-  warmedUpAt?: string;
-  lastError?: string;
-  transport: "none" | "placeholder" | "external";
-  updatedAt: string;
+  transport: WebLlmRuntimeTransport;
 }
 
 const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";

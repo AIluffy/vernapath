@@ -4,10 +4,42 @@ export type AiProviderStatus =
   | "ready"
   | "checking"
   | "download-required"
+  | "initializing"
   | "warming-up"
   | "offline"
   | "unsupported"
   | "error";
+
+export type WebLlmRuntimeStatus =
+  | "checking"
+  | "unsupported"
+  | "download-required"
+  | "initializing"
+  | "warming-up"
+  | "ready"
+  | "error";
+
+export type WebLlmRuntimeTransport = "none" | "official-engine" | "placeholder" | "external";
+
+export interface WebLlmRuntimeDiagnostics {
+  gpuVendor?: string;
+  maxStorageBufferBindingSize?: number;
+}
+
+export interface StoredWebLlmRuntimeState {
+  state: WebLlmRuntimeStatus;
+  model: string;
+  supported: boolean;
+  initializedAt?: string;
+  warmedUpAt?: string;
+  lastError?: string;
+  transport: WebLlmRuntimeTransport;
+  progress?: number;
+  progressLabel?: string;
+  progressElapsedMs?: number;
+  diagnostics?: WebLlmRuntimeDiagnostics;
+  updatedAt: string;
+}
 
 export interface AiProviderState {
   id: AiProviderId;
