@@ -1,26 +1,19 @@
 import { supportsWebGpu } from "~/lib/browser/target";
-import {
-  createWebLlmEngineAdapter,
-  toWebLlmInitProgress,
-  type WebLlmEngineAdapter,
-  type WebLlmEngineChatCompletionRequest,
-} from "~/lib/ai/runtime/webllm-engine";
 import type {
   AiGenerateInput,
   AiGenerateResult,
-  AiMessage,
   AiProviderState,
   AiTranslateInput,
   AiTranslateResult,
   StoredWebLlmRuntimeState,
+  WebLlmRuntimeStatus,
 } from "~/lib/ai/types";
+import { requestOffscreenTask } from "~/lib/messaging/rpc";
 import { getStoredWebLlmRuntimeState, setStoredWebLlmRuntimeState } from "~/lib/storage/state";
 
 const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
-const WARMUP_PROMPT = "warmup";
 
 let runtimeState = createDefaultRuntimeState(DEFAULT_WEBLLM_MODEL);
-let runtimeEngine: WebLlmEngineAdapter | null = null;
 let initializationTask: Promise<StoredWebLlmRuntimeState> | null = null;
 let warmupTask: Promise<StoredWebLlmRuntimeState> | null = null;
 
@@ -63,7 +56,6 @@ async function syncRuntimeState(
   };
 
   if (!supported) {
-    runtimeEngine = null;
     return persistRuntimeState({
       state: "unsupported",
       transport: "none",
@@ -80,16 +72,6 @@ async function syncRuntimeState(
     });
   }
 
-  const loadedModel = runtimeEngine?.getLoadedModel();
-  if (loadedModel === preferredModel) {
-    return persistRuntimeState({
-      state: runtimeState.state === "error" ? "error" : "ready",
-      transport: "official-engine",
-      model: preferredModel,
-      supported,
-    });
-  }
-
   if (runtimeState.state === "error") {
     return persistRuntimeState({
       model: preferredModel,
@@ -101,40 +83,11 @@ async function syncRuntimeState(
     });
   }
 
-  runtimeEngine = null;
   return persistRuntimeState({
-    state: "download-required",
+    ...(storedState ?? createDefaultRuntimeState(preferredModel)),
     model: preferredModel,
     supported,
-    transport: "none",
-    progress: undefined,
-    progressLabel: undefined,
-    progressElapsedMs: undefined,
   });
-}
-
-function createRuntimeMessages(input: AiGenerateInput): AiMessage[] {
-  return [
-    ...(input.system ? [{ role: "system" as const, content: input.system }] : []),
-    ...(input.messages ?? []),
-    ...(input.prompt ? [{ role: "user" as const, content: input.prompt }] : []),
-  ];
-}
-
-function createChatCompletionRequest(input: AiGenerateInput): WebLlmEngineChatCompletionRequest {
-  const request: WebLlmEngineChatCompletionRequest = {
-    messages: createRuntimeMessages(input),
-    max_tokens: 256,
-    temperature: input.structured ? 0 : undefined,
-  };
-
-  if (input.structured) {
-    request.response_format = {
-      type: "json_object",
-    };
-  }
-
-  return request;
 }
 
 function getProgressDetail(progress?: number): string | undefined {
@@ -145,7 +98,26 @@ function getProgressDetail(progress?: number): string | undefined {
   return `${Math.round(progress * 100)}%`;
 }
 
-function getStateMessage(state: StoredWebLlmRuntimeState = runtimeState): string {
+function createUnavailableState(
+  preferredModel: string,
+  nextState: WebLlmRuntimeStatus,
+  message: string,
+): StoredWebLlmRuntimeState {
+  return {
+    ...runtimeState,
+    state: nextState,
+    model: preferredModel,
+    supported: supportsWebGpu(),
+    transport: "none",
+    lastError: nextState === "error" ? message : undefined,
+    progress: undefined,
+    progressLabel: undefined,
+    progressElapsedMs: undefined,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function getWebLlmRuntimeMessage(state: StoredWebLlmRuntimeState = runtimeState): string {
   if (!state.supported) {
     return "Current browser context does not expose the minimum WebGPU runtime needed for WebLLM.";
   }
@@ -179,60 +151,76 @@ function getStateMessage(state: StoredWebLlmRuntimeState = runtimeState): string
   return "WebLLM runtime is waiting to initialize.";
 }
 
-function ensureRuntimeEngine(): WebLlmEngineAdapter {
-  if (!runtimeEngine) {
-    runtimeEngine = createWebLlmEngineAdapter();
+function isStateTaskResult(
+  result: Awaited<ReturnType<typeof requestOffscreenTask>>,
+  expectedTask:
+    | "webllm.get-state"
+    | "webllm.initialize"
+    | "webllm.warmup"
+    | "webllm.retry"
+    | "webllm.unload",
+): result is Extract<
+  Awaited<ReturnType<typeof requestOffscreenTask>>,
+  {
+    task:
+      | "webllm.get-state"
+      | "webllm.initialize"
+      | "webllm.warmup"
+      | "webllm.retry"
+      | "webllm.unload";
   }
-
-  runtimeEngine.setInitProgressCallback((report) => {
-    const progress = toWebLlmInitProgress(report);
-
-    void persistRuntimeState({
-      state: "initializing",
-      transport: "none",
-      progress: progress.progress,
-      progressLabel: progress.text?.trim() || "Initializing WebLLM model...",
-      progressElapsedMs: progress.timeElapsed,
-      lastError: undefined,
-    });
-  });
-
-  return runtimeEngine;
+> {
+  return result.task === expectedTask;
 }
 
-async function captureDiagnostics(): Promise<StoredWebLlmRuntimeState["diagnostics"]> {
-  if (!runtimeEngine) {
-    return runtimeState.diagnostics;
-  }
-
-  return runtimeEngine.getDiagnostics();
+function isGenerateTaskResult(
+  result: Awaited<ReturnType<typeof requestOffscreenTask>>,
+): result is Extract<
+  Awaited<ReturnType<typeof requestOffscreenTask>>,
+  { task: "webllm.generate" }
+> {
+  return result.task === "webllm.generate";
 }
 
-async function resetRuntimeAfterFailure(message: string): Promise<StoredWebLlmRuntimeState> {
-  const engine = runtimeEngine;
-  runtimeEngine = null;
+async function requestWebLlmStateFromHost(
+  preferredModel: string,
+): Promise<StoredWebLlmRuntimeState> {
+  const result = await requestOffscreenTask({
+    task: "webllm.get-state",
+    model: preferredModel,
+  });
 
-  if (engine) {
-    await engine.unload().catch(() => undefined);
+  if (!isStateTaskResult(result, "webllm.get-state")) {
+    throw new Error("Unexpected WebLLM offscreen state response.");
   }
 
-  return persistRuntimeState({
-    state: "error",
-    transport: "none",
-    lastError: message,
-    progress: undefined,
-    progressLabel: undefined,
-    progressElapsedMs: undefined,
-  });
+  return result.state;
+}
+
+async function requestLifecycleTask(
+  task: "webllm.initialize" | "webllm.warmup" | "webllm.retry" | "webllm.unload",
+  preferredModel: string,
+): Promise<StoredWebLlmRuntimeState> {
+  const result = await requestOffscreenTask(
+    task === "webllm.unload"
+      ? {
+          task,
+          model: preferredModel,
+        }
+      : {
+          task,
+          model: preferredModel,
+        },
+  );
+
+  if (!isStateTaskResult(result, task)) {
+    throw new Error(`Unexpected WebLLM offscreen response for ${task}.`);
+  }
+
+  return result.state;
 }
 
 export async function getWebLlmRuntimeState(
-  preferredModel = DEFAULT_WEBLLM_MODEL,
-): Promise<StoredWebLlmRuntimeState> {
-  return syncRuntimeState(preferredModel);
-}
-
-export async function ensureWebLlmInitialized(
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<StoredWebLlmRuntimeState> {
   const currentState = await syncRuntimeState(preferredModel);
@@ -241,7 +229,29 @@ export async function ensureWebLlmInitialized(
     return currentState;
   }
 
-  if (runtimeEngine?.getLoadedModel() === preferredModel && currentState.state === "ready") {
+  try {
+    return await persistRuntimeState(await requestWebLlmStateFromHost(preferredModel));
+  } catch (error: unknown) {
+    return persistRuntimeState(
+      createUnavailableState(
+        preferredModel,
+        currentState.state === "error" ? "error" : "download-required",
+        error instanceof Error ? error.message : "Failed to query WebLLM offscreen host.",
+      ),
+    );
+  }
+}
+
+export async function ensureWebLlmInitialized(
+  preferredModel = DEFAULT_WEBLLM_MODEL,
+): Promise<StoredWebLlmRuntimeState> {
+  const currentState = await getWebLlmRuntimeState(preferredModel);
+
+  if (!currentState.supported) {
+    return currentState;
+  }
+
+  if (currentState.state === "ready") {
     return currentState;
   }
 
@@ -250,44 +260,17 @@ export async function ensureWebLlmInitialized(
   }
 
   initializationTask = (async () => {
-    const engine = ensureRuntimeEngine();
-    const loadedModel = engine.getLoadedModel();
-    const shouldReload = Boolean(loadedModel);
-
-    await persistRuntimeState({
-      state: "initializing",
-      model: preferredModel,
-      supported: true,
-      transport: "none",
-      lastError: undefined,
-      progress: 0,
-      progressLabel: "Loading WebLLM model...",
-      progressElapsedMs: 0,
-      warmedUpAt: undefined,
-    });
-
     try {
-      if (shouldReload) {
-        await engine.reloadModel(preferredModel);
-      } else {
-        await engine.loadModel(preferredModel);
-      }
-
-      return await persistRuntimeState({
-        state: "ready",
-        model: preferredModel,
-        transport: "official-engine",
-        initializedAt: new Date().toISOString(),
-        warmedUpAt: undefined,
-        lastError: undefined,
-        progress: undefined,
-        progressLabel: undefined,
-        progressElapsedMs: undefined,
-        diagnostics: await captureDiagnostics(),
-      });
+      return await persistRuntimeState(
+        await requestLifecycleTask("webllm.initialize", preferredModel),
+      );
     } catch (error: unknown) {
-      return resetRuntimeAfterFailure(
-        error instanceof Error ? error.message : "Unknown WebLLM error",
+      return persistRuntimeState(
+        createUnavailableState(
+          preferredModel,
+          "error",
+          error instanceof Error ? error.message : "Unknown WebLLM error",
+        ),
       );
     } finally {
       initializationTask = null;
@@ -300,13 +283,9 @@ export async function ensureWebLlmInitialized(
 export async function warmupWebLlmRuntime(
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<StoredWebLlmRuntimeState> {
-  const initializedState = await ensureWebLlmInitialized(preferredModel);
+  const initializedState = await getWebLlmRuntimeState(preferredModel);
 
-  if (
-    initializedState.state !== "ready" ||
-    !runtimeEngine ||
-    runtimeEngine.getLoadedModel() !== preferredModel
-  ) {
+  if (initializedState.state !== "ready") {
     return initializedState;
   }
 
@@ -315,33 +294,15 @@ export async function warmupWebLlmRuntime(
   }
 
   warmupTask = (async () => {
-    await persistRuntimeState({
-      state: "warming-up",
-      progress: undefined,
-      progressLabel: `Warming up WebLLM model ${preferredModel}.`,
-      progressElapsedMs: undefined,
-      lastError: undefined,
-    });
-
     try {
-      await runtimeEngine!.createChatCompletion({
-        messages: [{ role: "user", content: WARMUP_PROMPT }],
-        max_tokens: 4,
-        temperature: 0,
-      });
-
-      return await persistRuntimeState({
-        state: "ready",
-        transport: "official-engine",
-        warmedUpAt: new Date().toISOString(),
-        progress: undefined,
-        progressLabel: undefined,
-        progressElapsedMs: undefined,
-        diagnostics: await captureDiagnostics(),
-      });
+      return await persistRuntimeState(await requestLifecycleTask("webllm.warmup", preferredModel));
     } catch (error: unknown) {
-      return resetRuntimeAfterFailure(
-        error instanceof Error ? error.message : "WebLLM warmup failed",
+      return persistRuntimeState(
+        createUnavailableState(
+          preferredModel,
+          "error",
+          error instanceof Error ? error.message : "WebLLM warmup failed",
+        ),
       );
     } finally {
       warmupTask = null;
@@ -351,27 +312,37 @@ export async function warmupWebLlmRuntime(
   return warmupTask;
 }
 
+export async function retryWebLlmRuntime(
+  preferredModel = DEFAULT_WEBLLM_MODEL,
+): Promise<StoredWebLlmRuntimeState> {
+  return persistRuntimeState(await requestLifecycleTask("webllm.retry", preferredModel));
+}
+
+export async function unloadWebLlmRuntime(
+  preferredModel = DEFAULT_WEBLLM_MODEL,
+): Promise<StoredWebLlmRuntimeState> {
+  return persistRuntimeState(await requestLifecycleTask("webllm.unload", preferredModel));
+}
+
 export async function generateWithWebLlmRuntime(
   input: AiGenerateInput,
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<AiGenerateResult> {
-  const state = await ensureWebLlmInitialized(preferredModel);
+  const result = await requestOffscreenTask({
+    task: "webllm.generate",
+    model: preferredModel,
+    input,
+  });
 
-  if (
-    state.state !== "ready" ||
-    !runtimeEngine ||
-    runtimeEngine.getLoadedModel() !== preferredModel
-  ) {
-    throw new Error(getStateMessage(state));
+  if (!isGenerateTaskResult(result)) {
+    throw new Error("Unexpected WebLLM offscreen generate response.");
   }
 
-  const response = await runtimeEngine.createChatCompletion(createChatCompletionRequest(input));
+  await persistRuntimeState(result.state);
 
   return {
-    text: response.choices?.[0]?.message?.content?.trim() ?? "",
+    ...result.result,
     providerId: "webllm",
-    model: preferredModel,
-    raw: response,
   };
 }
 
@@ -414,7 +385,7 @@ export async function getWebLlmProviderState(
     id: "webllm",
     status: state.state,
     available: state.state === "ready",
-    message: getStateMessage(state),
+    message: getWebLlmRuntimeMessage(state),
     modelId: state.model,
     updatedAt: Date.now(),
   };

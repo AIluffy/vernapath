@@ -90,6 +90,7 @@ export interface AiProvider {
   isAvailable(): Promise<boolean>;
   getStatus(): Promise<AiProviderState>;
   ensureReady?(): Promise<void>;
+  unload?(): Promise<void>;
   generate(input: AiGenerateInput): Promise<AiGenerateResult>;
   translate(input: AiTranslateInput): Promise<AiTranslateResult>;
 }

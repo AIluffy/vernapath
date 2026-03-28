@@ -3,6 +3,7 @@ import {
   generateWithWebLlmRuntime,
   getWebLlmProviderState,
   translateWithWebLlmRuntime,
+  unloadWebLlmRuntime,
 } from "~/lib/ai/runtime/webllm-runtime";
 import { setStoredAiProviderState } from "~/lib/ai/runtime/model-state";
 import type {
@@ -49,6 +50,10 @@ export const webLlmAiProvider: AiProvider = {
     if (state.state !== "ready") {
       throw new Error(state.lastError ?? "WebLLM is not ready.");
     }
+  },
+  async unload() {
+    const settings = await getSettings();
+    await unloadWebLlmRuntime(settings.preferredWebllmModel);
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
     const settings = await getSettings();
