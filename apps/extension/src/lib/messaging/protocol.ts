@@ -4,6 +4,7 @@ import type {
   ResolvedLanguageEntry,
   SiteLanguageCapability,
 } from "~/lib/language/types";
+import type { AiGenerateInput, AiGenerateResult, StoredWebLlmRuntimeState } from "~/lib/ai/types";
 import type {
   TranslationProviderId,
   TranslationProviderStatus,
@@ -63,6 +64,23 @@ export type OffscreenTaskPayload =
   | {
       task: "provider.warmup";
       providerId: "webllm";
+    }
+  | {
+      task: "webllm.get-state";
+      model?: string;
+    }
+  | {
+      task: "webllm.initialize" | "webllm.warmup" | "webllm.retry";
+      model: string;
+    }
+  | {
+      task: "webllm.unload";
+      model?: string;
+    }
+  | {
+      task: "webllm.generate";
+      model: string;
+      input: AiGenerateInput;
     }
   | {
       task: "translation.batch";
@@ -142,6 +160,20 @@ export type OffscreenTaskResult =
       task: "provider.get-status" | "provider.initialize" | "provider.warmup";
       providerId: "webllm" | "wasm-nmt";
       status: TranslationProviderStatus;
+    }
+  | {
+      task:
+        | "webllm.get-state"
+        | "webllm.initialize"
+        | "webllm.warmup"
+        | "webllm.retry"
+        | "webllm.unload";
+      state: StoredWebLlmRuntimeState;
+    }
+  | {
+      task: "webllm.generate";
+      state: StoredWebLlmRuntimeState;
+      result: AiGenerateResult;
     }
   | {
       task: "translation.batch";

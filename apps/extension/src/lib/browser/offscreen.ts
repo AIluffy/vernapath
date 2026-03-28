@@ -79,7 +79,7 @@ export async function runOffscreenTask(
 ): Promise<OffscreenTaskResult> {
   await ensureOffscreenDocument(
     ["DOM_PARSER", "IFRAME_SCRIPTING"],
-    "Run heavy translation and runtime tasks away from popup and content script surfaces.",
+    "Host WebLLM runtime lifecycle and heavy translation tasks away from popup and content script surfaces.",
   );
 
   const response = await browser.runtime.sendMessage({

@@ -1,9 +1,22 @@
 import { isAiProviderId } from "~/lib/ai/capabilities";
 import { getAiProviderById } from "~/lib/ai/registry";
-import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
+import {
+  generateWithWebLlmHost,
+  getWebLlmHostState,
+  initializeWebLlmHost,
+  retryWebLlmHost,
+  unloadWebLlmHost,
+  warmupWebLlmHost,
+} from "~/lib/ai/runtime/webllm-offscreen-host";
+import { getWebLlmRuntimeMessage } from "~/lib/ai/runtime/webllm-runtime";
 import { translateWithAiUseCase } from "~/lib/ai/use-cases/translation";
-import type { AiProviderId } from "~/lib/ai/types";
-import type { ExtensionMessage, ExtensionResponse } from "~/lib/messaging/protocol";
+import type { AiProviderId, AiProviderState, StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type {
+  ExtensionMessage,
+  ExtensionResponse,
+  OffscreenTaskPayload,
+  OffscreenTaskResult,
+} from "~/lib/messaging/protocol";
 import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
 import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
@@ -12,10 +25,33 @@ import { translateBatch as translateBatchWithWasmNmt } from "~/lib/translation/p
 
 const logger = createLogger("offscreen-handlers");
 
+function toWebLlmAiProviderState(state: StoredWebLlmRuntimeState): AiProviderState {
+  return {
+    id: "webllm",
+    status: state.state,
+    available: state.state === "ready",
+    message: getWebLlmRuntimeMessage(state),
+    modelId: state.model,
+    updatedAt: Date.now(),
+  };
+}
+
 async function runProviderTask(
   task: "provider.get-status" | "provider.initialize" | "provider.warmup",
   providerId: string,
 ) {
+  if (providerId === "webllm") {
+    const settings = await getSettings();
+    const model = settings.preferredWebllmModel;
+    const state =
+      task === "provider.get-status"
+        ? await getWebLlmHostState(model)
+        : task === "provider.initialize"
+          ? await initializeWebLlmHost(model)
+          : await warmupWebLlmHost(model);
+    return toTranslationProviderStatusFromAiState(toWebLlmAiProviderState(state));
+  }
+
   if (isAiProviderId(providerId)) {
     const provider = getAiProviderById(providerId);
     if (!provider) {
@@ -27,12 +63,7 @@ async function runProviderTask(
     }
 
     if (task === "provider.warmup") {
-      if (providerId === "webllm") {
-        const settings = await getSettings();
-        await warmupWebLlmRuntime(settings.preferredWebllmModel);
-      } else {
-        await provider.ensureReady?.();
-      }
+      await provider.ensureReady?.();
     }
 
     return toTranslationProviderStatusFromAiState(await provider.getStatus());
@@ -50,6 +81,114 @@ async function runProviderTask(
   }
 
   throw new Error(`Missing provider ${providerId}`);
+}
+
+async function runWebLlmTask(
+  payload: Extract<
+    OffscreenTaskPayload,
+    {
+      task:
+        | "webllm.get-state"
+        | "webllm.initialize"
+        | "webllm.warmup"
+        | "webllm.retry"
+        | "webllm.unload"
+        | "webllm.generate";
+    }
+  >,
+): Promise<
+  Extract<
+    OffscreenTaskResult,
+    {
+      task:
+        | "webllm.get-state"
+        | "webllm.initialize"
+        | "webllm.warmup"
+        | "webllm.retry"
+        | "webllm.unload"
+        | "webllm.generate";
+    }
+  >
+> {
+  if (payload.task === "webllm.get-state") {
+    return {
+      task: payload.task,
+      state: await getWebLlmHostState(payload.model),
+    } as const;
+  }
+
+  if (payload.task === "webllm.initialize") {
+    return {
+      task: payload.task,
+      state: await initializeWebLlmHost(payload.model),
+    } as const;
+  }
+
+  if (payload.task === "webllm.warmup") {
+    return {
+      task: payload.task,
+      state: await warmupWebLlmHost(payload.model),
+    } as const;
+  }
+
+  if (payload.task === "webllm.retry") {
+    return {
+      task: payload.task,
+      state: await retryWebLlmHost(payload.model),
+    } as const;
+  }
+
+  if (payload.task === "webllm.unload") {
+    return {
+      task: payload.task,
+      state: await unloadWebLlmHost(payload.model),
+    } as const;
+  }
+
+  if (payload.task !== "webllm.generate") {
+    throw new Error(`Unsupported WebLLM offscreen task: ${payload.task}`);
+  }
+
+  const generated = await generateWithWebLlmHost(payload.input, payload.model);
+  return {
+    task: payload.task,
+    state: generated.state,
+    result: {
+      text: generated.text,
+      providerId: "webllm",
+      model: generated.model,
+      raw: generated.raw,
+    },
+  } as const;
+}
+
+async function translateTextWithWebLlm(
+  text: string,
+  payload: {
+    sourceLanguage?: string;
+    targetLanguage: string;
+  },
+): Promise<string> {
+  const settings = await getSettings();
+  const generated = await generateWithWebLlmHost(
+    {
+      system: "Translate the provided text and return only the translated result.",
+      prompt: [
+        `Target language: ${payload.targetLanguage}`,
+        payload.sourceLanguage ? `Source language: ${payload.sourceLanguage}` : undefined,
+        text,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    settings.preferredWebllmModel,
+  );
+
+  if (!generated.text.trim()) {
+    throw new Error("WebLLM returned an empty translation result.");
+  }
+
+  return generated.text;
 }
 
 export function registerOffscreenHandlers(): void {
@@ -80,11 +219,38 @@ export function registerOffscreenHandlers(): void {
             return;
           }
 
+          if (
+            message.payload.task === "webllm.get-state" ||
+            message.payload.task === "webllm.initialize" ||
+            message.payload.task === "webllm.warmup" ||
+            message.payload.task === "webllm.retry" ||
+            message.payload.task === "webllm.unload" ||
+            message.payload.task === "webllm.generate"
+          ) {
+            const data = await runWebLlmTask(message.payload);
+
+            sendResponse({
+              ok: true,
+              type: "offscreen.task.local",
+              data,
+            });
+            return;
+          }
+
           if (message.payload.task === "translation.batch") {
             const payload = message.payload;
             let translatedTexts: string[];
 
-            if (isAiProviderId(payload.providerId)) {
+            if (payload.providerId === "webllm") {
+              translatedTexts = await Promise.all(
+                payload.texts.map((text) =>
+                  translateTextWithWebLlm(text, {
+                    sourceLanguage: payload.sourceLanguage,
+                    targetLanguage: payload.targetLanguage,
+                  }),
+                ),
+              );
+            } else if (isAiProviderId(payload.providerId)) {
               const preferredProviderId: AiProviderId = payload.providerId;
               translatedTexts = await Promise.all(
                 payload.texts.map(async (text) => {
