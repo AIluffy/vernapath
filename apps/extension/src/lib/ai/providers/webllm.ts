@@ -14,14 +14,6 @@ import type {
 } from "~/lib/ai/types";
 import { getSettings } from "~/lib/storage/settings";
 
-function resolvePreferredModel(model?: string): Promise<string> {
-  if (model) {
-    return Promise.resolve(model);
-  }
-
-  return getSettings().then((settings) => settings.preferredWebllmModel);
-}
-
 export const webLlmAiProvider: AiProvider = {
   id: "webllm",
   async isAvailable() {
@@ -59,13 +51,21 @@ export const webLlmAiProvider: AiProvider = {
     }
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
-    const model = await resolvePreferredModel(input.model);
-    await this.ensureReady?.();
+    const settings = await getSettings();
+    if (!settings.webllmEnabled) {
+      throw new Error("WebLLM is disabled in settings.");
+    }
+
+    const model = input.model ?? settings.preferredWebllmModel;
     return generateWithWebLlmRuntime(input, model);
   },
   async translate(input: AiTranslateInput): Promise<AiTranslateResult> {
-    const model = await resolvePreferredModel(input.model);
-    await this.ensureReady?.();
+    const settings = await getSettings();
+    if (!settings.webllmEnabled) {
+      throw new Error("WebLLM is disabled in settings.");
+    }
+
+    const model = input.model ?? settings.preferredWebllmModel;
     return translateWithWebLlmRuntime(input, model);
   },
 };
