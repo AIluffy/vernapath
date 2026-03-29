@@ -127,6 +127,7 @@ export interface RuntimeSummary {
     capabilitySource?: SiteLanguageCapability["capabilitySource"];
     switchMode?: SiteLanguageCapability["switchMode"];
     activeProvider?: TabRuntimeSessionState["activeProvider"];
+    providerSelectionReason?: string;
     uiStatus?: TabRuntimeSessionState["uiStatus"];
   };
   cacheSummary: {
@@ -143,6 +144,20 @@ export interface RuntimeSummary {
   providers: ProviderSummary[];
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
   webllmRuntimeNote: string | null;
+  webllmDiagnostics: {
+    model?: string;
+    state?: StoredWebLlmRuntimeState["state"];
+    host?: StoredWebLlmRuntimeState["host"];
+    transport?: StoredWebLlmRuntimeState["transport"];
+    loadSource?: StoredWebLlmRuntimeState["loadSource"];
+    hostCheckedAt?: string;
+    initializedAt?: string;
+    warmedUpAt?: string;
+    lastError?: string;
+    gpuVendor?: string;
+    maxStorageBufferBindingSize?: number;
+    browserConstraintNote: string;
+  } | null;
   recentProviderSummary?: RecentProviderSummary;
 }
 
@@ -309,6 +324,32 @@ function getWebLlmRuntimeNote(runtimeState: StoredWebLlmRuntimeState | null): st
   return [sourceNote, hostNote].filter(Boolean).join(" ") || null;
 }
 
+function getWebLlmDiagnostics(
+  runtimeState: StoredWebLlmRuntimeState | null,
+  browserTarget: BrowserTargetCapabilities,
+): RuntimeSummary["webllmDiagnostics"] {
+  if (!runtimeState) {
+    return {
+      browserConstraintNote: browserTarget.webllmConstraintNote,
+    };
+  }
+
+  return {
+    model: runtimeState.model,
+    state: runtimeState.state,
+    host: runtimeState.host,
+    transport: runtimeState.transport,
+    loadSource: runtimeState.loadSource,
+    hostCheckedAt: runtimeState.hostCheckedAt,
+    initializedAt: runtimeState.initializedAt,
+    warmedUpAt: runtimeState.warmedUpAt,
+    lastError: runtimeState.lastError,
+    gpuVendor: runtimeState.diagnostics?.gpuVendor,
+    maxStorageBufferBindingSize: runtimeState.diagnostics?.maxStorageBufferBindingSize,
+    browserConstraintNote: browserTarget.webllmConstraintNote,
+  };
+}
+
 export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   const settings = await getSettings();
   const [
@@ -407,6 +448,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
       capabilitySource: activeTabState.capability?.capabilitySource,
       switchMode: activeTabState.capability?.switchMode,
       activeProvider: activeTabState.sessionState?.activeProvider,
+      providerSelectionReason: activeTabState.sessionState?.providerSelectionReason,
       uiStatus: activeTabState.sessionState?.uiStatus,
     },
     cacheSummary: {
@@ -435,6 +477,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     providers,
     webllmRuntimeState,
     webllmRuntimeNote: getWebLlmRuntimeNote(webllmRuntimeState),
+    webllmDiagnostics: getWebLlmDiagnostics(webllmRuntimeState, browserTarget),
     recentProviderSummary: extensionState.recentProviderSummary,
   };
 

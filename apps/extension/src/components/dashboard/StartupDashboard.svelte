@@ -478,10 +478,14 @@
           <span>Current mode</span>
           <strong>{summary.currentMode}</strong>
         </div>
-        <div class="info-row">
-          <span>Fallback ready</span>
-          <strong>{summary.fallbackAvailable ? "Yes" : "No"}</strong>
-        </div>
+          <div class="info-row">
+            <span>Fallback ready</span>
+            <strong>{summary.fallbackAvailable ? "Yes" : "No"}</strong>
+          </div>
+          <div class="info-row">
+            <span>WebLLM runtime note</span>
+            <strong>{summary.webllmRuntimeNote ?? "No recent WebLLM runtime note"}</strong>
+          </div>
         <div class="info-row">
           <span>Capability source</span>
           <strong>{summary.currentCapabilitySource ?? "unknown"}</strong>
@@ -920,6 +924,10 @@
               <strong>{summary.currentPageSummary.activeProvider ?? "none"}</strong>
             </div>
             <div class="info-row">
+              <span>Selection reason</span>
+              <strong>{summary.currentPageSummary.providerSelectionReason ?? "Unavailable"}</strong>
+            </div>
+            <div class="info-row">
               <span>UI status</span>
               <strong>{summary.currentPageSummary.uiStatus ?? "idle"}</strong>
             </div>
@@ -992,6 +1000,82 @@
               <span>Side panel support</span>
               <strong>{summary.browserTarget.supportsSidePanel ? "Yes" : "No"}</strong>
             </div>
+            <div class="info-row">
+              <span>WebGPU support</span>
+              <strong>{summary.browserTarget.supportsWebGpu ? "Yes" : "No"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Built-in AI support</span>
+              <strong>{summary.browserTarget.supportsBuiltInAi ? "Yes" : "No"}</strong>
+            </div>
+          </div>
+
+          <div class="space-y-2 rounded-2xl border border-stone-200 bg-white/80 p-3">
+            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">Browser notes</p>
+            <p class="text-xs leading-5 text-stone-600">{summary.browserTarget.browserNote}</p>
+            <p class="text-xs leading-5 text-stone-600">{summary.browserTarget.webllmConstraintNote}</p>
+          </div>
+        </section>
+
+        <section class="mt-5 space-y-3 rounded-[24px] border border-stone-200/80 bg-stone-50/70 p-4">
+          <div>
+            <p class="text-sm font-semibold text-stone-900">WebLLM Diagnostics</p>
+            <p class="text-xs text-stone-500">
+              Host, transport, cache reuse, and hardware context are shown here so degraded WebLLM paths stay explainable.
+            </p>
+          </div>
+
+          <div class="info-grid mt-0">
+            <div class="info-row">
+              <span>State</span>
+              <strong>{summary.webllmDiagnostics?.state ?? "uninitialized"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Model</span>
+              <strong>{summary.webllmDiagnostics?.model ?? summary.preferredWebllmModel}</strong>
+            </div>
+            <div class="info-row">
+              <span>Host</span>
+              <strong>{summary.webllmDiagnostics?.host ?? "none"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Transport</span>
+              <strong>{summary.webllmDiagnostics?.transport ?? "none"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Load source</span>
+              <strong>{summary.webllmDiagnostics?.loadSource ?? "unknown"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Last host check</span>
+              <strong>{summary.webllmDiagnostics?.hostCheckedAt ?? "Unavailable"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Initialized at</span>
+              <strong>{summary.webllmDiagnostics?.initializedAt ?? "Unavailable"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Warmed up at</span>
+              <strong>{summary.webllmDiagnostics?.warmedUpAt ?? "Unavailable"}</strong>
+            </div>
+            <div class="info-row">
+              <span>GPU vendor</span>
+              <strong>{summary.webllmDiagnostics?.gpuVendor ?? "Unavailable"}</strong>
+            </div>
+            <div class="info-row">
+              <span>Max storage buffer</span>
+              <strong>{summary.webllmDiagnostics?.maxStorageBufferBindingSize ?? "Unavailable"}</strong>
+            </div>
+          </div>
+
+          <div class="space-y-2 rounded-2xl border border-stone-200 bg-white/80 p-3">
+            <p class="text-xs leading-5 text-stone-600">{summary.webllmDiagnostics?.browserConstraintNote}</p>
+            {#if summary.webllmDiagnostics?.lastError}
+              <p class="text-xs leading-5 text-rose-700">{summary.webllmDiagnostics.lastError}</p>
+            {/if}
+            {#if summary.webllmRuntimeNote}
+              <p class="text-xs leading-5 text-stone-600">{summary.webllmRuntimeNote}</p>
+            {/if}
           </div>
         </section>
 

@@ -227,6 +227,13 @@ function getWebLlmDetail(
   const hostDetail = runtimeState?.hostCheckedAt
     ? `Last host check: ${runtimeState.hostCheckedAt}.`
     : undefined;
+  const transportDetail =
+    runtimeState?.transport && runtimeState.transport !== "none"
+      ? `Transport: ${runtimeState.transport}.`
+      : undefined;
+  const diagnosticsDetail = runtimeState?.diagnostics?.maxStorageBufferBindingSize
+    ? `Max storage buffer binding size: ${runtimeState.diagnostics.maxStorageBufferBindingSize}.`
+    : undefined;
 
   if (!runtimeState) {
     return status.detail ?? "Model assets and runtime wiring are not ready yet.";
@@ -251,6 +258,7 @@ function getWebLlmDetail(
       `${runtimeState.progressLabel ?? `Initializing model ${runtimeState.model}.`}${progress}`,
       loadDetail,
       hostDetail,
+      transportDetail,
     ]
       .filter(Boolean)
       .join(" ");
@@ -261,6 +269,7 @@ function getWebLlmDetail(
       runtimeState.progressLabel ?? `WebLLM is warming up model ${runtimeState.model}.`,
       loadDetail,
       hostDetail,
+      transportDetail,
     ]
       .filter(Boolean)
       .join(" ");
@@ -273,6 +282,8 @@ function getWebLlmDetail(
           `WebLLM is warmed up and ready with model ${runtimeState.model}${gpuVendor ? ` on ${gpuVendor}` : ""}.`,
           loadDetail,
           hostDetail,
+          transportDetail,
+          diagnosticsDetail,
         ]
           .filter(Boolean)
           .join(" ")
@@ -280,13 +291,15 @@ function getWebLlmDetail(
           `WebLLM has loaded model ${runtimeState.model}${gpuVendor ? ` on ${gpuVendor}` : ""}, but warmup has not run yet.`,
           loadDetail,
           hostDetail,
+          transportDetail,
+          diagnosticsDetail,
         ]
           .filter(Boolean)
           .join(" ");
   }
 
   if (runtimeState.state === "error") {
-    return [runtimeState.lastError ?? status.detail, loadDetail, hostDetail]
+    return [runtimeState.lastError ?? status.detail, loadDetail, hostDetail, transportDetail]
       .filter(Boolean)
       .join(" ");
   }
@@ -295,6 +308,7 @@ function getWebLlmDetail(
     status.detail ?? "Model assets and runtime wiring are not ready yet.",
     loadDetail,
     hostDetail,
+    transportDetail,
   ]
     .filter(Boolean)
     .join(" ");
