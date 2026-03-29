@@ -1,7 +1,7 @@
 import { defineConfig } from "wxt";
 import appConfig from "./src/app.config";
 
-const REQUIRED_PERMISSIONS = ["storage", "activeTab", "tabs", "offscreen", "sidePanel"];
+const REQUIRED_PERMISSIONS = ["storage", "activeTab", "tabs", "offscreen"];
 
 export default defineConfig({
   srcDir: "src",
@@ -14,14 +14,6 @@ export default defineConfig({
     version: appConfig.version,
     action: {
       default_title: appConfig.shortName,
-      default_popup: "popup.html",
-    },
-    options_ui: {
-      page: "options.html",
-      open_in_tab: true,
-    },
-    side_panel: {
-      default_path: "sidepanel.html",
     },
     permissions: REQUIRED_PERMISSIONS,
     optional_permissions: ["scripting"],

@@ -16,6 +16,14 @@
 
   let { capability, entries = [] }: Props = $props();
 
+  function createEmptyCapability(): SiteLanguageCapability {
+    return {
+      supportedLanguages: [],
+      confidence: 0,
+      switchMode: "unknown",
+    };
+  }
+
   function getInitialSelection(options: ResolvedLanguageEntry[]): string {
     return (
       options.find((entry) => !entry.active && entry.available)?.code ??
@@ -24,28 +32,39 @@
     );
   }
 
-  let initialized = $state(false);
-  let status = $state<LanguageUiStatus>("idle");
+  function getInitialStatus(options: ResolvedLanguageEntry[]): LanguageUiStatus {
+    return options.some((entry) => entry.available) ? "idle" : "failed";
+  }
+
+  const initialState = (() => {
+    const nextEntries = [...entries];
+
+    return {
+      capability: capability ?? createEmptyCapability(),
+      entries: nextEntries,
+      selectedLanguage: getInitialSelection(nextEntries),
+      status: getInitialStatus(nextEntries),
+    };
+  })();
+
   let isApplying = $state(false);
-  let currentCapability = $state<SiteLanguageCapability>({
-    supportedLanguages: [],
-    confidence: 0,
-    switchMode: "unknown",
-  });
-  let currentEntries = $state<ResolvedLanguageEntry[]>([]);
-  let selectedLanguage = $state("");
+  let currentCapability = $state<SiteLanguageCapability>(
+    initialState.capability,
+  );
+  let currentEntries = $state<ResolvedLanguageEntry[]>(initialState.entries);
+  let selectedLanguage = $state(initialState.selectedLanguage);
+  let status = $state<LanguageUiStatus>(initialState.status);
 
-  $effect(() => {
-    if (initialized) {
-      return;
-    }
-
-    currentCapability = capability;
-    currentEntries = entries;
-    selectedLanguage = getInitialSelection(entries);
-    status = entries.some((entry) => entry.available) ? "idle" : "failed";
-    initialized = true;
-  });
+  function applyLanguageState(
+    nextCapability: SiteLanguageCapability,
+    nextEntries: ResolvedLanguageEntry[],
+    nextStatus: LanguageUiStatus = getInitialStatus(nextEntries),
+  ) {
+    currentCapability = nextCapability;
+    currentEntries = nextEntries;
+    selectedLanguage = getInitialSelection(nextEntries);
+    status = nextStatus;
+  }
 
   const availableEntries = $derived(
     currentEntries.filter((entry) => entry.available),
@@ -69,10 +88,7 @@
 
     isApplying = true;
     const result = await requestLanguageSwitch(selectedLanguage);
-    status = result.status;
-    currentCapability = result.capability;
-    currentEntries = result.entries;
-    selectedLanguage = getInitialSelection(currentEntries);
+    applyLanguageState(result.capability, result.entries, result.status);
     isApplying = false;
   }
 </script>
