@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Progress } from "~/components/ui/progress/index.js";
+
   interface Step {
     id: number;
     label: string;
@@ -10,32 +12,34 @@
   }
 
   let { steps, currentStep }: Props = $props();
+  const progress = $derived(((currentStep - 1) / Math.max(steps.length - 1, 1)) * 100);
 </script>
 
-<div class="overflow-x-auto pb-1">
+<div class="space-y-4 overflow-x-auto pb-1">
+  <Progress class="h-2" value={progress} />
   <div class="flex min-w-max items-center gap-3">
     {#each steps as step, index (step.id)}
       <div class="flex items-center gap-3">
         <div class="flex items-center gap-3">
           <div
-            class={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold transition ${step.id < currentStep ? "border-emerald-200 bg-emerald-50 text-emerald-700" : step.id === currentStep ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-400"}`}
+            class={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold transition ${step.id < currentStep ? "border-primary/20 bg-primary/10 text-primary" : step.id === currentStep ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}
           >
             {step.id}
           </div>
           <div class="min-w-[92px]">
             <div
-              class={`text-[11px] font-semibold uppercase tracking-[0.16em] ${step.id === currentStep ? "text-indigo-600" : "text-slate-400"}`}
+              class={`text-[11px] font-semibold uppercase tracking-[0.16em] ${step.id === currentStep ? "text-primary" : "text-muted-foreground"}`}
             >
               Step {step.id}
             </div>
-            <div class={`text-sm font-medium ${step.id <= currentStep ? "text-slate-900" : "text-slate-500"}`}>
+            <div class={`text-sm font-medium ${step.id <= currentStep ? "text-foreground" : "text-muted-foreground"}`}>
               {step.label}
             </div>
           </div>
         </div>
 
         {#if index < steps.length - 1}
-          <div class="h-px w-10 rounded-full bg-slate-200 md:w-14"></div>
+          <div class="h-px w-10 rounded-full bg-border md:w-14"></div>
         {/if}
       </div>
     {/each}

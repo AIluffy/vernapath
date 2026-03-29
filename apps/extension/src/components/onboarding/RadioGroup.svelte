@@ -1,4 +1,11 @@
 <script lang="ts">
+  import { Label } from "~/components/ui/label/index.js";
+  import {
+    RadioGroup as UiRadioGroup,
+    RadioGroupItem,
+  } from "~/components/ui/radio-group/index.js";
+  import { cn } from "~/lib/utils";
+
   export interface RadioOption {
     value: string;
     label: string;
@@ -17,38 +24,37 @@
   let { name, value, options, columns = 1, onChange }: Props = $props();
 </script>
 
-<div class={`grid gap-3 ${columns === 2 ? "md:grid-cols-2" : ""}`}>
+<UiRadioGroup
+  class={cn("grid gap-3", columns === 2 && "md:grid-cols-2")}
+  value={value}
+  onValueChange={(nextValue) => onChange?.(nextValue)}
+>
   {#each options as option (option.value)}
-    <label
-      class={`group block rounded-2xl border bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 ${value === option.value ? "border-indigo-300 bg-indigo-50/70 shadow-[0_18px_45px_-30px_rgba(79,70,229,0.45)]" : "border-slate-200"}`}
+    <Label
+      class={cn(
+        "flex cursor-pointer items-start justify-between gap-4 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 hover:bg-accent/20",
+        value === option.value && "border-primary bg-primary/5"
+      )}
+      for={`${name}-${option.value}`}
     >
-      <input
-        class="sr-only"
-        type="radio"
-        {name}
-        checked={value === option.value}
-        onchange={() => onChange?.(option.value)}
-      />
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <div class="text-sm font-semibold text-slate-900">{option.label}</div>
-          <p class="mt-1 text-sm leading-6 text-slate-600">{option.description}</p>
-        </div>
-        <span
-          class={`mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border transition ${value === option.value ? "border-indigo-400 bg-indigo-500" : "border-slate-300 bg-white"}`}
-        >
-          <span
-            class={`h-2 w-2 rounded-full bg-white ${value === option.value ? "" : "hidden"}`}
-          ></span>
-        </span>
+      <div class="space-y-1">
+        <div class="text-sm font-semibold text-foreground">{option.label}</div>
+        <p class="text-sm leading-6 text-muted-foreground">{option.description}</p>
+        {#if option.badgeLabel}
+          <div class="pt-2">
+            <span class="inline-flex rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-secondary-foreground">
+              {option.badgeLabel}
+            </span>
+          </div>
+        {/if}
       </div>
-      {#if option.badgeLabel}
-        <div class="mt-3">
-          <span class="inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-700 ring-1 ring-indigo-200">
-            {option.badgeLabel}
-          </span>
-        </div>
-      {/if}
-    </label>
+      <div class="pt-0.5">
+        <RadioGroupItem
+          id={`${name}-${option.value}`}
+          value={option.value}
+          aria-label={option.label}
+        />
+      </div>
+    </Label>
   {/each}
-</div>
+</UiRadioGroup>

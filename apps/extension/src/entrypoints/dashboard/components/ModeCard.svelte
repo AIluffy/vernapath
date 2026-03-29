@@ -1,4 +1,13 @@
 <script lang="ts">
+  import { Badge } from "~/components/ui/badge/index.js";
+  import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+  } from "~/components/ui/card/index.js";
+  import { cn } from "~/lib/utils";
+
   interface Props {
     active: boolean;
     title: string;
@@ -11,30 +20,36 @@
   let { active, title, description, useCase, strategy, onSelect }: Props = $props();
 </script>
 
-<button
-  class={`mode-card ${active ? "mode-card-active" : "mode-card-idle"}`}
-  type="button"
-  onclick={onSelect}
->
-  <div class="flex items-center justify-between gap-3">
-    <h3 class="text-lg font-semibold">{title}</h3>
-    <span class={`step-pill ${active ? "step-pill-active" : "step-pill-idle"}`}>
-      {active ? "Selected" : "Available"}
-    </span>
-  </div>
+<button class="h-full text-left" type="button" onclick={onSelect}>
+  <Card
+    class={cn(
+      "h-full border-border/70 transition-colors hover:border-primary/50 hover:bg-accent/20",
+      active && "border-primary bg-primary/5 shadow-sm"
+    )}
+  >
+    <CardHeader class="gap-4">
+      <div class="flex items-center justify-between gap-3">
+        <CardTitle class="text-lg">{title}</CardTitle>
+        <Badge variant={active ? "default" : "outline"}>
+          {active ? "Selected" : "Available"}
+        </Badge>
+      </div>
+      <p class="text-sm leading-6 text-muted-foreground">{description}</p>
+    </CardHeader>
 
-  <p class={`mt-4 text-sm leading-6 ${active ? "text-stone-200" : "text-stone-600"}`}>
-    {description}
-  </p>
-
-  <div class={`mt-4 grid gap-3 text-sm ${active ? "text-stone-100" : "text-stone-700"}`}>
-    <div>
-      <p class="field-label">Best for</p>
-      <p class="mt-2 leading-6">{useCase}</p>
-    </div>
-    <div>
-      <p class="field-label">Provider strategy</p>
-      <p class="mt-2 leading-6">{strategy}</p>
-    </div>
-  </div>
+    <CardContent class="grid gap-4 text-sm">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          Best for
+        </p>
+        <p class="mt-2 leading-6 text-foreground">{useCase}</p>
+      </div>
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          Provider strategy
+        </p>
+        <p class="mt-2 leading-6 text-foreground">{strategy}</p>
+      </div>
+    </CardContent>
+  </Card>
 </button>

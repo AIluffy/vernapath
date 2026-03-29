@@ -1,5 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+  } from "~/components/ui/card/index.js";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
@@ -21,21 +28,25 @@
   }: Props = $props();
 </script>
 
-<article class="card-surface h-full border-stone-200/90 bg-white/88">
-  <div class="flex items-start justify-between gap-3">
-    <div>
-      <p class="eyebrow">{eyebrow}</p>
-      <h2 class="mt-3 text-xl font-semibold tracking-tight text-stone-900">{title}</h2>
+<Card class="h-full border-border/70 shadow-sm">
+  <CardHeader class="gap-4">
+    <div class="flex items-start justify-between gap-3">
+      <div class="space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+          {eyebrow}
+        </p>
+        <CardTitle class="text-xl tracking-tight">{title}</CardTitle>
+      </div>
+
+      {#if badgeLabel}
+        <StatusBadge label={badgeLabel} tone={badgeTone} />
+      {/if}
     </div>
 
-    {#if badgeLabel}
-      <StatusBadge label={badgeLabel} tone={badgeTone} />
-    {/if}
-  </div>
+    <CardDescription class="max-w-3xl text-sm leading-6">{copy}</CardDescription>
+  </CardHeader>
 
-  <p class="panel-copy max-w-2xl">{copy}</p>
-
-  <div class="mt-5">
+  <CardContent>
     {@render children?.()}
-  </div>
-</article>
+  </CardContent>
+</Card>

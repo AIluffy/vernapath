@@ -2,7 +2,13 @@
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "~/*": ["./src/*"]
+      "~/*": ["./src/*"],
+      "~/lib": ["./src/lib"],
+      "~/lib/*": ["./src/lib/*"],
+      "~/components": ["./src/components"],
+      "~/components/*": ["./src/components/*"],
+      "~/hooks": ["./src/hooks"],
+      "~/hooks/*": ["./src/hooks/*"]
     }
   }
 }

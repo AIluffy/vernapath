@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "~/components/ui/button/index.js";
   import IconGlyph from "./IconGlyph.svelte";
   import SecondaryButton from "./SecondaryButton.svelte";
 
@@ -13,14 +14,14 @@
 
 <div class="flex flex-wrap items-center justify-between gap-4">
   <div class="flex items-center gap-3">
-    <div class="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-100 bg-white shadow-[0_16px_40px_-28px_rgba(79,70,229,0.35)]">
-      <IconGlyph name="logo" className="h-5 w-5 text-indigo-600" />
+    <div class="flex h-11 w-11 items-center justify-center rounded-xl border bg-background shadow-sm">
+      <IconGlyph name="logo" className="h-5 w-5 text-primary" />
     </div>
     <div>
-      <div class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+      <div class="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
         Calm Tech Setup
       </div>
-      <div class="text-sm font-semibold text-slate-900">{appName}</div>
+      <div class="text-sm font-semibold text-foreground">{appName}</div>
     </div>
   </div>
 
@@ -28,12 +29,13 @@
     <SecondaryButton onclick={onHelp}>
       Help
     </SecondaryButton>
-    <button
-      class="inline-flex items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-white/80 hover:text-slate-700"
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       onclick={onSkip}
     >
       Skip
-    </button>
+    </Button>
   </div>
 </div>

@@ -1,12 +1,18 @@
-import { defineConfig } from "wxt";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig, type WxtViteConfig } from "wxt";
 import appConfig from "./src/app.config";
 
 const REQUIRED_PERMISSIONS = ["storage", "activeTab", "tabs", "offscreen"];
+
+const extensionViteConfig = (): WxtViteConfig => ({
+  plugins: tailwindcss() as NonNullable<WxtViteConfig["plugins"]>,
+});
 
 export default defineConfig({
   srcDir: "src",
   manifestVersion: 3,
   modules: ["@wxt-dev/module-svelte"],
+  vite: extensionViteConfig,
   manifest: {
     name: appConfig.name,
     short_name: appConfig.shortName,

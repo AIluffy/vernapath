@@ -1,83 +1,109 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@config "../../../tailwind.config.js";
+@custom-variant dark (&:is(.dark *));
 
 @layer base {
   :root {
     color-scheme: light;
-    font-family: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
-    background:
-      radial-gradient(circle at top, rgba(251, 191, 36, 0.14), transparent 30%),
-      linear-gradient(180deg, #f8f4ec 0%, #f7f1e6 100%);
-    color: #292524;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 98%;
+    --ring: 0 0% 3.9%;
+    --radius: 0.5rem;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 0 0% 3.9%;
+    --foreground: 0 0% 98%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+    --popover: 0 0% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --card: 0 0% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --ring: 0 0% 83.1%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    @apply min-h-full;
   }
 
   body {
-    @apply m-0 min-h-screen bg-transparent text-stone-800 antialiased;
+    @apply m-0 bg-muted/30 text-foreground antialiased;
   }
 
-  * {
-    box-sizing: border-box;
+  #app {
+    @apply min-h-screen;
   }
 }
 
 @layer components {
-  .app-shell {
-    @apply min-h-screen p-4;
-  }
-
-  .card-surface {
-    @apply rounded-[28px] border border-stone-200/80 bg-white/85 p-5 shadow-float backdrop-blur;
-  }
-
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.24em] text-sand-700;
-  }
-
-  .panel-title {
-    @apply mt-2 text-2xl font-semibold tracking-tight text-stone-900;
-  }
-
-  .panel-copy {
-    @apply mt-3 text-sm leading-6 text-stone-600;
-  }
-
-  .info-grid {
-    @apply mt-4 space-y-2 rounded-2xl border border-stone-200/80 bg-stone-50/80 p-3;
-  }
-
-  .info-row {
-    @apply flex items-center justify-between gap-3 text-sm text-stone-600;
-  }
-
-  .info-row strong {
-    @apply font-semibold text-stone-900;
+    @apply text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground;
   }
 
   .primary-button {
-    @apply inline-flex items-center justify-center rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800;
+    @apply inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .secondary-button {
-    @apply inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60;
-  }
-
-  .field-stack {
-    @apply grid gap-2;
-  }
-
-  .field-label {
-    @apply text-xs font-semibold uppercase tracking-[0.18em] text-stone-500;
-  }
-
-  .field-hint {
-    @apply text-sm leading-6 text-stone-600;
+    @apply inline-flex items-center justify-center rounded-md border bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50;
   }
 
   .text-input,
   .select-input,
   .text-area {
-    @apply w-full rounded-2xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm text-stone-800 outline-none transition focus:border-stone-400 focus:bg-white;
+    @apply border-input bg-background ring-offset-background flex h-10 w-full rounded-md border px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .text-area {
@@ -88,91 +114,63 @@
     @apply grid gap-4 md:grid-cols-2;
   }
 
+  .field-label {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .field-hint {
+    @apply text-sm leading-6 text-muted-foreground;
+  }
+
   .mini-card {
-    @apply rounded-2xl border border-stone-200/80 bg-stone-50/80 p-4;
+    @apply rounded-xl border bg-card/80 p-4 shadow-sm;
   }
 
-  .step-pill {
-    @apply inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em];
+  .info-grid {
+    @apply grid gap-2 rounded-xl border bg-muted/30 p-3;
   }
 
-  .step-pill-active {
-    @apply border-stone-900 bg-stone-900 text-white;
+  .info-row {
+    @apply flex items-center justify-between gap-3 text-sm text-muted-foreground;
   }
 
-  .step-pill-idle {
-    @apply border-stone-200 bg-white text-stone-600;
+  .info-row strong {
+    @apply text-right font-semibold text-foreground;
   }
 
   .toggle-row {
-    @apply flex items-start justify-between gap-4 rounded-2xl border border-stone-200/80 bg-stone-50/70 px-4 py-3;
+    @apply flex items-start justify-between gap-4 rounded-xl border bg-background/80 px-4 py-3 shadow-sm;
   }
 
   .toggle-copy {
-    @apply text-sm leading-6 text-stone-600;
-  }
-
-  .toggle-button {
-    @apply relative inline-flex h-7 w-12 shrink-0 rounded-full transition;
-  }
-
-  .toggle-button-on {
-    @apply bg-stone-900;
-  }
-
-  .toggle-button-off {
-    @apply bg-stone-300;
-  }
-
-  .toggle-thumb {
-    @apply absolute top-1 h-5 w-5 rounded-full bg-white shadow transition;
-  }
-
-  .toggle-thumb-on {
-    @apply left-6;
-  }
-
-  .toggle-thumb-off {
-    @apply left-1;
-  }
-
-  .mode-card {
-    @apply h-full rounded-[24px] border p-5 text-left transition;
-  }
-
-  .mode-card-active {
-    @apply border-stone-900 bg-stone-900 text-white shadow-float;
-  }
-
-  .mode-card-idle {
-    @apply border-stone-200/90 bg-white text-stone-800 hover:border-stone-300;
+    @apply text-sm leading-6 text-muted-foreground;
   }
 
   .dashboard-chip {
-    @apply inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-700;
+    @apply inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-sm text-foreground;
   }
 
   .dashboard-chip-emphasis {
-    @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-500;
+    @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground;
   }
 
   .dashboard-action-row {
-    @apply flex w-full items-center justify-between gap-4 rounded-2xl border border-stone-200/80 bg-white/80 px-4 py-3 text-left transition hover:border-stone-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60;
+    @apply flex w-full items-center justify-between gap-4 rounded-xl border bg-background px-4 py-3 text-left transition-colors hover:bg-accent/30;
   }
 
   .dashboard-provider-row {
-    @apply flex items-start justify-between gap-4 rounded-2xl border border-stone-200/80 bg-stone-50/70 px-4 py-4;
+    @apply flex items-start justify-between gap-4 rounded-xl border bg-muted/20 px-4 py-4;
   }
 
   .timeline-row {
-    @apply flex gap-3 rounded-2xl border border-stone-200/80 bg-white/80 px-4 py-4;
+    @apply flex gap-3 rounded-xl border bg-background px-4 py-4;
   }
 
   .timeline-marker {
-    @apply mt-1 h-3 w-3 rounded-full bg-stone-900;
+    @apply mt-1 size-3 rounded-full bg-primary;
   }
 
   .notice-card {
-    @apply rounded-2xl border border-stone-200/80 bg-stone-50/70 p-4;
+    @apply rounded-xl border bg-background/80 p-4;
   }
 }

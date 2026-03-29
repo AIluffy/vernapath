@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Switch } from "~/components/ui/switch/index.js";
+
   interface Props {
     checked: boolean;
     ariaLabel: string;
@@ -17,15 +19,9 @@
   }
 </script>
 
-<button
-  class={`relative inline-flex h-7 w-12 shrink-0 rounded-full transition duration-200 ${checked ? "bg-[#4F46E5]" : "bg-slate-300"} ${disabled ? "cursor-not-allowed opacity-60" : "hover:shadow-sm"}`}
-  type="button"
-  role="switch"
-  aria-checked={checked}
+<Switch
+  {checked}
   aria-label={ariaLabel}
+  {disabled}
   onclick={handleToggle}
->
-  <span
-    class={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition duration-200 ${checked ? "left-6" : "left-1"}`}
-  ></span>
-</button>
+/>

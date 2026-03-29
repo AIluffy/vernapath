@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import LayoutDashboard from "@lucide/svelte/icons/layout-dashboard";
+  import Rocket from "@lucide/svelte/icons/rocket";
+  import Settings2 from "@lucide/svelte/icons/settings-2";
+  import appConfig from "~/app.config";
+  import { ScrollArea } from "~/components/ui/scroll-area/index.js";
+  import * as Sidebar from "~/components/ui/sidebar/index.js";
   import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
-  import TopNav from "./TopNav.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
@@ -25,31 +30,102 @@
     onNavigate,
     children,
   }: Props = $props();
+
+  const navItems: Array<{
+    route: DashboardPageRoute;
+    label: string;
+    summary: string;
+    icon: typeof LayoutDashboard;
+  }> = [
+    {
+      route: "dashboard",
+      label: "Dashboard",
+      summary: "Operational home",
+      icon: LayoutDashboard,
+    },
+    {
+      route: "settings",
+      label: "Settings",
+      summary: "Persistent preferences",
+      icon: Settings2,
+    },
+    {
+      route: "onboarding",
+      label: "Onboarding",
+      summary: "First-run guidance",
+      icon: Rocket,
+    },
+  ];
 </script>
 
-<main class="app-shell">
-  <div class="mx-auto flex w-full max-w-7xl flex-col gap-5">
-    <section class="card-surface overflow-hidden p-0">
-      <div class="border-b border-stone-200/80 bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.22),transparent_32%),radial-gradient(circle_at_top_right,rgba(41,37,36,0.08),transparent_28%),linear-gradient(135deg,rgba(255,255,255,0.98),rgba(248,244,236,0.94))] px-5 py-6 md:px-7">
-        <div class="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-          <div class="max-w-3xl">
-            <div class="flex flex-wrap items-center gap-3">
-              <p class="eyebrow">{eyebrow}</p>
-              <StatusBadge label={routeLabel} tone={routeTone} />
-            </div>
-            <h1 class="panel-title mt-4 text-3xl md:text-4xl">{title}</h1>
-            <p class="panel-copy mt-4 max-w-2xl text-[15px] leading-7">{copy}</p>
-          </div>
-
-          <div class="w-full max-w-2xl">
-            <TopNav {activeRoute} {onNavigate} />
-          </div>
+<Sidebar.Provider>
+  <Sidebar.Sidebar variant="inset" collapsible="icon">
+    <Sidebar.Header class="border-b border-sidebar-border/70">
+      <div class="flex items-center gap-3 px-2 py-2">
+        <div class="flex size-10 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
+          <Rocket class="size-4" />
+        </div>
+        <div class="grid flex-1 text-left group-data-[collapsible=icon]:hidden">
+          <span class="text-sm font-semibold">{appConfig.shortName}</span>
+          <span class="text-xs text-sidebar-foreground/70">Language switching workspace</span>
         </div>
       </div>
+    </Sidebar.Header>
 
-      <div class="bg-[linear-gradient(180deg,rgba(250,250,249,0.9),rgba(248,244,236,0.72))] px-5 py-5 md:px-7">
+    <Sidebar.Content>
+      <Sidebar.Group>
+        <Sidebar.GroupLabel>Routes</Sidebar.GroupLabel>
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            {#each navItems as item (item.route)}
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton
+                  isActive={activeRoute === item.route}
+                  onclick={() => onNavigate(item.route)}
+                >
+                  <item.icon />
+                  <span>{item.label}</span>
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            {/each}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+    </Sidebar.Content>
+
+    <Sidebar.Footer class="border-t border-sidebar-border/70">
+      <div class="px-2 py-2 group-data-[collapsible=icon]:hidden">
+        <p class="text-xs uppercase tracking-[0.2em] text-sidebar-foreground/70">{eyebrow}</p>
+        <p class="mt-2 text-sm text-sidebar-foreground/80">{routeLabel}</p>
+      </div>
+    </Sidebar.Footer>
+  </Sidebar.Sidebar>
+
+  <Sidebar.Inset class="bg-muted/30">
+    <div class="border-b bg-background/80 backdrop-blur">
+      <div class="flex items-start gap-4 px-4 py-4 md:px-6">
+        <Sidebar.Trigger class="mt-1 md:hidden" />
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-3">
+            <p class="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+              {eyebrow}
+            </p>
+            <StatusBadge label={routeLabel} tone={routeTone} />
+          </div>
+          <h1 class="mt-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+            {title}
+          </h1>
+          <p class="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground md:text-[15px]">
+            {copy}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <ScrollArea class="flex-1">
+      <div class="mx-auto w-full max-w-7xl p-4 md:p-6">
         {@render children?.()}
       </div>
-    </section>
-  </div>
-</main>
+    </ScrollArea>
+  </Sidebar.Inset>
+</Sidebar.Provider>

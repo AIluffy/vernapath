@@ -16,17 +16,22 @@
     "postinstall": "vp exec wxt prepare"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "catalog:"
+    "@lucide/svelte": "catalog:",
+    "@mlc-ai/web-llm": "catalog:",
+    "bits-ui": "catalog:"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
     "@tsconfig/svelte": "^5.0.8",
     "@wxt-dev/module-svelte": "^2.0.4",
-    "autoprefixer": "^10.4.21",
-    "postcss": "^8.5.6",
-    "svelte": "^5.53.7",
-    "svelte-check": "^4.4.4",
-    "tailwindcss": "^3.4.17",
+    "clsx": "catalog:",
+    "svelte": "^5.55.0",
+    "svelte-check": "^4.4.5",
+    "tailwind-merge": "catalog:",
+    "tailwind-variants": "catalog:",
+    "tailwindcss": "^4.2.2",
     "tslib": "^2.8.1",
+    "tw-animate-css": "catalog:",
     "typescript": "^5.9.3",
     "vite-plus": "catalog:",
     "wxt": "^0.20.20"

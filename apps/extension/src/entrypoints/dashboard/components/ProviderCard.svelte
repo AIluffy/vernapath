@@ -1,5 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+  } from "~/components/ui/card/index.js";
   import type { ProviderSummary } from "~/lib/shared/runtime-summary";
   import StatusBadge from "./StatusBadge.svelte";
 
@@ -25,36 +32,40 @@
   let { provider, availability, role, children }: Props = $props();
 </script>
 
-<article class="mini-card">
-  <div class="flex flex-wrap items-start justify-between gap-3">
+<Card class="h-full border-border/70 bg-card/90 shadow-sm">
+  <CardHeader class="gap-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-2">
+        <CardTitle class="text-base">{provider.name}</CardTitle>
+        <CardDescription class="text-sm leading-6">{provider.description}</CardDescription>
+      </div>
+      <StatusBadge
+        label={provider.state.replace(/-/g, " ")}
+        tone={toneMap[provider.state] ?? "neutral"}
+      />
+    </div>
+  </CardHeader>
+
+  <CardContent class="space-y-4">
+    <div class="info-grid">
+      <div class="info-row">
+        <span>Availability</span>
+        <strong>{availability}</strong>
+      </div>
+      <div class="info-row">
+        <span>Role</span>
+        <strong>{role}</strong>
+      </div>
+      <div class="info-row">
+        <span>Current action</span>
+        <strong>{provider.actionLabel}</strong>
+      </div>
+    </div>
+
+    <p class="text-sm leading-6 text-muted-foreground">{provider.detail}</p>
+
     <div>
-      <h3 class="text-base font-semibold text-stone-900">{provider.name}</h3>
-      <p class="mt-2 text-sm leading-6 text-stone-600">{provider.description}</p>
+      {@render children?.()}
     </div>
-    <StatusBadge
-      label={provider.state.replace(/-/g, " ")}
-      tone={toneMap[provider.state] ?? "neutral"}
-    />
-  </div>
-
-  <div class="info-grid">
-    <div class="info-row">
-      <span>Availability</span>
-      <strong>{availability}</strong>
-    </div>
-    <div class="info-row">
-      <span>Role</span>
-      <strong>{role}</strong>
-    </div>
-    <div class="info-row">
-      <span>Current action</span>
-      <strong>{provider.actionLabel}</strong>
-    </div>
-  </div>
-
-  <p class="mt-4 text-sm leading-6 text-stone-600">{provider.detail}</p>
-
-  <div class="mt-4">
-    {@render children?.()}
-  </div>
-</article>
+  </CardContent>
+</Card>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { Description, Field, Label } from "~/components/ui/field/index.js";
 
   interface Props {
     label: string;
@@ -10,12 +11,12 @@
   let { label, hint, children }: Props = $props();
 </script>
 
-<label class="field-stack">
-  <span class="field-label">{label}</span>
+<Field>
+  <Label>{label}</Label>
   {#if hint}
-    <span class="field-hint">{hint}</span>
+    <Description>{hint}</Description>
   {/if}
   <div>
     {@render children?.()}
   </div>
-</label>
+</Field>
