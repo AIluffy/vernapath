@@ -19,9 +19,9 @@
 
 ### Structured Inference
 
-- [ ] **INFER-01**: `llm-detection` 可以通过 WebLLM 请求结构化输出，并在解析失败时安全回退到 heuristic-compatible 结果。
-- [ ] **INFER-02**: WebLLM 调用方可以按任务传入 generation config，例如 `temperature`、`top_p`、`max_tokens`、`stop` 或 `response_format`。
-- [ ] **INFER-03**: 扩展不会因为引入 WebLLM 而新增 chat UI、多轮会话状态或与当前产品无关的聊天流程。
+- [x] **INFER-01**: `llm-detection` 可以通过 WebLLM 请求结构化输出，并在解析失败时安全回退到 heuristic-compatible 结果。
+- [x] **INFER-02**: WebLLM 调用方可以按任务传入 generation config，例如 `temperature`、`top_p`、`max_tokens`、`stop` 或 `response_format`。
+- [x] **INFER-03**: 扩展不会因为引入 WebLLM 而新增 chat UI、多轮会话状态或与当前产品无关的聊天流程。
 
 ### Routing and Product Boundaries
 
@@ -60,9 +60,9 @@
 | CACHE-01    | Phase 2 | Complete |
 | CACHE-02    | Phase 2 | Complete |
 | CACHE-03    | Phase 2 | Complete |
-| INFER-01    | Phase 3 | Pending  |
-| INFER-02    | Phase 3 | Pending  |
-| INFER-03    | Phase 3 | Pending  |
+| INFER-01    | Phase 3 | Complete |
+| INFER-02    | Phase 3 | Complete |
+| INFER-03    | Phase 3 | Complete |
 | ROUTE-01    | Phase 4 | Pending  |
 | ROUTE-02    | Phase 4 | Pending  |
 | OBS-01      | Phase 5 | Pending  |
@@ -77,4 +77,4 @@
 ---
 
 _Requirements defined: 2026-03-28_
-_Last updated: 2026-03-28 after Phase 02 execution_
+_Last updated: 2026-03-29 after Phase 03 execution_
