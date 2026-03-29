@@ -6,63 +6,84 @@ export interface ReleaseChecklistItem {
 
 export const RELEASE_CHECKLIST: ReleaseChecklistItem[] = [
   {
-    id: "native-detection",
-    title: "原生多语言站点可识别语言菜单",
-    description: "确认规则 detector 或 recipe 能识别原生语言菜单。",
+    id: "native-first-wins",
+    title: "原生切换优先于翻译 fallback",
+    description:
+      "确认存在可信原生语言切换时，扩展直接走 native path，而不是先试 WebLLM 或其他 fallback provider。",
   },
   {
-    id: "native-switch-verify",
-    title: "原生切换成功可验证",
-    description: "确认切换后 URL、lang 或文本信号至少一项通过验证。",
+    id: "native-switch-verifiable",
+    title: "原生切换结果可验证",
+    description: "确认切换后至少有 URL、lang 属性或文本信号中的一项能证明切换成功。",
   },
   {
-    id: "native-fallback",
-    title: "原生失败会 fallback",
-    description: "确认原生失败后会进入可解释的 translation fallback。",
+    id: "unsupported-webllm-truth",
+    title: "Unsupported 环境不会假装 WebLLM ready",
+    description:
+      "确认缺少 WebGPU 或浏览器能力时，WebLLM 显示 unsupported / unavailable，而不是占位 ready。",
   },
   {
-    id: "provider-explainable",
-    title: "fallback provider 可解释",
-    description: "确认 provider selection reason 在调试摘要中可见。",
+    id: "webllm-init-progress",
+    title: "WebLLM 初始化过程可见且可达 ready",
+    description:
+      "确认初始化会显示真实 progress，并从 download-required / initializing 进入 ready 或 error。",
   },
   {
-    id: "surface-consistency",
-    title: "popup/options/sidepanel 状态一致",
-    description: "确认三个入口消费同一套 runtime summary。",
+    id: "webllm-warmup-truth",
+    title: "WebLLM 预热显示真实 warming-up 状态",
+    description: "确认 warmup 时进入 warming-up，完成后回到 ready，而不是通过假 ready 快捷恢复。",
   },
   {
-    id: "provider-lifecycle",
-    title: "provider 状态机闭环正常",
-    description: "确认 mock / ollama / wasm-nmt / webllm 的状态转换可见。",
+    id: "webllm-recovery-state",
+    title: "WebLLM 失败或 host 丢失后会回到可恢复的非 ready 状态",
+    description:
+      "确认初始化失败、unload、retry 或 host 丢失后不会保持 stale ready，并且用户可以重新初始化恢复。",
   },
   {
-    id: "cache-reset",
-    title: "cache 可命中且可重置",
-    description: "确认 capability / recipe / translation cache 命中后可通过 reset 清空。",
+    id: "host-rebuild-truth",
+    title: "Host rebuild 不会直接恢复成 ready",
+    description:
+      "确认 offscreen/background 重建后，只有真实 host check 成功才会回到 ready，不能只靠存储快照恢复。",
   },
   {
-    id: "recipe-lifecycle",
-    title: "recipe cache 可生成、命中、失效",
-    description: "确认 heuristic / llm / verified recipe 的生命周期可验证。",
+    id: "cache-host-diagnostics",
+    title: "Cache 与 host 状态在摘要中可解释",
+    description:
+      "确认摘要能说明当前是 cold start、cache reuse 还是 host rebuild，并显示最近一次 host check。",
   },
   {
-    id: "mode-switch",
-    title: "Lite Mode / Safe Mode 可切换",
-    description: "确认用户可手动切到 Lite 或 Safe，且失败时可自动降级。",
+    id: "structured-detection-safe",
+    title: "结构化检测仍是产品任务而不是 chat 流",
+    description:
+      "确认 LLM detection 继续走正常扩展流程，弱或损坏输出会安全回退，不出现 chat UI 或原始解析错误。",
   },
   {
-    id: "permission-recovery",
-    title: "权限异常时可恢复",
-    description: "确认权限不足时有明确摘要，并可 retry 或退回 lite/safe。",
+    id: "translation-routing-policy",
+    title: "翻译路由遵守 mode 与 policy",
+    description: "确认 lite 模式不会误选 WebLLM，enhanced 模式下的选择理由清晰且可解释。",
+  },
+  {
+    id: "translation-fast-fallback-trace",
+    title: "Primary failure 与 fast fallback trace 可追踪",
+    description:
+      "确认初选 provider 失败后会降级到下一个有效 provider，并保留 primary failure 与 fallback 接管原因。",
   },
   {
     id: "diagnostics-visible",
-    title: "调试面板可查看日志与指标",
-    description: "确认 sidepanel 可查看 logs、metrics、cache summary。",
+    title: "诊断面可查看 provider、runtime、cache、browser 能力",
+    description:
+      "确认 options / sidepanel 能看到 provider selection reason、WebLLM host/runtime note、cache summary、browser/GPU 约束信息。",
+  },
+  {
+    id: "surface-consistency",
+    title: "popup / options / sidepanel 消费同一套 runtime summary",
+    description:
+      "确认三个入口的 provider 状态和关键摘要字段一致，不存在一个入口 ready、另一个入口 degraded 的假象。",
   },
   {
     id: "build-ready",
-    title: "构建产物可正常打包",
-    description: "确认 check、build、zip 流程可运行。",
+    title: "构建产物可正常打包并保留已知非阻塞告警",
+    description:
+      "确认 `vp run extension#check` 与 `vp run extension#build` 通过，并记录 WebLLM `url` externalization 与大 chunk 告警为非阻塞风险。",
   },
 ];

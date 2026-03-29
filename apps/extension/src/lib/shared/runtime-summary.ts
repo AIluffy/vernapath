@@ -141,6 +141,7 @@ export interface RuntimeSummary {
   activeTabSession?: TabRuntimeSessionState | null;
   recentTabSessions: TabRuntimeSessionState[];
   releaseChecklist: ReleaseChecklistItem[];
+  verificationHighlights: string[];
   providers: ProviderSummary[];
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
   webllmRuntimeNote: string | null;
@@ -350,6 +351,26 @@ function getWebLlmDiagnostics(
   };
 }
 
+function getVerificationHighlights(
+  runtimeState: StoredWebLlmRuntimeState | null,
+  currentPageSummary: RuntimeSummary["currentPageSummary"],
+): string[] {
+  const highlights = [
+    currentPageSummary.providerSelectionReason
+      ? `Latest provider decision: ${currentPageSummary.providerSelectionReason}`
+      : "Latest provider decision is not available yet for the current tab.",
+    runtimeState?.state === "unsupported"
+      ? "WebLLM is currently unsupported in this environment; release verification should confirm the UI does not imply ready."
+      : runtimeState?.state === "error"
+        ? "WebLLM is currently degraded; release verification should confirm retry and recovery paths stay truthful."
+        : runtimeState?.loadSource === "host-rebuild"
+          ? "WebLLM was restored after a host rebuild; release verification should confirm ready only returns after a live host check."
+          : "Release verification should still confirm WebLLM init, warmup, and downgrade traces against a real runtime.",
+  ];
+
+  return highlights;
+}
+
 export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   const settings = await getSettings();
   const [
@@ -474,6 +495,15 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     activeTabSession: activeTabState.sessionState,
     recentTabSessions: recentSessions.slice(0, 6),
     releaseChecklist: RELEASE_CHECKLIST,
+    verificationHighlights: getVerificationHighlights(webllmRuntimeState, {
+      url: activeTabState.currentTabUrl,
+      pageLanguage: activeTabState.capability?.pageLang,
+      capabilitySource: activeTabState.capability?.capabilitySource,
+      switchMode: activeTabState.capability?.switchMode,
+      activeProvider: activeTabState.sessionState?.activeProvider,
+      providerSelectionReason: activeTabState.sessionState?.providerSelectionReason,
+      uiStatus: activeTabState.sessionState?.uiStatus,
+    }),
     providers,
     webllmRuntimeState,
     webllmRuntimeNote: getWebLlmRuntimeNote(webllmRuntimeState),

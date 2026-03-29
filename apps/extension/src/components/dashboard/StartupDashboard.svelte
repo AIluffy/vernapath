@@ -1122,6 +1122,13 @@
                 </article>
               {/each}
             </div>
+
+            <div class="space-y-2 rounded-2xl border border-stone-200 bg-white/80 p-3">
+              <p class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">Verification focus</p>
+              {#each summary.verificationHighlights as item, index (`${index}-${item}`)}
+                <p class="text-xs leading-5 text-stone-600">{item}</p>
+              {/each}
+            </div>
           </section>
         {/if}
       {/if}
