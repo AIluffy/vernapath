@@ -14,9 +14,9 @@ import type {
 } from "~/lib/ai/types";
 import { getSettings } from "~/lib/storage/settings";
 
-const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
 const DEFAULT_TIMEOUT_MS = 1_500;
-const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
+export const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
 
 interface OllamaModelListResponse {
   models?: Array<{ name?: string; id?: string; model?: string }>;
@@ -34,6 +34,14 @@ interface ResolvedOllamaEndpoint {
   available: boolean;
   baseUrl: string;
   path?: "/api/tags" | "/v1/models" | "/models";
+}
+
+export interface OllamaEndpointInspection {
+  available: boolean;
+  baseUrl: string;
+  detectedModel?: string;
+  models: string[];
+  message: string;
 }
 
 function serializeMessages(input: AiGenerateInput): string {
@@ -77,52 +85,92 @@ async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint>
   };
 }
 
-async function getFirstModelId(baseUrl: string): Promise<string | undefined> {
+function normalizeModelName(model: { name?: string; id?: string; model?: string }): string | null {
+  return model.name ?? model.model ?? model.id ?? null;
+}
+
+export async function listOllamaModels(baseUrl: string): Promise<string[]> {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
+  const models = new Set<string>();
+
   const tagsPayload = await readJsonWithTimeout<OllamaModelListResponse>(
-    `${baseUrl}/api/tags`,
+    `${normalizedBaseUrl}/api/tags`,
     { method: "GET" },
     DEFAULT_TIMEOUT_MS,
   );
-  const tagModel =
-    tagsPayload?.models?.[0]?.name ??
-    tagsPayload?.models?.[0]?.model ??
-    tagsPayload?.models?.[0]?.id;
-  if (tagModel) {
-    return tagModel;
+
+  for (const model of tagsPayload?.models ?? []) {
+    const name = normalizeModelName(model);
+    if (name) {
+      models.add(name);
+    }
   }
 
   const modelsPayload = await readJsonWithTimeout<OllamaModelListResponse>(
-    `${baseUrl}/v1/models`,
+    `${normalizedBaseUrl}/v1/models`,
     { method: "GET" },
     DEFAULT_TIMEOUT_MS,
   );
-  return (
-    modelsPayload?.models?.[0]?.name ??
-    modelsPayload?.models?.[0]?.id ??
-    modelsPayload?.models?.[0]?.model
-  );
+
+  for (const model of modelsPayload?.models ?? []) {
+    const name = normalizeModelName(model);
+    if (name) {
+      models.add(name);
+    }
+  }
+
+  return [...models];
+}
+
+async function getFirstModelId(baseUrl: string): Promise<string | undefined> {
+  return (await listOllamaModels(baseUrl))[0];
+}
+
+export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndpointInspection> {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
+  const endpoint = await resolveEndpoint(normalizedBaseUrl);
+
+  if (!endpoint.available) {
+    return {
+      available: false,
+      baseUrl: normalizedBaseUrl,
+      models: [],
+      message: `No reachable Ollama service detected at ${normalizedBaseUrl}.`,
+    };
+  }
+
+  const models = await listOllamaModels(normalizedBaseUrl);
+  const detectedModel = models[0];
+
+  return {
+    available: true,
+    baseUrl: normalizedBaseUrl,
+    detectedModel,
+    models,
+    message: detectedModel
+      ? `Detected local Ollama service at ${normalizedBaseUrl} with model ${detectedModel}.`
+      : `Detected local Ollama service at ${normalizedBaseUrl}, but no models were returned yet.`,
+  };
 }
 
 async function getResolvedConfig(): Promise<{ baseUrl: string; modelId: string }> {
   const settings = await getSettings();
   return {
     baseUrl: normalizeBaseUrl(settings.ollamaBaseUrl, DEFAULT_OLLAMA_BASE_URL),
-    modelId: DEFAULT_OLLAMA_MODEL,
+    modelId: settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL,
   };
 }
 
 async function createStatus(): Promise<AiProviderState> {
   const { baseUrl } = await getResolvedConfig();
-  const endpoint = await resolveEndpoint(baseUrl);
-  const modelId = endpoint.available ? await getFirstModelId(baseUrl) : undefined;
+  const inspection = await inspectOllamaEndpoint(baseUrl);
+  const modelId = inspection.detectedModel;
 
   const state: AiProviderState = {
     id: "ollama",
-    status: endpoint.available ? "ready" : "offline",
-    available: endpoint.available,
-    message: endpoint.available
-      ? `Detected local Ollama service at ${baseUrl}${modelId ? ` with model ${modelId}` : ""}.`
-      : `No reachable Ollama service detected at ${baseUrl}.`,
+    status: inspection.available ? "ready" : "offline",
+    available: inspection.available,
+    message: inspection.message,
     modelId,
     updatedAt: Date.now(),
   };

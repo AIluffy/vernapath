@@ -30,6 +30,10 @@ function createScope(url: string): string {
   }
 }
 
+export function createTranslationCacheScope(url: string): string {
+  return createScope(url);
+}
+
 function hashSourceText(text: string): string {
   let hash = 5381;
 
@@ -147,4 +151,17 @@ export async function getTranslationCacheSnapshot(): Promise<{
 export async function clearTranslationCache(): Promise<void> {
   translationCache.clear();
   await setStoredTranslationCache({});
+}
+
+export async function clearTranslationCacheScope(url: string): Promise<void> {
+  await hydrateTranslationCache();
+
+  const scope = createScope(url);
+  for (const [key, entry] of translationCache.entries()) {
+    if (entry.scope === scope) {
+      translationCache.delete(key);
+    }
+  }
+
+  await persistTranslationCache();
 }

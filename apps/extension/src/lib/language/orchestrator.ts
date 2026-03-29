@@ -14,6 +14,7 @@ import {
   getLocaleLabel,
   matchLocaleLoose,
 } from "~/lib/language/normalization/locale-matcher";
+import { isRecipeSiteDisabled } from "~/lib/storage/settings";
 import { DomClickSwitcher } from "~/lib/language/switching/dom-click-switcher";
 import { QuerySwitcher } from "~/lib/language/switching/query-switcher";
 import {
@@ -59,8 +60,9 @@ function buildSwitchAttempts(
   probes: DetectionProbeResult[],
   documentRef: Document,
   url: string,
+  useRecipeHints: boolean,
 ): SwitchAttempt[] {
-  const domSwitcher = new DomClickSwitcher({ documentRef, probes, url });
+  const domSwitcher = new DomClickSwitcher({ documentRef, probes, url, useRecipeHints });
   const urlSwitcher = new UrlSwitcher({ probes, url, preferAlternates: false });
   const querySwitcher = new QuerySwitcher({ probes, url });
   const hreflangSwitcher = new UrlSwitcher({ probes, url, preferAlternates: true });
@@ -173,13 +175,14 @@ export async function switchPageLanguage(
   inFlightSwitches.set(url, Date.now());
   const startedAt = performance.now();
   incrementMetric("switch.native.started", 1);
+  const recipeCacheAllowed = useRecipeCache && !(settings && isRecipeSiteDisabled(url, settings));
   const probes = collectDetectionProbes(
     url,
     documentRef,
-    useRecipeCache ? getCachedRecipe(url) : null,
+    recipeCacheAllowed ? getCachedRecipe(url) : null,
   );
   const capability = await resolveSiteLanguageCapability(documentRef, url, {
-    useRecipeCache,
+    useRecipeCache: recipeCacheAllowed,
     settings,
   });
   const before = captureLanguageSnapshot(documentRef, url);
@@ -200,7 +203,7 @@ export async function switchPageLanguage(
     return buildUnsupportedResult(capability, matchedSiteLanguage, before);
   }
 
-  const attempts = buildSwitchAttempts(probes, documentRef, url);
+  const attempts = buildSwitchAttempts(probes, documentRef, url, recipeCacheAllowed);
 
   try {
     for (const attempt of attempts) {
@@ -254,7 +257,7 @@ export async function switchPageLanguage(
       if (verification.status === "success" || verification.status === "partial") {
         if (
           verification.status === "success" &&
-          useRecipeCache &&
+          recipeCacheAllowed &&
           settings?.allowRecipeAutoPromote !== false
         ) {
           await promoteRecipeToVerified(

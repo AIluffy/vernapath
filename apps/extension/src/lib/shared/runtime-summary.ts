@@ -28,7 +28,14 @@ import {
   setRuntimeMode,
   type RuntimeMode,
 } from "~/lib/runtime/mode-manager";
-import { resetAllSettings, resetCaches, resetProviderStates } from "~/lib/runtime/reset-manager";
+import {
+  resetAllSettings,
+  resetCaches,
+  resetCapabilityCache,
+  resetProviderStates,
+  resetRecipeCacheOnly,
+  resetTranslationCacheOnly,
+} from "~/lib/runtime/reset-manager";
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
 import { getTranslationCacheSnapshot } from "~/lib/translation/cache";
 import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
@@ -391,10 +398,14 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
 
   const requestedMode =
     extensionState.lightweightMode || settings.startupMode === "lite" ? "lite" : "enhanced";
+  const browserTarget = getBrowserTargetCapabilities();
+  const permissionSummary = await getPermissionStatusSummary(activeTabState.currentTabUrl);
   const providers = await buildProviderSummaries(
     activeTabState.capability,
     settings,
     requestedMode,
+    browserTarget,
+    permissionSummary,
   );
   const enhancedProviderReady = providers.some(
     (provider) =>
@@ -408,8 +419,6 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     getTranslationCacheSnapshot(),
     getRecentLogEvents(),
   ]);
-  const browserTarget = getBrowserTargetCapabilities();
-  const permissionSummary = await getPermissionStatusSummary(activeTabState.currentTabUrl);
 
   const summary: RuntimeSummary = {
     generatedAt: new Date().toISOString(),
@@ -424,6 +433,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     fallbackAvailable: providers.some(
       (provider) =>
         provider.id !== "native-site-switch" &&
+        provider.id !== "browser-built-in-translation" &&
         provider.id !== "lmstudio" &&
         provider.state === "ready",
     ),
@@ -719,6 +729,24 @@ export async function resetRuntimeMode(): Promise<RuntimeSummary> {
 export async function runResetCaches(): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await resetCaches();
+  });
+}
+
+export async function runResetCapabilityCache(): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetCapabilityCache();
+  });
+}
+
+export async function runResetRecipeCache(): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetRecipeCacheOnly();
+  });
+}
+
+export async function runResetTranslationCache(): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    await resetTranslationCacheOnly();
   });
 }
 

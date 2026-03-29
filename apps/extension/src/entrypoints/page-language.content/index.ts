@@ -8,7 +8,7 @@ import { requestLanguageResolve } from "~/lib/messaging/rpc";
 import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
 import "./style.css";
-import LanguageSwitcher from "./ui/LanguageSwitcher.svelte";
+import FloatingLauncher from "./ui/FloatingLauncher.svelte";
 
 const logger = createLogger("page-language.content");
 
@@ -33,7 +33,7 @@ export default defineContentScript({
       anchor: "body",
       isolateEvents: true,
       onMount(container) {
-        const app = mount(LanguageSwitcher, {
+        const app = mount(FloatingLauncher, {
           target: container,
           props: {
             capability: initialState.capability,

@@ -5,6 +5,7 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/language/types";
 import type { AiGenerateInput, AiGenerateResult, StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
 import type {
   TranslationProviderId,
   TranslationProviderStatus,
@@ -13,10 +14,16 @@ import type { TranslationRequest, TranslationResult } from "~/lib/translation/ty
 
 export interface LanguageResolveMessage {
   type: "language.resolve";
+  payload?: {
+    forceFresh?: boolean;
+  };
 }
 
 export interface LanguageResolveLocalMessage {
   type: "language.resolve.local";
+  payload?: {
+    forceFresh?: boolean;
+  };
 }
 
 export interface LanguageSwitchMessage {
@@ -40,6 +47,17 @@ export interface LanguageStatusMessage {
     targetLanguage?: string;
     detail?: string;
   };
+}
+
+export interface AppOpenMessage {
+  type: "app.open";
+  payload: {
+    route: ExtensionAppRoute;
+  };
+}
+
+export interface RecipePromoteLocalMessage {
+  type: "recipe.promote.local";
 }
 
 export interface TranslationFallbackMessage {
@@ -106,6 +124,8 @@ export type ExtensionMessage =
   | LanguageSwitchMessage
   | LanguageSwitchLocalMessage
   | LanguageStatusMessage
+  | AppOpenMessage
+  | RecipePromoteLocalMessage
   | TranslationFallbackMessage
   | TranslationFallbackLocalMessage
   | OffscreenTaskMessage
@@ -155,6 +175,20 @@ export interface LanguageStatusResponse {
   data: LanguageStatusMessage["payload"];
 }
 
+export interface AppOpenResponse {
+  ok: true;
+  type: "app.open";
+  data: {
+    route: ExtensionAppRoute;
+  };
+}
+
+export interface RecipePromoteLocalResponse {
+  ok: true;
+  type: "recipe.promote.local";
+  data: LanguageResolvePayload;
+}
+
 export type OffscreenTaskResult =
   | {
       task: "provider.get-status" | "provider.initialize" | "provider.warmup";
@@ -192,5 +226,7 @@ export type ExtensionResponse =
   | LanguageSwitchResponse
   | TranslationFallbackResponse
   | LanguageStatusResponse
+  | AppOpenResponse
+  | RecipePromoteLocalResponse
   | OffscreenTaskResponse
   | MessageErrorResponse;

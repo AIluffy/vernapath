@@ -1,21 +1,16 @@
-import {
-  DEFAULT_FALLBACK_LANGUAGE_CODES,
-  resolveLanguageEntries,
-} from "~/lib/language/orchestrator";
+import { openOrFocusExtensionApp, isExtensionAppUrl } from "~/lib/browser/extension-app";
 import { runOffscreenTask } from "~/lib/browser/offscreen";
 import { createLogger } from "~/lib/shared/logger";
-import type { NativeSwitchAttemptResult } from "~/lib/language/types";
-import { incrementMetric } from "~/lib/shared/metrics";
 import { updateTabSessionState, type TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
+import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import type {
   ExtensionMessage,
   ExtensionResponse,
-  LanguageOperationPayload,
-  LanguageResolvePayload,
   TranslationFallbackResponse,
 } from "~/lib/messaging/protocol";
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc";
+import { resolveLanguageForTab, switchLanguageForTab } from "~/lib/messaging/tab-language-runtime";
 
 const logger = createLogger("background-handlers");
 
@@ -74,36 +69,6 @@ async function notifyStatus(
   }
 }
 
-async function resolveInTab(tabId: number): Promise<LanguageResolvePayload> {
-  const response = await sendTabMessage(tabId, {
-    type: "language.resolve.local",
-  });
-
-  if (!response.ok) {
-    throw new Error(response.error);
-  }
-
-  return response.data as LanguageResolvePayload;
-}
-
-async function switchInTab(
-  tabId: number,
-  targetLanguage: string,
-): Promise<NativeSwitchAttemptResult> {
-  const response = await sendTabMessage(tabId, {
-    type: "language.switch.local",
-    payload: {
-      targetLanguage,
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(response.error);
-  }
-
-  return (response.data as LanguageOperationPayload).nativeResult as NativeSwitchAttemptResult;
-}
-
 async function fallbackInTab(
   tabId: number,
   targetLanguage: string,
@@ -149,6 +114,33 @@ export function registerBackgroundHandlers(): void {
         return true;
       }
 
+      if (message.type === "app.open") {
+        void Promise.resolve()
+          .then(async () => {
+            if (sender.tab?.id != null && !isExtensionAppUrl(sender.tab.url)) {
+              await captureDashboardTargetTab(sender.tab);
+            }
+            await openOrFocusExtensionApp(message.payload.route);
+          })
+          .then(() => {
+            sendResponse({
+              ok: true,
+              type: "app.open",
+              data: {
+                route: message.payload.route,
+              },
+            });
+          })
+          .catch((error: unknown) => {
+            logger.error("Failed to open extension app", {
+              error,
+              route: message.payload.route,
+            });
+            sendResponse(toErrorResponse(message.type, error));
+          });
+        return true;
+      }
+
       const tabId = sender.tab?.id;
       if (!tabId) {
         sendResponse({
@@ -160,15 +152,17 @@ export function registerBackgroundHandlers(): void {
       }
 
       if (message.type === "language.resolve") {
-        void resolveInTab(tabId)
+        void resolveLanguageForTab(
+          {
+            tabId,
+            url: sender.tab?.url,
+            title: sender.tab?.title,
+          },
+          {
+            forceFresh: message.payload?.forceFresh,
+          },
+        )
           .then((data) => {
-            void updateTabSessionState(tabId, {
-              url: sender.tab?.url,
-              title: sender.tab?.title,
-              lastCapability: data.capability,
-              lastCapabilityAt: new Date().toISOString(),
-              uiStatus: "idle",
-            });
             sendResponse({
               ok: true,
               type: "language.resolve",
@@ -186,123 +180,18 @@ export function registerBackgroundHandlers(): void {
       if (message.type === "language.switch") {
         void (async () => {
           try {
-            await notifyStatus(tabId, {
-              status: "switching",
-              targetLanguage: message.payload.targetLanguage,
-            });
-
-            const nativeResult = await switchInTab(tabId, message.payload.targetLanguage);
-
-            if (nativeResult.status === "success" || nativeResult.status === "partial") {
-              const capability = {
-                ...nativeResult.capability,
-                pageLang: message.payload.targetLanguage,
-              };
-              const entries = resolveLanguageEntries(capability, [
-                ...DEFAULT_FALLBACK_LANGUAGE_CODES,
-              ]);
-
-              await notifyStatus(tabId, {
-                status: "success",
-                targetLanguage: message.payload.targetLanguage,
-              });
-              incrementMetric("switch.end-to-end.native-success", 1);
-              await updateTabSessionState(tabId, {
+            const result = await switchLanguageForTab(
+              {
+                tabId,
                 url: sender.tab?.url,
                 title: sender.tab?.title,
-                lastCapability: capability,
-                lastCapabilityAt: new Date().toISOString(),
-                lastSwitchStatus: nativeResult.status,
-                lastSwitchTarget: message.payload.targetLanguage,
-                lastSwitchAt: new Date().toISOString(),
-                activeProvider: "native-site-switch",
-                providerSelectionReason: "Native switch completed successfully.",
-                uiStatus: "success",
-              });
-              await recordRuntimeSuccess("switcher");
-
-              sendResponse({
-                ok: true,
-                type: "language.switch",
-                data: {
-                  status: "success",
-                  targetLanguage: message.payload.targetLanguage,
-                  capability,
-                  entries,
-                  nativeResult,
-                },
-              });
-              return;
-            }
-
-            await notifyStatus(tabId, {
-              status: "fallback",
-              targetLanguage: message.payload.targetLanguage,
-              detail: "Native switch failed, using translation fallback.",
-            });
-
-            const fallbackResult = await fallbackInTab(
-              tabId,
+              },
               message.payload.targetLanguage,
-              nativeResult.capability.pageLang,
             );
-
-            if (fallbackResult.translationResult?.status === "success") {
-              incrementMetric("switch.end-to-end.translation-fallback-success", 1);
-              await updateTabSessionState(tabId, {
-                url: sender.tab?.url,
-                title: sender.tab?.title,
-                lastCapability: fallbackResult.capability,
-                lastCapabilityAt: new Date().toISOString(),
-                lastSwitchStatus: "success",
-                lastSwitchTarget: message.payload.targetLanguage,
-                lastSwitchAt: new Date().toISOString(),
-                activeProvider: fallbackResult.translationResult
-                  .provider as TabRuntimeSessionState["activeProvider"],
-                providerSelectionReason: getProviderSelectionReason(
-                  fallbackResult.translationResult,
-                ),
-                uiStatus: "fallback",
-              });
-              await recordRuntimeSuccess("provider");
-              sendResponse({
-                ok: true,
-                type: "language.switch",
-                data: fallbackResult,
-              });
-              return;
-            }
-
-            await notifyStatus(tabId, {
-              status: "failed",
-              targetLanguage: message.payload.targetLanguage,
-            });
-            incrementMetric("switch.end-to-end.failed", 1);
-            await updateTabSessionState(tabId, {
-              url: sender.tab?.url,
-              title: sender.tab?.title,
-              lastCapability: fallbackResult.capability,
-              lastCapabilityAt: new Date().toISOString(),
-              lastSwitchStatus: "failed",
-              lastSwitchTarget: message.payload.targetLanguage,
-              lastSwitchAt: new Date().toISOString(),
-              activeProvider: fallbackResult.translationResult
-                ?.provider as TabRuntimeSessionState["activeProvider"],
-              providerSelectionReason: getProviderSelectionReason(fallbackResult.translationResult),
-              uiStatus: "failed",
-            });
-            await recordRuntimeFailure(
-              "provider",
-              "Fallback translation failed after native switching failed.",
-            );
-
             sendResponse({
               ok: true,
               type: "language.switch",
-              data: {
-                ...fallbackResult,
-                status: "failed",
-              },
+              data: result,
             });
           } catch (error: unknown) {
             logger.error("Language switch failed", { error, tabId });

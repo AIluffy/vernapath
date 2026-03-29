@@ -1,6 +1,7 @@
 import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/language/orchestrator";
-import { openExtensionHub } from "~/lib/browser/extension-hub";
+import { openOrFocusExtensionApp } from "~/lib/browser/extension-app";
 import { registerBackgroundHandlers } from "~/lib/messaging/background-handlers";
+import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import { createLogger } from "~/lib/shared/logger";
 
 const logger = createLogger("background");
@@ -14,16 +15,21 @@ export default defineBackground(() => {
     });
 
     if (details.reason === "install") {
-      void openExtensionHub("welcome").catch((error: unknown) => {
-        logger.error("Failed to open extension hub after install", { error });
+      void openOrFocusExtensionApp("onboarding").catch((error: unknown) => {
+        logger.error("Failed to open extension app after install", { error });
       });
     }
   });
 
-  browser.action.onClicked.addListener(() => {
-    void openExtensionHub("normal").catch((error: unknown) => {
-      logger.error("Failed to open extension hub from toolbar click", { error });
-    });
+  browser.action.onClicked.addListener((tab) => {
+    void Promise.resolve()
+      .then(async () => {
+        await captureDashboardTargetTab(tab);
+        await openOrFocusExtensionApp("dashboard");
+      })
+      .catch((error: unknown) => {
+        logger.error("Failed to open extension app from toolbar click", { error });
+      });
   });
 
   registerBackgroundHandlers();

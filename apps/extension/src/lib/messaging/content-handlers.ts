@@ -3,7 +3,8 @@ import {
   resolveLanguageEntries,
   switchPageLanguage,
 } from "~/lib/language/orchestrator";
-import { resolveSiteLanguageCapability } from "~/lib/language/resolver";
+import { collectDetectionProbes, resolveSiteLanguageCapability } from "~/lib/language/resolver";
+import { promoteRecipeToVerified } from "~/lib/language/recipe-cache";
 import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
 import { runTranslationPipeline } from "~/lib/translation/pipeline";
@@ -43,6 +44,7 @@ export function registerContentHandlers(): void {
             return resolveSiteLanguageCapability(document, window.location.href, {
               useRecipeCache: settings.recipeCacheEnabled,
               settings,
+              forceFresh: message.payload?.forceFresh,
             });
           })
           .then((capability) => {
@@ -139,6 +141,43 @@ export function registerContentHandlers(): void {
             });
           }
         })();
+        return true;
+      }
+
+      if (message.type === "recipe.promote.local") {
+        void getSettings()
+          .then(async (settings) => {
+            const capability = await resolveSiteLanguageCapability(document, window.location.href, {
+              useRecipeCache: settings.recipeCacheEnabled,
+              settings,
+              forceFresh: true,
+            });
+            const probes = collectDetectionProbes(window.location.href, document);
+            await promoteRecipeToVerified(window.location.href, capability, probes, {
+              enabled: settings.recipeCacheEnabled,
+              ttlHours: settings.recipeCacheTtlHours,
+            });
+
+            sendResponse({
+              ok: true,
+              type: "recipe.promote.local",
+              data: {
+                capability: {
+                  ...capability,
+                  recipeMatched: true,
+                  lastRecipeVerification: "success",
+                },
+                entries: resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
+              },
+            });
+          })
+          .catch((error: unknown) => {
+            sendResponse({
+              ok: false,
+              type: message.type,
+              error: error instanceof Error ? error.message : "Recipe promotion failed",
+            });
+          });
         return true;
       }
 

@@ -12,6 +12,7 @@ interface DomClickSwitcherOptions {
   documentRef?: Document;
   probes: DetectionProbeResult[];
   url?: string;
+  useRecipeHints?: boolean;
 }
 
 function getDomMetadata(probes: DetectionProbeResult[]): DomLanguageMenuMetadata | null {
@@ -69,11 +70,13 @@ export class DomClickSwitcher implements LanguageSwitcher {
   private readonly documentRef: Document;
   private readonly probes: DetectionProbeResult[];
   private readonly url: string;
+  private readonly useRecipeHints: boolean;
 
   constructor(options: DomClickSwitcherOptions) {
     this.documentRef = options.documentRef ?? document;
     this.probes = options.probes;
     this.url = options.url ?? window.location.href;
+    this.useRecipeHints = options.useRecipeHints ?? true;
   }
 
   private getMetadata(): DomLanguageMenuMetadata | null {
@@ -92,7 +95,7 @@ export class DomClickSwitcher implements LanguageSwitcher {
       return undefined;
     }
 
-    const recipe = getCachedRecipe(this.url);
+    const recipe = this.useRecipeHints ? getCachedRecipe(this.url) : null;
     const hintedPath = recipe?.languageElementMap?.[matchedCode];
     const hintedMetadataTarget = metadata?.itemCandidates?.find(
       (candidate) =>
@@ -113,7 +116,7 @@ export class DomClickSwitcher implements LanguageSwitcher {
 
   private resolveTrigger(target: DomLanguageTarget): HTMLElement | null {
     const metadata = this.getMetadata();
-    const recipe = getCachedRecipe(this.url);
+    const recipe = this.useRecipeHints ? getCachedRecipe(this.url) : null;
 
     return getElementByAnySelector(this.documentRef, [
       target.triggerPath,
@@ -126,7 +129,7 @@ export class DomClickSwitcher implements LanguageSwitcher {
 
   private resolveContainer(target: DomLanguageTarget): HTMLElement | null {
     const metadata = this.getMetadata();
-    const recipe = getCachedRecipe(this.url);
+    const recipe = this.useRecipeHints ? getCachedRecipe(this.url) : null;
 
     return getElementByAnySelector(this.documentRef, [
       target.containerPath,

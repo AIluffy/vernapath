@@ -23,9 +23,19 @@ export interface RecentProviderSummary {
   providers: ProviderStateSnapshot[];
 }
 
+export interface DashboardTargetTabState {
+  tabId: number;
+  url?: string;
+  title?: string;
+  windowId?: number;
+  capturedAt: string;
+}
+
 export interface ExtensionState {
   lightweightMode: boolean;
   recentProviderSummary?: RecentProviderSummary;
+  dashboardTargetTab?: DashboardTargetTabState;
+  dismissedDashboardNoticeIds?: string[];
   aiProviderStates?: Partial<Record<AiProviderId, AiProviderState>>;
   webllmRuntimeState?: StoredWebLlmRuntimeState;
   wasmNmtRuntimeState?: StoredWasmNmtRuntimeState;
@@ -111,6 +121,148 @@ export async function storeRecentProviderSummary(
   recentProviderSummary: RecentProviderSummary,
 ): Promise<ExtensionState> {
   return updateExtensionState({ recentProviderSummary });
+}
+
+export async function getDashboardTargetTabState(): Promise<DashboardTargetTabState | null> {
+  return (await getExtensionState()).dashboardTargetTab ?? null;
+}
+
+export async function setDashboardTargetTabState(
+  dashboardTargetTab: DashboardTargetTabState | undefined,
+): Promise<ExtensionState> {
+  return updateExtensionState({ dashboardTargetTab });
+}
+
+const DASHBOARD_NOTICE_SCOPE_SEPARATOR = "::";
+
+function normalizeDashboardNoticeScope(scope: string | undefined): string | null {
+  const normalizedScope = scope?.trim();
+  return normalizedScope ? normalizedScope : null;
+}
+
+function createDashboardNoticeDismissalKey(noticeId: string, scope: string): string | null {
+  const normalizedScope = normalizeDashboardNoticeScope(scope);
+  const normalizedNoticeId = noticeId.trim();
+
+  if (!normalizedScope || !normalizedNoticeId) {
+    return null;
+  }
+
+  return `${normalizedScope}${DASHBOARD_NOTICE_SCOPE_SEPARATOR}${normalizedNoticeId}`;
+}
+
+function parseDashboardNoticeDismissalKey(
+  value: string,
+): { scope: string; noticeId: string } | null {
+  const separatorIndex = value.indexOf(DASHBOARD_NOTICE_SCOPE_SEPARATOR);
+  if (separatorIndex <= 0) {
+    return null;
+  }
+
+  const scope = value.slice(0, separatorIndex).trim();
+  const noticeId = value.slice(separatorIndex + DASHBOARD_NOTICE_SCOPE_SEPARATOR.length).trim();
+
+  if (!scope || !noticeId) {
+    return null;
+  }
+
+  return {
+    scope,
+    noticeId,
+  };
+}
+
+async function getStoredDismissedDashboardNoticeKeys(): Promise<string[]> {
+  return [...((await getExtensionState()).dismissedDashboardNoticeIds ?? [])];
+}
+
+export async function getDismissedDashboardNoticeIds(scope: string): Promise<string[]> {
+  const normalizedScope = normalizeDashboardNoticeScope(scope);
+  if (!normalizedScope) {
+    return [];
+  }
+
+  return (await getStoredDismissedDashboardNoticeKeys())
+    .map((value) => parseDashboardNoticeDismissalKey(value))
+    .filter((entry) => entry?.scope === normalizedScope)
+    .map((entry) => entry!.noticeId);
+}
+
+export async function setDismissedDashboardNoticeIds(
+  dismissedDashboardNoticeIds: string[],
+): Promise<ExtensionState> {
+  return updateExtensionState({
+    dismissedDashboardNoticeIds: dismissedDashboardNoticeIds.filter(
+      (value, index, collection) => Boolean(value) && collection.indexOf(value) === index,
+    ),
+  });
+}
+
+export async function dismissDashboardNotice(
+  noticeId: string,
+  scope: string,
+): Promise<ExtensionState> {
+  const dismissalKey = createDashboardNoticeDismissalKey(noticeId, scope);
+  if (!dismissalKey) {
+    return getExtensionState();
+  }
+
+  const dismissed = await getStoredDismissedDashboardNoticeKeys();
+
+  if (dismissed.includes(dismissalKey)) {
+    return getExtensionState();
+  }
+
+  return setDismissedDashboardNoticeIds([...dismissed, dismissalKey]);
+}
+
+export async function restoreDashboardNotice(
+  noticeId: string,
+  scope: string,
+): Promise<ExtensionState> {
+  const dismissalKey = createDashboardNoticeDismissalKey(noticeId, scope);
+  if (!dismissalKey) {
+    return getExtensionState();
+  }
+
+  const dismissed = await getStoredDismissedDashboardNoticeKeys();
+
+  return setDismissedDashboardNoticeIds(dismissed.filter((value) => value !== dismissalKey));
+}
+
+export async function pruneDismissedDashboardNotices(
+  scope: string,
+  activeNoticeIds: string[],
+): Promise<ExtensionState> {
+  const normalizedScope = normalizeDashboardNoticeScope(scope);
+  if (!normalizedScope) {
+    return getExtensionState();
+  }
+
+  const activeNoticeIdSet = new Set(activeNoticeIds);
+  const dismissed = await getStoredDismissedDashboardNoticeKeys();
+  const nextDismissed = dismissed.filter((value) => {
+    const parsed = parseDashboardNoticeDismissalKey(value);
+
+    if (!parsed) {
+      return false;
+    }
+
+    if (parsed.scope !== normalizedScope) {
+      return true;
+    }
+
+    return activeNoticeIdSet.has(parsed.noticeId);
+  });
+
+  if (
+    nextDismissed.length === dismissed.length &&
+    nextDismissed.every((value, index) => value === dismissed[index])
+  ) {
+    return getExtensionState();
+  }
+
+  return setDismissedDashboardNoticeIds(nextDismissed);
 }
 
 export async function getStoredCapabilityCache(): Promise<

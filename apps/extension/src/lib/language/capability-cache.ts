@@ -35,6 +35,18 @@ function createCapabilityCacheKey(url: string): string | null {
   }
 }
 
+export async function removeCachedCapability(url: string): Promise<void> {
+  const cacheKey = createCapabilityCacheKey(url);
+  if (!cacheKey) {
+    return;
+  }
+
+  capabilityCache.delete(cacheKey);
+  const storedCache = pruneCapabilityEntries(await getStoredCapabilityCache());
+  delete storedCache[cacheKey];
+  await setStoredCapabilityCache(storedCache);
+}
+
 function isFreshCapability(entry: CachedSiteCapabilityEntry): boolean {
   return entry.version === CAPABILITY_CACHE_VERSION && entry.expiresAt > Date.now();
 }

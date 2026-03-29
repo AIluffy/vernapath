@@ -19,7 +19,7 @@ import { getCachedRecipe, recipeToCapability, setCachedRecipe } from "~/lib/lang
 import { getLocaleLabel, matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
 import { LANGUAGE_SWITCH_PRIORITY } from "~/lib/language/normalization/locale-map";
 import { normalizeLocaleCode } from "~/lib/language/normalization/locale-normalizer";
-import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
+import { getSettings, isRecipeSiteDisabled, type ExtensionSettings } from "~/lib/storage/settings";
 import { inferLanguageCapabilityWithLlm } from "~/lib/language/inference/llm-detector";
 import { generateRecipeFromLlmResult } from "~/lib/language/inference/recipe-generator";
 import { createLogger } from "~/lib/shared/logger";
@@ -32,6 +32,7 @@ const inFlightCapabilityResolves = new Map<string, Promise<SiteLanguageCapabilit
 export interface ResolverOptions {
   useRecipeCache?: boolean;
   settings?: ExtensionSettings;
+  forceFresh?: boolean;
 }
 
 const DETECTOR_WEIGHTS: Record<string, number> = {
@@ -358,10 +359,13 @@ export async function resolveSiteLanguageCapability(
       typeof options === "boolean"
         ? options
         : (options.useRecipeCache ?? settings.recipeCacheEnabled);
+    const forceFresh = typeof options === "object" ? Boolean(options.forceFresh) : false;
     const cacheEnabled = settings.cacheEnabled;
+    const recipeCacheAllowed = useRecipeCache && !isRecipeSiteDisabled(url, settings);
 
     const sessionState = await findTabSessionStateByUrl(url);
     if (
+      !forceFresh &&
       cacheEnabled &&
       sessionState?.lastCapability &&
       sessionState.url === url &&
@@ -374,7 +378,7 @@ export async function resolveSiteLanguageCapability(
     }
     incrementMetric("cache.session.miss", 1);
 
-    const recipe = useRecipeCache
+    const recipe = recipeCacheAllowed
       ? getCachedRecipe(url, {
           enabled: cacheEnabled && settings.recipeCacheEnabled,
           ttlHours: settings.recipeCacheTtlHours,
@@ -397,14 +401,14 @@ export async function resolveSiteLanguageCapability(
 
     const probes = collectDetectionProbes(url, documentRef, null);
     recordDetectorSummary(probes);
-    const cachedCapability = cacheEnabled ? getCachedCapability(url) : null;
+    const cachedCapability = cacheEnabled && !forceFresh ? getCachedCapability(url) : null;
     const heuristicCapability = buildHeuristicCapability(probes, cachedCapability);
 
     if (!shouldUseLlmAssist(probes, heuristicCapability, settings)) {
       if (cacheEnabled) {
         await setCachedCapability(url, heuristicCapability, probes);
       }
-      if (useRecipeCache && cacheEnabled && settings.recipeCacheEnabled) {
+      if (recipeCacheAllowed && cacheEnabled && settings.recipeCacheEnabled) {
         await setCachedRecipe(url, heuristicCapability, probes, {
           enabled: settings.recipeCacheEnabled,
           ttlHours: settings.recipeCacheTtlHours,
@@ -439,7 +443,7 @@ export async function resolveSiteLanguageCapability(
       if (cacheEnabled) {
         await setCachedCapability(url, capability, probes);
       }
-      if (useRecipeCache && cacheEnabled && settings.recipeCacheEnabled) {
+      if (recipeCacheAllowed && cacheEnabled && settings.recipeCacheEnabled) {
         await setCachedRecipe(url, capability, probes, {
           enabled: settings.recipeCacheEnabled,
           ttlHours: settings.recipeCacheTtlHours,
@@ -468,7 +472,7 @@ export async function resolveSiteLanguageCapability(
     if (cacheEnabled) {
       await setCachedCapability(url, reconciledCapability, probeSet);
     }
-    if (useRecipeCache && cacheEnabled && settings.recipeCacheEnabled) {
+    if (recipeCacheAllowed && cacheEnabled && settings.recipeCacheEnabled) {
       await generateRecipeFromLlmResult({
         url,
         baseCapability: reconciledCapability,

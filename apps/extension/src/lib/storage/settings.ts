@@ -5,6 +5,10 @@ import type { TranslationProviderId } from "~/lib/translation/providers/base";
 
 export type DefaultFallbackProvider = TranslationProviderId;
 export type StartupMode = "lite" | "auto" | "enhanced";
+export type DefaultMode = "lite" | "balanced" | "quality";
+export type DetectionStrictness = "relaxed" | "balanced" | "strict";
+export type LocaleNormalizationStrategy = "smart" | "exact" | "base-locale";
+export type QualityStrategy = "speed" | "balanced" | "quality";
 
 function normalizeTranslationProviderId(
   providerId: string | undefined,
@@ -23,7 +27,10 @@ function normalizeTranslationProviderId(
 export interface ExtensionSettings {
   sourceLanguage: string;
   defaultTargetLanguage: string;
+  defaultMode: DefaultMode;
   nativeFirst: boolean;
+  autoSwitchToDefaultLanguage: boolean;
+  disabledRecipeHosts: string[];
   debug: boolean;
   // Legacy storage alias kept only for backward compatibility.
   // `preferredFallbackProvider` is the canonical setting used by runtime code.
@@ -31,6 +38,8 @@ export interface ExtensionSettings {
   preferredFallbackProvider: DefaultFallbackProvider;
   preferOllama: boolean;
   ollamaBaseUrl: string;
+  preferredOllamaModel: string;
+  ollamaAutoDetect: boolean;
   // Legacy storage alias kept only for backward compatibility.
   // `recipeCacheEnabled` is the canonical setting used by runtime code.
   enableSiteRecipeCache: boolean;
@@ -42,15 +51,22 @@ export interface ExtensionSettings {
   wasmNmtAutoInitialize: boolean;
   preferOfflineFallback: boolean;
   providerPriorityOrder: TranslationProviderId[];
+  detectionStrictness: DetectionStrictness;
+  localeNormalizationStrategy: LocaleNormalizationStrategy;
   llmRecipeAssistEnabled: boolean;
   recipeCacheEnabled: boolean;
   recipeCacheTtlHours: number;
   minConfidenceForSkippingLlm: number;
+  autoVerify: boolean;
+  autoFallback: boolean;
+  qualityStrategy: QualityStrategy;
+  maxRetry: number;
   allowRecipeAutoPromote: boolean;
   diagnosticsEnabled: boolean;
   performanceTracingEnabled: boolean;
   cacheEnabled: boolean;
   translationCacheEnabled: boolean;
+  ollamaHealthCheckIntervalMinutes: number;
   maxRecentLogs: number;
   maxCacheEntries: number;
 }
@@ -58,12 +74,17 @@ export interface ExtensionSettings {
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   sourceLanguage: appConfig.defaultSourceLanguage,
   defaultTargetLanguage: appConfig.defaultTargetLanguage,
+  defaultMode: "balanced",
   nativeFirst: true,
+  autoSwitchToDefaultLanguage: true,
+  disabledRecipeHosts: [],
   debug: false,
   defaultFallbackProvider: "mock",
   preferredFallbackProvider: "mock",
   preferOllama: true,
   ollamaBaseUrl: "http://127.0.0.1:11434",
+  preferredOllamaModel: "",
+  ollamaAutoDetect: true,
   enableSiteRecipeCache: true,
   webllmEnabled: true,
   webllmAutoWarmup: false,
@@ -73,15 +94,22 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   wasmNmtAutoInitialize: true,
   preferOfflineFallback: false,
   providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "mock"],
+  detectionStrictness: "balanced",
+  localeNormalizationStrategy: "smart",
   llmRecipeAssistEnabled: true,
   recipeCacheEnabled: true,
   recipeCacheTtlHours: 168,
   minConfidenceForSkippingLlm: 0.74,
+  autoVerify: false,
+  autoFallback: true,
+  qualityStrategy: "balanced",
+  maxRetry: 2,
   allowRecipeAutoPromote: true,
   diagnosticsEnabled: true,
   performanceTracingEnabled: true,
   cacheEnabled: true,
   translationCacheEnabled: true,
+  ollamaHealthCheckIntervalMinutes: 5,
   maxRecentLogs: 20,
   maxCacheEntries: 200,
 };
@@ -137,8 +165,59 @@ export async function setDefaultTargetLanguage(
   return updateSettings({ defaultTargetLanguage });
 }
 
+export async function setDefaultMode(defaultMode: DefaultMode): Promise<ExtensionSettings> {
+  return updateSettings({ defaultMode });
+}
+
 export async function setNativeFirst(nativeFirst: boolean): Promise<ExtensionSettings> {
   return updateSettings({ nativeFirst });
+}
+
+export async function setAutoSwitchToDefaultLanguage(
+  autoSwitchToDefaultLanguage: boolean,
+): Promise<ExtensionSettings> {
+  return updateSettings({ autoSwitchToDefaultLanguage });
+}
+
+export function createRecipeSiteHost(url: string): string | null {
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
+export function isRecipeSiteDisabled(url: string, settings: ExtensionSettings): boolean {
+  const host = createRecipeSiteHost(url);
+  return Boolean(host && settings.disabledRecipeHosts.includes(host));
+}
+
+export async function setDisabledRecipeHosts(
+  disabledRecipeHosts: string[],
+): Promise<ExtensionSettings> {
+  return updateSettings({
+    disabledRecipeHosts: disabledRecipeHosts.filter(
+      (value, index, collection) => Boolean(value) && collection.indexOf(value) === index,
+    ),
+  });
+}
+
+export async function disableRecipeForHost(host: string): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  if (!host || settings.disabledRecipeHosts.includes(host)) {
+    return settings;
+  }
+
+  return setDisabledRecipeHosts([...settings.disabledRecipeHosts, host]);
+}
+
+export async function enableRecipeForHost(host: string): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  if (!host) {
+    return settings;
+  }
+
+  return setDisabledRecipeHosts(settings.disabledRecipeHosts.filter((value) => value !== host));
 }
 
 export async function setDebug(debug: boolean): Promise<ExtensionSettings> {
@@ -160,6 +239,16 @@ export async function setPreferOllama(preferOllama: boolean): Promise<ExtensionS
 
 export async function setOllamaBaseUrl(ollamaBaseUrl: string): Promise<ExtensionSettings> {
   return updateSettings({ ollamaBaseUrl });
+}
+
+export async function setPreferredOllamaModel(
+  preferredOllamaModel: string,
+): Promise<ExtensionSettings> {
+  return updateSettings({ preferredOllamaModel });
+}
+
+export async function setOllamaAutoDetect(ollamaAutoDetect: boolean): Promise<ExtensionSettings> {
+  return updateSettings({ ollamaAutoDetect });
 }
 
 export async function setWebllmEnabled(webllmEnabled: boolean): Promise<ExtensionSettings> {
@@ -202,6 +291,18 @@ export async function setProviderPriorityOrder(
   return updateSettings({ providerPriorityOrder });
 }
 
+export async function setDetectionStrictness(
+  detectionStrictness: DetectionStrictness,
+): Promise<ExtensionSettings> {
+  return updateSettings({ detectionStrictness });
+}
+
+export async function setLocaleNormalizationStrategy(
+  localeNormalizationStrategy: LocaleNormalizationStrategy,
+): Promise<ExtensionSettings> {
+  return updateSettings({ localeNormalizationStrategy });
+}
+
 export async function setLlmRecipeAssistEnabled(
   llmRecipeAssistEnabled: boolean,
 ): Promise<ExtensionSettings> {
@@ -227,6 +328,24 @@ export async function setMinConfidenceForSkippingLlm(
   minConfidenceForSkippingLlm: number,
 ): Promise<ExtensionSettings> {
   return updateSettings({ minConfidenceForSkippingLlm });
+}
+
+export async function setAutoVerify(autoVerify: boolean): Promise<ExtensionSettings> {
+  return updateSettings({ autoVerify });
+}
+
+export async function setAutoFallback(autoFallback: boolean): Promise<ExtensionSettings> {
+  return updateSettings({ autoFallback });
+}
+
+export async function setQualityStrategy(
+  qualityStrategy: QualityStrategy,
+): Promise<ExtensionSettings> {
+  return updateSettings({ qualityStrategy });
+}
+
+export async function setMaxRetry(maxRetry: number): Promise<ExtensionSettings> {
+  return updateSettings({ maxRetry });
 }
 
 export async function setAllowRecipeAutoPromote(
@@ -255,6 +374,12 @@ export async function setTranslationCacheEnabled(
   translationCacheEnabled: boolean,
 ): Promise<ExtensionSettings> {
   return updateSettings({ translationCacheEnabled });
+}
+
+export async function setOllamaHealthCheckIntervalMinutes(
+  ollamaHealthCheckIntervalMinutes: number,
+): Promise<ExtensionSettings> {
+  return updateSettings({ ollamaHealthCheckIntervalMinutes });
 }
 
 export async function setMaxRecentLogs(maxRecentLogs: number): Promise<ExtensionSettings> {

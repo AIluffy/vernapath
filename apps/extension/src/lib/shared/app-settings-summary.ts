@@ -1,0 +1,674 @@
+import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/ai/providers/ollama";
+import { openCurrentPageLanguageSwitcherHint } from "~/lib/shared/runtime-summary";
+import {
+  getRuntimeSummary,
+  initializeWasmNmt,
+  initializeWebLlm,
+  retryWasmNmt,
+  retryWebLlm,
+  runResetAllSettings,
+  runResetCapabilityCache,
+  runResetProviderStates,
+  runResetRecipeCache,
+  runResetTranslationCache,
+  savePreferredWebllmModel,
+  warmupWebLlm,
+  type ProviderSummary,
+  type RuntimeSummary,
+} from "~/lib/shared/runtime-summary";
+import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/runtime/mode-manager";
+import {
+  getSettings,
+  setAutoFallback,
+  setAutoSwitchToDefaultLanguage,
+  setAutoVerify,
+  setCacheEnabled,
+  setDebug,
+  setDefaultMode,
+  setDefaultTargetLanguage,
+  setDetectionStrictness,
+  setDiagnosticsEnabled,
+  setLlmRecipeAssistEnabled,
+  setLocaleNormalizationStrategy,
+  setMaxCacheEntries,
+  setMaxRecentLogs,
+  setMaxRetry,
+  setMinConfidenceForSkippingLlm,
+  setNativeFirst,
+  setOllamaAutoDetect,
+  setOllamaBaseUrl,
+  setOllamaHealthCheckIntervalMinutes,
+  setPerformanceTracingEnabled,
+  setPreferredFallbackProvider,
+  setPreferredOllamaModel,
+  setPreferOfflineFallback,
+  setPreferOllama,
+  setProviderPriorityOrder,
+  setQualityStrategy,
+  setRecipeCacheEnabled,
+  setRecipeCacheTtlHours,
+  setStartupMode,
+  setTranslationCacheEnabled,
+  setWasmNmtAutoInitialize,
+  setWasmNmtEnabled,
+  setWebllmAutoWarmup,
+  updateSettings,
+  type DefaultMode,
+  type DetectionStrictness,
+  type ExtensionSettings,
+  type LocaleNormalizationStrategy,
+  type QualityStrategy,
+  type StartupMode,
+} from "~/lib/storage/settings";
+import { setLightweightMode } from "~/lib/storage/state";
+import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
+import type { TranslationProviderId } from "~/lib/translation/providers/base";
+
+export interface LanguageOption {
+  code: string;
+  label: string;
+}
+
+export interface ModePresetSummary {
+  id: DefaultMode;
+  title: string;
+  description: string;
+  useCase: string;
+  strategy: string;
+}
+
+export interface WebLlmModelPreset {
+  id: "lite" | "balanced" | "quality";
+  label: string;
+  model: string;
+  description: string;
+}
+
+export interface AppSettingsSummary {
+  settings: ExtensionSettings;
+  runtime: RuntimeSummary;
+  providers: ProviderSummary[];
+  ollama: {
+    baseUrl: string;
+    port: string;
+    autoDetect: boolean;
+    reachable: boolean;
+    modelOptions: string[];
+    selectedModel: string;
+    detectedModel?: string;
+    message: string;
+  };
+  onboarding: {
+    currentMode: DefaultMode;
+    connectedProviders: string[];
+    webllmOptional: boolean;
+    completion: number;
+  };
+  diagnostics: {
+    recentErrors: RuntimeSummary["recentLogs"];
+    providerSummary: string[];
+    runtimeSummary: string[];
+    cacheStats: Array<{ key: string; value: string }>;
+  };
+}
+
+export const COMMON_LANGUAGE_OPTIONS: LanguageOption[] = [
+  "en",
+  "zh-CN",
+  "ja",
+  "ko",
+  "fr",
+  "de",
+  "es",
+].map((code) => ({
+  code,
+  label: getLocaleLabel(code),
+}));
+
+export const MODE_PRESETS: Record<DefaultMode, ModePresetSummary> = {
+  lite: {
+    id: "lite",
+    title: "Lite",
+    description: "Fastest path to a usable setup with native switching first and minimal fallback.",
+    useCase: "Best for quick setup and browser-first use.",
+    strategy: "Native site switch, browser built-in summary, mock fallback if needed.",
+  },
+  balanced: {
+    id: "balanced",
+    title: "Balanced",
+    description:
+      "Recommended default that favors local AI quality without adding too much setup friction.",
+    useCase: "Best for daily browsing with Ollama preferred and browser/runtime backup.",
+    strategy: "Native site switch, Ollama first, then browser built-in and WebLLM support paths.",
+  },
+  quality: {
+    id: "quality",
+    title: "Quality",
+    description: "Highest-quality path for users willing to spend more time on local models.",
+    useCase: "Best when you prefer richer local inference and can wait for warmup.",
+    strategy: "Native site switch, Ollama and WebLLM preferred, browser built-in as backup.",
+  },
+};
+
+export const WEBLLM_MODEL_PRESETS: WebLlmModelPreset[] = [
+  {
+    id: "lite",
+    label: "Lite",
+    model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    description: "Lowest startup cost and smallest local footprint.",
+  },
+  {
+    id: "balanced",
+    label: "Balanced",
+    model: "Llama-3.2-3B-Instruct-q4f16_1-MLC",
+    description: "Recommended default for local quality and responsiveness.",
+  },
+  {
+    id: "quality",
+    label: "Quality",
+    model: "Qwen2.5-7B-Instruct-q4f16_1-MLC",
+    description: "Heavier local model tier for users prioritizing output quality.",
+  },
+];
+
+export const START_BEHAVIOR_OPTIONS: Array<{ value: StartupMode; label: string }> = [
+  { value: "lite", label: "Minimal" },
+  { value: "auto", label: "Adaptive" },
+  { value: "enhanced", label: "Eager" },
+];
+
+function parseOllamaBaseUrl(baseUrl: string): { baseUrl: string; port: string } {
+  try {
+    const url = new URL(baseUrl);
+    return {
+      baseUrl: `${url.protocol}//${url.hostname}`,
+      port: url.port || (url.protocol === "https:" ? "443" : "80"),
+    };
+  } catch {
+    return {
+      baseUrl: DEFAULT_OLLAMA_BASE_URL,
+      port: "11434",
+    };
+  }
+}
+
+function buildOllamaBaseUrl(baseUrl: string, port: string): string {
+  const trimmedBase = baseUrl.trim() || "http://127.0.0.1";
+  const trimmedPort = port.trim();
+  try {
+    const url = new URL(trimmedBase.includes("://") ? trimmedBase : `http://${trimmedBase}`);
+    if (trimmedPort) {
+      url.port = trimmedPort;
+    }
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return DEFAULT_OLLAMA_BASE_URL;
+  }
+}
+
+function getConnectedProviderNames(providers: ProviderSummary[]): string[] {
+  return providers
+    .filter((provider) => provider.state === "ready")
+    .map((provider) => provider.name);
+}
+
+function calculateOnboardingCompletion(
+  settings: ExtensionSettings,
+  runtime: RuntimeSummary,
+  ollamaReachable: boolean,
+): number {
+  const steps = [
+    Boolean(settings.defaultTargetLanguage),
+    Boolean(settings.defaultMode),
+    ollamaReachable || runtime.webllmRuntimeState?.state === "ready",
+    true,
+  ];
+  const completed = steps.filter(Boolean).length;
+  return Math.round((completed / steps.length) * 100);
+}
+
+function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnostics"] {
+  return {
+    recentErrors: summary.recentLogs.filter(
+      (event) => event.level === "warn" || event.level === "error",
+    ),
+    providerSummary: summary.providers.map(
+      (provider) => `${provider.name}: ${provider.state} - ${provider.detail}`,
+    ),
+    runtimeSummary: [
+      `Runtime mode: ${summary.runtimeMode}`,
+      `Startup behavior: ${summary.startupMode}`,
+      `Browser family: ${summary.browserTarget.family}`,
+      `Current page: ${summary.currentPageSummary.url ?? "Unavailable"}`,
+      `Permission status: ${summary.permissionSummary.blockedReason ?? "Ready"}`,
+    ],
+    cacheStats: [
+      { key: "Capability Cache", value: `${summary.cacheSummary.capability.entries} entries` },
+      { key: "Recipe Cache", value: `${summary.cacheSummary.recipe.entries} entries` },
+      { key: "Translation Cache", value: `${summary.cacheSummary.translation.entries} entries` },
+    ],
+  };
+}
+
+async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSummary> {
+  await action();
+  return getAppSettingsSummary();
+}
+
+export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
+  const settings = await getSettings();
+  const runtime = await getRuntimeSummary();
+  const ollamaInspection = await inspectOllamaEndpoint(settings.ollamaBaseUrl);
+  const parsedBaseUrl = parseOllamaBaseUrl(settings.ollamaBaseUrl);
+  const providers = runtime.providers;
+
+  return {
+    settings,
+    runtime,
+    providers,
+    ollama: {
+      baseUrl: parsedBaseUrl.baseUrl,
+      port: parsedBaseUrl.port,
+      autoDetect: settings.ollamaAutoDetect,
+      reachable: ollamaInspection.available,
+      modelOptions: ollamaInspection.models,
+      selectedModel: settings.preferredOllamaModel || ollamaInspection.detectedModel || "",
+      detectedModel: ollamaInspection.detectedModel,
+      message: ollamaInspection.message,
+    },
+    onboarding: {
+      currentMode: settings.defaultMode,
+      connectedProviders: getConnectedProviderNames(providers),
+      webllmOptional: true,
+      completion: calculateOnboardingCompletion(settings, runtime, ollamaInspection.available),
+    },
+    diagnostics: createDiagnostics(runtime),
+  };
+}
+
+export async function saveDefaultLanguage(
+  defaultTargetLanguage: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setDefaultTargetLanguage(defaultTargetLanguage);
+  });
+}
+
+export async function saveNativeFirstEnabled(nativeFirst: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setNativeFirst(nativeFirst);
+  });
+}
+
+export async function saveAutoSwitchToDefaultLanguage(
+  autoSwitchToDefaultLanguage: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAutoSwitchToDefaultLanguage(autoSwitchToDefaultLanguage);
+  });
+}
+
+export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setDefaultMode(defaultMode);
+
+    if (defaultMode === "lite") {
+      await updateSettings({
+        startupMode: "lite",
+        preferredFallbackProvider: "mock",
+        defaultFallbackProvider: "mock",
+        preferOllama: false,
+        providerPriorityOrder: ["mock", "wasm-nmt", "ollama", "webllm"],
+      });
+      await setLightweightMode(true);
+    } else if (defaultMode === "balanced") {
+      await updateSettings({
+        startupMode: "auto",
+        preferredFallbackProvider: "ollama",
+        defaultFallbackProvider: "ollama",
+        preferOllama: true,
+        providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "mock"],
+      });
+      await setLightweightMode(false);
+    } else {
+      await updateSettings({
+        startupMode: "enhanced",
+        preferredFallbackProvider: "ollama",
+        defaultFallbackProvider: "ollama",
+        preferOllama: true,
+        providerPriorityOrder: ["ollama", "webllm", "wasm-nmt", "mock"],
+      });
+      await setLightweightMode(false);
+    }
+
+    await clearRuntimeModeOverride();
+  });
+}
+
+export async function saveAppStartBehavior(startupMode: StartupMode): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setStartupMode(startupMode);
+    await clearRuntimeModeOverride();
+  });
+}
+
+export async function savePreferredFallback(
+  preferredFallbackProvider: TranslationProviderId,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setPreferredFallbackProvider(preferredFallbackProvider);
+  });
+}
+
+export async function saveProviderPriority(
+  providerPriorityOrder: TranslationProviderId[],
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setProviderPriorityOrder(providerPriorityOrder);
+  });
+}
+
+export async function savePreferOffline(
+  preferOfflineFallback: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setPreferOfflineFallback(preferOfflineFallback);
+  });
+}
+
+export async function saveQualityStrategyValue(
+  qualityStrategy: QualityStrategy,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setQualityStrategy(qualityStrategy);
+  });
+}
+
+export async function saveMaxRetryCount(maxRetry: number): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setMaxRetry(maxRetry);
+  });
+}
+
+export async function saveDetectionStrictnessValue(
+  detectionStrictness: DetectionStrictness,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setDetectionStrictness(detectionStrictness);
+  });
+}
+
+export async function saveLocaleNormalizationStrategyValue(
+  localeNormalizationStrategy: LocaleNormalizationStrategy,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setLocaleNormalizationStrategy(localeNormalizationStrategy);
+  });
+}
+
+export async function saveRecipeCacheEnabledValue(
+  recipeCacheEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setRecipeCacheEnabled(recipeCacheEnabled);
+  });
+}
+
+export async function saveLlmRecipeAssistValue(
+  llmRecipeAssistEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setLlmRecipeAssistEnabled(llmRecipeAssistEnabled);
+  });
+}
+
+export async function saveMinConfidenceValue(
+  minConfidenceForSkippingLlm: number,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setMinConfidenceForSkippingLlm(minConfidenceForSkippingLlm);
+  });
+}
+
+export async function saveAutoVerifyValue(autoVerify: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAutoVerify(autoVerify);
+  });
+}
+
+export async function saveAutoFallbackValue(autoFallback: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAutoFallback(autoFallback);
+  });
+}
+
+export async function saveCacheEnabledValue(cacheEnabled: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setCacheEnabled(cacheEnabled);
+  });
+}
+
+export async function saveTranslationCacheEnabledValue(
+  translationCacheEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setTranslationCacheEnabled(translationCacheEnabled);
+  });
+}
+
+export async function saveRecipeCacheTtlValue(
+  recipeCacheTtlHours: number,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setRecipeCacheTtlHours(recipeCacheTtlHours);
+  });
+}
+
+export async function saveMaxCacheEntriesValue(
+  maxCacheEntries: number,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setMaxCacheEntries(maxCacheEntries);
+  });
+}
+
+export async function saveWebllmAutoWarmupValue(
+  webllmAutoWarmup: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setWebllmAutoWarmup(webllmAutoWarmup);
+  });
+}
+
+export async function saveWasmNmtEnabledValue(
+  wasmNmtEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setWasmNmtEnabled(wasmNmtEnabled);
+  });
+}
+
+export async function saveWasmNmtAutoInitializeValue(
+  wasmNmtAutoInitialize: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
+  });
+}
+
+export async function saveDebugValue(debug: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setDebug(debug);
+  });
+}
+
+export async function saveDiagnosticsEnabledValue(
+  diagnosticsEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setDiagnosticsEnabled(diagnosticsEnabled);
+  });
+}
+
+export async function savePerformanceTracingEnabledValue(
+  performanceTracingEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setPerformanceTracingEnabled(performanceTracingEnabled);
+  });
+}
+
+export async function saveMaxRecentLogsValue(maxRecentLogs: number): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setMaxRecentLogs(maxRecentLogs);
+  });
+}
+
+export async function saveOllamaBaseUrlAndPort(
+  baseUrl: string,
+  port: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setOllamaBaseUrl(buildOllamaBaseUrl(baseUrl, port));
+  });
+}
+
+export async function saveOllamaAutoDetectValue(
+  ollamaAutoDetect: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setOllamaAutoDetect(ollamaAutoDetect);
+  });
+}
+
+export async function savePreferredOllamaModelValue(
+  preferredOllamaModel: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setPreferredOllamaModel(preferredOllamaModel);
+  });
+}
+
+export async function saveOllamaHealthCheckIntervalValue(
+  ollamaHealthCheckIntervalMinutes: number,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setOllamaHealthCheckIntervalMinutes(ollamaHealthCheckIntervalMinutes);
+  });
+}
+
+export async function savePreferredWebllmModelValue(
+  preferredWebllmModel: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await savePreferredWebllmModel(preferredWebllmModel);
+  });
+}
+
+export async function savePreferOllamaValue(preferOllama: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setPreferOllama(preferOllama);
+  });
+}
+
+export async function testOllamaConnection(): Promise<AppSettingsSummary> {
+  return getAppSettingsSummary();
+}
+
+export async function refreshOllamaModels(): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const settings = await getSettings();
+    const inspection = await inspectOllamaEndpoint(settings.ollamaBaseUrl);
+    const preferredModel = settings.preferredOllamaModel || inspection.detectedModel;
+    if (preferredModel) {
+      await setPreferredOllamaModel(preferredModel);
+    }
+  });
+}
+
+export async function initializeWebLlmProvider(): Promise<AppSettingsSummary> {
+  await initializeWebLlm();
+  return getAppSettingsSummary();
+}
+
+export async function warmupWebLlmProvider(): Promise<AppSettingsSummary> {
+  await warmupWebLlm();
+  return getAppSettingsSummary();
+}
+
+export async function retryWebLlmProvider(): Promise<AppSettingsSummary> {
+  await retryWebLlm();
+  return getAppSettingsSummary();
+}
+
+export async function initializeWasmNmtProvider(): Promise<AppSettingsSummary> {
+  await initializeWasmNmt();
+  return getAppSettingsSummary();
+}
+
+export async function retryWasmNmtProvider(): Promise<AppSettingsSummary> {
+  await retryWasmNmt();
+  return getAppSettingsSummary();
+}
+
+export async function resetCapabilityCacheAction(): Promise<AppSettingsSummary> {
+  await runResetCapabilityCache();
+  return getAppSettingsSummary();
+}
+
+export async function resetRecipeCacheAction(): Promise<AppSettingsSummary> {
+  await runResetRecipeCache();
+  return getAppSettingsSummary();
+}
+
+export async function resetTranslationCacheAction(): Promise<AppSettingsSummary> {
+  await runResetTranslationCache();
+  return getAppSettingsSummary();
+}
+
+export async function resetProviderStatesAction(): Promise<AppSettingsSummary> {
+  await runResetProviderStates();
+  return getAppSettingsSummary();
+}
+
+export async function resetAllSettingsAction(): Promise<AppSettingsSummary> {
+  await runResetAllSettings();
+  return getAppSettingsSummary();
+}
+
+export async function openCurrentPageLauncherHint(): Promise<{
+  summary: AppSettingsSummary;
+  message: string;
+}> {
+  const message = await openCurrentPageLanguageSwitcherHint();
+  return {
+    summary: await getAppSettingsSummary(),
+    message,
+  };
+}
+
+export async function setPreferredFallbackToProvider(
+  providerId: TranslationProviderId,
+): Promise<AppSettingsSummary> {
+  return savePreferredFallback(providerId);
+}
+
+export function parseProviderPriorityOrderInput(value: string): TranslationProviderId[] {
+  return value
+    .split(",")
+    .map((part) => part.trim())
+    .filter(
+      (value): value is TranslationProviderId =>
+        value === "ollama" || value === "wasm-nmt" || value === "webllm" || value === "mock",
+    );
+}
+
+export function getStartBehaviorLabel(startupMode: StartupMode): string {
+  return (
+    START_BEHAVIOR_OPTIONS.find((option) => option.value === startupMode)?.label ?? startupMode
+  );
+}
+
+export function getRuntimeModeLabel(runtimeMode: RuntimeMode): string {
+  return runtimeMode;
+}

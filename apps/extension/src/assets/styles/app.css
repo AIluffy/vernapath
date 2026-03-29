@@ -61,4 +61,118 @@
   .secondary-button {
     @apply inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60;
   }
+
+  .field-stack {
+    @apply grid gap-2;
+  }
+
+  .field-label {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-stone-500;
+  }
+
+  .field-hint {
+    @apply text-sm leading-6 text-stone-600;
+  }
+
+  .text-input,
+  .select-input,
+  .text-area {
+    @apply w-full rounded-2xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm text-stone-800 outline-none transition focus:border-stone-400 focus:bg-white;
+  }
+
+  .text-area {
+    @apply min-h-[112px] resize-y;
+  }
+
+  .field-grid {
+    @apply grid gap-4 md:grid-cols-2;
+  }
+
+  .mini-card {
+    @apply rounded-2xl border border-stone-200/80 bg-stone-50/80 p-4;
+  }
+
+  .step-pill {
+    @apply inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em];
+  }
+
+  .step-pill-active {
+    @apply border-stone-900 bg-stone-900 text-white;
+  }
+
+  .step-pill-idle {
+    @apply border-stone-200 bg-white text-stone-600;
+  }
+
+  .toggle-row {
+    @apply flex items-start justify-between gap-4 rounded-2xl border border-stone-200/80 bg-stone-50/70 px-4 py-3;
+  }
+
+  .toggle-copy {
+    @apply text-sm leading-6 text-stone-600;
+  }
+
+  .toggle-button {
+    @apply relative inline-flex h-7 w-12 shrink-0 rounded-full transition;
+  }
+
+  .toggle-button-on {
+    @apply bg-stone-900;
+  }
+
+  .toggle-button-off {
+    @apply bg-stone-300;
+  }
+
+  .toggle-thumb {
+    @apply absolute top-1 h-5 w-5 rounded-full bg-white shadow transition;
+  }
+
+  .toggle-thumb-on {
+    @apply left-6;
+  }
+
+  .toggle-thumb-off {
+    @apply left-1;
+  }
+
+  .mode-card {
+    @apply h-full rounded-[24px] border p-5 text-left transition;
+  }
+
+  .mode-card-active {
+    @apply border-stone-900 bg-stone-900 text-white shadow-float;
+  }
+
+  .mode-card-idle {
+    @apply border-stone-200/90 bg-white text-stone-800 hover:border-stone-300;
+  }
+
+  .dashboard-chip {
+    @apply inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-700;
+  }
+
+  .dashboard-chip-emphasis {
+    @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-500;
+  }
+
+  .dashboard-action-row {
+    @apply flex w-full items-center justify-between gap-4 rounded-2xl border border-stone-200/80 bg-white/80 px-4 py-3 text-left transition hover:border-stone-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .dashboard-provider-row {
+    @apply flex items-start justify-between gap-4 rounded-2xl border border-stone-200/80 bg-stone-50/70 px-4 py-4;
+  }
+
+  .timeline-row {
+    @apply flex gap-3 rounded-2xl border border-stone-200/80 bg-white/80 px-4 py-4;
+  }
+
+  .timeline-marker {
+    @apply mt-1 h-3 w-3 rounded-full bg-stone-900;
+  }
+
+  .notice-card {
+    @apply rounded-2xl border border-stone-200/80 bg-stone-50/70 p-4;
+  }
 }

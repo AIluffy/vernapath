@@ -6,9 +6,10 @@ export interface ExtensionAppConfig {
   defaultSourceLanguage: string;
   defaultTargetLanguage: string;
   pageTitles: {
-    popup: string;
-    options: string;
-    sidepanel: string;
+    app: string;
+    dashboard: string;
+    settings: string;
+    onboarding: string;
     offscreen: string;
   };
 }
@@ -22,9 +23,10 @@ const appConfig: ExtensionAppConfig = {
   defaultSourceLanguage: "auto",
   defaultTargetLanguage: "en",
   pageTitles: {
-    popup: "Language Switcher",
-    options: "Language Switcher Settings",
-    sidepanel: "Language Assistant",
+    app: "Language Switcher App",
+    dashboard: "Language Dashboard",
+    settings: "Language Settings",
+    onboarding: "Welcome to Language Switcher",
     offscreen: "Language Switcher Offscreen",
   },
 };

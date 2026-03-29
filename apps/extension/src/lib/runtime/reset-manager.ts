@@ -7,12 +7,27 @@ import { resetRuntimeModeState } from "~/lib/runtime/mode-manager";
 import { DEFAULT_SETTINGS, updateSettings } from "~/lib/storage/settings";
 import { clearStoredProviderStates, clearStoredTabSessionStates } from "~/lib/storage/state";
 
-export async function resetCaches(): Promise<void> {
+export async function resetCapabilityCache(): Promise<void> {
   clearCapabilityCache();
-  await clearRecipeCache();
-  await clearTranslationCache();
   await clearStoredTabSessionStates();
   await resetMetrics();
+}
+
+export async function resetRecipeCacheOnly(): Promise<void> {
+  await clearRecipeCache();
+  await clearStoredTabSessionStates();
+  await resetMetrics();
+}
+
+export async function resetTranslationCacheOnly(): Promise<void> {
+  await clearTranslationCache();
+  await resetMetrics();
+}
+
+export async function resetCaches(): Promise<void> {
+  await resetCapabilityCache();
+  await clearRecipeCache();
+  await clearTranslationCache();
 }
 
 export async function resetProviderStates(): Promise<void> {

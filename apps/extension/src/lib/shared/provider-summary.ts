@@ -1,4 +1,6 @@
 import type { StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type { PermissionStatusSummary } from "~/lib/browser/permissions";
+import type { BrowserTargetCapabilities } from "~/lib/browser/target";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import { getStoredWebLlmRuntimeState } from "~/lib/storage/state";
 import type { ExtensionSettings } from "~/lib/storage/settings";
@@ -16,6 +18,7 @@ import {
 
 export type ProviderId =
   | "native-site-switch"
+  | "browser-built-in-translation"
   | "mock"
   | "ollama"
   | "wasm-nmt"
@@ -50,6 +53,8 @@ interface ProviderStatusSnapshot {
   sourceLanguage: string | undefined;
   targetLanguage: string;
   isOnline: boolean;
+  browserTarget: BrowserTargetCapabilities;
+  permissionSummary: PermissionStatusSummary;
   nativeStatus: TranslationProviderStatus;
   managedStatuses: Map<ManagedProviderId, TranslationProviderStatus>;
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
@@ -155,6 +160,8 @@ async function collectProviderStatusSnapshot(
   capability: SiteLanguageCapability | null,
   settings: ExtensionSettings,
   currentMode: "lite" | "enhanced",
+  browserTarget: BrowserTargetCapabilities,
+  permissionSummary: PermissionStatusSummary,
 ): Promise<ProviderStatusSnapshot> {
   const nativeSupported = Boolean(
     capability?.supportedLanguages.some((option) => option.available),
@@ -173,6 +180,8 @@ async function collectProviderStatusSnapshot(
     sourceLanguage,
     targetLanguage,
     isOnline,
+    browserTarget,
+    permissionSummary,
     nativeStatus: createNativeStatus(nativeSupported),
     managedStatuses: await collectManagedProviderStatuses(settings, providerContext),
     webllmRuntimeState: await getStoredWebLlmRuntimeState(),
@@ -372,6 +381,40 @@ function createMockSummary(
   };
 }
 
+function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot): ProviderSummary {
+  const supportedByBrowser = snapshot.browserTarget.supportsBuiltInAi;
+  const permissionReady = snapshot.permissionSummary.injectable;
+  const state = !supportedByBrowser ? "unsupported" : permissionReady ? "ready" : "checking";
+
+  return {
+    id: "browser-built-in-translation",
+    name: "Browser Built-in Translation",
+    state,
+    description:
+      "Capability summary card for browser-native translation primitives and page eligibility.",
+    detail: !supportedByBrowser
+      ? snapshot.browserTarget.browserNote
+      : permissionReady
+        ? "Browser-native AI capabilities are present and the current page is injectable."
+        : (snapshot.permissionSummary.blockedReason ??
+          "Browser-native capabilities exist, but the current page cannot use them right now."),
+    actionLabel: supportedByBrowser
+      ? permissionReady
+        ? "Capability available"
+        : "Page blocked"
+      : "Not supported here",
+    supported: supportedByBrowser,
+    pairSupported: supportedByBrowser && permissionReady,
+    pairSupportReason: supportedByBrowser
+      ? permissionReady
+        ? `The browser runtime may assist the current target language ${snapshot.targetLanguage}.`
+        : (snapshot.permissionSummary.blockedReason ??
+          "The browser runtime exists, but current page injection is blocked.")
+      : "This browser does not expose the built-in AI capability used by the extension summary.",
+    level: 1,
+  };
+}
+
 function createOllamaSummary(
   snapshot: ProviderStatusSnapshot,
   settings: ExtensionSettings,
@@ -493,6 +536,7 @@ function createProviderSummaries(
 ): ProviderSummary[] {
   return [
     createNativeSiteSummary(snapshot, settings),
+    createBrowserBuiltInTranslationSummary(snapshot),
     createMockSummary(snapshot, settings),
     createOllamaSummary(snapshot, settings),
     createWasmNmtSummary(snapshot, settings),
@@ -505,7 +549,15 @@ export async function buildProviderSummaries(
   capability: SiteLanguageCapability | null,
   settings: ExtensionSettings,
   currentMode: "lite" | "enhanced",
+  browserTarget: BrowserTargetCapabilities,
+  permissionSummary: PermissionStatusSummary,
 ): Promise<ProviderSummary[]> {
-  const snapshot = await collectProviderStatusSnapshot(capability, settings, currentMode);
+  const snapshot = await collectProviderStatusSnapshot(
+    capability,
+    settings,
+    currentMode,
+    browserTarget,
+    permissionSummary,
+  );
   return createProviderSummaries(snapshot, settings);
 }
