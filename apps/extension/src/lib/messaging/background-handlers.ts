@@ -19,6 +19,38 @@ import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc
 
 const logger = createLogger("background-handlers");
 
+function getProviderSelectionReason(
+  translationResult?: {
+    selectionReason?: string;
+    attemptedProviders?: Array<{
+      providerId: string;
+      reason: string;
+      stage?: string;
+      reasonCode?: string;
+    }>;
+  } | null,
+): string | undefined {
+  if (translationResult?.selectionReason) {
+    return translationResult.selectionReason;
+  }
+
+  const fallbackSelection = translationResult?.attemptedProviders?.find(
+    (attempt) => attempt.reasonCode === "fallback-selected",
+  );
+  if (fallbackSelection) {
+    return `${fallbackSelection.providerId}: ${fallbackSelection.reason}`;
+  }
+
+  const selectedAttempt = translationResult?.attemptedProviders?.find(
+    (attempt) => attempt.reasonCode === "selected",
+  );
+  if (selectedAttempt) {
+    return `${selectedAttempt.providerId}: ${selectedAttempt.reason}`;
+  }
+
+  return translationResult?.attemptedProviders?.[0]?.reason;
+}
+
 function toErrorResponse(type: ExtensionMessage["type"], error: unknown): ExtensionResponse {
   return {
     ok: false,
@@ -227,7 +259,9 @@ export function registerBackgroundHandlers(): void {
                 lastSwitchAt: new Date().toISOString(),
                 activeProvider: fallbackResult.translationResult
                   .provider as TabRuntimeSessionState["activeProvider"],
-                providerSelectionReason: fallbackResult.translationResult.selectionReason,
+                providerSelectionReason: getProviderSelectionReason(
+                  fallbackResult.translationResult,
+                ),
                 uiStatus: "fallback",
               });
               await recordRuntimeSuccess("provider");
@@ -254,7 +288,7 @@ export function registerBackgroundHandlers(): void {
               lastSwitchAt: new Date().toISOString(),
               activeProvider: fallbackResult.translationResult
                 ?.provider as TabRuntimeSessionState["activeProvider"],
-              providerSelectionReason: fallbackResult.translationResult?.selectionReason,
+              providerSelectionReason: getProviderSelectionReason(fallbackResult.translationResult),
               uiStatus: "failed",
             });
             await recordRuntimeFailure(
@@ -302,7 +336,7 @@ export function registerBackgroundHandlers(): void {
               lastSwitchAt: new Date().toISOString(),
               activeProvider: result.translationResult
                 ?.provider as TabRuntimeSessionState["activeProvider"],
-              providerSelectionReason: result.translationResult?.selectionReason,
+              providerSelectionReason: getProviderSelectionReason(result.translationResult),
               uiStatus: result.translationResult?.status === "success" ? "fallback" : "failed",
             });
             if (result.translationResult?.status === "success") {

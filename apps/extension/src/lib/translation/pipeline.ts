@@ -59,6 +59,38 @@ function collectTextNodes(documentRef: Document, maxNodes: number): Text[] {
   return nodes;
 }
 
+function markPrimaryAttemptFailed(
+  attempts: Awaited<ReturnType<typeof resolveTranslationProviderRoute>>["attempts"],
+  failedProviderId: string,
+  failureReason: string,
+) {
+  return attempts.map((attempt) =>
+    attempt.providerId === failedProviderId && attempt.reasonCode === "selected"
+      ? {
+          ...attempt,
+          reasonCode: "failed" as const,
+          stage: "fallback" as const,
+          reason: `${attempt.reason} Primary translation failed: ${failureReason}`,
+        }
+      : attempt,
+  );
+}
+
+function markFallbackAttempts(
+  attempts: Awaited<ReturnType<typeof resolveTranslationProviderRoute>>["attempts"],
+) {
+  return attempts.map((attempt) => ({
+    ...attempt,
+    stage: "fallback" as const,
+    reasonCode:
+      attempt.reasonCode === "selected" ? ("fallback-selected" as const) : attempt.reasonCode,
+    reason:
+      attempt.reasonCode === "selected"
+        ? `${attempt.reason} Selected as fast fallback after the primary provider failed.`
+        : attempt.reason,
+  }));
+}
+
 export async function runTranslationPipeline(
   input: TranslationRequest,
   documentRef: Document = document,
@@ -159,9 +191,11 @@ export async function runTranslationPipeline(
   try {
     await translateTexts(pendingTexts);
   } catch (error: unknown) {
+    const failureReason = error instanceof Error ? error.message : String(error);
+    const failedProviderId = providerId;
     logger.warn("Primary translation provider failed, attempting fast fallback", {
       providerId,
-      error: error instanceof Error ? error.message : String(error),
+      error: failureReason,
     });
     incrementMetric("translation.provider.fast-fallback", 1);
 
@@ -174,8 +208,11 @@ export async function runTranslationPipeline(
 
     providerId = fallbackRoute.providerId;
     providerContext = fallbackRoute.providerContext;
-    selectionReason = `${route.reason} Fast fallback engaged: ${fallbackRoute.reason}`;
-    attemptedProviders = [...route.attempts, ...fallbackRoute.attempts];
+    selectionReason = `${route.reason} Fast fallback engaged after ${failedProviderId} failed: ${failureReason}. ${fallbackRoute.reason}`;
+    attemptedProviders = [
+      ...markPrimaryAttemptFailed(route.attempts, failedProviderId, failureReason),
+      ...markFallbackAttempts(fallbackRoute.attempts),
+    ];
     await translateTexts(pendingTexts);
   }
 
@@ -226,6 +263,8 @@ export async function runTranslationPipeline(
       state: attempt.status,
       available: attempt.available,
       pairSupported: attempt.pairSupported,
+      reasonCode: attempt.reasonCode,
+      stage: attempt.stage,
       reason: attempt.reason,
     })),
   };

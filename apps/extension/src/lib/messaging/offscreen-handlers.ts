@@ -24,6 +24,11 @@ import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt
 import { translateBatch as translateBatchWithWasmNmt } from "~/lib/translation/providers/wasm-nmt-runtime";
 
 const logger = createLogger("offscreen-handlers");
+const WEBLLM_TRANSLATION_GENERATION_CONFIG = {
+  kind: "translation",
+  temperature: 0,
+  maxTokens: 256,
+} as const;
 
 function toWebLlmAiProviderState(state: StoredWebLlmRuntimeState): AiProviderState {
   return {
@@ -180,6 +185,7 @@ async function translateTextWithWebLlm(
       ]
         .filter(Boolean)
         .join("\n"),
+      generation: WEBLLM_TRANSLATION_GENERATION_CONFIG,
     },
     settings.preferredWebllmModel,
   );
@@ -262,6 +268,7 @@ export function registerOffscreenHandlers(): void {
                     },
                     {
                       preferredProviderIds: [preferredProviderId],
+                      allowFallback: false,
                     },
                   );
                   return result.text;

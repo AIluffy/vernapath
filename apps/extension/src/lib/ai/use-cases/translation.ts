@@ -11,6 +11,7 @@ export async function translateWithAiUseCase(
   input: AiTranslateInput,
   options?: {
     preferredProviderIds?: AiProviderId[];
+    allowFallback?: boolean;
   },
 ): Promise<AiTranslateResult> {
   const facade = getDefaultAiFacade();
@@ -30,6 +31,10 @@ export async function translateWithAiUseCase(
 
       return await primaryProvider.translate(input);
     } catch {
+      if (options?.allowFallback === false) {
+        throw new Error(`Primary provider ${primaryProvider.id} failed to translate the request.`);
+      }
+
       const fallbackProvider = await facade.getBestAvailableProvider(
         DEFAULT_AI_PROVIDER_PRIORITY.filter((providerId) => providerId !== primaryProvider.id),
       );

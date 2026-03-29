@@ -54,7 +54,7 @@ completed: 2026-03-29
 
 This wave landed as one implementation commit because the new route-trace contract and provider-status changes rely on the same guarded WebLLM policy boundary:
 
-1. **Task 1 + Task 2: Add guarded WebLLM translation routing and policy-aware traces** - `pending` (feat)
+1. **Task 1 + Task 2: Add guarded WebLLM translation routing and policy-aware traces** - `4239412` (feat)
 
 ## Files Created/Modified
 
