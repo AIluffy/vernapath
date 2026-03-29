@@ -14,7 +14,7 @@
 - [x] **Phase 1: Official Engine Foundation** - Replace the placeholder-style WebLLM hookup with an official MLCEngine-based runtime core.
 - [x] **Phase 2: Offscreen Runtime and Cache** - Move heavy WebLLM tasks into the host layer and formalize cache/recovery behavior.
 - [x] **Phase 3: Structured Inference Integration** - Use real WebLLM generation capabilities for detection tasks without introducing chat flows.
-- [ ] **Phase 4: Translation Routing Upgrade** - Integrate WebLLM into guarded translation fallback policy and route tracing.
+- [x] **Phase 4: Translation Routing Upgrade** - Integrate WebLLM into guarded translation fallback policy and route tracing.
 - [ ] **Phase 5: Diagnostics and Hardening** - Expose hardware/runtime visibility and verify the full enhancement path end to end.
 
 ## Phase Details
@@ -88,8 +88,8 @@ Plans:
 
 Plans:
 
-- [ ] 04-01: Add task-aware WebLLM routing policy to the translation router and provider status pipeline.
-- [ ] 04-02: Integrate WebLLM translation execution with fallback-safe traces and recovery behavior.
+- [x] 04-01: Add task-aware WebLLM routing policy to the translation router and provider status pipeline.
+- [x] 04-02: Integrate WebLLM translation execution with fallback-safe traces and recovery behavior.
 
 ### Phase 5: Diagnostics and Hardening
 
@@ -119,5 +119,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | 1. Official Engine Foundation       | 2/2            | Complete    | 2026-03-28 |
 | 2. Offscreen Runtime and Cache      | 2/2            | Complete    | 2026-03-28 |
 | 3. Structured Inference Integration | 2/2            | Complete    | 2026-03-29 |
-| 4. Translation Routing Upgrade      | 0/2            | Not started | -          |
+| 4. Translation Routing Upgrade      | 2/2            | Complete    | 2026-03-29 |
 | 5. Diagnostics and Hardening        | 0/2            | Not started | -          |

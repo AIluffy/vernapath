@@ -55,7 +55,7 @@ completed: 2026-03-29
 
 This wave landed as one implementation commit because the shared translation-task path and the fallback-trace contract needed to stay aligned:
 
-1. **Task 1 + Task 2: Integrate WebLLM translation execution with downgrade-safe traces** - `pending` (feat)
+1. **Task 1 + Task 2: Integrate WebLLM translation execution with downgrade-safe traces** - `f253d94` (feat)
 
 ## Files Created/Modified
 

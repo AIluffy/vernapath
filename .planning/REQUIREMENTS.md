@@ -25,8 +25,8 @@
 
 ### Routing and Product Boundaries
 
-- [ ] **ROUTE-01**: Translation router 只有在启动模式、provider readiness 和任务策略都允许时才会选择 WebLLM。
-- [ ] **ROUTE-02**: WebLLM 仍然是增强 provider，不会替代原生语言切换、规则推断或最终 deterministic fallback。
+- [x] **ROUTE-01**: Translation router 只有在启动模式、provider readiness 和任务策略都允许时才会选择 WebLLM。
+- [x] **ROUTE-02**: WebLLM 仍然是增强 provider，不会替代原生语言切换、规则推断或最终 deterministic fallback。
 
 ### Observability
 
@@ -63,8 +63,8 @@
 | INFER-01    | Phase 3 | Complete |
 | INFER-02    | Phase 3 | Complete |
 | INFER-03    | Phase 3 | Complete |
-| ROUTE-01    | Phase 4 | Pending  |
-| ROUTE-02    | Phase 4 | Pending  |
+| ROUTE-01    | Phase 4 | Complete |
+| ROUTE-02    | Phase 4 | Complete |
 | OBS-01      | Phase 5 | Pending  |
 | OBS-02      | Phase 5 | Pending  |
 
@@ -77,4 +77,4 @@
 ---
 
 _Requirements defined: 2026-03-28_
-_Last updated: 2026-03-29 after Phase 03 execution_
+_Last updated: 2026-03-29 after Phase 04 execution_
