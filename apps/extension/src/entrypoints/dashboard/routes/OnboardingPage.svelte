@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import appConfig from "~/app.config";
-  import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
     COMMON_LANGUAGE_OPTIONS,
     MODE_PRESETS,
@@ -30,7 +30,7 @@
   import ToggleSwitch from "../components/ToggleSwitch.svelte";
 
   interface Props {
-    navigate: (route: ExtensionAppRoute) => void;
+    navigate: (route: DashboardPageRoute) => void;
   }
 
   const steps = [
@@ -98,7 +98,7 @@
 
 <AppShell
   activeRoute="onboarding"
-  eyebrow="Unified app"
+  eyebrow="Dashboard page"
   title={appConfig.pageTitles.onboarding}
   copy="Four steps, one shell, and no hard dependency on advanced providers. You can finish setup quickly, keep Native First enabled, and come back later for deeper tuning."
   routeLabel="4-step setup"

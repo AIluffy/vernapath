@@ -1,17 +1,17 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import TopNav from "./TopNav.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
-    activeRoute: ExtensionAppRoute;
+    activeRoute: DashboardPageRoute;
     eyebrow: string;
     title: string;
     copy: string;
     routeLabel: string;
     routeTone?: "neutral" | "accent" | "success";
-    onNavigate: (route: ExtensionAppRoute) => void;
+    onNavigate: (route: DashboardPageRoute) => void;
     children?: Snippet;
   }
 

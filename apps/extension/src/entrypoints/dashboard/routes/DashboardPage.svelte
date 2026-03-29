@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import appConfig from "~/app.config";
-  import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
     clearCurrentPageCaches,
     disableRecipeForSite,
@@ -21,7 +21,7 @@
   import StatusBadge from "../components/StatusBadge.svelte";
 
   interface Props {
-    navigate: (route: ExtensionAppRoute) => void;
+    navigate: (route: DashboardPageRoute) => void;
   }
 
   const REFRESH_INTERVAL_MS = 8_000;
@@ -120,9 +120,9 @@
 
 <AppShell
   activeRoute="dashboard"
-  eyebrow="Unified app"
+  eyebrow="Dashboard page"
   title={appConfig.pageTitles.dashboard}
-  copy="This view stays anchored to the webpage you selected before opening the app, so the dashboard keeps speaking about the current site instead of the extension tab itself."
+  copy="This view stays anchored to the webpage you selected before opening the dashboard, so it keeps speaking about the current site instead of the extension tab itself."
   routeLabel="Active tab console"
   routeTone="success"
   onNavigate={navigate}

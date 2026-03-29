@@ -6,7 +6,7 @@
     SiteLanguageCapability,
   } from "~/lib/language/types";
   import { subscribeLanguageStatus } from "~/lib/messaging/content-handlers";
-  import { requestLanguageSwitch, requestOpenExtensionApp } from "~/lib/messaging/rpc";
+  import { requestLanguageSwitch, requestOpenDashboard } from "~/lib/messaging/rpc";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
@@ -101,7 +101,7 @@
 
     isOpeningDashboard = true;
     try {
-      await requestOpenExtensionApp("dashboard");
+      await requestOpenDashboard("dashboard");
     } finally {
       isOpeningDashboard = false;
     }
@@ -114,7 +114,7 @@
       <p class="eyebrow">Page launcher</p>
       <h2 class="mt-2 text-base font-semibold text-stone-900">Floating launcher</h2>
       <p class="mt-2 text-sm leading-6 text-stone-600">
-        Lightweight controls only. Full settings and diagnostics now live in the app tab.
+        Lightweight controls only. Full settings and diagnostics now live in the dashboard tab.
       </p>
     </div>
     <StatusBadge {status} />

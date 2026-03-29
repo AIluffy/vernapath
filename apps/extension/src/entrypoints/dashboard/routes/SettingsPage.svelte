@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import appConfig from "~/app.config";
-  import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
     COMMON_LANGUAGE_OPTIONS,
     MODE_PRESETS,
@@ -61,7 +61,7 @@
   import ToggleSwitch from "../components/ToggleSwitch.svelte";
 
   interface Props {
-    navigate: (route: ExtensionAppRoute) => void;
+    navigate: (route: DashboardPageRoute) => void;
   }
 
   const detectionOptions = [
@@ -192,7 +192,7 @@
 
 <AppShell
   activeRoute="settings"
-  eyebrow="Unified app"
+  eyebrow="Dashboard page"
   title={appConfig.pageTitles.settings}
   copy="This page is now the real settings surface for language policy, providers, caching, and diagnostics. Dashboard keeps the runtime console, while Settings owns persistent configuration."
   routeLabel="Persistent settings"

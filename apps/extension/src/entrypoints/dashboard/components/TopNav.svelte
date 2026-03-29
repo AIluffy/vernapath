@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
 
   interface Props {
-    activeRoute: ExtensionAppRoute;
-    onNavigate: (route: ExtensionAppRoute) => void;
+    activeRoute: DashboardPageRoute;
+    onNavigate: (route: DashboardPageRoute) => void;
   }
 
-  const navItems: Array<{ route: ExtensionAppRoute; label: string; summary: string }> = [
+  const navItems: Array<{ route: DashboardPageRoute; label: string; summary: string }> = [
     {
       route: "dashboard",
       label: "Dashboard",

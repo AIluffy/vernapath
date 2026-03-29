@@ -1,4 +1,4 @@
-import { isExtensionAppUrl } from "~/lib/browser/extension-app";
+import { isDashboardPageUrl } from "~/lib/browser/dashboard-page";
 import {
   getDashboardTargetTabState,
   setDashboardTargetTabState,
@@ -24,7 +24,7 @@ function isAnalyzableTabUrl(url?: string): boolean {
 }
 
 function toDashboardTargetTabState(tab: CapturableTab): DashboardTargetTabState | null {
-  if (tab.id == null || isExtensionAppUrl(tab.url)) {
+  if (tab.id == null || isDashboardPageUrl(tab.url)) {
     return null;
   }
 
@@ -80,12 +80,12 @@ export async function getLiveDashboardTargetTab(): Promise<LiveDashboardTargetTa
       await setDashboardTargetTabState(refreshed);
     }
 
-    if (isExtensionAppUrl(refreshed.url)) {
+    if (isDashboardPageUrl(refreshed.url)) {
       return {
         stored: refreshed,
         liveTab,
         analyzable: false,
-        blockedReason: "The current dashboard target points to the extension app itself.",
+        blockedReason: "The current dashboard target points to the dashboard page itself.",
       };
     }
 

@@ -5,7 +5,7 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/language/types";
 import type { AiGenerateInput, AiGenerateResult, StoredWebLlmRuntimeState } from "~/lib/ai/types";
-import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
 import type {
   TranslationProviderId,
   TranslationProviderStatus,
@@ -49,10 +49,10 @@ export interface LanguageStatusMessage {
   };
 }
 
-export interface AppOpenMessage {
-  type: "app.open";
+export interface DashboardOpenMessage {
+  type: "dashboard.open";
   payload: {
-    route: ExtensionAppRoute;
+    route: DashboardPageRoute;
   };
 }
 
@@ -124,7 +124,7 @@ export type ExtensionMessage =
   | LanguageSwitchMessage
   | LanguageSwitchLocalMessage
   | LanguageStatusMessage
-  | AppOpenMessage
+  | DashboardOpenMessage
   | RecipePromoteLocalMessage
   | TranslationFallbackMessage
   | TranslationFallbackLocalMessage
@@ -175,11 +175,11 @@ export interface LanguageStatusResponse {
   data: LanguageStatusMessage["payload"];
 }
 
-export interface AppOpenResponse {
+export interface DashboardOpenResponse {
   ok: true;
-  type: "app.open";
+  type: "dashboard.open";
   data: {
-    route: ExtensionAppRoute;
+    route: DashboardPageRoute;
   };
 }
 
@@ -226,7 +226,7 @@ export type ExtensionResponse =
   | LanguageSwitchResponse
   | TranslationFallbackResponse
   | LanguageStatusResponse
-  | AppOpenResponse
+  | DashboardOpenResponse
   | RecipePromoteLocalResponse
   | OffscreenTaskResponse
   | MessageErrorResponse;

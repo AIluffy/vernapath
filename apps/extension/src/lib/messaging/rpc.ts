@@ -1,5 +1,5 @@
 import type {
-  AppOpenResponse,
+  DashboardOpenResponse,
   ExtensionMessage,
   ExtensionResponse,
   LanguageResolvePayload,
@@ -8,7 +8,7 @@ import type {
   OffscreenTaskPayload,
   OffscreenTaskResult,
 } from "~/lib/messaging/protocol";
-import type { ExtensionAppRoute } from "~/lib/browser/extension-app";
+import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
 
 export async function sendExtensionMessage(message: ExtensionMessage): Promise<ExtensionResponse> {
   return (await browser.runtime.sendMessage(message)) as ExtensionResponse;
@@ -60,15 +60,15 @@ export async function requestTranslationFallback(payload: {
   return response.data as LanguageOperationPayload;
 }
 
-export async function requestOpenExtensionApp(
-  route: ExtensionAppRoute,
-): Promise<AppOpenResponse["data"]> {
+export async function requestOpenDashboard(
+  route: DashboardPageRoute,
+): Promise<DashboardOpenResponse["data"]> {
   const response = await sendExtensionMessage({
-    type: "app.open",
+    type: "dashboard.open",
     payload: { route },
   });
   assertSuccess(response);
-  return response.data as AppOpenResponse["data"];
+  return response.data as DashboardOpenResponse["data"];
 }
 
 export function createLanguageStatusMessage(

@@ -1,5 +1,5 @@
 import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/language/orchestrator";
-import { openOrFocusExtensionApp } from "~/lib/browser/extension-app";
+import { openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
 import { registerBackgroundHandlers } from "~/lib/messaging/background-handlers";
 import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import { createLogger } from "~/lib/shared/logger";
@@ -15,8 +15,8 @@ export default defineBackground(() => {
     });
 
     if (details.reason === "install") {
-      void openOrFocusExtensionApp("onboarding").catch((error: unknown) => {
-        logger.error("Failed to open extension app after install", { error });
+      void openOrFocusDashboardPage("onboarding").catch((error: unknown) => {
+        logger.error("Failed to open dashboard page after install", { error });
       });
     }
   });
@@ -25,10 +25,10 @@ export default defineBackground(() => {
     void Promise.resolve()
       .then(async () => {
         await captureDashboardTargetTab(tab);
-        await openOrFocusExtensionApp("dashboard");
+        await openOrFocusDashboardPage("dashboard");
       })
       .catch((error: unknown) => {
-        logger.error("Failed to open extension app from toolbar click", { error });
+        logger.error("Failed to open dashboard page from toolbar click", { error });
       });
   });
 

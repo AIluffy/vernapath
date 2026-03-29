@@ -2,42 +2,42 @@
   import { onMount } from "svelte";
   import appConfig from "~/app.config";
   import {
-    DEFAULT_EXTENSION_APP_ROUTE,
-    getExtensionAppHash,
-    resolveExtensionAppRouteFromHash,
-    type ExtensionAppRoute,
-  } from "~/lib/browser/extension-app";
+    DEFAULT_DASHBOARD_PAGE_ROUTE,
+    getDashboardPageHash,
+    resolveDashboardPageRouteFromHash,
+    type DashboardPageRoute,
+  } from "~/lib/browser/dashboard-page";
   import DashboardPage from "./routes/DashboardPage.svelte";
   import OnboardingPage from "./routes/OnboardingPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
 
-  const routeTitleMap: Record<ExtensionAppRoute, string> = {
+  const routeTitleMap: Record<DashboardPageRoute, string> = {
     dashboard: appConfig.pageTitles.dashboard,
     settings: appConfig.pageTitles.settings,
     onboarding: appConfig.pageTitles.onboarding,
   };
 
-  let route = $state<ExtensionAppRoute>(DEFAULT_EXTENSION_APP_ROUTE);
+  let route = $state<DashboardPageRoute>(DEFAULT_DASHBOARD_PAGE_ROUTE);
 
   const pageTitle = $derived(`${routeTitleMap[route]} | ${appConfig.shortName}`);
 
-  function replaceHash(nextRoute: ExtensionAppRoute) {
-    const normalizedHash = getExtensionAppHash(nextRoute);
+  function replaceHash(nextRoute: DashboardPageRoute) {
+    const normalizedHash = getDashboardPageHash(nextRoute);
     const nextUrl = `${window.location.pathname}${window.location.search}${normalizedHash}`;
     window.history.replaceState(null, "", nextUrl);
   }
 
   function syncRoute() {
-    const nextRoute = resolveExtensionAppRouteFromHash(window.location.hash);
+    const nextRoute = resolveDashboardPageRouteFromHash(window.location.hash);
     route = nextRoute;
 
-    if (window.location.hash !== getExtensionAppHash(nextRoute)) {
+    if (window.location.hash !== getDashboardPageHash(nextRoute)) {
       replaceHash(nextRoute);
     }
   }
 
-  function navigate(nextRoute: ExtensionAppRoute) {
-    if (window.location.hash === getExtensionAppHash(nextRoute)) {
+  function navigate(nextRoute: DashboardPageRoute) {
+    if (window.location.hash === getDashboardPageHash(nextRoute)) {
       route = nextRoute;
       return;
     }

@@ -1,4 +1,4 @@
-import { openOrFocusExtensionApp, isExtensionAppUrl } from "~/lib/browser/extension-app";
+import { isDashboardPageUrl, openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
 import { runOffscreenTask } from "~/lib/browser/offscreen";
 import { createLogger } from "~/lib/shared/logger";
 import { updateTabSessionState, type TabRuntimeSessionState } from "~/lib/runtime/session-state";
@@ -114,25 +114,25 @@ export function registerBackgroundHandlers(): void {
         return true;
       }
 
-      if (message.type === "app.open") {
+      if (message.type === "dashboard.open") {
         void Promise.resolve()
           .then(async () => {
-            if (sender.tab?.id != null && !isExtensionAppUrl(sender.tab.url)) {
+            if (sender.tab?.id != null && !isDashboardPageUrl(sender.tab.url)) {
               await captureDashboardTargetTab(sender.tab);
             }
-            await openOrFocusExtensionApp(message.payload.route);
+            await openOrFocusDashboardPage(message.payload.route);
           })
           .then(() => {
             sendResponse({
               ok: true,
-              type: "app.open",
+              type: "dashboard.open",
               data: {
                 route: message.payload.route,
               },
             });
           })
           .catch((error: unknown) => {
-            logger.error("Failed to open extension app", {
+            logger.error("Failed to open dashboard page", {
               error,
               route: message.payload.route,
             });

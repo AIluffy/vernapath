@@ -16,6 +16,7 @@ vp run zip:extension
 ## Source Layout
 
 - `src/entrypoints`: WXT entrypoints and entrypoint-local UI
+- `src/entrypoints/dashboard`: canonical extension page entrypoint for dashboard, settings, and onboarding routes
 - `src/lib`: shared extension logic and runtime services
 - `src/components`: shared reusable Svelte components
 - `src/assets/styles`: shared processed CSS

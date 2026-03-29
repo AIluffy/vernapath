@@ -6,6 +6,7 @@ This file applies specifically to [apps/extension](/Users/zhangxueai/Projects/id
 
 - Extension source lives under [src](/Users/zhangxueai/Projects/idea/translate/apps/extension/src).
 - WXT entrypoints live under [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints).
+- The canonical tab-based extension page lives under [src/entrypoints/dashboard](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard) and owns the dashboard/settings/onboarding route shell.
 - Shared extension logic lives under [src/lib](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib).
 - Shared Svelte components live under [src/components](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/components).
 - Shared processed styles live under [src/assets/styles](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/assets/styles).
