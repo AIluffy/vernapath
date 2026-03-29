@@ -4,11 +4,18 @@
 
 `Page Language Switcher` 是一个浏览器扩展，优先识别网页已经提供的多语言能力，并尽量通过站点原生菜单完成语言切换；只有在原生能力不可用、失败或不足时，才进入翻译 fallback。
 
-当前这轮工作的重点不是新增 chat 产品，而是在现有扩展里接入并增强 WebLLM 官方核心能力，让它成为可复用、可观测、可恢复的浏览器内增强引擎，用于结构化推断和翻译增强。
+`v1.0` 已经把 WebLLM 从占位增强器升级成正式的浏览器内增强 runtime：它现在有官方 `MLCEngine` adapter、offscreen host、cache-aware 恢复、结构化推断接入、受控的 translation fallback，以及和现有 dashboard 对齐的诊断与验证面。
 
 ## Core Value
 
 在不破坏 `Native First` 的前提下，把 WebLLM 升级成真正可用的增强能力层，而不是只停留在占位 runtime。
+
+## Current State
+
+- **Shipped version:** `v1.0 WebLLM Upgrade` on 2026-03-29
+- **Delivery shape:** 官方 WebLLM engine foundation、offscreen-owned runtime、structured detection integration、guarded translation routing、diagnostics and hardening 全部落地并通过阶段 UAT
+- **User-facing result:** 扩展继续保持 `Native First`，但现在已经具备真实可恢复的 WebLLM 增强能力，可用于结构化推断和受控翻译 fallback，而不是 placeholder-ready
+- **Known non-blocking risks:** `@mlc-ai/web-llm` 的 `url` browser externalization 告警，以及 offscreen chunk 体积偏大
 
 ## Requirements
 
@@ -18,13 +25,17 @@
 - ✓ 原生语言切换 orchestrator 已经可以通过 DOM / URL / query / `hreflang` 等路径尝试切换。
 - ✓ 翻译 fallback 已有统一路由，可在 `ollama / wasm-nmt / webllm / mock` 间做选择。
 - ✓ 扩展已有 dashboard / summary / provider 状态面板，可展示运行态、缓存、日志和诊断信息。
+- ✓ WebLLM 已切换到官方 `MLCEngine` + adapter + truthful lifecycle，而不是 placeholder-style runtime。
+- ✓ WebLLM 重任务已经收拢到 offscreen host，并具备 cache-aware snapshot 与 host reconciliation。
+- ✓ `llm-detection` 已使用结构化 WebLLM 输出并保持保守 fallback，不引入 chat UI。
+- ✓ Translation router 已把 WebLLM 接回受控 fallback，并保留 policy / downgrade trace。
+- ✓ Diagnostics / release checklist 已能解释 unsupported、degraded、host rebuild、routing 和 fallback 场景。
 
 ### Active
 
-- [ ] 用 WebLLM 官方 `MLCEngine` 能力替换当前 `CreateMLCEngine + placeholder` 的最小接入，补齐 `load / reload / unload / init progress / warmup` 生命周期。
-- [ ] 让 WebLLM 支持当前扩展真正需要的能力面：结构化输出、可调 generation config、可选 streaming、GPU 能力读取、缓存配置和任务级调用策略。
-- [ ] 将 WebLLM 的运行位置、缓存策略、状态机和恢复机制正式接入现有 `offscreen / provider registry / diagnostics` 链路。
-- [ ] 强化 WebLLM 在 `llm-detection` 与 translation fallback 里的作用，但保持它是增强器而不是主检测器或聊天入口。
+- [ ] 按任务选择不同 WebLLM 模型或 profile，而不是继续只依赖单一默认模型。
+- [ ] 评估并接入 embeddings / reranker 等非 chat 核心能力，增强页面理解与排序质量。
+- [ ] 评估 `CreateServiceWorkerMLCEngine` 或等效持久化策略，降低页面刷新后的 runtime 重建成本。
 
 ### Out of Scope
 
@@ -36,10 +47,9 @@
 ## Context
 
 - 当前仓库是一个 Vite+ monorepo，主要产品在 `apps/extension/`，运行于 `WXT + MV3 + Svelte + TypeScript`。
-- 现有 WebLLM 接入位于 `apps/extension/src/lib/ai/runtime/webllm-runtime.ts`，已具备设置项、provider registry、offscreen task、dashboard 控件与运行状态持久化。
-- 现有 WebLLM runtime 仍是最小实现：通过全局 `CreateMLCEngine` 探测外部工厂，缺少正式依赖、生命周期建模、缓存策略、结构化能力暴露以及更细粒度的错误恢复。
-- 官方文档把 WebLLM 的核心接口定位为 `MLCEngine`，并明确支持 model loading、chat completions、embeddings、GPU 信息、worker/service worker、IndexedDB cache、token 行为控制等能力。
-- 当前扩展已有 offscreen document 架构，这与 WebLLM 官方建议的 worker/offloaded execution 思路天然契合，可作为第一阶段承载点。
+- 当前 WebLLM 主路径已经由 `apps/extension/src/lib/ai/runtime/webllm-engine.ts`、`webllm-runtime.ts`、`webllm-offscreen-host.ts` 组成，并与 provider summary、runtime summary、release checklist 对齐。
+- 当前扩展已有可观察的 WebLLM 运行态：model / host / transport / load source / host check / GPU vendor / routing reason / verification focus。
+- `v1.0` 的剩余风险主要不是功能缺失，而是 bundle / runtime 形态优化，例如 offscreen chunk 体积与浏览器兼容细节。
 
 ## Constraints
 
@@ -52,13 +62,19 @@
 
 ## Key Decisions
 
-| Decision                                                | Rationale                                                                   | Outcome   |
-| ------------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
-| 保留现有扩展产品定位，不新增 chat 模式                  | 用户需求是增强 WebLLM 核心能力，而不是转向聊天产品                          | — Pending |
-| 以 WebLLM 官方 `MLCEngine` 作为核心抽象                 | 当前 runtime 过薄，官方接口已覆盖生命周期、配置、GPU 与 worker 能力         | — Pending |
-| 先对接现有 offscreen 架构，再评估 service worker 持久化 | 仓库已经有 offscreen task 基础，迁移成本更低；service worker 可作为后续增强 | — Pending |
-| 结构化输出优先服务于 `llm-detection` 和 recipe 推断     | 这比聊天 UI 更贴合现有产品价值，也能直接增强当前 heuristics                 | — Pending |
-| WebLLM 必须具备显式状态机和恢复路径                     | MV3 + WebGPU 环境容易遇到下载、预热、上下文销毁和显存限制问题               | — Pending |
+| Decision                                                | Rationale                                                                   | Outcome |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- | ------- |
+| 保留现有扩展产品定位，不新增 chat 模式                  | 用户需求是增强 WebLLM 核心能力，而不是转向聊天产品                          | ✓ Good  |
+| 以 WebLLM 官方 `MLCEngine` 作为核心抽象                 | 当前 runtime 过薄，官方接口已覆盖生命周期、配置、GPU 与 worker 能力         | ✓ Good  |
+| 先对接现有 offscreen 架构，再评估 service worker 持久化 | 仓库已经有 offscreen task 基础，迁移成本更低；service worker 可作为后续增强 | ✓ Good  |
+| 结构化输出优先服务于 `llm-detection` 和 recipe 推断     | 这比聊天 UI 更贴合现有产品价值，也能直接增强当前 heuristics                 | ✓ Good  |
+| WebLLM 必须具备显式状态机和恢复路径                     | MV3 + WebGPU 环境容易遇到下载、预热、上下文销毁和显存限制问题               | ✓ Good  |
+
+## Next Milestone Goals
+
+- 支持按任务选择 WebLLM 模型或 profile，而不是一刀切复用默认模型。
+- 评估 embeddings / reranker 这类非 chat 能力，服务更强的页面理解与排序。
+- 评估 service worker 持久化与 bundle/runtime 形态优化，降低 host rebuild 成本。
 
 ## Evolution
 
@@ -81,4 +97,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-_Last updated: 2026-03-28 after initialization_
+_Last updated: 2026-03-29 after v1.0 milestone_

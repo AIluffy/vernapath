@@ -1,11 +1,11 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.0
-milestone_name: milestone
-status: verifying
-stopped_at: Phase 5 execution complete
-last_updated: "2026-03-29T05:42:00.000Z"
-last_activity: 2026-03-29 -- Phase 05 execution complete
+milestone_name: WebLLM Upgrade
+status: milestone_complete
+stopped_at: Milestone v1.0 archived
+last_updated: "2026-03-29T11:30:00.000Z"
+last_activity: 2026-03-29 -- Milestone v1.0 archived
 progress:
   total_phases: 5
   completed_phases: 5
@@ -21,14 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把 WebLLM 升级成真正可用的增强能力层，而不是只停留在占位 runtime。
-**Current focus:** Phase 05 verification — diagnostics-and-hardening
+**Current focus:** Planning next milestone
 
 ## Current Position
 
-Phase: 05 (diagnostics-and-hardening) — EXECUTED
-Plan: 2 of 2
-Status: Ready for verification
-Last activity: 2026-03-29 -- Phase 05 execution complete
+Milestone: v1.0 WebLLM Upgrade — ARCHIVED
+Status: Ready for next milestone
+Last activity: 2026-03-29 -- Milestone v1.0 archived
 
 Progress: [██████████] 100%
 
@@ -74,19 +73,19 @@ _Updated after each plan completion_
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-- [Init] Keep WebLLM scoped to enhancement tasks; do not add chat mode.
-- [Init] Reuse offscreen hosting first, then evaluate service worker persistence later.
+- [v1.0] Keep WebLLM scoped to enhancement tasks; do not add chat mode.
+- [v1.0] Reuse offscreen hosting first, then evaluate service worker persistence later.
 
 ### Pending Todos
 
-None yet.
+- Define next milestone scope and fresh requirements.
 
 ### Blockers/Concerns
 
-- Build still warns about WebLLM's browser externalization of Node `url` and large bundle chunks; these remain tracked as non-blocking diagnostics risks after Phase 5 execution.
+- Build still warns about WebLLM's browser externalization of Node `url` and large bundle chunks; these carry into the next milestone as non-blocking optimization work.
 
 ## Session Continuity
 
 Last session: 2026-03-28T14:59:17.000Z
-Stopped at: Phase 5 execution complete
-Resume file: .planning/phases/05-diagnostics-and-hardening/05-02-SUMMARY.md
+Stopped at: Milestone v1.0 archived
+Resume file: .planning/PROJECT.md
