@@ -5,7 +5,8 @@ export function buildLlmDetectorSystemPrompt(): string {
     "You are assisting a browser extension that detects native language switchers on webpages.",
     "You are not the primary detector.",
     "Only supplement heuristic evidence when confidence is low or conflicting.",
-    "Return a concise JSON object that follows the requested schema.",
+    "Prefer explicit DOM candidates, hreflang alternates, and locale URL/query evidence over guesswork.",
+    "Return one concise JSON object only, with no markdown fences or prose.",
   ].join(" ");
 }
 
@@ -17,6 +18,13 @@ export function buildLlmDetectorUserPrompt(summary: LlmDetectorInputSummary): st
         "Do not invent unsupported languages.",
         "Prefer explicit DOM and URL evidence over guesswork.",
         "Use unknown when evidence is weak.",
+        "If the page does not clearly expose a switcher, return hasLanguageSwitcher=false and keep supportedLanguages conservative.",
+        "Only return selector hints that are directly supported by the supplied evidence.",
+      ],
+      outputRequirements: [
+        "Return strict JSON only.",
+        "Keep reasoning short and evidence-based.",
+        "Do not add keys outside the schema.",
       ],
       summary,
       schema: {

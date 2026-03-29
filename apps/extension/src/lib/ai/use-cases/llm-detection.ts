@@ -3,7 +3,7 @@ import {
   buildLlmDetectorUserPrompt,
 } from "~/lib/language/inference/prompt";
 import type { LlmDetectorInputSummary, LlmDetectorOutput } from "~/lib/language/inference/schema";
-import { isLlmDetectorOutput } from "~/lib/language/inference/schema";
+import { normalizeLlmDetectorOutput } from "~/lib/language/inference/schema";
 import { clamp, uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/ai/types";
 import type { ExtensionSettings } from "~/lib/storage/settings";
@@ -82,6 +82,50 @@ function buildFallbackOutput(summary: LlmDetectorInputSummary): LlmDetectorOutpu
   };
 }
 
+function mergeStructuredOutput(
+  summary: LlmDetectorInputSummary,
+  candidate: Partial<LlmDetectorOutput>,
+): LlmDetectorOutput | null {
+  const fallback = buildFallbackOutput(summary);
+  const supportedLanguages = uniqueBy(
+    [
+      ...(candidate.supportedLanguages ?? []),
+      ...fallback.supportedLanguages,
+      ...(candidate.currentLanguage ? [candidate.currentLanguage] : []),
+    ],
+    (language) => language,
+  );
+  const localeMap = {
+    ...fallback.localeMap,
+    ...candidate.localeMap,
+  };
+
+  if (
+    typeof candidate.hasLanguageSwitcher !== "boolean" &&
+    supportedLanguages.length < 2 &&
+    !candidate.switchMode &&
+    !candidate.triggerSelectorHint &&
+    !candidate.itemSelectorHint
+  ) {
+    return null;
+  }
+
+  return {
+    hasLanguageSwitcher: candidate.hasLanguageSwitcher ?? fallback.hasLanguageSwitcher,
+    currentLanguage: candidate.currentLanguage ?? fallback.currentLanguage,
+    supportedLanguages,
+    switchMode: candidate.switchMode ?? fallback.switchMode,
+    triggerSelectorHint: candidate.triggerSelectorHint ?? fallback.triggerSelectorHint,
+    itemSelectorHint: candidate.itemSelectorHint ?? fallback.itemSelectorHint,
+    localeMap,
+    confidence: clamp(candidate.confidence ?? fallback.confidence, 0.35, 0.95),
+    reasoning:
+      candidate.reasoning && candidate.reasoning.length > 0
+        ? candidate.reasoning
+        : fallback.reasoning,
+  };
+}
+
 export async function inferLanguageCapabilityWithAiUseCase(options: {
   settings: ExtensionSettings;
   summary: LlmDetectorInputSummary;
@@ -113,12 +157,17 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
       generation: DETECTOR_GENERATION_CONFIG,
     });
     const parsed = JSON.parse(stripJsonFences(response.text));
-    if (isLlmDetectorOutput(parsed)) {
+    const normalized = normalizeLlmDetectorOutput(parsed);
+    const output = normalized ? mergeStructuredOutput(options.summary, normalized) : null;
+    if (output) {
       return {
         enabled: true,
         providerId: provider.id,
-        output: parsed,
-        reason: `LLM-assisted structured inference used provider ${provider.id}.`,
+        output,
+        reason:
+          normalized && normalized.confidence !== undefined
+            ? `LLM-assisted structured inference used provider ${provider.id} with normalized structured output.`
+            : `LLM-assisted structured inference used provider ${provider.id}.`,
       };
     }
   } catch {

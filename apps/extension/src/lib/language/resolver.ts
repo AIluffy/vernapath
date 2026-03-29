@@ -271,7 +271,7 @@ function shouldUseLlmAssist(
 function createLlmProbe(
   output: Awaited<ReturnType<typeof inferLanguageCapabilityWithLlm>>["output"],
 ): DetectionProbeResult | null {
-  if (!output) {
+  if (!output || !output.hasLanguageSwitcher || output.supportedLanguages.length < 2) {
     return null;
   }
 
@@ -288,6 +288,8 @@ function reconcileCapability(
   heuristicCapability: SiteLanguageCapability,
   llmOutput: NonNullable<Awaited<ReturnType<typeof inferLanguageCapabilityWithLlm>>["output"]>,
 ): SiteLanguageCapability {
+  const shouldMergeSwitcherSignals =
+    llmOutput.hasLanguageSwitcher && llmOutput.supportedLanguages.length > 1;
   const pageLang =
     heuristicCapability.pageLang && heuristicCapability.confidence >= 0.62
       ? heuristicCapability.pageLang
@@ -295,20 +297,24 @@ function reconcileCapability(
   const supportedLanguages = uniqueBy(
     [
       ...heuristicCapability.supportedLanguages,
-      ...llmOutput.supportedLanguages.map((code) => ({
-        code,
-        label: getLocaleLabel(code),
-        source: "site" as const,
-        available: Boolean(llmOutput.hasLanguageSwitcher),
-        active: pageLang === code,
-      })),
+      ...(shouldMergeSwitcherSignals
+        ? llmOutput.supportedLanguages.map((code) => ({
+            code,
+            label: getLocaleLabel(code),
+            source: "site" as const,
+            available: true,
+            active: pageLang === code,
+          }))
+        : []),
     ],
     (language) => language.code,
   );
   const switchMode =
     heuristicCapability.switchMode && heuristicCapability.switchMode !== "unknown"
       ? heuristicCapability.switchMode
-      : (llmOutput.switchMode ?? "unknown");
+      : shouldMergeSwitcherSignals
+        ? (llmOutput.switchMode ?? "unknown")
+        : "unknown";
 
   return {
     ...heuristicCapability,
@@ -316,12 +322,18 @@ function reconcileCapability(
     supportedLanguages,
     switchMode,
     confidence: Math.max(heuristicCapability.confidence, llmOutput.confidence),
-    capabilitySource: "heuristic+llm",
-    triggerSelectorHint: heuristicCapability.triggerSelectorHint ?? llmOutput.triggerSelectorHint,
-    itemSelectorHint: heuristicCapability.itemSelectorHint ?? llmOutput.itemSelectorHint,
+    capabilitySource: shouldMergeSwitcherSignals
+      ? "heuristic+llm"
+      : heuristicCapability.capabilitySource,
+    triggerSelectorHint:
+      heuristicCapability.triggerSelectorHint ??
+      (shouldMergeSwitcherSignals ? llmOutput.triggerSelectorHint : undefined),
+    itemSelectorHint:
+      heuristicCapability.itemSelectorHint ??
+      (shouldMergeSwitcherSignals ? llmOutput.itemSelectorHint : undefined),
     localeMap: {
       ...heuristicCapability.localeMap,
-      ...llmOutput.localeMap,
+      ...(shouldMergeSwitcherSignals ? llmOutput.localeMap : {}),
     },
     evidence: [...(heuristicCapability.evidence ?? []), ...llmOutput.reasoning],
   };
