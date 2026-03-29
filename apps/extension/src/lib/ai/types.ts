@@ -62,11 +62,30 @@ export interface AiMessage {
   content: string;
 }
 
+export type AiResponseFormat =
+  | {
+      type: "text";
+    }
+  | {
+      type: "json_object";
+      schemaName?: string;
+    };
+
+export interface AiGenerationTaskConfig {
+  kind: "general" | "translation" | "structured-detection";
+  temperature?: number;
+  topP?: number;
+  maxTokens?: number;
+  stop?: string[];
+  responseFormat?: AiResponseFormat;
+}
+
 export interface AiGenerateInput {
   system?: string;
   prompt?: string;
   messages?: AiMessage[];
   model?: string;
+  generation?: AiGenerationTaskConfig;
   structured?: boolean;
   schema?: unknown;
   stream?: boolean;

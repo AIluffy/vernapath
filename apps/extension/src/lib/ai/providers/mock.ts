@@ -39,13 +39,21 @@ export const mockAiProvider: AiProvider = {
     return state;
   },
   async generate(input): Promise<AiGenerateResult> {
-    const text = input.structured
-      ? JSON.stringify({
-          provider: "mock",
-          note: "Structured output is mocked in this environment.",
-          echo: serializeInput(input),
-        })
-      : `[mock completion] ${serializeInput(input)}`;
+    const text =
+      input.generation?.responseFormat?.type === "json_object" || input.structured
+        ? JSON.stringify({
+            provider: "mock",
+            note: "Structured output is mocked in this environment.",
+            task: input.generation?.kind ?? "general",
+            schemaName:
+              input.generation?.responseFormat?.type === "json_object"
+                ? input.generation.responseFormat.schemaName
+                : typeof input.schema === "string"
+                  ? input.schema
+                  : undefined,
+            echo: serializeInput(input),
+          })
+        : `[mock completion] ${serializeInput(input)}`;
 
     return {
       text,

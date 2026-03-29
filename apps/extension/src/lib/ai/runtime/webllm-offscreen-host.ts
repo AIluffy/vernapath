@@ -105,13 +105,18 @@ function createRuntimeMessages(input: AiGenerateInput): AiMessage[] {
 }
 
 function createChatCompletionRequest(input: AiGenerateInput): WebLlmEngineChatCompletionRequest {
+  const generation = input.generation;
+  const wantsJsonObject =
+    generation?.responseFormat?.type === "json_object" || Boolean(input.structured);
   const request: WebLlmEngineChatCompletionRequest = {
     messages: createRuntimeMessages(input),
-    max_tokens: 256,
-    temperature: input.structured ? 0 : undefined,
+    max_tokens: generation?.maxTokens ?? 256,
+    temperature: generation?.temperature ?? (wantsJsonObject ? 0 : undefined),
+    top_p: generation?.topP,
+    stop: generation?.stop,
   };
 
-  if (input.structured) {
+  if (wantsJsonObject) {
     request.response_format = {
       type: "json_object",
     };

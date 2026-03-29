@@ -16,6 +16,16 @@ export interface LlmDetectionUseCaseResult {
   reason: string;
 }
 
+const DETECTOR_GENERATION_CONFIG = {
+  kind: "structured-detection",
+  temperature: 0,
+  maxTokens: 320,
+  responseFormat: {
+    type: "json_object",
+    schemaName: "LlmDetectorOutput",
+  },
+} as const;
+
 function stripJsonFences(text: string): string {
   return text
     .trim()
@@ -100,8 +110,7 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
     const response = await provider.generate({
       system: buildLlmDetectorSystemPrompt(),
       prompt: buildLlmDetectorUserPrompt(options.summary),
-      structured: true,
-      schema: "LlmDetectorOutput",
+      generation: DETECTOR_GENERATION_CONFIG,
     });
     const parsed = JSON.parse(stripJsonFences(response.text));
     if (isLlmDetectorOutput(parsed)) {

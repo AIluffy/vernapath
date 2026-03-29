@@ -47,6 +47,19 @@ function serializeMessages(input: AiGenerateInput): string {
     .join("\n\n");
 }
 
+function getGenerationOptions(input: AiGenerateInput) {
+  const generation = input.generation;
+  const wantsJsonObject =
+    generation?.responseFormat?.type === "json_object" || Boolean(input.structured);
+
+  return {
+    temperature: generation?.temperature,
+    max_tokens: generation?.maxTokens,
+    stop: generation?.stop,
+    response_format: wantsJsonObject ? { type: "json_object" } : undefined,
+  };
+}
+
 async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint> {
   for (const path of ["/api/tags", "/v1/models", "/models"] as const) {
     if (await probeHttpEndpoint(baseUrl, path, DEFAULT_TIMEOUT_MS)) {
@@ -119,6 +132,7 @@ async function createStatus(): Promise<AiProviderState> {
 }
 
 async function generateViaApi(input: AiGenerateInput, modelId: string, baseUrl: string) {
+  const generation = getGenerationOptions(input);
   const response = await readJsonWithTimeout<OllamaGenerateResponse>(
     `${baseUrl}/api/generate`,
     {
@@ -130,6 +144,12 @@ async function generateViaApi(input: AiGenerateInput, modelId: string, baseUrl: 
         model: input.model ?? modelId,
         stream: Boolean(input.stream),
         prompt: serializeMessages(input),
+        options: {
+          temperature: generation.temperature,
+          num_predict: generation.max_tokens,
+          stop: generation.stop,
+        },
+        format: generation.response_format?.type,
       }),
     },
     DEFAULT_TIMEOUT_MS * 2,
@@ -139,6 +159,7 @@ async function generateViaApi(input: AiGenerateInput, modelId: string, baseUrl: 
 }
 
 async function generateViaOpenAiCompat(input: AiGenerateInput, modelId: string, baseUrl: string) {
+  const generation = getGenerationOptions(input);
   const response = await readJsonWithTimeout<OllamaChatResponse>(
     `${baseUrl}/v1/chat/completions`,
     {
@@ -149,6 +170,10 @@ async function generateViaOpenAiCompat(input: AiGenerateInput, modelId: string, 
       body: JSON.stringify({
         model: input.model ?? modelId,
         stream: Boolean(input.stream),
+        temperature: generation.temperature,
+        max_tokens: generation.max_tokens,
+        stop: generation.stop,
+        response_format: generation.response_format,
         messages: [
           ...(input.system ? [{ role: "system", content: input.system }] : []),
           ...(input.messages ?? []),
