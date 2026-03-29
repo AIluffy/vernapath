@@ -1,4 +1,8 @@
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
+import type {
+  TranslationProviderId,
+  TranslationRouteAttemptReasonCode,
+  TranslationRouteAttemptStage,
+} from "~/lib/translation/providers/base";
 
 export interface TranslationTextRequest {
   sourceLanguage?: string;
@@ -33,6 +37,8 @@ export interface TranslationResult {
     state: string;
     available: boolean;
     pairSupported: boolean;
+    reasonCode?: TranslationRouteAttemptReasonCode;
+    stage?: TranslationRouteAttemptStage;
     reason: string;
   }>;
 }

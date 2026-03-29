@@ -3,6 +3,17 @@ import type { AiProviderId, AiProviderState, AiProviderStatus } from "~/lib/ai/t
 export type ProviderState = AiProviderStatus | "not-installed";
 
 export type TranslationProviderId = AiProviderId | "wasm-nmt";
+export type TranslationTaskKind = "page-fallback";
+export type TranslationRouteAttemptStage = "route" | "fallback";
+export type TranslationRouteAttemptReasonCode =
+  | "disabled"
+  | "blocked-by-mode"
+  | "blocked-by-policy"
+  | "not-ready"
+  | "pair-unsupported"
+  | "selected"
+  | "failed"
+  | "fallback-selected";
 
 export type TranslationProviderKind = "mock" | "local-server" | "wasm-runtime" | "browser-runtime";
 
@@ -21,6 +32,9 @@ export interface TranslationProviderContext {
   model?: string;
   enabled?: boolean;
   autoWarmup?: boolean;
+  eagerLifecycle?: boolean;
+  translationTask?: TranslationTaskKind;
+  allowBrowserRuntimeTranslation?: boolean;
   sourceLanguage?: string;
   targetLanguage?: string;
   currentMode?: "lite" | "enhanced";

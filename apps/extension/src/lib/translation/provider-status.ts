@@ -29,14 +29,21 @@ export function buildTranslationProviderContext(
   settings: ExtensionSettings,
   overrides: Partial<TranslationProviderContext> = {},
 ): TranslationProviderContext {
+  const currentMode =
+    overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced");
+
   return {
     baseUrl: overrides.baseUrl ?? settings.ollamaBaseUrl,
     model: overrides.model ?? settings.preferredWebllmModel,
     enabled: overrides.enabled,
     autoWarmup: overrides.autoWarmup ?? settings.webllmAutoWarmup,
+    eagerLifecycle: overrides.eagerLifecycle ?? true,
+    translationTask: overrides.translationTask ?? "page-fallback",
+    allowBrowserRuntimeTranslation:
+      overrides.allowBrowserRuntimeTranslation ?? currentMode === "enhanced",
     sourceLanguage: overrides.sourceLanguage,
     targetLanguage: overrides.targetLanguage,
-    currentMode: overrides.currentMode,
+    currentMode,
     timeoutMs: overrides.timeoutMs,
   };
 }
@@ -63,6 +70,7 @@ export async function getManagedTranslationProviderStatus(
     });
 
     if (
+      context.eagerLifecycle !== false &&
       enabled &&
       settings.wasmNmtAutoInitialize &&
       (status.state === "download-required" || status.state === "checking")
@@ -90,6 +98,7 @@ export async function getManagedTranslationProviderStatus(
 
   if (
     providerId === "webllm" &&
+    context.eagerLifecycle !== false &&
     enabled &&
     settings.webllmAutoWarmup &&
     context.currentMode === "enhanced"
