@@ -6,6 +6,11 @@ import type { TranslationProviderId } from "~/lib/translation/providers/base";
 export type DefaultFallbackProvider = TranslationProviderId;
 export type StartupMode = "lite" | "auto" | "enhanced";
 export type DefaultMode = "lite" | "balanced" | "quality";
+export type DefaultPageBehavior =
+  | "unavailable-only"
+  | "ask-first"
+  | "always-switch"
+  | "manual-only";
 export type DetectionStrictness = "relaxed" | "balanced" | "strict";
 export type LocaleNormalizationStrategy = "smart" | "exact" | "base-locale";
 export type QualityStrategy = "speed" | "balanced" | "quality";
@@ -30,6 +35,8 @@ export interface ExtensionSettings {
   defaultMode: DefaultMode;
   nativeFirst: boolean;
   autoSwitchToDefaultLanguage: boolean;
+  defaultPageBehavior: DefaultPageBehavior;
+  showFloatingSwitcher: boolean;
   disabledRecipeHosts: string[];
   debug: boolean;
   // Legacy storage alias kept only for backward compatibility.
@@ -77,6 +84,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   defaultMode: "balanced",
   nativeFirst: true,
   autoSwitchToDefaultLanguage: true,
+  defaultPageBehavior: "unavailable-only",
+  showFloatingSwitcher: true,
   disabledRecipeHosts: [],
   debug: false,
   defaultFallbackProvider: "mock",
@@ -165,6 +174,10 @@ export async function setDefaultTargetLanguage(
   return updateSettings({ defaultTargetLanguage });
 }
 
+export async function setSourceLanguage(sourceLanguage: string): Promise<ExtensionSettings> {
+  return updateSettings({ sourceLanguage });
+}
+
 export async function setDefaultMode(defaultMode: DefaultMode): Promise<ExtensionSettings> {
   return updateSettings({ defaultMode });
 }
@@ -177,6 +190,18 @@ export async function setAutoSwitchToDefaultLanguage(
   autoSwitchToDefaultLanguage: boolean,
 ): Promise<ExtensionSettings> {
   return updateSettings({ autoSwitchToDefaultLanguage });
+}
+
+export async function setDefaultPageBehavior(
+  defaultPageBehavior: DefaultPageBehavior,
+): Promise<ExtensionSettings> {
+  return updateSettings({ defaultPageBehavior });
+}
+
+export async function setShowFloatingSwitcher(
+  showFloatingSwitcher: boolean,
+): Promise<ExtensionSettings> {
+  return updateSettings({ showFloatingSwitcher });
 }
 
 export function createRecipeSiteHost(url: string): string | null {

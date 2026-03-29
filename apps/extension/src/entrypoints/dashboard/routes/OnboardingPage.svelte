@@ -1,605 +1,831 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { fly, scale } from "svelte/transition";
   import appConfig from "~/app.config";
+  import Badge from "~/components/onboarding/Badge.svelte";
+  import HeroFeatureCard from "~/components/onboarding/HeroFeatureCard.svelte";
+  import IconGlyph from "~/components/onboarding/IconGlyph.svelte";
+  import OnboardShell from "~/components/onboarding/OnboardShell.svelte";
+  import PrimaryButton from "~/components/onboarding/PrimaryButton.svelte";
+  import RadioGroup from "~/components/onboarding/RadioGroup.svelte";
+  import SecondaryButton from "~/components/onboarding/SecondaryButton.svelte";
+  import SettingsFieldGroup from "~/components/onboarding/SettingsFieldGroup.svelte";
+  import SoftAlert from "~/components/onboarding/SoftAlert.svelte";
+  import StatusRowCard from "~/components/onboarding/StatusRowCard.svelte";
+  import StrategyOptionCard from "~/components/onboarding/StrategyOptionCard.svelte";
+  import SummaryCard from "~/components/onboarding/SummaryCard.svelte";
+  import Toggle from "~/components/onboarding/Toggle.svelte";
   import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
     COMMON_LANGUAGE_OPTIONS,
-    MODE_PRESETS,
-    WEBLLM_MODEL_PRESETS,
-    applyModePreset,
+    applyOnboardingDraft,
     getAppSettingsSummary,
-    initializeWebLlmProvider,
     refreshOllamaModels,
-    saveAutoSwitchToDefaultLanguage,
-    saveDefaultLanguage,
-    saveNativeFirstEnabled,
-    saveOllamaAutoDetectValue,
-    saveOllamaBaseUrlAndPort,
-    savePreferredOllamaModelValue,
-    savePreferredWebllmModelValue,
-    testOllamaConnection,
-    warmupWebLlmProvider,
-    retryWebLlmProvider,
     type AppSettingsSummary,
   } from "~/lib/shared/app-settings-summary";
-  import AppShell from "../components/AppShell.svelte";
-  import FormField from "../components/FormField.svelte";
-  import ModeCard from "../components/ModeCard.svelte";
-  import ProviderCard from "../components/ProviderCard.svelte";
-  import SectionCard from "../components/SectionCard.svelte";
-  import ToggleSwitch from "../components/ToggleSwitch.svelte";
+  import {
+    ENVIRONMENT_CHECK_SAMPLES,
+    ONBOARDING_STEPS,
+    PAGE_BEHAVIOR_OPTIONS,
+    TRANSLATION_STRATEGIES,
+    getStrategyIdFromSettings,
+    getStrategyOption,
+    type EnvironmentCheckStatus,
+    type OnboardingStrategyId,
+  } from "~/lib/shared/onboarding";
+  import type { DefaultPageBehavior } from "~/lib/storage/settings";
 
   interface Props {
     navigate: (route: DashboardPageRoute) => void;
   }
 
-  const steps = [
-    { id: 1, label: "Choose your language" },
-    { id: 2, label: "Choose your mode" },
-    { id: 3, label: "Connect AI providers" },
-    { id: 4, label: "Ready to Start" },
+  interface OnboardingDraft {
+    strategyId: OnboardingStrategyId;
+    defaultTargetLanguage: string;
+    sourceLanguageMode: "auto" | "manual";
+    sourceLanguage: string;
+    defaultPageBehavior: DefaultPageBehavior;
+    showFloatingSwitcher: boolean;
+    translationCacheEnabled: boolean;
+    ollamaBaseUrl: string;
+    ollamaPort: string;
+    preferredOllamaModel: string;
+    maxCacheEntries: number;
+    maxRetry: number;
+  }
+
+  interface EnvironmentCheckRow {
+    id: string;
+    icon: (typeof ENVIRONMENT_CHECK_SAMPLES)[number]["icon"];
+    title: string;
+    description: string;
+    detail: string;
+    status: EnvironmentCheckStatus;
+    actionLabel?: string;
+    onAction?: () => void;
+  }
+
+  const TEST_SITE_URL = "https://www.wikipedia.org/";
+  const welcomeBenefits = [
+    "Native language version first",
+    "Local AI translation fallback",
+    "Page-level language switcher",
+  ];
+  const welcomeFlowItems = [
+    "Detect the page's native language options",
+    "Prefer the site's own language version when available",
+    "Fall back to local AI only when the site cannot switch natively",
+  ];
+  const stepContent = {
+    1: {
+      eyebrow: "Welcome",
+      title: "Give any website a switchable multilingual version",
+      description:
+        "Use the site's native language version when available, and fall back to local AI translation when it isn't.",
+    },
+    2: {
+      eyebrow: "Environment Check",
+      title: "Check what this browser can support right now",
+      description:
+        "We only surface the essentials on first run. The extension inspects local capability and recommends the best route automatically.",
+    },
+    3: {
+      eyebrow: "Translation Strategy",
+      title: "Choose the default routing strategy",
+      description:
+        "Start with a productized default now. You can tune provider order, diagnostics, and model behavior later in Settings.",
+    },
+    4: {
+      eyebrow: "Default Language & Behavior",
+      title: "Set the minimum preferences for first run",
+      description:
+        "These defaults shape how new pages behave. Advanced local runtime settings stay hidden until you need them.",
+    },
+    5: {
+      eyebrow: "Completion",
+      title: "Your multilingual workflow is ready",
+      description:
+        "The extension now has a default language policy, a routing strategy, and a lightweight local fallback plan.",
+    },
+  } as const;
+  const sourceModeOptions = [
+    {
+      value: "auto",
+      label: "Auto-detect",
+      description: "Detect the source language from each page automatically.",
+      badgeLabel: "Recommended",
+    },
+    {
+      value: "manual",
+      label: "Manual",
+      description: "Lock the source language when you know your browsing context is stable.",
+    },
   ] as const;
 
   let { navigate }: Props = $props();
   let summary = $state<AppSettingsSummary | null>(null);
   let currentStep = $state(1);
-  let busyAction = $state("");
+  let draft = $state<OnboardingDraft>({
+    strategyId: "smart-routing",
+    defaultTargetLanguage: "en",
+    sourceLanguageMode: "auto",
+    sourceLanguage: "auto",
+    defaultPageBehavior: "unavailable-only",
+    showFloatingSwitcher: true,
+    translationCacheEnabled: true,
+    ollamaBaseUrl: "http://127.0.0.1",
+    ollamaPort: "11434",
+    preferredOllamaModel: "",
+    maxCacheEntries: 200,
+    maxRetry: 2,
+  });
+  let draftHydrated = $state(false);
+  let isSaving = $state(false);
   let notice = $state("");
-  let ollamaBaseUrl = $state("");
-  let ollamaPort = $state("");
-  const ollamaProvider = $derived(summary?.providers.find((provider) => provider.id === "ollama") ?? null);
-  const webllmProvider = $derived(summary?.providers.find((provider) => provider.id === "webllm") ?? null);
+  let noticeTone = $state<"success" | "error">("success");
+  let advancedOpen = $state(false);
+  let revealedChecks = $state(0);
 
-  function syncDrafts(nextSummary: AppSettingsSummary) {
-    ollamaBaseUrl = nextSummary.ollama.baseUrl;
-    ollamaPort = nextSummary.ollama.port;
+  const activeStepCopy = $derived(stepContent[currentStep as keyof typeof stepContent]);
+  const recommendedStrategyId = $derived(summary ? getRecommendedStrategy(summary) : "smart-routing");
+  const environmentChecks = $derived(summary ? buildEnvironmentChecks(summary) : []);
+  const visibleEnvironmentChecks = $derived(environmentChecks.slice(0, revealedChecks));
+  const recommendedStrategy = $derived(getStrategyOption(recommendedStrategyId));
+  const completionSummary = $derived(
+    summary
+      ? [
+          { label: "Default target language", value: getLanguageLabel(summary.settings.defaultTargetLanguage) },
+          { label: "Translation strategy", value: getStrategyOption(draft.strategyId).name },
+          {
+            label: "Switcher",
+            value: summary.settings.showFloatingSwitcher ? "Enabled" : "Disabled",
+          },
+          {
+            label: "Cache",
+            value: summary.settings.translationCacheEnabled ? "Enabled" : "Disabled",
+          },
+          {
+            label: "Ollama",
+            value: summary.ollama.reachable ? "Connected" : "Not configured",
+          },
+        ]
+      : [],
+  );
+
+  function getLanguageLabel(code: string): string {
+    return COMMON_LANGUAGE_OPTIONS.find((option) => option.code === code)?.label ?? code;
   }
 
-  async function loadSummary() {
+  function createDraftFromSummary(nextSummary: AppSettingsSummary): OnboardingDraft {
+    return {
+      strategyId: getStrategyIdFromSettings(nextSummary.settings),
+      defaultTargetLanguage: nextSummary.settings.defaultTargetLanguage,
+      sourceLanguageMode: nextSummary.settings.sourceLanguage === "auto" ? "auto" : "manual",
+      sourceLanguage:
+        nextSummary.settings.sourceLanguage === "auto"
+          ? COMMON_LANGUAGE_OPTIONS[0]?.code ?? "en"
+          : nextSummary.settings.sourceLanguage,
+      defaultPageBehavior: nextSummary.settings.defaultPageBehavior,
+      showFloatingSwitcher: nextSummary.settings.showFloatingSwitcher,
+      translationCacheEnabled: nextSummary.settings.translationCacheEnabled,
+      ollamaBaseUrl: nextSummary.ollama.baseUrl,
+      ollamaPort: nextSummary.ollama.port,
+      preferredOllamaModel:
+        nextSummary.settings.preferredOllamaModel ||
+        nextSummary.ollama.selectedModel ||
+        nextSummary.ollama.detectedModel ||
+        "",
+      maxCacheEntries: nextSummary.settings.maxCacheEntries,
+      maxRetry: nextSummary.settings.maxRetry,
+    };
+  }
+
+  function createRecommendedDraft(nextSummary: AppSettingsSummary): OnboardingDraft {
+    const recommended = createDraftFromSummary(nextSummary);
+    recommended.strategyId = getRecommendedStrategy(nextSummary);
+    recommended.defaultPageBehavior = "unavailable-only";
+    recommended.sourceLanguageMode = "auto";
+    recommended.sourceLanguage = COMMON_LANGUAGE_OPTIONS[0]?.code ?? "en";
+    recommended.showFloatingSwitcher = true;
+    recommended.translationCacheEnabled = true;
+    return recommended;
+  }
+
+  function getRecommendedStrategy(nextSummary: AppSettingsSummary): OnboardingStrategyId {
+    if (nextSummary.ollama.reachable && nextSummary.runtime.browserTarget.supportsWebGpu) {
+      return "smart-routing";
+    }
+
+    if (nextSummary.ollama.reachable) {
+      return "local-quality";
+    }
+
+    if (nextSummary.runtime.browserTarget.supportsWebGpu) {
+      return "local-lightweight";
+    }
+
+    return "fast-compatibility";
+  }
+
+  function buildEnvironmentChecks(nextSummary: AppSettingsSummary): EnvironmentCheckRow[] {
+    const wasmAvailable = typeof WebAssembly !== "undefined";
+    const permissionSummary = nextSummary.runtime.permissionSummary;
+    const storageEntries = nextSummary.runtime.cacheSummary.translation.entries;
+    const localModelDetail = nextSummary.ollama.modelOptions.length
+      ? `${nextSummary.ollama.modelOptions.length} Ollama model${nextSummary.ollama.modelOptions.length === 1 ? "" : "s"} detected locally.`
+      : nextSummary.runtime.webllmRuntimeState?.state === "ready"
+        ? `WebLLM is ready with ${nextSummary.settings.preferredWebllmModel}.`
+        : nextSummary.settings.preferredWebllmModel
+          ? `WebLLM is configured for ${nextSummary.settings.preferredWebllmModel}, but it is not warmed up yet.`
+          : "No local model detected yet. You can continue and add one later.";
+
+    return [
+      {
+        id: "permissions",
+        icon: "shield",
+        title: ENVIRONMENT_CHECK_SAMPLES[0].title,
+        description: ENVIRONMENT_CHECK_SAMPLES[0].description,
+        detail:
+          permissionSummary.blockedReason ??
+          "Storage, scripting, tabs, and host access are available for the current page context.",
+        status: permissionSummary.blockedReason ? "error" : "success",
+        actionLabel: permissionSummary.blockedReason ? "Review" : undefined,
+        onAction: permissionSummary.blockedReason ? () => navigate("settings") : undefined,
+      },
+      {
+        id: "wasm",
+        icon: "chip",
+        title: ENVIRONMENT_CHECK_SAMPLES[1].title,
+        description: ENVIRONMENT_CHECK_SAMPLES[1].description,
+        detail: wasmAvailable
+          ? "WebAssembly is available in this browser profile."
+          : "This browser profile cannot use the lightweight local translation runtime.",
+        status: wasmAvailable ? "success" : "warning",
+      },
+      {
+        id: "webgpu",
+        icon: "spark",
+        title: ENVIRONMENT_CHECK_SAMPLES[2].title,
+        description: ENVIRONMENT_CHECK_SAMPLES[2].description,
+        detail: nextSummary.runtime.browserTarget.webllmConstraintNote,
+        status: nextSummary.runtime.browserTarget.supportsWebGpu ? "success" : "warning",
+      },
+      {
+        id: "ollama",
+        icon: "server",
+        title: ENVIRONMENT_CHECK_SAMPLES[3].title,
+        description: ENVIRONMENT_CHECK_SAMPLES[3].description,
+        detail: nextSummary.ollama.message,
+        status: nextSummary.ollama.reachable ? "success" : "optional",
+        actionLabel: "Retry",
+        onAction: handleRefreshEnvironment,
+      },
+      {
+        id: "models",
+        icon: "cube",
+        title: ENVIRONMENT_CHECK_SAMPLES[4].title,
+        description: ENVIRONMENT_CHECK_SAMPLES[4].description,
+        detail: localModelDetail,
+        status:
+          nextSummary.ollama.modelOptions.length > 0 ||
+          nextSummary.runtime.webllmRuntimeState?.state === "ready"
+            ? "success"
+            : nextSummary.settings.preferredWebllmModel
+              ? "warning"
+              : "optional",
+        actionLabel: nextSummary.ollama.reachable ? "Refresh" : undefined,
+        onAction: nextSummary.ollama.reachable ? handleRefreshEnvironment : undefined,
+      },
+      {
+        id: "cache",
+        icon: "database",
+        title: ENVIRONMENT_CHECK_SAMPLES[5].title,
+        description: ENVIRONMENT_CHECK_SAMPLES[5].description,
+        detail: permissionSummary.hasStorage
+          ? `${storageEntries} translation cache entr${storageEntries === 1 ? "y" : "ies"} currently available for reuse.`
+          : "Storage permission is unavailable, so cache-backed reuse is currently blocked.",
+        status: permissionSummary.hasStorage ? "success" : "error",
+      },
+    ];
+  }
+
+  async function loadSummary(forceDraftRefresh = false) {
     const nextSummary = await getAppSettingsSummary();
     summary = nextSummary;
-    syncDrafts(nextSummary);
-  }
 
-  async function runAction(
-    label: string,
-    action: () => Promise<AppSettingsSummary>,
-    successMessage?: string,
-  ) {
-    busyAction = label;
-    notice = "";
-
-    try {
-      const nextSummary = await action();
-      summary = nextSummary;
-      syncDrafts(nextSummary);
-      notice = successMessage ?? `${label} updated.`;
-    } catch (error) {
-      notice = error instanceof Error ? error.message : "Something went wrong.";
-    } finally {
-      busyAction = "";
+    if (!draftHydrated || forceDraftRefresh) {
+      draft = createDraftFromSummary(nextSummary);
+      draftHydrated = true;
     }
   }
 
-  async function handleStartWithDashboard() {
-    await runAction("Onboarding", () => getAppSettingsSummary(), "Setup summary refreshed.");
-    navigate("dashboard");
+  function setNotice(message: string, tone: "success" | "error" = "success") {
+    notice = message;
+    noticeTone = tone;
   }
 
-  async function handleContinueWithLiteMode() {
-    await runAction("Lite Mode", () => applyModePreset("lite"), "Lite mode applied.");
-    navigate("dashboard");
+  async function saveDraft(nextStep = 5, successMessage = "Setup updated.") {
+    isSaving = true;
+    notice = "";
+
+    try {
+      const nextSummary = await applyOnboardingDraft({
+        strategyId: draft.strategyId,
+        defaultTargetLanguage: draft.defaultTargetLanguage,
+        sourceLanguage:
+          draft.sourceLanguageMode === "auto" ? "auto" : draft.sourceLanguage || "en",
+        defaultPageBehavior: draft.defaultPageBehavior,
+        showFloatingSwitcher: draft.showFloatingSwitcher,
+        translationCacheEnabled: draft.translationCacheEnabled,
+        ollamaBaseUrl: draft.ollamaBaseUrl,
+        ollamaPort: draft.ollamaPort,
+        preferredOllamaModel: draft.preferredOllamaModel,
+        maxCacheEntries: draft.maxCacheEntries,
+        maxRetry: draft.maxRetry,
+      });
+
+      summary = nextSummary;
+      draft = createDraftFromSummary(nextSummary);
+      currentStep = nextStep;
+      setNotice(successMessage, "success");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save setup.", "error");
+    } finally {
+      isSaving = false;
+    }
   }
+
+  async function handleUseDefaults() {
+    if (!summary) {
+      return;
+    }
+
+    draft = createRecommendedDraft(summary);
+    await saveDraft(5, "Default setup applied. You can fine-tune it later in Settings.");
+  }
+
+  async function handleRefreshEnvironment() {
+    try {
+      await refreshOllamaModels();
+      await loadSummary();
+      setNotice("Environment check refreshed.", "success");
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Unable to refresh environment checks.",
+        "error",
+      );
+    }
+  }
+
+  async function handleTestWebsite() {
+    await browser.tabs.create({
+      active: true,
+      url: TEST_SITE_URL,
+    });
+  }
+
+  function goToPreviousStep() {
+    currentStep = Math.max(1, currentStep - 1);
+  }
+
+  function goToNextStep() {
+    currentStep = Math.min(5, currentStep + 1);
+  }
+
+  $effect(() => {
+    if (!summary || currentStep !== 2) {
+      return;
+    }
+
+    revealedChecks = 0;
+    const total = environmentChecks.length;
+    const interval = window.setInterval(() => {
+      revealedChecks = Math.min(total, revealedChecks + 1);
+      if (revealedChecks >= total) {
+        window.clearInterval(interval);
+      }
+    }, 110);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  });
 
   onMount(() => {
-    void loadSummary();
+    void loadSummary(true);
   });
 </script>
 
-<AppShell
-  activeRoute="onboarding"
-  eyebrow="Dashboard page"
-  title={appConfig.pageTitles.onboarding}
-  copy="Four steps, one shell, and no hard dependency on advanced providers. You can finish setup quickly, keep Native First enabled, and come back later for deeper tuning."
-  routeLabel="4-step setup"
-  routeTone="accent"
-  onNavigate={navigate}
+<OnboardShell
+  appName={appConfig.shortName}
+  eyebrow={activeStepCopy.eyebrow}
+  title={activeStepCopy.title}
+  description={activeStepCopy.description}
+  steps={ONBOARDING_STEPS}
+  {currentStep}
+  glow={currentStep === 1 || currentStep === 5}
+  onHelp={() => navigate("settings")}
+  onSkip={() => navigate("dashboard")}
 >
-  {#if !summary}
-    <SectionCard
-      eyebrow="Loading"
-      title="Preparing onboarding workspace."
-      copy="Reading your current settings, provider summaries, and runtime status."
-      badgeLabel="Please wait"
-      badgeTone="accent"
-    />
-  {:else}
-    <div class="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-      <div class="grid gap-4">
-        <SectionCard
-          eyebrow="Progress"
-          title="Complete the essentials, keep the rest optional."
-          copy="Each choice saves immediately. WebLLM remains an optional enhancement, and Lite mode is always available if you want to start now."
-          badgeLabel={`${summary.onboarding.completion}% complete`}
-          badgeTone="accent"
-        >
-          <div class="flex flex-wrap gap-2">
-            {#each steps as step (step.id)}
-              <button
-                class={`step-pill ${currentStep === step.id ? "step-pill-active" : "step-pill-idle"}`}
-                type="button"
-                onclick={() => (currentStep = step.id)}
-              >
-                Step {step.id}: {step.label}
-              </button>
-            {/each}
-          </div>
-        </SectionCard>
-
-        {#if currentStep === 1}
-          <SectionCard
-            eyebrow="Step 1"
-            title="Choose your language"
-            copy="Set the preferred target language, decide whether pages should auto-switch to it, and keep native-first behavior aligned with that preference."
-            badgeLabel="Language policy"
-            badgeTone="accent"
-          >
-            <div class="grid gap-5">
-              <FormField
-                label="Default language"
-                hint="This becomes the extension's preferred target language across new pages."
-              >
-                <select
-                  class="select-input"
-                  value={summary.settings.defaultTargetLanguage}
-                  onchange={(event) =>
-                    runAction(
-                      "Default language",
-                      () => saveDefaultLanguage((event.currentTarget as HTMLSelectElement).value),
-                      "Default language updated.",
-                    )}
-                >
-                  {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
-                    <option value={option.code}>{option.label}</option>
-                  {/each}
-                </select>
-              </FormField>
-
-              <div class="field-stack">
-                <span class="field-label">Common languages</span>
-                <div class="flex flex-wrap gap-2">
-                  {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
-                    <button
-                      class={summary.settings.defaultTargetLanguage === option.code
-                        ? "primary-button"
-                        : "secondary-button"}
-                      type="button"
-                      onclick={() =>
-                        runAction(
-                          option.label,
-                          () => saveDefaultLanguage(option.code),
-                          `${option.label} selected as default language.`,
-                        )}
-                    >
-                      {option.label}
-                    </button>
-                  {/each}
-                </div>
-              </div>
-
-              <div class="grid gap-3">
-                <div class="toggle-row">
-                  <div>
-                    <p class="text-sm font-semibold text-stone-900">
-                      Auto switch to default language
-                    </p>
-                    <p class="toggle-copy">
-                      When supported, entering a site should prefer your default target language automatically.
-                    </p>
-                  </div>
-                  <ToggleSwitch
-                    checked={summary.settings.autoSwitchToDefaultLanguage}
-                    onToggle={(value) =>
-                      runAction(
-                        "Auto switch",
-                        () => saveAutoSwitchToDefaultLanguage(value),
-                        "Auto switch preference updated.",
-                      )}
-                  />
-                </div>
-
-                <div class="toggle-row">
-                  <div>
-                    <p class="text-sm font-semibold text-stone-900">Native First</p>
-                    <p class="toggle-copy">
-                      Keep the extension focused on site-native language controls before any fallback translation path.
-                    </p>
-                  </div>
-                  <ToggleSwitch
-                    checked={summary.settings.nativeFirst}
-                    onToggle={(value) =>
-                      runAction(
-                        "Native First",
-                        () => saveNativeFirstEnabled(value),
-                        "Native First preference updated.",
-                      )}
-                  />
-                </div>
-              </div>
-
-              <div class="flex flex-wrap gap-3">
-                <button class="primary-button" type="button" onclick={() => (currentStep = 2)}>
-                  Continue to mode
-                </button>
-                <button class="secondary-button" type="button" onclick={handleContinueWithLiteMode}>
-                  Continue with Lite Mode
-                </button>
-              </div>
-            </div>
-          </SectionCard>
-        {:else if currentStep === 2}
-          <SectionCard
-            eyebrow="Step 2"
-            title="Choose your mode"
-            copy="Pick the overall setup posture now. The preset updates startup behavior and fallback ordering, but you can still fine-tune everything later in Settings."
-            badgeLabel={MODE_PRESETS[summary.settings.defaultMode].title}
-            badgeTone="accent"
-          >
-            <div class="grid gap-4 md:grid-cols-3">
-              {#each Object.values(MODE_PRESETS) as preset (preset.id)}
-                <ModeCard
-                  active={summary.settings.defaultMode === preset.id}
-                  title={preset.title}
-                  description={preset.description}
-                  useCase={preset.useCase}
-                  strategy={preset.strategy}
-                  onSelect={() =>
-                    runAction(
-                      preset.title,
-                      () => applyModePreset(preset.id),
-                      `${preset.title} mode applied.`,
-                    )}
-                />
-              {/each}
-            </div>
-
-            <div class="flex flex-wrap gap-3">
-              <button class="secondary-button" type="button" onclick={() => (currentStep = 1)}>
-                Back
-              </button>
-              <button class="primary-button" type="button" onclick={() => (currentStep = 3)}>
-                Continue to providers
-              </button>
-            </div>
-          </SectionCard>
-        {:else if currentStep === 3}
-          <SectionCard
-            eyebrow="Step 3"
-            title="Connect AI providers"
-            copy="Ollama can improve local fallback quality, and WebLLM can add in-browser enhancement. Neither is required to finish onboarding."
-            badgeLabel="Optional enhancements"
-            badgeTone="accent"
-          >
-            <div class="grid gap-4 xl:grid-cols-2">
-              {#if ollamaProvider}
-                <ProviderCard
-                  provider={ollamaProvider}
-                  availability={summary.ollama.reachable ? "Reachable" : "Unavailable"}
-                  role="Primary local server fallback"
-                >
-                  <div class="grid gap-4">
-                    <div class="field-grid">
-                      <FormField label="Base URL" hint="Host only. Port is controlled separately.">
-                        <input class="text-input" bind:value={ollamaBaseUrl} />
-                      </FormField>
-
-                      <FormField label="Port" hint="Used only to build the stored Ollama endpoint URL.">
-                        <input class="text-input" bind:value={ollamaPort} />
-                      </FormField>
-                    </div>
-
-                    <div class="toggle-row">
-                      <div>
-                        <p class="text-sm font-semibold text-stone-900">Auto detect</p>
-                        <p class="toggle-copy">
-                          Keep the first detected model ready as the default when no preferred model is set.
-                        </p>
-                      </div>
-                      <ToggleSwitch
-                        checked={summary.settings.ollamaAutoDetect}
-                        onToggle={(value) =>
-                          runAction(
-                            "Ollama auto detect",
-                            () => saveOllamaAutoDetectValue(value),
-                            "Ollama auto detect updated.",
-                          )}
-                      />
-                    </div>
-
-                    <div class="flex flex-wrap gap-3">
-                      <button
-                        class="secondary-button"
-                        type="button"
-                        onclick={() =>
-                          runAction(
-                            "Ollama endpoint",
-                            () => saveOllamaBaseUrlAndPort(ollamaBaseUrl, ollamaPort),
-                            "Ollama endpoint saved.",
-                          )}
-                      >
-                        Save endpoint
-                      </button>
-                      <button
-                        class="secondary-button"
-                        type="button"
-                        disabled={busyAction === "Ollama connection"}
-                        onclick={() =>
-                          runAction(
-                            "Ollama connection",
-                            () => testOllamaConnection(),
-                            "Ollama connection check refreshed.",
-                          )}
-                      >
-                        Test connection
-                      </button>
-                      <button
-                        class="secondary-button"
-                        type="button"
-                        disabled={busyAction === "Ollama models"}
-                        onclick={() =>
-                          runAction(
-                            "Ollama models",
-                            () => refreshOllamaModels(),
-                            "Ollama models refreshed.",
-                          )}
-                      >
-                        Refresh models
-                      </button>
-                    </div>
-
-                    <FormField
-                      label="Default model"
-                      hint={summary.ollama.modelOptions.length
-                        ? "Choose the default local model used when Ollama is selected."
-                        : "No model list detected yet. Save endpoint and refresh models first."}
-                    >
-                      <select
-                        class="select-input"
-                        disabled={!summary.ollama.modelOptions.length}
-                        value={summary.ollama.selectedModel}
-                        onchange={(event) =>
-                          runAction(
-                            "Ollama model",
-                            () =>
-                              savePreferredOllamaModelValue(
-                                (event.currentTarget as HTMLSelectElement).value,
-                              ),
-                            "Preferred Ollama model updated.",
-                          )}
-                      >
-                        <option value="">Select a model</option>
-                        {#each summary.ollama.modelOptions as model (model)}
-                          <option value={model}>{model}</option>
-                        {/each}
-                      </select>
-                    </FormField>
-                  </div>
-                </ProviderCard>
-              {/if}
-
-              {#if webllmProvider}
-                <ProviderCard
-                  provider={webllmProvider}
-                  availability={summary.runtime.browserTarget.supportsWebGpu
-                    ? "Environment supports WebGPU"
-                    : "Environment constrained"}
-                  role="Optional in-browser enhancement"
-                >
-                  <div class="grid gap-4">
-                    <div class="mini-card">
-                      <p class="field-label">Environment support</p>
-                      <p class="mt-2 text-sm leading-6 text-stone-600">
-                        {summary.runtime.browserTarget.webllmConstraintNote}
-                      </p>
-                    </div>
-
-                    <FormField
-                      label="Recommended model tier"
-                      hint="Pick a recommended WebLLM model preset. This does not block onboarding completion."
-                    >
-                      <div class="grid gap-2 md:grid-cols-3">
-                        {#each WEBLLM_MODEL_PRESETS as preset (preset.id)}
-                          <button
-                            class={summary.settings.preferredWebllmModel === preset.model
-                              ? "primary-button"
-                              : "secondary-button"}
-                            type="button"
-                            onclick={() =>
-                              runAction(
-                                `WebLLM ${preset.label}`,
-                                () => savePreferredWebllmModelValue(preset.model),
-                                `${preset.label} WebLLM model selected.`,
-                              )}
-                          >
-                            {preset.label}
-                          </button>
-                        {/each}
-                      </div>
-                    </FormField>
-
-                    <div class="info-grid">
-                      <div class="info-row">
-                        <span>Runtime state</span>
-                        <strong>{summary.runtime.webllmRuntimeState?.state ?? "uninitialized"}</strong>
-                      </div>
-                      <div class="info-row">
-                        <span>Configured model</span>
-                        <strong>{summary.settings.preferredWebllmModel}</strong>
-                      </div>
-                      <div class="info-row">
-                        <span>Warmup</span>
-                        <strong>{summary.runtime.webllmRuntimeState?.warmedUpAt ?? "Pending"}</strong>
-                      </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-3">
-                      <button
-                        class="secondary-button"
-                        type="button"
-                        onclick={() =>
-                          runAction(
-                            "WebLLM initialize",
-                            () => initializeWebLlmProvider(),
-                            "WebLLM initialization triggered.",
-                          )}
-                      >
-                        Initialize
-                      </button>
-                      <button
-                        class="secondary-button"
-                        type="button"
-                        onclick={() =>
-                          runAction(
-                            "WebLLM warmup",
-                            () => warmupWebLlmProvider(),
-                            "WebLLM warmup triggered.",
-                          )}
-                      >
-                        Warmup
-                      </button>
-                      <button
-                        class="secondary-button"
-                        type="button"
-                        onclick={() =>
-                          runAction(
-                            "WebLLM retry",
-                            () => retryWebLlmProvider(),
-                            "WebLLM retry triggered.",
-                          )}
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  </div>
-                </ProviderCard>
-              {/if}
-            </div>
-
-            <div class="mt-4 flex flex-wrap gap-3">
-              <button class="secondary-button" type="button" onclick={() => (currentStep = 2)}>
-                Back
-              </button>
-              <button class="primary-button" type="button" onclick={() => (currentStep = 4)}>
-                Continue to summary
-              </button>
-              <button class="secondary-button" type="button" onclick={handleContinueWithLiteMode}>
-                Continue with Lite Mode
-              </button>
-            </div>
-          </SectionCard>
-        {:else}
-          <SectionCard
-            eyebrow="Step 4"
-            title="Ready to start"
-            copy="Review the choices saved so far, then open the dashboard or jump into advanced settings for deeper runtime tuning."
-            badgeLabel="Summary"
-            badgeTone="success"
-          >
-            <div class="grid gap-4 md:grid-cols-2">
-              <div class="info-grid">
-                <div class="info-row">
-                  <span>Default language</span>
-                  <strong>{summary.settings.defaultTargetLanguage}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Current mode</span>
-                  <strong>{MODE_PRESETS[summary.settings.defaultMode].title}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Native First</span>
-                  <strong>{summary.settings.nativeFirst ? "Enabled" : "Disabled"}</strong>
-                </div>
-              </div>
-
-              <div class="info-grid">
-                <div class="info-row">
-                  <span>Connected providers</span>
-                  <strong>{summary.onboarding.connectedProviders.join(", ") || "None yet"}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Ollama</span>
-                  <strong>{summary.ollama.reachable ? "Connected" : "Not connected"}</strong>
-                </div>
-                <div class="info-row">
-                  <span>WebLLM</span>
-                  <strong>{summary.runtime.webllmRuntimeState?.state ?? "Optional"}</strong>
-                </div>
-              </div>
-            </div>
-
-            <div class="mt-5 flex flex-wrap gap-3">
-              <button class="primary-button" type="button" onclick={handleStartWithDashboard}>
-                Start with Dashboard
-              </button>
-              <button class="secondary-button" type="button" onclick={handleContinueWithLiteMode}>
-                Continue with Lite Mode
-              </button>
-              <button class="secondary-button" type="button" onclick={() => navigate("settings")}>
-                Open advanced settings
-              </button>
-            </div>
-          </SectionCard>
-        {/if}
-      </div>
-
-      <div class="grid gap-4">
-        <SectionCard
-          eyebrow="Live summary"
-          title="Your current setup updates as you move."
-          copy="Onboarding writes directly into persistent settings, so the summary here matches what the Settings page and Dashboard will see next."
-          badgeLabel={MODE_PRESETS[summary.settings.defaultMode].title}
-          badgeTone="success"
-        >
-          <div class="grid gap-3">
-            <div class="info-grid">
-              <div class="info-row">
-                <span>Target language</span>
-                <strong>{summary.settings.defaultTargetLanguage}</strong>
-              </div>
-              <div class="info-row">
-                <span>Auto switch</span>
-                <strong>{summary.settings.autoSwitchToDefaultLanguage ? "On" : "Off"}</strong>
-              </div>
-              <div class="info-row">
-                <span>Native First</span>
-                <strong>{summary.settings.nativeFirst ? "On" : "Off"}</strong>
-              </div>
-            </div>
-
-            <div class="info-grid">
-              <div class="info-row">
-                <span>Connected providers</span>
-                <strong>{summary.onboarding.connectedProviders.length}</strong>
-              </div>
-              <div class="info-row">
-                <span>Browser built-in AI</span>
-                <strong>{summary.runtime.browserTarget.supportsBuiltInAi ? "Supported" : "Unavailable"}</strong>
-              </div>
-              <div class="info-row">
-                <span>WebLLM optional</span>
-                <strong>{summary.onboarding.webllmOptional ? "Yes" : "No"}</strong>
-              </div>
-            </div>
-
-            {#if notice}
-              <div class="mini-card">
-                <p class="field-label">Latest update</p>
-                <p class="mt-2 text-sm leading-6 text-stone-600">{notice}</p>
-              </div>
-            {/if}
-          </div>
-        </SectionCard>
-      </div>
+  {#if notice}
+    <div class="mb-6">
+      <SoftAlert
+        tone={noticeTone === "success" ? "success" : "error"}
+        title={noticeTone === "success" ? "Setup updated" : "Something needs attention"}
+        copy={notice}
+      />
     </div>
   {/if}
-</AppShell>
+
+  {#if !summary}
+    <SoftAlert
+      tone="accent"
+      title="Preparing the onboarding workspace"
+      copy="Loading capability checks, provider summaries, local model details, and your saved defaults."
+    />
+  {:else}
+    {#key currentStep}
+      <div in:fly={{ y: 16, duration: 220 }}>
+        {#if currentStep === 1}
+          <div class="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+            <div class="flex flex-col justify-between gap-6">
+              <div>
+                <div class="flex flex-wrap gap-2">
+                  {#each welcomeBenefits as benefit (benefit)}
+                    <span class="inline-flex items-center rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700">
+                      {benefit}
+                    </span>
+                  {/each}
+                </div>
+
+                <div class="mt-6 rounded-[20px] border border-slate-200 bg-slate-50/70 p-5">
+                  <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    Why this setup exists
+                  </div>
+                  <p class="mt-3 text-sm leading-7 text-slate-600">
+                    Keep onboarding short, reach a usable default quickly, and avoid exposing advanced runtime controls until they are actually needed.
+                  </p>
+                </div>
+              </div>
+
+              <SoftAlert
+                tone="accent"
+                title="Estimated time: about two minutes"
+                copy="You only need to confirm the environment, choose a routing strategy, and set your default language behavior."
+              />
+            </div>
+
+            <HeroFeatureCard pills={welcomeBenefits} flowItems={welcomeFlowItems} />
+          </div>
+        {:else if currentStep === 2}
+          <div class="space-y-4">
+            {#each visibleEnvironmentChecks as check (check.id)}
+              <StatusRowCard
+                icon={check.icon}
+                title={check.title}
+                description={check.description}
+                detail={check.detail}
+                status={check.status}
+                actionLabel={check.actionLabel}
+                onAction={check.onAction}
+              />
+            {/each}
+
+            <SoftAlert
+              tone="accent"
+              title={`Recommended: ${recommendedStrategy.name}`}
+              copy={recommendedStrategy.description}
+            >
+              <div class="text-sm leading-6 text-slate-600">
+                Default chain: {recommendedStrategy.chain}
+              </div>
+            </SoftAlert>
+          </div>
+        {:else if currentStep === 3}
+          <div class="grid gap-4 md:grid-cols-2">
+            {#each TRANSLATION_STRATEGIES as option (option.id)}
+              <StrategyOptionCard
+                {option}
+                selected={draft.strategyId === option.id}
+                onSelect={() => {
+                  draft.strategyId = option.id;
+                }}
+              />
+            {/each}
+          </div>
+        {:else if currentStep === 4}
+          <div class="space-y-4">
+            <SettingsFieldGroup
+              title="Language defaults"
+              description="Set your default target language and decide whether the source language should be detected automatically."
+            >
+              <div class="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    for="default-target-language"
+                  >
+                    Default target language
+                  </label>
+                  <select
+                    id="default-target-language"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                    bind:value={draft.defaultTargetLanguage}
+                  >
+                    {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
+                      <option value={option.code}>{option.label}</option>
+                    {/each}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    for="manual-source-language"
+                  >
+                    Source language mode
+                  </label>
+                  <RadioGroup
+                    name="source-language-mode"
+                    value={draft.sourceLanguageMode}
+                    options={[...sourceModeOptions]}
+                    columns={1}
+                    onChange={(value) => {
+                      draft.sourceLanguageMode = value as "auto" | "manual";
+                    }}
+                  />
+                </div>
+              </div>
+
+              {#if draft.sourceLanguageMode === "manual"}
+                <div class="mt-4 max-w-sm">
+                  <label
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    for="manual-source-language"
+                  >
+                    Manual source language
+                  </label>
+                  <select
+                    id="manual-source-language"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                    bind:value={draft.sourceLanguage}
+                  >
+                    {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
+                      <option value={option.code}>{option.label}</option>
+                    {/each}
+                  </select>
+                </div>
+              {/if}
+            </SettingsFieldGroup>
+
+            <SettingsFieldGroup
+              title="Page behavior"
+              description="Choose how assertively the extension should switch or translate pages by default."
+            >
+              <RadioGroup
+                name="default-page-behavior"
+                value={draft.defaultPageBehavior}
+                options={[...PAGE_BEHAVIOR_OPTIONS]}
+                columns={1}
+                onChange={(value) => {
+                  draft.defaultPageBehavior = value as DefaultPageBehavior;
+                }}
+              />
+            </SettingsFieldGroup>
+
+            <SettingsFieldGroup
+              title="Experience controls"
+              description="These are the two first-run toggles most people care about."
+            >
+              <div class="grid gap-3 md:grid-cols-2">
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <div class="text-sm font-semibold text-slate-900">
+                        Show floating page language switcher
+                      </div>
+                      <p class="mt-1 text-sm leading-6 text-slate-600">
+                        Keep a lightweight launcher on supported pages for quick language changes.
+                      </p>
+                    </div>
+                    <Toggle
+                      checked={draft.showFloatingSwitcher}
+                      ariaLabel="Toggle floating page language switcher"
+                      onToggle={(value) => {
+                        draft.showFloatingSwitcher = value;
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <div class="text-sm font-semibold text-slate-900">
+                        Enable translation cache
+                      </div>
+                      <p class="mt-1 text-sm leading-6 text-slate-600">
+                        Reuse previous work across pages and sessions to reduce repeated translation cost.
+                      </p>
+                    </div>
+                    <Toggle
+                      checked={draft.translationCacheEnabled}
+                      ariaLabel="Toggle translation cache"
+                      onToggle={(value) => {
+                        draft.translationCacheEnabled = value;
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </SettingsFieldGroup>
+
+            <section class="rounded-[20px] border border-slate-200 bg-white p-5">
+              <button
+                class="flex w-full items-center justify-between gap-3 text-left"
+                type="button"
+                onclick={() => {
+                  advancedOpen = !advancedOpen;
+                }}
+              >
+                <div>
+                  <div class="text-[18px] font-semibold leading-7 text-slate-900">
+                    Advanced settings
+                  </div>
+                  <p class="mt-2 text-sm leading-6 text-slate-600">
+                    Keep this collapsed on first run. Expand only if you want to tune your local endpoint, model, or cache limits now.
+                  </p>
+                </div>
+                <Badge label={advancedOpen ? "Expanded" : "Collapsed"} tone="neutral" />
+              </button>
+
+              {#if advancedOpen}
+                <div class="mt-5 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      for="ollama-base-url"
+                    >
+                      Ollama endpoint
+                    </label>
+                    <input
+                      id="ollama-base-url"
+                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      type="text"
+                      bind:value={draft.ollamaBaseUrl}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      for="ollama-port"
+                    >
+                      Port
+                    </label>
+                    <input
+                      id="ollama-port"
+                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      type="text"
+                      bind:value={draft.ollamaPort}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      for="ollama-model"
+                    >
+                      Model selection
+                    </label>
+                    <select
+                      id="ollama-model"
+                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      bind:value={draft.preferredOllamaModel}
+                    >
+                      <option value="">Auto detect</option>
+                      {#each summary.ollama.modelOptions as model (model)}
+                        <option value={model}>{model}</option>
+                      {/each}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      for="cache-size"
+                    >
+                      Cache size
+                    </label>
+                    <input
+                      id="cache-size"
+                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      type="number"
+                      min="0"
+                      bind:value={draft.maxCacheEntries}
+                    />
+                  </div>
+
+                  <div class="md:col-span-2">
+                    <label
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      for="retry-behavior"
+                    >
+                      Retry behavior
+                    </label>
+                    <input
+                      id="retry-behavior"
+                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      type="number"
+                      min="0"
+                      max="10"
+                      bind:value={draft.maxRetry}
+                    />
+                  </div>
+                </div>
+              {/if}
+            </section>
+          </div>
+        {:else}
+          <div class="space-y-6">
+            <div class="flex justify-center">
+              <div
+                class="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 shadow-[0_22px_50px_-34px_rgba(22,163,74,0.35)]"
+                in:scale={{ duration: 240, start: 0.92 }}
+              >
+                <IconGlyph name="check" className="h-9 w-9" />
+              </div>
+            </div>
+
+            <SummaryCard
+              title="Current configuration"
+              copy="This is the setup that will shape your first-run experience. Everything here can be adjusted later from Settings."
+              items={completionSummary}
+            />
+
+            <div class="rounded-[20px] border border-slate-200 bg-slate-50/70 p-5">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                Next best move
+              </div>
+              <p class="mt-3 text-sm leading-7 text-slate-600">
+                Enter the dashboard if you want to inspect the current tab, or open a real website to verify that native switching and fallback translation behave the way you expect.
+              </p>
+            </div>
+          </div>
+        {/if}
+      </div>
+    {/key}
+  {/if}
+
+  {#snippet footer()}
+    {#if summary}
+      {#if currentStep === 1}
+        <div class="text-sm text-slate-500">Step 1 of 5</div>
+        <div class="flex flex-wrap gap-3">
+          <SecondaryButton onclick={handleUseDefaults}>
+            Use default settings
+          </SecondaryButton>
+          <PrimaryButton onclick={() => (currentStep = 2)}>
+            Start setup
+          </PrimaryButton>
+        </div>
+      {:else if currentStep === 2 || currentStep === 3}
+        <div class="text-sm text-slate-500">Step {currentStep} of 5</div>
+        <div class="flex flex-wrap gap-3">
+          <SecondaryButton onclick={goToPreviousStep}>
+            Back
+          </SecondaryButton>
+          <PrimaryButton onclick={goToNextStep}>
+            Next
+          </PrimaryButton>
+        </div>
+      {:else if currentStep === 4}
+        <div class="text-sm text-slate-500">Step 4 of 5</div>
+        <div class="flex flex-wrap gap-3">
+          <SecondaryButton onclick={goToPreviousStep}>
+            Back
+          </SecondaryButton>
+          <PrimaryButton disabled={isSaving} onclick={() => void saveDraft(5, "Setup complete. Enter the dashboard or test a site next.")}>
+            {isSaving ? "Finishing..." : "Complete setup"}
+          </PrimaryButton>
+        </div>
+      {:else}
+        <button
+          class="text-sm font-semibold text-slate-500 transition hover:text-slate-700"
+          type="button"
+          onclick={() => navigate("settings")}
+        >
+          Open Settings
+        </button>
+        <div class="flex flex-wrap gap-3">
+          <SecondaryButton onclick={() => void handleTestWebsite()}>
+            Test a website
+          </SecondaryButton>
+          <PrimaryButton onclick={() => navigate("dashboard")}>
+            Enter Dashboard
+          </PrimaryButton>
+        </div>
+      {/if}
+    {/if}
+  {/snippet}
+</OnboardShell>

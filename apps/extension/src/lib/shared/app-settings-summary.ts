@@ -17,6 +17,7 @@ import {
   type RuntimeSummary,
 } from "~/lib/shared/runtime-summary";
 import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/runtime/mode-manager";
+import { getStrategyOption, type OnboardingStrategyId } from "~/lib/shared/onboarding";
 import {
   getSettings,
   setAutoFallback,
@@ -25,6 +26,7 @@ import {
   setCacheEnabled,
   setDebug,
   setDefaultMode,
+  setDefaultPageBehavior,
   setDefaultTargetLanguage,
   setDetectionStrictness,
   setDiagnosticsEnabled,
@@ -47,6 +49,8 @@ import {
   setQualityStrategy,
   setRecipeCacheEnabled,
   setRecipeCacheTtlHours,
+  setShowFloatingSwitcher,
+  setSourceLanguage,
   setStartupMode,
   setTranslationCacheEnabled,
   setWasmNmtAutoInitialize,
@@ -54,6 +58,7 @@ import {
   setWebllmAutoWarmup,
   updateSettings,
   type DefaultMode,
+  type DefaultPageBehavior,
   type DetectionStrictness,
   type ExtensionSettings,
   type LocaleNormalizationStrategy,
@@ -294,6 +299,12 @@ export async function saveDefaultLanguage(
   });
 }
 
+export async function saveSourceLanguageValue(sourceLanguage: string): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setSourceLanguage(sourceLanguage);
+  });
+}
+
 export async function saveNativeFirstEnabled(nativeFirst: boolean): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setNativeFirst(nativeFirst);
@@ -305,6 +316,22 @@ export async function saveAutoSwitchToDefaultLanguage(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setAutoSwitchToDefaultLanguage(autoSwitchToDefaultLanguage);
+  });
+}
+
+export async function saveDefaultPageBehaviorValue(
+  defaultPageBehavior: DefaultPageBehavior,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setDefaultPageBehavior(defaultPageBehavior);
+  });
+}
+
+export async function saveShowFloatingSwitcherValue(
+  showFloatingSwitcher: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setShowFloatingSwitcher(showFloatingSwitcher);
   });
 }
 
@@ -341,6 +368,75 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
       await setLightweightMode(false);
     }
 
+    await clearRuntimeModeOverride();
+  });
+}
+
+function getBehaviorPatch(defaultPageBehavior: DefaultPageBehavior): Partial<ExtensionSettings> {
+  if (defaultPageBehavior === "ask-first") {
+    return {
+      autoSwitchToDefaultLanguage: false,
+      autoFallback: false,
+      nativeFirst: true,
+    };
+  }
+
+  if (defaultPageBehavior === "manual-only") {
+    return {
+      autoSwitchToDefaultLanguage: false,
+      autoFallback: false,
+      nativeFirst: true,
+    };
+  }
+
+  return {
+    autoSwitchToDefaultLanguage: true,
+    autoFallback: true,
+    nativeFirst: true,
+  };
+}
+
+export async function applyStrategySelection(
+  strategyId: OnboardingStrategyId,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const strategy = getStrategyOption(strategyId);
+    await updateSettings(strategy.settingsPatch);
+    await setLightweightMode(strategy.mode === "lite");
+    await clearRuntimeModeOverride();
+  });
+}
+
+export async function applyOnboardingDraft(input: {
+  strategyId: OnboardingStrategyId;
+  defaultTargetLanguage: string;
+  sourceLanguage: string;
+  defaultPageBehavior: DefaultPageBehavior;
+  showFloatingSwitcher: boolean;
+  translationCacheEnabled: boolean;
+  ollamaBaseUrl: string;
+  ollamaPort: string;
+  preferredOllamaModel: string;
+  maxCacheEntries: number;
+  maxRetry: number;
+}): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const strategy = getStrategyOption(input.strategyId);
+    await updateSettings({
+      ...strategy.settingsPatch,
+      ...getBehaviorPatch(input.defaultPageBehavior),
+      defaultTargetLanguage: input.defaultTargetLanguage,
+      sourceLanguage: input.sourceLanguage,
+      defaultPageBehavior: input.defaultPageBehavior,
+      showFloatingSwitcher: input.showFloatingSwitcher,
+      translationCacheEnabled: input.translationCacheEnabled,
+      cacheEnabled: input.translationCacheEnabled,
+      ollamaBaseUrl: buildOllamaBaseUrl(input.ollamaBaseUrl, input.ollamaPort),
+      preferredOllamaModel: input.preferredOllamaModel,
+      maxCacheEntries: input.maxCacheEntries,
+      maxRetry: input.maxRetry,
+    });
+    await setLightweightMode(strategy.mode === "lite");
     await clearRuntimeModeOverride();
   });
 }
