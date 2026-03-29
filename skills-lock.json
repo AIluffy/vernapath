@@ -1,6 +1,11 @@
 {
   "version": 1,
   "skills": {
+    "chrome-extension-wxt": {
+      "source": "tenequm/claude-plugins",
+      "sourceType": "github",
+      "computedHash": "2a64dbf070ba48221b405de5153dd6d6942f03c46631f4f229c07f63ebcf44da"
+    },
     "frontend-design": {
       "source": "anthropics/skills",
       "sourceType": "github",
