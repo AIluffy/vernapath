@@ -16,9 +16,19 @@
     "postinstall": "vp exec wxt prepare"
   },
   "dependencies": {
+    "@internationalized/date": "catalog:",
     "@lucide/svelte": "catalog:",
     "@mlc-ai/web-llm": "catalog:",
-    "bits-ui": "catalog:"
+    "@tanstack/table-core": "catalog:",
+    "bits-ui": "catalog:",
+    "embla-carousel-svelte": "catalog:",
+    "formsnap": "catalog:",
+    "layerchart": "catalog:",
+    "mode-watcher": "catalog:",
+    "paneforge": "catalog:",
+    "svelte-sonner": "catalog:",
+    "sveltekit-superforms": "catalog:",
+    "vaul-svelte": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",

@@ -4,7 +4,7 @@ export {
   type ToggleSize,
   type ToggleVariant,
   type ToggleVariants,
-} from "./toggle.variants";
+} from "./toggle.variants.js";
 
 export {
   Root,

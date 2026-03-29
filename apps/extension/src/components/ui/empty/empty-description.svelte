@@ -1,20 +1,23 @@
 <script lang="ts">
-  import type { HTMLAttributes } from "svelte/elements";
-  import type { WithElementRef } from "bits-ui";
-  import { cn } from "~/lib/utils.js";
+	import { cn, type WithElementRef } from "~/lib/utils.js";
+	import type { HTMLAttributes } from "svelte/elements";
 
-  let {
-    ref = $bindable(null),
-    class: className,
-    children,
-    ...restProps
-  }: WithElementRef<HTMLAttributes<HTMLParagraphElement>, HTMLParagraphElement> = $props();
+	let {
+		ref = $bindable(null),
+		class: className,
+		children,
+		...restProps
+	}: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
 </script>
 
-<p
-  bind:this={ref}
-  class={cn("mt-2 max-w-xl text-sm leading-6 text-muted-foreground", className)}
-  {...restProps}
+<div
+	bind:this={ref}
+	data-slot="empty-description"
+	class={cn(
+		"text-sm/relaxed text-muted-foreground [&>a:hover]:text-primary text-sm/relaxed [&>a]:underline [&>a]:underline-offset-4",
+		className
+	)}
+	{...restProps}
 >
-  {@render children?.()}
-</p>
+	{@render children?.()}
+</div>
