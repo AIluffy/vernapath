@@ -30,8 +30,8 @@
 
 ### Observability
 
-- [ ] **OBS-01**: Dashboard 或 provider summary 可以显示 WebLLM 的模型、transport/host、状态、最近错误和最近成功初始化信息。
-- [ ] **OBS-02**: 在浏览器支持时，Dashboard 可以展示 WebLLM 读取到的 GPU vendor 或关键硬件能力信息，帮助解释模型可用性。
+- [x] **OBS-01**: Dashboard 或 provider summary 可以显示 WebLLM 的模型、transport/host、状态、最近错误和最近成功初始化信息。
+- [x] **OBS-02**: 在浏览器支持时，Dashboard 可以展示 WebLLM 读取到的 GPU vendor 或关键硬件能力信息，帮助解释模型可用性。
 
 ## v2 Requirements
 
@@ -65,8 +65,8 @@
 | INFER-03    | Phase 3 | Complete |
 | ROUTE-01    | Phase 4 | Complete |
 | ROUTE-02    | Phase 4 | Complete |
-| OBS-01      | Phase 5 | Pending  |
-| OBS-02      | Phase 5 | Pending  |
+| OBS-01      | Phase 5 | Complete |
+| OBS-02      | Phase 5 | Complete |
 
 **Coverage:**
 
@@ -77,4 +77,4 @@
 ---
 
 _Requirements defined: 2026-03-28_
-_Last updated: 2026-03-29 after Phase 04 execution_
+_Last updated: 2026-03-29 after Phase 05 execution_

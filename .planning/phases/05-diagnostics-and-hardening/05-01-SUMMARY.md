@@ -55,7 +55,7 @@ completed: 2026-03-29
 
 This wave landed as one implementation commit because the new diagnostics contract and dashboard visibility need to stay in sync:
 
-1. **Task 1 + Task 2: Expand WebLLM diagnostics contract and dashboard visibility** - `PENDING` (feat)
+1. **Task 1 + Task 2: Expand WebLLM diagnostics contract and dashboard visibility** - `ad6b353` (feat)
 
 ## Files Created/Modified
 

@@ -15,7 +15,7 @@
 - [x] **Phase 2: Offscreen Runtime and Cache** - Move heavy WebLLM tasks into the host layer and formalize cache/recovery behavior.
 - [x] **Phase 3: Structured Inference Integration** - Use real WebLLM generation capabilities for detection tasks without introducing chat flows.
 - [x] **Phase 4: Translation Routing Upgrade** - Integrate WebLLM into guarded translation fallback policy and route tracing.
-- [ ] **Phase 5: Diagnostics and Hardening** - Expose hardware/runtime visibility and verify the full enhancement path end to end.
+- [x] **Phase 5: Diagnostics and Hardening** - Expose hardware/runtime visibility and verify the full enhancement path end to end.
 
 ## Phase Details
 
@@ -106,18 +106,18 @@ Plans:
 
 Plans:
 
-- [ ] 05-01: Expand provider/runtime summaries and dashboard controls for the new WebLLM runtime contract.
-- [ ] 05-02: Add verification steps for supported, unsupported, and degraded WebLLM scenarios.
+- [x] 05-01: Expand provider/runtime summaries and dashboard controls for the new WebLLM runtime contract.
+- [x] 05-02: Add verification steps for supported, unsupported, and degraded WebLLM scenarios.
 
 ## Progress
 
 **Execution Order:**
 Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 
-| Phase                               | Plans Complete | Status      | Completed  |
-| ----------------------------------- | -------------- | ----------- | ---------- |
-| 1. Official Engine Foundation       | 2/2            | Complete    | 2026-03-28 |
-| 2. Offscreen Runtime and Cache      | 2/2            | Complete    | 2026-03-28 |
-| 3. Structured Inference Integration | 2/2            | Complete    | 2026-03-29 |
-| 4. Translation Routing Upgrade      | 2/2            | Complete    | 2026-03-29 |
-| 5. Diagnostics and Hardening        | 0/2            | Not started | -          |
+| Phase                               | Plans Complete | Status   | Completed  |
+| ----------------------------------- | -------------- | -------- | ---------- |
+| 1. Official Engine Foundation       | 2/2            | Complete | 2026-03-28 |
+| 2. Offscreen Runtime and Cache      | 2/2            | Complete | 2026-03-28 |
+| 3. Structured Inference Integration | 2/2            | Complete | 2026-03-29 |
+| 4. Translation Routing Upgrade      | 2/2            | Complete | 2026-03-29 |
+| 5. Diagnostics and Hardening        | 2/2            | Complete | 2026-03-29 |

@@ -53,7 +53,7 @@ completed: 2026-03-29
 
 This wave landed as one implementation commit because the checklist language and verification-summary contract need to stay synchronized:
 
-1. **Task 1 + Task 2: Harden release checklist and verification cues** - `PENDING` (feat)
+1. **Task 1 + Task 2: Harden release checklist and verification cues** - `63226be` (feat)
 
 ## Files Created/Modified
 
