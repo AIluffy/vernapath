@@ -7,64 +7,81 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
+    --background: 216 22% 96%;
+    --foreground: 222 24% 18%;
+    --muted: 220 18% 92%;
+    --muted-foreground: 220 11% 42%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
+    --popover-foreground: 222 24% 18%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
+    --card-foreground: 222 24% 18%;
+    --border: 220 14% 84%;
+    --input: 220 18% 91%;
+    --primary: 211 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 212 100% 96%;
+    --secondary-foreground: 211 100% 34%;
+    --accent: 217 33% 94%;
+    --accent-foreground: 222 24% 18%;
     --destructive: 0 72.2% 50.6%;
     --destructive-foreground: 0 0% 98%;
-    --ring: 0 0% 3.9%;
+    --ring: 211 100% 50%;
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 216 20% 95%;
+    --sidebar-foreground: 222 24% 18%;
+    --sidebar-primary: 211 100% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217 33% 94%;
+    --sidebar-accent-foreground: 222 24% 18%;
+    --sidebar-border: 220 14% 84%;
+    --sidebar-ring: 211 100% 50%;
+    --workspace: 216 22% 96%;
+    --titlebar: 214 21% 91%;
+    --titlebar-border: 220 14% 82%;
+    --panel: 0 0% 100%;
+    --panel-muted: 216 20% 95%;
+    --panel-elevated: 0 0% 100%;
+    --success-soft: 142 71% 45%;
+    --warning-soft: 38 92% 52%;
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    color-scheme: dark;
+    --background: 220 13% 11%;
+    --foreground: 216 15% 88%;
+    --muted: 220 12% 16%;
+    --muted-foreground: 217 10% 64%;
+    --popover: 220 13% 13%;
+    --popover-foreground: 216 15% 88%;
+    --card: 220 13% 13%;
+    --card-foreground: 216 15% 88%;
+    --border: 220 11% 22%;
+    --input: 220 12% 18%;
+    --primary: 208 100% 58%;
+    --primary-foreground: 220 20% 10%;
+    --secondary: 214 28% 18%;
+    --secondary-foreground: 210 40% 94%;
+    --accent: 216 15% 18%;
+    --accent-foreground: 210 40% 94%;
+    --destructive: 0 63% 40%;
     --destructive-foreground: 0 0% 98%;
-    --ring: 0 0% 83.1%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --ring: 208 100% 58%;
+    --sidebar-background: 220 13% 12%;
+    --sidebar-foreground: 216 15% 88%;
+    --sidebar-primary: 208 100% 58%;
+    --sidebar-primary-foreground: 220 20% 10%;
+    --sidebar-accent: 216 15% 18%;
+    --sidebar-accent-foreground: 210 40% 94%;
+    --sidebar-border: 220 11% 22%;
+    --sidebar-ring: 208 100% 58%;
+    --workspace: 220 13% 11%;
+    --titlebar: 220 12% 10%;
+    --titlebar-border: 220 10% 20%;
+    --panel: 220 13% 13%;
+    --panel-muted: 220 12% 16%;
+    --panel-elevated: 220 13% 15%;
+    --success-soft: 142 69% 45%;
+    --warning-soft: 39 100% 55%;
   }
 }
 
@@ -79,7 +96,9 @@
   }
 
   body {
-    @apply m-0 bg-muted/30 text-foreground antialiased;
+    margin: 0;
+    background-color: hsl(var(--workspace));
+    @apply text-foreground antialiased;
   }
 
   #app {
@@ -88,66 +107,381 @@
 }
 
 @layer components {
+  .workspace-shell {
+    background-color: hsl(var(--workspace));
+    @apply flex min-h-screen flex-col;
+  }
+
+  .workspace-titlebar {
+    background-color: hsl(var(--titlebar) / 0.94);
+    border-color: hsl(var(--titlebar-border));
+    @apply sticky top-0 z-30 flex h-12 items-center justify-between gap-4 border-b px-4 backdrop-blur-xl;
+  }
+
+  .workspace-titlebar-section {
+    @apply flex min-w-0 items-center gap-3 overflow-hidden;
+  }
+
+  .workspace-brand-mark {
+    background-color: hsl(var(--panel-elevated));
+    @apply flex size-7 shrink-0 items-center justify-center rounded-md border border-border text-[10px] font-semibold tracking-[0.18em] text-foreground shadow-sm;
+  }
+
+  .workspace-title {
+    @apply shrink-0 text-sm font-medium text-foreground;
+  }
+
+  .workspace-copy {
+    @apply hidden truncate text-xs text-muted-foreground 2xl:block;
+  }
+
+  .workspace-actions {
+    @apply flex shrink-0 items-center gap-2;
+  }
+
+  .workspace-nav {
+    background-color: hsl(var(--panel-elevated));
+    @apply inline-flex items-center gap-1 rounded-lg border border-border p-1 shadow-sm;
+  }
+
+  .workspace-nav-button {
+    @apply inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors;
+  }
+
+  .workspace-nav-button[data-active="true"] {
+    @apply bg-primary text-primary-foreground;
+  }
+
+  .workspace-nav-button[data-active="false"] {
+    @apply text-muted-foreground hover:bg-accent hover:text-accent-foreground;
+  }
+
+  .workspace-main {
+    @apply flex-1;
+  }
+
+  .workspace-content {
+    @apply mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:p-5;
+  }
+
+  .workspace-hero {
+    background: linear-gradient(180deg, hsl(var(--panel-elevated)), hsl(var(--panel)));
+    @apply rounded-xl border border-border p-5 shadow-sm md:p-6;
+  }
+
+  .workspace-panel {
+    background-color: hsl(var(--panel));
+    @apply rounded-xl border border-border shadow-sm;
+  }
+
+  .workspace-subpanel {
+    background-color: hsl(var(--panel-muted));
+    @apply rounded-lg border border-border;
+  }
+
+  .workspace-banner {
+    @apply rounded-lg border px-4 py-3 text-sm;
+  }
+
+  .workspace-banner-accent {
+    background-color: hsl(var(--accent) / 0.72);
+    @apply border-border text-foreground;
+  }
+
+  .dashboard-overview-grid {
+    @apply grid gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-2 xl:grid-cols-3;
+  }
+
+  .dashboard-overview-card {
+    background-color: hsl(var(--panel));
+    @apply min-h-32 px-4 py-4;
+  }
+
+  .dashboard-overview-card[data-tone="success"] {
+    background-color: hsl(var(--success-soft) / 0.12);
+  }
+
+  .dashboard-overview-card[data-tone="accent"] {
+    background-color: hsl(var(--warning-soft) / 0.12);
+  }
+
+  .settings-shell {
+    @apply grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)];
+  }
+
+  .settings-sidebar {
+    background-color: hsl(var(--panel));
+    @apply rounded-xl border border-border xl:sticky xl:top-4 xl:self-start;
+  }
+
+  .settings-sidebar-header {
+    @apply border-b border-border px-4 py-4;
+  }
+
+  .settings-sidebar-title {
+    @apply mt-2 text-lg font-semibold tracking-tight text-foreground;
+  }
+
+  .settings-sidebar-description {
+    @apply mt-2 text-sm leading-6 text-muted-foreground;
+  }
+
+  .settings-nav {
+    @apply grid gap-1 p-2;
+  }
+
+  .settings-nav-button {
+    @apply flex w-full items-center gap-3 rounded-md border border-transparent px-3 py-2.5 text-left transition-colors;
+  }
+
+  .settings-nav-icon {
+    background-color: hsl(var(--panel-muted));
+    @apply inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground;
+  }
+
+  .settings-nav-button[data-active="true"] {
+    background-color: hsl(var(--accent) / 0.5);
+    @apply border-border text-foreground;
+  }
+
+  .settings-nav-button[data-active="false"] {
+    @apply text-muted-foreground hover:bg-accent/60 hover:text-foreground;
+  }
+
+  .settings-nav-copy {
+    @apply min-w-0 flex-1;
+  }
+
+  .settings-nav-copy-line {
+    @apply flex items-center gap-2;
+  }
+
+  .settings-nav-label {
+    @apply truncate text-sm font-medium;
+  }
+
+  .settings-nav-badge {
+    background-color: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    @apply inline-flex shrink-0 rounded-sm border border-primary/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em];
+  }
+
+  .settings-nav-description {
+    @apply mt-1 block truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .settings-editor {
+    background-color: hsl(var(--panel));
+    @apply min-w-0 overflow-hidden rounded-xl border border-border;
+  }
+
+  .settings-editor-header {
+    @apply flex flex-wrap items-start justify-between gap-4;
+  }
+
+  .settings-editor-title {
+    @apply text-2xl font-semibold tracking-tight text-foreground;
+  }
+
+  .settings-editor-description {
+    @apply max-w-3xl text-sm leading-6 text-muted-foreground;
+  }
+
+  .settings-editor-meta {
+    @apply flex flex-col items-start gap-2 text-left md:items-end md:text-right;
+  }
+
+  .settings-editor-meta-label {
+    @apply text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground;
+  }
+
+  .settings-editor-header,
+  .settings-editor-notice,
+  .settings-editor-body {
+    @apply px-4 md:px-5;
+  }
+
+  .settings-editor-header {
+    @apply border-b border-border py-4;
+  }
+
+  .settings-editor-notice {
+    background-color: hsl(var(--accent) / 0.48);
+    @apply border-b border-border py-3 text-sm text-foreground;
+  }
+
+  .settings-editor-body {
+    @apply grid gap-6 py-4 md:py-5;
+  }
+
+  .settings-group {
+    @apply grid gap-3;
+  }
+
+  .settings-list {
+    background-color: hsl(var(--panel));
+    @apply overflow-hidden rounded-lg border border-border;
+  }
+
+  .settings-list > .setting-row:not(:last-child) {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
   .eyebrow {
     @apply text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground;
   }
 
   .primary-button {
-    @apply inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .secondary-button {
-    @apply inline-flex items-center justify-center rounded-md border bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-md border border-border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50;
   }
 
-  .text-input,
-  .select-input,
-  .text-area {
-    @apply border-input bg-background ring-offset-background flex h-10 w-full rounded-md border px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+  .settings-action-button {
+    background-color: hsl(var(--panel));
+    @apply inline-flex items-center justify-center rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50;
   }
 
-  .text-area {
-    @apply min-h-[112px] resize-y;
+  .settings-select,
+  .settings-input,
+  .settings-textarea {
+    background-color: hsl(var(--panel-muted));
+    @apply flex h-9 w-full rounded-md border border-input px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  .field-grid {
-    @apply grid gap-4 md:grid-cols-2;
+  .settings-textarea {
+    @apply min-h-[96px] resize-y;
   }
 
-  .field-label {
+  .setting-row {
+    background-color: hsl(var(--panel));
+    @apply flex flex-col gap-3 px-4 py-3.5 md:flex-row md:items-start md:justify-between md:gap-6;
+  }
+
+  .setting-row[data-inset="true"] {
+    background-color: hsl(var(--panel-muted) / 0.6);
+  }
+
+  .setting-row-copy {
+    @apply min-w-0 space-y-1;
+  }
+
+  .setting-row-label {
+    @apply text-sm font-medium text-foreground;
+  }
+
+  .setting-row-hint {
+    @apply text-sm leading-6 text-muted-foreground;
+  }
+
+  .setting-row-control {
+    @apply flex w-full items-start justify-end md:min-w-[280px] md:max-w-[360px];
+  }
+
+  .setting-row-control > :not(.settings-toggle-cell) {
+    @apply w-full;
+  }
+
+  .settings-toggle-cell {
+    @apply flex w-full justify-end md:w-auto;
+  }
+
+  .settings-control-stack {
+    @apply flex w-full flex-wrap justify-end gap-2;
+  }
+
+  .settings-section-header {
+    @apply space-y-1;
+  }
+
+  .settings-section-title {
+    @apply text-sm font-semibold uppercase tracking-[0.18em] text-foreground;
+  }
+
+  .settings-section-description {
+    @apply text-sm leading-6 text-muted-foreground;
+  }
+
+  .settings-status-grid {
+    @apply grid gap-3;
+  }
+
+  .settings-status-panel {
+    background-color: hsl(var(--panel-muted));
+    @apply rounded-lg border border-border p-4;
+  }
+
+  .settings-status-header {
+    @apply flex flex-wrap items-start justify-between gap-3;
+  }
+
+  .settings-status-title {
+    @apply text-sm font-semibold text-foreground;
+  }
+
+  .settings-status-copy {
+    @apply mt-1 text-sm leading-6 text-muted-foreground;
+  }
+
+  .settings-status-role {
     @apply text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground;
   }
 
-  .field-hint {
-    @apply text-sm leading-6 text-muted-foreground;
+  .settings-status-kv {
+    @apply mt-3 grid gap-2 text-sm;
   }
 
-  .mini-card {
-    @apply rounded-xl border bg-card/80 p-4 shadow-sm;
+  .settings-status-kv-row {
+    @apply flex items-center justify-between gap-3 text-muted-foreground;
   }
 
-  .info-grid {
-    @apply grid gap-2 rounded-xl border bg-muted/30 p-3;
-  }
-
-  .info-row {
-    @apply flex items-center justify-between gap-3 text-sm text-muted-foreground;
-  }
-
-  .info-row strong {
+  .settings-status-kv-row strong {
     @apply text-right font-semibold text-foreground;
   }
 
-  .toggle-row {
-    @apply flex items-start justify-between gap-4 rounded-xl border bg-background/80 px-4 py-3 shadow-sm;
+  .settings-status-detail {
+    @apply mt-3 text-sm leading-6 text-muted-foreground;
   }
 
-  .toggle-copy {
+  .settings-status-actions {
+    @apply mt-3 flex flex-wrap gap-2;
+  }
+
+  .settings-summary-grid {
+    @apply grid gap-3 lg:grid-cols-2;
+  }
+
+  .settings-summary-panel {
+    background-color: hsl(var(--panel-muted));
+    @apply rounded-lg border border-border p-4;
+  }
+
+  .settings-summary-title {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .settings-summary-lines {
+    @apply mt-3 grid gap-2;
+  }
+
+  .settings-summary-line {
     @apply text-sm leading-6 text-muted-foreground;
   }
 
+  .settings-error-list {
+    @apply mt-3 grid gap-2;
+  }
+
+  .settings-error-item {
+    background-color: hsl(var(--panel));
+    @apply rounded-md border border-border px-3 py-3;
+  }
+
   .dashboard-chip {
-    @apply inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-sm text-foreground;
+    background-color: hsl(var(--panel-muted));
+    @apply inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-foreground;
   }
 
   .dashboard-chip-emphasis {
@@ -155,15 +489,16 @@
   }
 
   .dashboard-action-row {
-    @apply flex w-full items-center justify-between gap-4 rounded-xl border bg-background px-4 py-3 text-left transition-colors hover:bg-accent/30;
+    @apply flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-accent/40;
   }
 
   .dashboard-provider-row {
-    @apply flex items-start justify-between gap-4 rounded-xl border bg-muted/20 px-4 py-4;
+    background-color: hsl(var(--panel-muted));
+    @apply flex items-start justify-between gap-4 rounded-lg border border-border px-4 py-4;
   }
 
   .timeline-row {
-    @apply flex gap-3 rounded-xl border bg-background px-4 py-4;
+    @apply flex gap-3 rounded-lg border border-border bg-card px-4 py-4;
   }
 
   .timeline-marker {
@@ -171,7 +506,8 @@
   }
 
   .notice-card {
-    @apply rounded-xl border bg-background/80 p-4;
+    background-color: hsl(var(--panel));
+    @apply rounded-lg border border-border p-4;
   }
 }
 

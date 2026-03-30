@@ -1,131 +1,100 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import LayoutDashboard from "@lucide/svelte/icons/layout-dashboard";
-  import Rocket from "@lucide/svelte/icons/rocket";
+  import MonitorCog from "@lucide/svelte/icons/monitor-cog";
+  import MoonStar from "@lucide/svelte/icons/moon-star";
   import Settings2 from "@lucide/svelte/icons/settings-2";
+  import SunMedium from "@lucide/svelte/icons/sun-medium";
+  import type { Snippet } from "svelte";
   import appConfig from "~/app.config";
   import { ScrollArea } from "~/components/ui/scroll-area/index.js";
-  import * as Sidebar from "~/components/ui/sidebar/index.js";
   import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
+  import type { ThemePreference } from "~/lib/storage/settings";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
-    activeRoute: DashboardPageRoute;
-    eyebrow: string;
+    activeRoute: Extract<DashboardPageRoute, "dashboard" | "settings">;
     title: string;
     copy: string;
     routeLabel: string;
     routeTone?: "neutral" | "accent" | "success";
+    themePreference: ThemePreference;
     onNavigate: (route: DashboardPageRoute) => void;
+    onThemePreferenceChange: (themePreference: ThemePreference) => void | Promise<void>;
     children?: Snippet;
   }
 
+  const navItems = [
+    { route: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { route: "settings", label: "Settings", icon: Settings2 },
+  ] as const;
+
+  const themeItems = [
+    { value: "system", label: "System", icon: MonitorCog },
+    { value: "light", label: "Light", icon: SunMedium },
+    { value: "dark", label: "Dark", icon: MoonStar },
+  ] as const;
+
   let {
     activeRoute,
-    eyebrow,
     title,
     copy,
     routeLabel,
     routeTone = "neutral",
+    themePreference,
     onNavigate,
+    onThemePreferenceChange,
     children,
   }: Props = $props();
-
-  const navItems: Array<{
-    route: DashboardPageRoute;
-    label: string;
-    summary: string;
-    icon: typeof LayoutDashboard;
-  }> = [
-    {
-      route: "dashboard",
-      label: "Dashboard",
-      summary: "Operational home",
-      icon: LayoutDashboard,
-    },
-    {
-      route: "settings",
-      label: "Settings",
-      summary: "Persistent preferences",
-      icon: Settings2,
-    },
-    {
-      route: "onboarding",
-      label: "Onboarding",
-      summary: "First-run guidance",
-      icon: Rocket,
-    },
-  ];
 </script>
 
-<Sidebar.Provider>
-  <Sidebar.Sidebar variant="inset" collapsible="icon">
-    <Sidebar.Header class="border-b border-sidebar-border/70">
-      <div class="flex items-center gap-3 px-2 py-2">
-        <div class="flex size-10 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
-          <Rocket class="size-4" />
-        </div>
-        <div class="grid flex-1 text-left group-data-[collapsible=icon]:hidden">
-          <span class="text-sm font-semibold">{appConfig.shortName}</span>
-          <span class="text-xs text-sidebar-foreground/70">Language switching workspace</span>
-        </div>
-      </div>
-    </Sidebar.Header>
-
-    <Sidebar.Content>
-      <Sidebar.Group>
-        <Sidebar.GroupLabel>Routes</Sidebar.GroupLabel>
-        <Sidebar.GroupContent>
-          <Sidebar.Menu>
-            {#each navItems as item (item.route)}
-              <Sidebar.MenuItem>
-                <Sidebar.MenuButton
-                  isActive={activeRoute === item.route}
-                  onclick={() => onNavigate(item.route)}
-                >
-                  <item.icon />
-                  <span>{item.label}</span>
-                </Sidebar.MenuButton>
-              </Sidebar.MenuItem>
-            {/each}
-          </Sidebar.Menu>
-        </Sidebar.GroupContent>
-      </Sidebar.Group>
-    </Sidebar.Content>
-
-    <Sidebar.Footer class="border-t border-sidebar-border/70">
-      <div class="px-2 py-2 group-data-[collapsible=icon]:hidden">
-        <p class="text-xs uppercase tracking-[0.2em] text-sidebar-foreground/70">{eyebrow}</p>
-        <p class="mt-2 text-sm text-sidebar-foreground/80">{routeLabel}</p>
-      </div>
-    </Sidebar.Footer>
-  </Sidebar.Sidebar>
-
-  <Sidebar.Inset class="bg-muted/30">
-    <div class="border-b bg-background/80 backdrop-blur">
-      <div class="flex items-start gap-4 px-4 py-4 md:px-6">
-        <Sidebar.Trigger class="mt-1 md:hidden" />
-        <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-3">
-            <p class="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              {eyebrow}
-            </p>
-            <StatusBadge label={routeLabel} tone={routeTone} />
-          </div>
-          <h1 class="mt-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-            {title}
-          </h1>
-          <p class="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground md:text-[15px]">
-            {copy}
-          </p>
-        </div>
+<div class="workspace-shell">
+  <div class="workspace-titlebar">
+    <div class="workspace-titlebar-section">
+      <div class="workspace-brand-mark">LS</div>
+      <div class="min-w-0 flex items-center gap-3 overflow-hidden">
+        <span class="workspace-title">{appConfig.shortName}</span>
+        <span class="text-xs text-muted-foreground/70">/</span>
+        <span class="workspace-title truncate">{title}</span>
+        <StatusBadge label={routeLabel} tone={routeTone} />
+        <span class="workspace-copy">{copy}</span>
       </div>
     </div>
 
-    <ScrollArea class="flex-1">
-      <div class="mx-auto w-full max-w-7xl p-4 md:p-6">
-        {@render children?.()}
+    <div class="workspace-actions">
+      <div class="workspace-nav" aria-label="Primary navigation">
+        {#each navItems as item (item.route)}
+          <button
+            class="workspace-nav-button"
+            data-active={activeRoute === item.route}
+            type="button"
+            onclick={() => onNavigate(item.route)}
+          >
+            <item.icon class="size-3.5" />
+            <span>{item.label}</span>
+          </button>
+        {/each}
       </div>
-    </ScrollArea>
-  </Sidebar.Inset>
-</Sidebar.Provider>
+
+      <div class="workspace-nav" aria-label="Theme preference">
+        {#each themeItems as item (item.value)}
+          <button
+            class="workspace-nav-button px-2.5"
+            data-active={themePreference === item.value}
+            title={item.label}
+            type="button"
+            onclick={() => onThemePreferenceChange(item.value)}
+          >
+            <item.icon class="size-3.5" />
+            <span class="sr-only">{item.label}</span>
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
+
+  <ScrollArea class="workspace-main">
+    <div class="workspace-content">
+      {@render children?.()}
+    </div>
+  </ScrollArea>
+</div>

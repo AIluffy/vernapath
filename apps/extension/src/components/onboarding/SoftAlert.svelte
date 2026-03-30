@@ -24,11 +24,11 @@
   } as const;
 </script>
 
-<Alert class={`rounded-xl ${toneClasses[tone]}`}>
+<Alert class={`rounded-2xl px-4 py-3 ${toneClasses[tone]}`}>
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription class="mt-1">{copy}</AlertDescription>
+      <AlertTitle class="text-sm">{title}</AlertTitle>
+      <AlertDescription class="mt-1 text-sm leading-5">{copy}</AlertDescription>
     </div>
     <Badge
       label={tone === "success" ? "Ready" : tone === "warning" ? "Check" : tone === "error" ? "Action needed" : "Recommended"}
@@ -36,7 +36,7 @@
     />
   </div>
   {#if children}
-    <div class="mt-4">
+    <div class="mt-3">
       {@render children()}
     </div>
   {/if}

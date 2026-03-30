@@ -17,12 +17,12 @@
   let { title, description, children }: Props = $props();
 </script>
 
-<Card class="border-border/70 shadow-sm">
-  <CardHeader>
-    <CardTitle class="text-lg">{title}</CardTitle>
-    <CardDescription class="max-w-2xl">{description}</CardDescription>
+<Card class="border-border/60 bg-card/70 shadow-sm" size="sm">
+  <CardHeader class="gap-1.5">
+    <CardTitle class="text-base">{title}</CardTitle>
+    <CardDescription class="max-w-2xl text-sm leading-6">{description}</CardDescription>
   </CardHeader>
-  <CardContent>
+  <CardContent class="pb-1">
     {@render children?.()}
   </CardContent>
 </Card>

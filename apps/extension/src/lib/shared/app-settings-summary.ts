@@ -52,6 +52,7 @@ import {
   setShowFloatingSwitcher,
   setSourceLanguage,
   setStartupMode,
+  setThemePreference,
   setTranslationCacheEnabled,
   setWasmNmtAutoInitialize,
   setWasmNmtEnabled,
@@ -64,6 +65,7 @@ import {
   type LocaleNormalizationStrategy,
   type QualityStrategy,
   type StartupMode,
+  type ThemePreference,
 } from "~/lib/storage/settings";
 import { setLightweightMode } from "~/lib/storage/state";
 import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
@@ -71,6 +73,11 @@ import type { TranslationProviderId } from "~/lib/translation/providers/base";
 
 export interface LanguageOption {
   code: string;
+  label: string;
+}
+
+export interface ThemeOption {
+  value: ThemePreference;
   label: string;
 }
 
@@ -180,6 +187,12 @@ export const START_BEHAVIOR_OPTIONS: Array<{ value: StartupMode; label: string }
   { value: "lite", label: "Minimal" },
   { value: "auto", label: "Adaptive" },
   { value: "enhanced", label: "Eager" },
+];
+
+export const THEME_OPTIONS: ThemeOption[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 function parseOllamaBaseUrl(baseUrl: string): { baseUrl: string; port: string } {
@@ -332,6 +345,14 @@ export async function saveShowFloatingSwitcherValue(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setShowFloatingSwitcher(showFloatingSwitcher);
+  });
+}
+
+export async function saveThemePreferenceValue(
+  themePreference: ThemePreference,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setThemePreference(themePreference);
   });
 }
 

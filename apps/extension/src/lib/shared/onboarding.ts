@@ -3,10 +3,10 @@ import type { TranslationProviderId } from "~/lib/translation/providers/base";
 
 export const ONBOARDING_STEPS = [
   { id: 1, label: "Welcome" },
-  { id: 2, label: "Environment Check" },
-  { id: 3, label: "Translation Strategy" },
-  { id: 4, label: "Default Language & Behavior" },
-  { id: 5, label: "Completion" },
+  { id: 2, label: "Check" },
+  { id: 3, label: "Strategy" },
+  { id: 4, label: "Defaults" },
+  { id: 5, label: "Done" },
 ] as const;
 
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];

@@ -95,6 +95,16 @@ export interface DashboardSummary {
     targetUrl: string;
     lastAnalyzedAt?: string;
   };
+  settings: {
+    defaultTargetLanguage: string;
+    sourceLanguage: string;
+    nativeFirst: boolean;
+    autoFallback: boolean;
+    autoSwitchToDefaultLanguage: boolean;
+    showFloatingSwitcher: boolean;
+    preferredFallbackProvider: string;
+    providerPriorityOrder: string[];
+  };
   pageSummary: {
     pageLanguage: string;
     currentLanguage: string;
@@ -698,6 +708,16 @@ export async function getDashboardSummary(
         capabilitySnapshot.liveTitle ?? capabilitySnapshot.targetTab?.title ?? "No page selected",
       targetUrl: capabilitySnapshot.liveUrl ?? capabilitySnapshot.targetTab?.url ?? "Unavailable",
       lastAnalyzedAt: capabilitySnapshot.lastAnalyzedAt,
+    },
+    settings: {
+      defaultTargetLanguage: settings.defaultTargetLanguage,
+      sourceLanguage: settings.sourceLanguage,
+      nativeFirst: settings.nativeFirst,
+      autoFallback: settings.autoFallback,
+      autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
+      showFloatingSwitcher: settings.showFloatingSwitcher,
+      preferredFallbackProvider: settings.preferredFallbackProvider,
+      providerPriorityOrder: [...settings.providerPriorityOrder],
     },
     pageSummary: {
       pageLanguage: capabilitySnapshot.capability?.pageLang ?? "Unknown",

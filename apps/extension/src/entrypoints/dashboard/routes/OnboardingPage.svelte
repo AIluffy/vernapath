@@ -3,7 +3,6 @@
   import { fly, scale } from "svelte/transition";
   import appConfig from "~/app.config";
   import Badge from "~/components/onboarding/Badge.svelte";
-  import HeroFeatureCard from "~/components/onboarding/HeroFeatureCard.svelte";
   import IconGlyph from "~/components/onboarding/IconGlyph.svelte";
   import OnboardShell from "~/components/onboarding/OnboardShell.svelte";
   import PrimaryButton from "~/components/onboarding/PrimaryButton.svelte";
@@ -423,12 +422,11 @@
   description={activeStepCopy.description}
   steps={ONBOARDING_STEPS}
   {currentStep}
-  glow={currentStep === 1 || currentStep === 5}
   onHelp={() => navigate("settings")}
   onSkip={() => navigate("dashboard")}
 >
   {#if notice}
-    <div class="mb-6">
+    <div class="mb-3">
       <SoftAlert
         tone={noticeTone === "success" ? "success" : "error"}
         title={noticeTone === "success" ? "Setup updated" : "Something needs attention"}
@@ -447,38 +445,53 @@
     {#key currentStep}
       <div in:fly={{ y: 16, duration: 220 }}>
         {#if currentStep === 1}
-          <div class="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-            <div class="flex flex-col justify-between gap-6">
-              <div>
-                <div class="flex flex-wrap gap-2">
-                  {#each welcomeBenefits as benefit (benefit)}
-                    <span class="inline-flex items-center rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700">
-                      {benefit}
-                    </span>
+          <div class="grid gap-3 lg:grid-cols-[1.1fr_0.9fr]">
+            <section class="rounded-3xl bg-muted/35 p-4 md:p-5">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Included in setup
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                {#each welcomeBenefits as benefit (benefit)}
+                  <span class="inline-flex items-center rounded-full bg-background px-3 py-1.5 text-sm text-foreground shadow-sm ring-1 ring-border/60">
+                    {benefit}
+                  </span>
+                {/each}
+              </div>
+
+              <div class="mt-4 rounded-2xl bg-background/80 p-4 ring-1 ring-border/50">
+                <div class="text-sm font-semibold text-foreground">Why this stays compact</div>
+                <p class="mt-2 text-sm leading-6 text-muted-foreground">
+                  The goal is a usable default in minutes, without exposing runtime tuning until you actually need it.
+                </p>
+              </div>
+            </section>
+
+            <div class="space-y-3">
+              <section class="rounded-3xl bg-muted/35 p-4 md:p-5">
+                <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  What happens
+                </div>
+                <div class="mt-3 space-y-2.5">
+                  {#each welcomeFlowItems as item, index (item)}
+                    <div class="flex gap-3 rounded-2xl bg-background/80 px-3 py-3 ring-1 ring-border/50">
+                      <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground">
+                        {index + 1}
+                      </div>
+                      <p class="text-sm leading-5 text-foreground">{item}</p>
+                    </div>
                   {/each}
                 </div>
-
-                <div class="mt-6 rounded-[20px] border border-slate-200 bg-slate-50/70 p-5">
-                  <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                    Why this setup exists
-                  </div>
-                  <p class="mt-3 text-sm leading-7 text-slate-600">
-                    Keep onboarding short, reach a usable default quickly, and avoid exposing advanced runtime controls until they are actually needed.
-                  </p>
-                </div>
-              </div>
+              </section>
 
               <SoftAlert
                 tone="accent"
                 title="Estimated time: about two minutes"
-                copy="You only need to confirm the environment, choose a routing strategy, and set your default language behavior."
+                copy="Confirm capability, choose a routing strategy, and save the defaults that shape first run."
               />
             </div>
-
-            <HeroFeatureCard pills={welcomeBenefits} flowItems={welcomeFlowItems} />
           </div>
         {:else if currentStep === 2}
-          <div class="space-y-4">
+          <div class="space-y-3">
             {#each visibleEnvironmentChecks as check (check.id)}
               <StatusRowCard
                 icon={check.icon}
@@ -496,13 +509,13 @@
               title={`Recommended: ${recommendedStrategy.name}`}
               copy={recommendedStrategy.description}
             >
-              <div class="text-sm leading-6 text-slate-600">
+              <div class="text-sm leading-5 text-muted-foreground">
                 Default chain: {recommendedStrategy.chain}
               </div>
             </SoftAlert>
           </div>
         {:else if currentStep === 3}
-          <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-3 md:grid-cols-2">
             {#each TRANSLATION_STRATEGIES as option (option.id)}
               <StrategyOptionCard
                 {option}
@@ -514,22 +527,22 @@
             {/each}
           </div>
         {:else if currentStep === 4}
-          <div class="space-y-4">
+          <div class="space-y-3">
             <SettingsFieldGroup
               title="Language defaults"
               description="Set your default target language and decide whether the source language should be detected automatically."
             >
-              <div class="grid gap-4 md:grid-cols-2">
+              <div class="grid gap-3 md:grid-cols-2">
                 <div>
                   <label
-                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                     for="default-target-language"
                   >
                     Default target language
                   </label>
                   <select
                     id="default-target-language"
-                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                    class="w-full rounded-xl border border-border/70 bg-muted/35 px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30 focus:bg-background"
                     bind:value={draft.defaultTargetLanguage}
                   >
                     {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
@@ -540,7 +553,7 @@
 
                 <div>
                   <label
-                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                     for="manual-source-language"
                   >
                     Source language mode
@@ -558,16 +571,16 @@
               </div>
 
               {#if draft.sourceLanguageMode === "manual"}
-                <div class="mt-4 max-w-sm">
+                <div class="mt-3 max-w-sm">
                   <label
-                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                     for="manual-source-language"
                   >
                     Manual source language
                   </label>
                   <select
                     id="manual-source-language"
-                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                    class="w-full rounded-xl border border-border/70 bg-muted/35 px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30 focus:bg-background"
                     bind:value={draft.sourceLanguage}
                   >
                     {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
@@ -598,13 +611,13 @@
               description="These are the two first-run toggles most people care about."
             >
               <div class="grid gap-3 md:grid-cols-2">
-                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                <div class="rounded-2xl bg-muted/35 p-4 ring-1 ring-border/50">
                   <div class="flex items-start justify-between gap-4">
                     <div>
-                      <div class="text-sm font-semibold text-slate-900">
+                      <div class="text-sm font-semibold text-foreground">
                         Show floating page language switcher
                       </div>
-                      <p class="mt-1 text-sm leading-6 text-slate-600">
+                      <p class="mt-1 text-sm leading-5 text-muted-foreground">
                         Keep a lightweight launcher on supported pages for quick language changes.
                       </p>
                     </div>
@@ -618,13 +631,13 @@
                   </div>
                 </div>
 
-                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                <div class="rounded-2xl bg-muted/35 p-4 ring-1 ring-border/50">
                   <div class="flex items-start justify-between gap-4">
                     <div>
-                      <div class="text-sm font-semibold text-slate-900">
+                      <div class="text-sm font-semibold text-foreground">
                         Enable translation cache
                       </div>
-                      <p class="mt-1 text-sm leading-6 text-slate-600">
+                      <p class="mt-1 text-sm leading-5 text-muted-foreground">
                         Reuse previous work across pages and sessions to reduce repeated translation cost.
                       </p>
                     </div>
@@ -640,7 +653,7 @@
               </div>
             </SettingsFieldGroup>
 
-            <section class="rounded-[20px] border border-slate-200 bg-white p-5">
+            <section class="rounded-3xl bg-muted/30 p-4 ring-1 ring-border/50">
               <button
                 class="flex w-full items-center justify-between gap-3 text-left"
                 type="button"
@@ -649,10 +662,10 @@
                 }}
               >
                 <div>
-                  <div class="text-[18px] font-semibold leading-7 text-slate-900">
+                  <div class="text-base font-semibold text-foreground">
                     Advanced settings
                   </div>
-                  <p class="mt-2 text-sm leading-6 text-slate-600">
+                  <p class="mt-1.5 text-sm leading-5 text-muted-foreground">
                     Keep this collapsed on first run. Expand only if you want to tune your local endpoint, model, or cache limits now.
                   </p>
                 </div>
@@ -660,17 +673,17 @@
               </button>
 
               {#if advancedOpen}
-                <div class="mt-5 grid gap-4 md:grid-cols-2">
+                <div class="mt-4 grid gap-3 md:grid-cols-2">
                   <div>
                     <label
-                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                       for="ollama-base-url"
                     >
                       Ollama endpoint
                     </label>
                     <input
                       id="ollama-base-url"
-                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      class="w-full rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30"
                       type="text"
                       bind:value={draft.ollamaBaseUrl}
                     />
@@ -678,14 +691,14 @@
 
                   <div>
                     <label
-                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                       for="ollama-port"
                     >
                       Port
                     </label>
                     <input
                       id="ollama-port"
-                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      class="w-full rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30"
                       type="text"
                       bind:value={draft.ollamaPort}
                     />
@@ -693,14 +706,14 @@
 
                   <div>
                     <label
-                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                       for="ollama-model"
                     >
                       Model selection
                     </label>
                     <select
                       id="ollama-model"
-                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      class="w-full rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30"
                       bind:value={draft.preferredOllamaModel}
                     >
                       <option value="">Auto detect</option>
@@ -712,14 +725,14 @@
 
                   <div>
                     <label
-                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                       for="cache-size"
                     >
                       Cache size
                     </label>
                     <input
                       id="cache-size"
-                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      class="w-full rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30"
                       type="number"
                       min="0"
                       bind:value={draft.maxCacheEntries}
@@ -728,14 +741,14 @@
 
                   <div class="md:col-span-2">
                     <label
-                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
                       for="retry-behavior"
                     >
                       Retry behavior
                     </label>
                     <input
                       id="retry-behavior"
-                      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                      class="w-full rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30"
                       type="number"
                       min="0"
                       max="10"
@@ -747,29 +760,31 @@
             </section>
           </div>
         {:else}
-          <div class="space-y-6">
+          <div class="grid gap-3 lg:grid-cols-[1.05fr_0.95fr]">
             <div class="flex justify-center">
               <div
-                class="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 shadow-[0_22px_50px_-34px_rgba(22,163,74,0.35)]"
+                class="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 shadow-[0_22px_50px_-34px_rgba(22,163,74,0.35)]"
                 in:scale={{ duration: 240, start: 0.92 }}
               >
-                <IconGlyph name="check" className="h-9 w-9" />
+                <IconGlyph name="check" className="h-7 w-7" />
               </div>
             </div>
 
-            <SummaryCard
-              title="Current configuration"
-              copy="This is the setup that will shape your first-run experience. Everything here can be adjusted later from Settings."
-              items={completionSummary}
-            />
+            <div class="space-y-3">
+              <SummaryCard
+                title="Current configuration"
+                copy="This is the setup that will shape first run. Everything here can be adjusted later in Settings."
+                items={completionSummary}
+              />
 
-            <div class="rounded-[20px] border border-slate-200 bg-slate-50/70 p-5">
-              <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                Next best move
+              <div class="rounded-3xl bg-muted/35 p-4 ring-1 ring-border/50">
+                <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Next best move
+                </div>
+                <p class="mt-2 text-sm leading-6 text-muted-foreground">
+                  Enter the dashboard to inspect the current tab, or open a real site to verify native switching and translation fallback.
+                </p>
               </div>
-              <p class="mt-3 text-sm leading-7 text-slate-600">
-                Enter the dashboard if you want to inspect the current tab, or open a real website to verify that native switching and fallback translation behave the way you expect.
-              </p>
             </div>
           </div>
         {/if}

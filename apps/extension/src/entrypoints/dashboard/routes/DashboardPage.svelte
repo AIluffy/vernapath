@@ -1,30 +1,43 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
+  import { COMMON_LANGUAGE_OPTIONS } from "~/lib/shared/app-settings-summary";
   import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
-    clearCurrentPageCaches,
-    disableRecipeForSite,
     dismissDashboardNotice,
     getDashboardSummary,
-    promoteCurrentRecipe,
     refreshCurrentPageAnalysis,
     rerunNativeSwitchTest,
-    runQuickLanguageAction,
     switchToLiteMode,
     type DashboardNotice,
-    type DashboardQuickAction,
     type DashboardSummary,
   } from "~/lib/shared/dashboard-summary";
-  import AppShell from "../components/AppShell.svelte";
-  import SectionCard from "../components/SectionCard.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
 
   interface Props {
     navigate: (route: DashboardPageRoute) => void;
   }
 
+  interface OverviewCard {
+    title: string;
+    primary: string;
+    secondary: string;
+    tone: "neutral" | "accent" | "success";
+  }
+
+  type DashboardProvider = DashboardSummary["providerSummary"]["providers"][number];
+  type NoticeAction = DashboardNotice["actions"][number];
+
   const REFRESH_INTERVAL_MS = 8_000;
+  const languageDisplayNames =
+    typeof Intl !== "undefined" && "DisplayNames" in Intl
+      ? new Intl.DisplayNames(undefined, { type: "language" })
+      : null;
+  const relativeTimeFormat =
+    typeof Intl !== "undefined" && "RelativeTimeFormat" in Intl
+      ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+      : null;
 
   let { navigate }: Props = $props();
   let summary = $state<DashboardSummary | null>(null);
@@ -33,27 +46,273 @@
 
   function formatTime(value?: string): string {
     if (!value) {
-      return "Not analyzed yet";
+      return "Not checked yet";
     }
 
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
   }
 
-  function providerTone(state: string): "neutral" | "accent" | "success" {
-    if (state === "ready") {
+  function formatRelativeTime(value?: string): string {
+    if (!value) {
+      return "not checked yet";
+    }
+
+    const date = new Date(value);
+    const diffMs = date.getTime() - Date.now();
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
+
+    const absDiffMs = Math.abs(diffMs);
+    if (absDiffMs < 45_000) {
+      return "just now";
+    }
+
+    if (absDiffMs < 3_600_000) {
+      return formatRelativeUnit(diffMs / 60_000, "minute");
+    }
+
+    if (absDiffMs < 86_400_000) {
+      return formatRelativeUnit(diffMs / 3_600_000, "hour");
+    }
+
+    return formatRelativeUnit(diffMs / 86_400_000, "day");
+  }
+
+  function formatRelativeUnit(value: number, unit: Intl.RelativeTimeFormatUnit): string {
+    const rounded = Math.round(value);
+    if (relativeTimeFormat) {
+      return relativeTimeFormat.format(rounded, unit);
+    }
+
+    return rounded < 0 ? `${Math.abs(rounded)} ${unit}s ago` : `in ${rounded} ${unit}s`;
+  }
+
+  function getLanguageLabel(code: string): string {
+    if (!code) {
+      return "Unknown";
+    }
+
+    if (code === "auto") {
+      return "Auto";
+    }
+
+    const commonOption = COMMON_LANGUAGE_OPTIONS.find((option) => option.code === code);
+    if (commonOption) {
+      return commonOption.label;
+    }
+
+    try {
+      return languageDisplayNames?.of(code.replace(/_/g, "-")) ?? code.toUpperCase();
+    } catch {
+      return code.toUpperCase();
+    }
+  }
+
+  function getProvider(nextSummary: DashboardSummary, providerId: DashboardProvider["id"]) {
+    return nextSummary.providerSummary.providers.find((provider) => provider.id === providerId);
+  }
+
+  function getProviderStateLabel(provider?: DashboardProvider): string {
+    if (!provider) {
+      return "Unavailable";
+    }
+
+    switch (provider.state) {
+      case "ready":
+        return "Connected";
+      case "checking":
+        return "Checking";
+      case "initializing":
+        return "Initializing";
+      case "warming-up":
+        return "Warming up";
+      case "unsupported":
+        return "Unsupported";
+      case "not-installed":
+        return "Not installed";
+      case "offline":
+        return "Offline";
+      case "error":
+        return "Error";
+      default:
+        return provider.state.replace(/-/g, " ");
+    }
+  }
+
+  function getProviderRouteLabel(providerId: string): string {
+    switch (providerId) {
+      case "ollama":
+        return "Ollama";
+      case "wasm-nmt":
+        return "WASM";
+      case "webllm":
+        return "Web";
+      case "mock":
+        return "Mock";
+      default:
+        return providerId.replace(/-/g, " ");
+    }
+  }
+
+  function getFallbackRoute(nextSummary: DashboardSummary): string {
+    const configuredIds = [
+      nextSummary.settings.preferredFallbackProvider,
+      ...nextSummary.settings.providerPriorityOrder,
+    ].filter((value, index, collection) => collection.indexOf(value) === index);
+    const activeIds = configuredIds
+      .filter((providerId) => providerId !== "browser-built-in-translation")
+      .filter((providerId) => {
+        const provider = nextSummary.providerSummary.providers.find(
+          (candidate) => candidate.id === providerId,
+        );
+
+        return Boolean(provider && provider.state !== "unsupported" && provider.state !== "not-installed");
+      })
+      .slice(0, 2);
+    const routeLabels = activeIds.length > 0 ? activeIds : [nextSummary.settings.preferredFallbackProvider];
+    const labels = nextSummary.settings.nativeFirst ? ["Native"] : [];
+
+    labels.push(...routeLabels.map((providerId) => getProviderRouteLabel(providerId)));
+    return labels.join(" → ");
+  }
+
+  function getCurrentSiteLabel(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      return "No active site";
+    }
+  }
+
+  function getReadyTone(nextSummary: DashboardSummary): "neutral" | "accent" | "success" {
+    if (!nextSummary.emptyState && nextSummary.notices.length === 0) {
       return "success";
     }
 
-    if (state === "checking" || state === "initializing" || state === "warming-up") {
-      return "accent";
-    }
-
-    return "neutral";
+    return "accent";
   }
 
-  function modeTone(mode: DashboardQuickAction["mode"]): "neutral" | "accent" | "success" {
-    return mode === "native" ? "success" : "accent";
+  function getHeroTitle(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return `${appConfig.shortName} is waiting`;
+    }
+
+    if (nextSummary.notices.length > 0) {
+      return `${appConfig.shortName} needs attention`;
+    }
+
+    return `${appConfig.shortName} is ready`;
+  }
+
+  function getHeroCopy(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return "Open a page with language controls and the dashboard will switch from idle status to live site monitoring.";
+    }
+
+    if (nextSummary.settings.nativeFirst && nextSummary.settings.autoFallback) {
+      return "Native-first switching is enabled, and local fallback is available.";
+    }
+
+    if (nextSummary.settings.nativeFirst) {
+      return "Native-first switching is enabled, with fallback held in reserve until you allow it.";
+    }
+
+    return "Fallback routing is active for the current site, with native checks still visible for inspection.";
+  }
+
+  function getSwitcherLabel(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return "No page selected";
+    }
+
+    return nextSummary.pageSummary.supportedLanguages.some((language) => language.available)
+      ? "Switcher Active"
+      : "Switcher Unavailable";
+  }
+
+  function getAttentionCard(nextSummary: DashboardSummary): OverviewCard {
+    if (nextSummary.emptyState) {
+      return {
+        title: "Attention",
+        primary: nextSummary.emptyState.title,
+        secondary: nextSummary.emptyState.detail,
+        tone: "accent",
+      };
+    }
+
+    if (nextSummary.notices.length === 0) {
+      return {
+        title: "Attention",
+        primary: "No issues",
+        secondary: "Dashboard signals look clean.",
+        tone: "success",
+      };
+    }
+
+    return {
+      title: "Attention",
+      primary: nextSummary.notices[0].title,
+      secondary: nextSummary.notices[0].detail,
+      tone: "accent",
+    };
+  }
+
+  function buildOverviewCards(nextSummary: DashboardSummary): OverviewCard[] {
+    const ollamaProvider = getProvider(nextSummary, "ollama");
+    const browserProvider = getProvider(nextSummary, "browser-built-in-translation");
+
+    return [
+      {
+        title: "Plugin Status",
+        primary: nextSummary.emptyState ? "Idle" : nextSummary.notices.length > 0 ? "Attention" : "Ready",
+        secondary: nextSummary.settings.autoSwitchToDefaultLanguage ? "Enabled" : "Manual only",
+        tone: getReadyTone(nextSummary),
+      },
+      {
+        title: "Engines",
+        primary: `Ollama ${getProviderStateLabel(ollamaProvider)}`,
+        secondary: browserProvider?.state === "ready" ? "Browser OK" : "Browser Limited",
+        tone: ollamaProvider?.state === "ready" ? "success" : "neutral",
+      },
+      {
+        title: "Language Defaults",
+        primary: `Target: ${getLanguageLabel(nextSummary.settings.defaultTargetLanguage)}`,
+        secondary: `Source: ${getLanguageLabel(nextSummary.settings.sourceLanguage)}`,
+        tone: "neutral",
+      },
+      {
+        title: "Routing Strategy",
+        primary: nextSummary.settings.nativeFirst ? "Native-first On" : "Native-first Off",
+        secondary: nextSummary.settings.autoFallback ? "Fallback On" : "Fallback Manual",
+        tone: nextSummary.settings.nativeFirst ? "success" : "accent",
+      },
+      {
+        title: "Current Site",
+        primary: getCurrentSiteLabel(nextSummary.topBar.targetUrl),
+        secondary: getSwitcherLabel(nextSummary),
+        tone: nextSummary.emptyState ? "neutral" : "success",
+      },
+      getAttentionCard(nextSummary),
+    ];
+  }
+
+  function getNoticeActionLabel(action: NoticeAction): string {
+    switch (action) {
+      case "retry-switch":
+        return "Retry switch";
+      case "switch-lite":
+        return "Use lite mode";
+      case "open-settings":
+        return "Open settings";
+      case "dismiss":
+        return "Dismiss";
+    }
+  }
+
+  function getCardClasses(tone: OverviewCard["tone"]): string {
+    return tone;
   }
 
   async function loadSummary(forceFresh = false) {
@@ -79,7 +338,7 @@
     }
   }
 
-  async function handleNoticeAction(notice: DashboardNotice, action: DashboardNotice["actions"][number]) {
+  async function handleNoticeAction(notice: DashboardNotice, action: NoticeAction) {
     if (action === "retry-switch") {
       await runAction("Retry", () => rerunNativeSwitchTest(), "Latest switch path retried.");
       return;
@@ -118,59 +377,106 @@
   });
 </script>
 
-<AppShell
-  activeRoute="dashboard"
-  eyebrow="Dashboard page"
-  title={appConfig.pageTitles.dashboard}
-  copy="This view stays anchored to the webpage you selected before opening the dashboard, so it keeps speaking about the current site instead of the extension tab itself."
-  routeLabel="Active tab console"
-  routeTone="success"
-  onNavigate={navigate}
->
-  {#if !summary}
-    <SectionCard
-      eyebrow="Loading"
-      title="Preparing dashboard workspace."
-      copy="Reading the selected target tab, runtime session, provider state, timeline, and cache snapshot."
-      badgeLabel="Please wait"
-      badgeTone="accent"
-    />
-  {:else}
-    <div class="grid gap-4">
-      <SectionCard
-        eyebrow="Top Bar"
-        title={summary.topBar.appTitle}
-        copy="Dashboard stays pinned to the selected webpage tab until a new page explicitly becomes the dashboard target."
-        badgeLabel={summary.topBar.currentMode}
-        badgeTone="success"
-      >
-        <div class="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-          <div class="info-grid">
-            <div class="info-row">
-              <span>Current mode</span>
-              <strong>{summary.topBar.currentMode}</strong>
-            </div>
-            <div class="info-row">
-              <span>Runtime mode</span>
-              <strong>{summary.topBar.runtimeMode}</strong>
-            </div>
-            <div class="info-row">
-              <span>Active tab</span>
-              <strong>{summary.topBar.targetTitle}</strong>
-            </div>
-            <div class="info-row">
-              <span>URL</span>
-              <strong class="truncate text-right">{summary.topBar.targetUrl}</strong>
-            </div>
-            <div class="info-row">
-              <span>Last analysis</span>
-              <strong>{formatTime(summary.topBar.lastAnalyzedAt)}</strong>
+{#if !summary}
+  <section class="workspace-hero">
+    <div class="grid gap-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <StatusBadge label="Loading" tone="accent" />
+        <p class="eyebrow">Runtime snapshot</p>
+      </div>
+      <div class="space-y-3">
+        <h2 class="text-3xl font-semibold tracking-tight text-foreground">Preparing dashboard status</h2>
+        <p class="max-w-3xl text-sm leading-7 text-muted-foreground">
+          Reading the selected page, routing state, local providers, and language defaults.
+        </p>
+      </div>
+    </div>
+  </section>
+{:else}
+  <section class="workspace-hero">
+    <div class="grid gap-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <StatusBadge
+          label={summary.emptyState || summary.notices.length > 0 ? "Needs attention" : "Ready"}
+          tone={getReadyTone(summary)}
+        />
+        <p class="eyebrow">
+          {summary.emptyState ? "No active site" : getCurrentSiteLabel(summary.topBar.targetUrl)}
+        </p>
+        <span class="text-sm text-muted-foreground">
+          {summary.emptyState ? "Open a site to start live monitoring." : getSwitcherLabel(summary)}
+        </span>
+      </div>
+
+      <div class="grid gap-5">
+        <div class="space-y-3">
+          <h2 class="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+            {getHeroTitle(summary)}
+          </h2>
+          <p class="max-w-3xl text-sm leading-7 text-muted-foreground">{getHeroCopy(summary)}</p>
+        </div>
+
+        <div class="flex flex-wrap gap-x-8 gap-y-3 text-sm text-muted-foreground">
+          <div class="flex items-center gap-2">
+            <span class="uppercase tracking-[0.18em] text-muted-foreground">Default target</span>
+            <strong class="text-foreground">
+              {getLanguageLabel(summary.settings.defaultTargetLanguage)}
+            </strong>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="uppercase tracking-[0.18em] text-muted-foreground">Fallback</span>
+            <strong class="text-foreground">{getFallbackRoute(summary)}</strong>
+          </div>
+        </div>
+
+        {#if updateMessage}
+          <div class="workspace-banner workspace-banner-accent">
+            {updateMessage}
+          </div>
+        {/if}
+
+        {#if summary.notices[0]}
+          {@const activeNotice = summary.notices[0]}
+          <div class="workspace-subpanel p-4">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p class="text-sm font-semibold text-foreground">{activeNotice.title}</p>
+                <p class="mt-1 text-sm leading-6 text-muted-foreground">{activeNotice.detail}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                {#each activeNotice.actions as action (action)}
+                  <button
+                    class="secondary-button"
+                    type="button"
+                    disabled={Boolean(pendingAction)}
+                    onclick={() => handleNoticeAction(activeNotice, action)}
+                  >
+                    {getNoticeActionLabel(action)}
+                  </button>
+                {/each}
+              </div>
             </div>
           </div>
+        {/if}
 
-          <div class="grid gap-3">
+        <div class="dashboard-overview-grid">
+          {#each buildOverviewCards(summary) as card (card.title)}
+            <article class="dashboard-overview-card" data-tone={getCardClasses(card.tone)}>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{card.title}</p>
+              <p class="mt-4 text-lg font-semibold tracking-tight text-foreground">{card.primary}</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">{card.secondary}</p>
+            </article>
+          {/each}
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4 text-sm text-muted-foreground">
+          <p title={formatTime(summary.generatedAt)}>
+            Version {appConfig.version} · Last checked {formatRelativeTime(summary.generatedAt)}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2">
             <button
-              class="primary-button"
+              class="secondary-button"
               type="button"
               disabled={pendingAction === "Refresh"}
               onclick={() =>
@@ -180,15 +486,14 @@
                   "Current page analysis refreshed.",
                 )}
             >
-              Refresh current page analysis
+              <RefreshCw class={`size-4 ${pendingAction === "Refresh" ? "animate-spin" : ""}`} />
+              Refresh
             </button>
-            <button class="secondary-button" type="button" onclick={() => navigate("settings")}>
-              Open settings
-            </button>
+
             <button
               class="secondary-button"
               type="button"
-              disabled={pendingAction === "Retry"}
+              disabled={pendingAction === "Retry" || Boolean(summary.emptyState)}
               onclick={() =>
                 runAction(
                   "Retry",
@@ -196,407 +501,11 @@
                   "Native switch test re-ran for the current page.",
                 )}
             >
-              Re-run native switch test
+              Retry switch
             </button>
           </div>
         </div>
-      </SectionCard>
-
-      {#if updateMessage}
-        <SectionCard
-          eyebrow="Latest update"
-          title="Dashboard state changed."
-          copy={updateMessage}
-          badgeLabel={pendingAction || "Ready"}
-          badgeTone="accent"
-        />
-      {/if}
-
-      {#if summary.emptyState}
-        <SectionCard
-          eyebrow="Empty state"
-          title={summary.emptyState.title}
-          copy={summary.emptyState.detail}
-          badgeLabel="No analyzable page"
-          badgeTone="accent"
-        >
-          <div class="flex flex-wrap gap-3">
-            <button
-              class="secondary-button"
-              type="button"
-              onclick={() =>
-                runAction(
-                  "Refresh",
-                  () => refreshCurrentPageAnalysis(),
-                  "Dashboard tried to refresh the selected page again.",
-                )}
-            >
-              Refresh current page analysis
-            </button>
-            <button class="secondary-button" type="button" onclick={() => navigate("settings")}>
-              Open settings
-            </button>
-          </div>
-        </SectionCard>
-      {:else}
-        <div class="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-          <SectionCard
-            eyebrow="Current Page Summary"
-            title="Current page state"
-            copy="This summary comes from the selected tab's runtime session and the latest capability analysis."
-            badgeLabel={summary.pageSummary.siteClassification}
-            badgeTone={
-              summary.pageSummary.siteClassification === "mixed" ? "accent" : "success"
-            }
-          >
-            <div class="grid gap-4">
-              <div class="info-grid">
-                <div class="info-row">
-                  <span>Current page language</span>
-                  <strong>{summary.pageSummary.pageLanguage}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Capability source</span>
-                  <strong>{summary.pageSummary.capabilitySource}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Switch mode</span>
-                  <strong>{summary.pageSummary.switchMode}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Last analysis</span>
-                  <strong>{formatTime(summary.pageSummary.lastAnalyzedAt)}</strong>
-                </div>
-              </div>
-
-              <div class="grid gap-3 md:grid-cols-3">
-                <div class="mini-card">
-                  <p class="field-label">Locale-driven</p>
-                  <p class="mt-2 text-sm font-semibold text-stone-900">
-                    {summary.pageSummary.localeDriven ? "Yes" : "No"}
-                  </p>
-                </div>
-                <div class="mini-card">
-                  <p class="field-label">Mixed</p>
-                  <p class="mt-2 text-sm font-semibold text-stone-900">
-                    {summary.pageSummary.mixed ? "Yes" : "No"}
-                  </p>
-                </div>
-                <div class="mini-card">
-                  <p class="field-label">Server-region-driven</p>
-                  <p class="mt-2 text-sm font-semibold text-stone-900">
-                    {summary.pageSummary.serverRegionDriven ? "Yes" : "No"}
-                  </p>
-                </div>
-              </div>
-
-              <div class="field-stack">
-                <span class="field-label">Supported languages detected</span>
-                <div class="flex flex-wrap gap-2">
-                  {#each summary.pageSummary.supportedLanguages as language (language.code)}
-                    <span class="dashboard-chip">
-                      {language.label}
-                      {#if language.active}
-                        <span class="dashboard-chip-emphasis">active</span>
-                      {/if}
-                      {#if language.available}
-                        <span class="dashboard-chip-emphasis">switchable</span>
-                      {/if}
-                    </span>
-                  {/each}
-                </div>
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            eyebrow="Quick Language Actions"
-            title="Current language actions"
-            copy="Buttons below still go through the existing language orchestrator and fallback path; Dashboard only selects the target language and reports the result."
-            badgeLabel={summary.quickActions.currentLanguage}
-            badgeTone="success"
-          >
-            <div class="grid gap-4">
-              <div class="info-grid">
-                <div class="info-row">
-                  <span>Current language</span>
-                  <strong>{summary.quickActions.currentLanguage}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Recommended actions</span>
-                  <strong>{summary.quickActions.recommended.length}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Full language list</span>
-                  <strong>{summary.quickActions.all.length}</strong>
-                </div>
-              </div>
-
-              <div class="field-stack">
-                <span class="field-label">Recommended</span>
-                <div class="flex flex-wrap gap-2">
-                  {#each summary.quickActions.recommended as action (action.code)}
-                    <button
-                      class={action.active ? "primary-button" : "secondary-button"}
-                      type="button"
-                      disabled={Boolean(pendingAction)}
-                      onclick={() =>
-                        runAction(
-                          action.label,
-                          () => runQuickLanguageAction(action.code),
-                          `${action.label} switch path completed.`,
-                        )}
-                    >
-                      {action.label}
-                    </button>
-                  {/each}
-                </div>
-              </div>
-
-              <div class="field-stack">
-                <span class="field-label">Complete language list</span>
-                <div class="grid gap-2">
-                  {#each summary.quickActions.all as action (action.code)}
-                    <button
-                      class="dashboard-action-row"
-                      type="button"
-                      disabled={Boolean(pendingAction) || action.active}
-                      onclick={() =>
-                        runAction(
-                          action.label,
-                          () => runQuickLanguageAction(action.code),
-                          `${action.label} switch path completed.`,
-                        )}
-                    >
-                      <span class="flex items-center gap-3">
-                        <span class="text-sm font-semibold text-stone-900">{action.label}</span>
-                        <StatusBadge label={action.mode} tone={modeTone(action.mode)} />
-                        {#if action.active}
-                          <StatusBadge label="active" tone="neutral" />
-                        {/if}
-                      </span>
-                      <span class="text-xs uppercase tracking-[0.18em] text-stone-500">
-                        {action.mode === "native" ? "Native / verify" : "Fallback if needed"}
-                      </span>
-                    </button>
-                  {/each}
-                </div>
-              </div>
-            </div>
-          </SectionCard>
-        </div>
-
-        <div class="grid gap-4 xl:grid-cols-[1fr_1fr]">
-          <SectionCard
-            eyebrow="Active Provider Summary"
-            title="Current routing and fallback posture"
-            copy="These provider cards are a target-tab-specific summary layered on top of the existing provider status system."
-            badgeLabel={summary.providerSummary.activeProvider}
-          >
-            <div class="grid gap-4">
-              <div class="info-grid">
-                <div class="info-row">
-                  <span>Current strategy</span>
-                  <strong>{summary.providerSummary.currentStrategy}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Current fallback provider</span>
-                  <strong>{summary.providerSummary.currentFallbackProvider}</strong>
-                </div>
-                <div class="info-row">
-                  <span>Native switch availability</span>
-                  <strong>{summary.providerSummary.nativeSwitchAvailability}</strong>
-                </div>
-              </div>
-
-              <div class="grid gap-3">
-                {#each summary.providerSummary.providers as provider (provider.id)}
-                  <div class="dashboard-provider-row">
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <p class="text-sm font-semibold text-stone-900">{provider.name}</p>
-                        <StatusBadge
-                          label={provider.state.replace(/-/g, " ")}
-                          tone={providerTone(provider.state)}
-                        />
-                      </div>
-                      <p class="mt-2 text-sm leading-6 text-stone-600">{provider.detail}</p>
-                    </div>
-                    <p class="text-xs uppercase tracking-[0.18em] text-stone-500">
-                      {provider.actionLabel}
-                    </p>
-                  </div>
-                {/each}
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            eyebrow="Last Action Timeline"
-            title="Recent action chain"
-            copy="Timeline items are normalized in the dashboard summary façade so the UI only renders the latest action story."
-            badgeLabel={`${summary.timeline.length} events`}
-          >
-            <div class="grid gap-3">
-              {#each summary.timeline as event (event.id)}
-                <div class="timeline-row">
-                  <div class="timeline-marker"></div>
-                  <div class="flex-1">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                      <p class="text-sm font-semibold text-stone-900">{event.title}</p>
-                      <span class="text-xs uppercase tracking-[0.18em] text-stone-500">
-                        {formatTime(event.createdAt)}
-                      </span>
-                    </div>
-                    <p class="mt-2 text-sm leading-6 text-stone-600">{event.detail}</p>
-                  </div>
-                </div>
-              {/each}
-            </div>
-          </SectionCard>
-        </div>
-      {/if}
-
-      <div class="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <SectionCard
-          eyebrow="Runtime & Cache Snapshot"
-          title="Current runtime and cache state"
-          copy="Snapshot cards below keep the current page context visible while also giving you scoped cache and recipe actions."
-          badgeLabel={summary.runtimeSnapshot.activeProvider}
-          badgeTone="success"
-        >
-          <div class="grid gap-4">
-            <div class="info-grid">
-              <div class="info-row">
-                <span>Capability cache hit / miss</span>
-                <strong>
-                  {summary.runtimeSnapshot.capabilityCache.hits} / {summary.runtimeSnapshot.capabilityCache.misses}
-                </strong>
-              </div>
-              <div class="info-row">
-                <span>Recipe cache hit / miss</span>
-                <strong>
-                  {summary.runtimeSnapshot.recipeCache.hits} / {summary.runtimeSnapshot.recipeCache.misses}
-                </strong>
-              </div>
-              <div class="info-row">
-                <span>Translation cache hit / miss</span>
-                <strong>
-                  {summary.runtimeSnapshot.translationCache.hits} / {summary.runtimeSnapshot.translationCache.misses}
-                </strong>
-              </div>
-              <div class="info-row">
-                <span>Runtime mode</span>
-                <strong>{summary.runtimeSnapshot.runtimeMode}</strong>
-              </div>
-              <div class="info-row">
-                <span>Active provider</span>
-                <strong>{summary.runtimeSnapshot.activeProvider}</strong>
-              </div>
-              <div class="info-row">
-                <span>Recipe disabled for this site</span>
-                <strong>{summary.runtimeSnapshot.siteRecipeDisabled ? "Yes" : "No"}</strong>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap gap-3">
-              <button
-                class="secondary-button"
-                type="button"
-                disabled={Boolean(pendingAction)}
-                onclick={() =>
-                  runAction(
-                    "Clear caches",
-                    () => clearCurrentPageCaches(),
-                    "Current page caches cleared.",
-                  )}
-              >
-                Clear current page caches
-              </button>
-              <button
-                class="secondary-button"
-                type="button"
-                disabled={Boolean(pendingAction)}
-                onclick={() =>
-                  runAction(
-                    "Disable recipe",
-                    () => disableRecipeForSite(),
-                    "Recipe cache disabled for this site.",
-                  )}
-              >
-                Disable recipe for this site
-              </button>
-              <button
-                class="secondary-button"
-                type="button"
-                disabled={Boolean(pendingAction)}
-                onclick={() =>
-                  runAction(
-                    "Promote recipe",
-                    () => promoteCurrentRecipe(),
-                    "Current recipe promoted.",
-                  )}
-              >
-                Promote current recipe
-              </button>
-            </div>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          eyebrow="Recent Errors / Notices"
-          title="Actionable notices"
-          copy="Notices surface provider availability, permissions, verification failures, and classification hints without turning the dashboard into a full diagnostics console."
-          badgeLabel={`${summary.notices.length} notices`}
-          badgeTone={summary.notices.length > 0 ? "accent" : "success"}
-        >
-          <div class="grid gap-3">
-            {#if summary.notices.length === 0}
-              <div class="mini-card">
-                <p class="text-sm leading-6 text-stone-600">
-                  No urgent notices are active for the selected page right now.
-                </p>
-              </div>
-            {:else}
-              {#each summary.notices as notice (notice.id)}
-                <div class="notice-card">
-                  <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <p class="text-sm font-semibold text-stone-900">{notice.title}</p>
-                        <StatusBadge
-                          label={notice.tone === "accent" ? "attention" : "notice"}
-                          tone={notice.tone}
-                        />
-                      </div>
-                      <p class="mt-2 text-sm leading-6 text-stone-600">{notice.detail}</p>
-                    </div>
-                  </div>
-
-                  <div class="mt-4 flex flex-wrap gap-2">
-                    {#each notice.actions as action (action)}
-                      <button
-                        class={action === "dismiss" ? "secondary-button" : "primary-button"}
-                        type="button"
-                        disabled={Boolean(pendingAction)}
-                        onclick={() => handleNoticeAction(notice, action)}
-                      >
-                        {action === "retry-switch"
-                          ? "Retry"
-                          : action === "switch-lite"
-                            ? "Switch to lite mode"
-                            : action === "open-settings"
-                              ? "Open settings"
-                              : "Dismiss"}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-              {/each}
-            {/if}
-          </div>
-        </SectionCard>
       </div>
     </div>
-  {/if}
-</AppShell>
+  </section>
+{/if}

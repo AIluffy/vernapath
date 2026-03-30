@@ -12,13 +12,13 @@
   let { appName, onHelp, onSkip }: Props = $props();
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex flex-wrap items-center justify-between gap-3">
   <div class="flex items-center gap-3">
-    <div class="flex h-11 w-11 items-center justify-center rounded-xl border bg-background shadow-sm">
-      <IconGlyph name="logo" className="h-5 w-5 text-primary" />
+    <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-background text-primary shadow-sm ring-1 ring-border/70">
+      <IconGlyph name="logo" className="h-[18px] w-[18px] text-primary" />
     </div>
     <div>
-      <div class="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+      <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         Calm Tech Setup
       </div>
       <div class="text-sm font-semibold text-foreground">{appName}</div>

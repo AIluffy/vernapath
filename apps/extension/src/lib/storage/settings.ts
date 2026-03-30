@@ -14,6 +14,7 @@ export type DefaultPageBehavior =
 export type DetectionStrictness = "relaxed" | "balanced" | "strict";
 export type LocaleNormalizationStrategy = "smart" | "exact" | "base-locale";
 export type QualityStrategy = "speed" | "balanced" | "quality";
+export type ThemePreference = "system" | "light" | "dark";
 
 function normalizeTranslationProviderId(
   providerId: string | undefined,
@@ -29,7 +30,16 @@ function normalizeTranslationProviderId(
   return normalizeAiProviderId(providerId) ?? undefined;
 }
 
+function normalizeThemePreference(value: string | undefined): ThemePreference {
+  if (value === "light" || value === "dark") {
+    return value;
+  }
+
+  return "system";
+}
+
 export interface ExtensionSettings {
+  themePreference: ThemePreference;
   sourceLanguage: string;
   defaultTargetLanguage: string;
   defaultMode: DefaultMode;
@@ -79,6 +89,7 @@ export interface ExtensionSettings {
 }
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
+  themePreference: "system",
   sourceLanguage: appConfig.defaultSourceLanguage,
   defaultTargetLanguage: appConfig.defaultTargetLanguage,
   defaultMode: "balanced",
@@ -134,6 +145,8 @@ export async function getSettings(): Promise<ExtensionSettings> {
     merged.recipeCacheEnabled = merged.enableSiteRecipeCache;
   }
 
+  merged.themePreference = normalizeThemePreference(merged.themePreference);
+
   merged.defaultFallbackProvider =
     normalizeTranslationProviderId(merged.defaultFallbackProvider) ??
     DEFAULT_SETTINGS.defaultFallbackProvider;
@@ -176,6 +189,12 @@ export async function setDefaultTargetLanguage(
 
 export async function setSourceLanguage(sourceLanguage: string): Promise<ExtensionSettings> {
   return updateSettings({ sourceLanguage });
+}
+
+export async function setThemePreference(
+  themePreference: ThemePreference,
+): Promise<ExtensionSettings> {
+  return updateSettings({ themePreference });
 }
 
 export async function setDefaultMode(defaultMode: DefaultMode): Promise<ExtensionSettings> {
