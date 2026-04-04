@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import LanguagesIcon from "@lucide/svelte/icons/languages";
   import { Button } from "~/components/ui/button/index.js";
@@ -27,6 +27,17 @@
     entries?: ResolvedLanguageEntry[];
     defaultTargetLanguage?: string;
   }
+
+  interface DragState {
+    pointerId: number;
+    offsetX: number;
+    offsetY: number;
+    hasMoved: boolean;
+    source: HTMLElement | null;
+  }
+
+  const VIEWPORT_MARGIN = 16;
+  const DRAG_THRESHOLD = 4;
 
   let { capability, entries = [], defaultTargetLanguage }: Props = $props();
 
@@ -81,6 +92,11 @@
   let selectedLanguage = $state(initialState.selectedLanguage);
   let status = $state<LanguageUiStatus>(initialState.status);
   let launcherElement = $state<HTMLDivElement | null>(null);
+  let launcherX = $state(0);
+  let launcherY = $state(0);
+  let hasMeasuredPosition = $state(false);
+  let dragState = $state<DragState | null>(null);
+  let suppressTriggerClick = $state(false);
 
   const availableEntries = $derived(currentEntries.filter((entry) => entry.available));
   const activeLanguage = $derived(
@@ -98,6 +114,11 @@
   const choiceCountLabel = $derived(
     `${availableEntries.length} ${availableEntries.length === 1 ? "choice" : "choices"}`,
   );
+  const launcherInlineStyle = $derived(
+    hasMeasuredPosition
+      ? `position: fixed; left: ${launcherX}px; top: ${launcherY}px;`
+      : undefined,
+  );
 
   function applyLanguageState(
     nextCapability: SiteLanguageCapability,
@@ -111,7 +132,7 @@
   }
 
   function handleDocumentPointerDown(event: PointerEvent) {
-    if (!isExpanded || !launcherElement) {
+    if (!isExpanded || !launcherElement || dragState) {
       return;
     }
 
@@ -122,6 +143,112 @@
     isExpanded = false;
   }
 
+  function clampLauncherPosition(nextX: number, nextY: number) {
+    if (!launcherElement) {
+      return { x: nextX, y: nextY };
+    }
+
+    const { width, height } = launcherElement.getBoundingClientRect();
+    const maxX = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN);
+    const maxY = Math.max(VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN);
+
+    return {
+      x: Math.min(Math.max(VIEWPORT_MARGIN, nextX), maxX),
+      y: Math.min(Math.max(VIEWPORT_MARGIN, nextY), maxY),
+    };
+  }
+
+  function syncLauncherPositionToViewport() {
+    if (!hasMeasuredPosition) {
+      return;
+    }
+
+    const nextPosition = clampLauncherPosition(launcherX, launcherY);
+    launcherX = nextPosition.x;
+    launcherY = nextPosition.y;
+  }
+
+  async function initializeLauncherPosition() {
+    if (hasMeasuredPosition || !launcherElement) {
+      return;
+    }
+
+    await tick();
+
+    if (!launcherElement) {
+      return;
+    }
+
+    const rect = launcherElement.getBoundingClientRect();
+    const nextPosition = clampLauncherPosition(rect.left, rect.top);
+    launcherX = nextPosition.x;
+    launcherY = nextPosition.y;
+    hasMeasuredPosition = true;
+  }
+
+  function startDrag(event: PointerEvent) {
+    if (event.button !== 0 || !launcherElement) {
+      return;
+    }
+
+    if (!hasMeasuredPosition) {
+      const rect = launcherElement.getBoundingClientRect();
+      launcherX = rect.left;
+      launcherY = rect.top;
+      hasMeasuredPosition = true;
+    }
+
+    const source = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    source?.setPointerCapture(event.pointerId);
+
+    dragState = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - launcherX,
+      offsetY: event.clientY - launcherY,
+      hasMoved: false,
+      source,
+    };
+
+    event.preventDefault();
+  }
+
+  function handleDocumentPointerMove(event: PointerEvent) {
+    if (!dragState || event.pointerId !== dragState.pointerId) {
+      return;
+    }
+
+    const nextPosition = clampLauncherPosition(
+      event.clientX - dragState.offsetX,
+      event.clientY - dragState.offsetY,
+    );
+    const movedEnough =
+      dragState.hasMoved ||
+      Math.hypot(nextPosition.x - launcherX, nextPosition.y - launcherY) >= DRAG_THRESHOLD;
+
+    launcherX = nextPosition.x;
+    launcherY = nextPosition.y;
+
+    if (movedEnough && !dragState.hasMoved) {
+      suppressTriggerClick = true;
+      dragState = { ...dragState, hasMoved: true };
+    }
+  }
+
+  function releaseDrag(event: PointerEvent) {
+    if (!dragState || event.pointerId !== dragState.pointerId) {
+      return;
+    }
+
+    dragState.source?.releasePointerCapture(event.pointerId);
+    dragState = null;
+  }
+
+  async function setExpanded(nextExpanded: boolean) {
+    isExpanded = nextExpanded;
+    await tick();
+    syncLauncherPositionToViewport();
+  }
+
   onMount(() => {
     const unsubscribe = subscribeLanguageStatus((payload) => {
       status = payload.status;
@@ -129,12 +256,36 @@
         isApplying = false;
       }
     });
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && launcherElement
+        ? new ResizeObserver(() => {
+            if (!hasMeasuredPosition) {
+              return;
+            }
+
+            syncLauncherPositionToViewport();
+          })
+        : null;
+
+    if (resizeObserver && launcherElement) {
+      resizeObserver.observe(launcherElement);
+    }
 
     document.addEventListener("pointerdown", handleDocumentPointerDown);
+    document.addEventListener("pointermove", handleDocumentPointerMove);
+    document.addEventListener("pointerup", releaseDrag);
+    document.addEventListener("pointercancel", releaseDrag);
+    window.addEventListener("resize", syncLauncherPositionToViewport);
+    void initializeLauncherPosition();
 
     return () => {
       unsubscribe();
+      resizeObserver?.disconnect();
       document.removeEventListener("pointerdown", handleDocumentPointerDown);
+      document.removeEventListener("pointermove", handleDocumentPointerMove);
+      document.removeEventListener("pointerup", releaseDrag);
+      document.removeEventListener("pointercancel", releaseDrag);
+      window.removeEventListener("resize", syncLauncherPositionToViewport);
     };
   });
 
@@ -148,7 +299,7 @@
     applyLanguageState(result.capability, result.entries, result.status);
     isApplying = false;
     if (result.status === "success" || result.status === "fallback") {
-      isExpanded = false;
+      await setExpanded(false);
     }
   }
 
@@ -160,21 +311,32 @@
     isOpeningDashboard = true;
     try {
       await requestOpenDashboard("dashboard");
-      isExpanded = false;
+      await setExpanded(false);
     } finally {
       isOpeningDashboard = false;
     }
   }
 </script>
 
-<div bind:this={launcherElement} class="pointer-events-auto relative flex flex-col items-end gap-2.5">
+<div
+  bind:this={launcherElement}
+  class="floating-launcher-root pointer-events-auto relative flex flex-col items-end gap-2.5"
+  data-dragging={dragState ? "true" : "false"}
+  style={launcherInlineStyle}
+>
   <Button
     type="button"
     variant="outline"
     aria-expanded={isExpanded}
-    class="floating-launcher-trigger group h-auto w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] items-stretch justify-start overflow-hidden rounded-[17px] border border-border/85 bg-background/96 p-0 text-left shadow-[0_16px_28px_-24px_rgba(15,23,42,0.34)] backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_18px_36px_-24px_rgba(15,23,42,0.42)]"
+    class="floating-launcher-trigger floating-launcher-drag-handle group h-auto w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] items-stretch justify-start overflow-hidden rounded-[17px] border border-border/85 bg-background/96 p-0 text-left shadow-[0_16px_28px_-24px_rgba(15,23,42,0.34)] backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_18px_36px_-24px_rgba(15,23,42,0.42)]"
+    onpointerdown={startDrag}
     onclick={() => {
-      isExpanded = !isExpanded;
+      if (suppressTriggerClick) {
+        suppressTriggerClick = false;
+        return;
+      }
+
+      void setExpanded(!isExpanded);
     }}
   >
     <div class="floating-launcher-trigger-shell">
@@ -208,7 +370,11 @@
     <Card class="floating-launcher-panel w-[min(23.5rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] border-border/85 bg-background/98 shadow-[0_20px_44px_-28px_rgba(15,23,42,0.42)] backdrop-blur-xl">
       <CardHeader class="gap-3 pb-3">
         <div class="floating-launcher-panel-header">
-          <div class="floating-launcher-panel-heading">
+          <button
+            type="button"
+            class="floating-launcher-panel-heading floating-launcher-drag-handle"
+            onpointerdown={startDrag}
+          >
             <p class="floating-launcher-eyebrow">Page switcher</p>
             <div class="floating-launcher-panel-title-row">
               <CardTitle class="min-w-0 truncate text-[1.05rem] font-semibold leading-tight">
@@ -216,7 +382,7 @@
               </CardTitle>
               <StatusBadge {status} />
             </div>
-          </div>
+          </button>
 
           <Button
             type="button"
@@ -225,7 +391,7 @@
             class="rounded-[0.8rem] border border-border/80 bg-background"
             aria-label="Collapse launcher"
             onclick={() => {
-              isExpanded = false;
+              void setExpanded(false);
             }}
           >
             <ChevronDownIcon class="size-4 rotate-180 text-muted-foreground" />
@@ -313,6 +479,14 @@
 </div>
 
 <style>
+  .floating-launcher-root {
+    align-self: flex-end;
+  }
+
+  .floating-launcher-root[data-dragging="true"] {
+    user-select: none;
+  }
+
   :global(.floating-launcher-trigger) {
     position: relative;
     isolation: isolate;
@@ -444,10 +618,23 @@
     gap: 0.75rem;
   }
 
+  .floating-launcher-drag-handle {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .floating-launcher-root[data-dragging="true"] .floating-launcher-drag-handle {
+    cursor: grabbing;
+  }
+
   .floating-launcher-panel-heading {
     display: grid;
     gap: 0.3rem;
     min-width: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    text-align: left;
   }
 
   .floating-launcher-panel-title-row {
