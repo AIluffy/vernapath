@@ -6,6 +6,8 @@
   import Languages from "@lucide/svelte/icons/languages";
   import Route from "@lucide/svelte/icons/route";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import LanguageSelector from "~/components/language/LanguageSelector.svelte";
+  import SearchableSelect from "~/components/selectors/SearchableSelect.svelte";
   import { STORAGE_KEYS } from "~/lib/storage/keys";
   import {
     COMMON_LANGUAGE_OPTIONS,
@@ -67,7 +69,16 @@
     warmupWebLlmProvider,
     type AppSettingsSummary,
   } from "~/lib/shared/app-settings-summary";
-  import type { DefaultPageBehavior } from "~/lib/storage/settings";
+  import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
+  import type {
+    DefaultMode,
+    DefaultPageBehavior,
+    DetectionStrictness,
+    LocaleNormalizationStrategy,
+    QualityStrategy,
+    StartupMode,
+    ThemePreference,
+  } from "~/lib/storage/settings";
   import type { TranslationProviderId } from "~/lib/translation/providers/base";
   import SettingRow from "../components/SettingRow.svelte";
   import SettingsContent from "../components/SettingsContent.svelte";
@@ -77,34 +88,83 @@
   import ToggleSwitch from "../components/ToggleSwitch.svelte";
   import { SETTINGS_SECTIONS, type SettingsSectionId } from "../settings-sections";
 
-  const detectionOptions = [
-    { value: "relaxed", label: "Relaxed" },
-    { value: "balanced", label: "Balanced" },
-    { value: "strict", label: "Strict" },
+  const themeSelectOptions: Array<{ value: ThemePreference; label: string; keywords?: string[] }> =
+    THEME_OPTIONS.map((option) => ({
+      value: option.value,
+      label: option.label,
+      keywords:
+        option.value === "system"
+          ? ["auto", "os", "appearance"]
+          : [option.value, "appearance"],
+    }));
+
+  const modePresetOptions: Array<{ value: DefaultMode; label: string; keywords?: string[] }> =
+    Object.values(MODE_PRESETS).map((preset) => ({
+      value: preset.id,
+      label: preset.title,
+      keywords: [preset.useCase, preset.strategy, preset.description],
+    }));
+
+  const startupBehaviorOptions: Array<{ value: StartupMode; label: string; keywords?: string[] }> =
+    START_BEHAVIOR_OPTIONS.map((option) => ({
+      value: option.value,
+      label: option.label,
+      keywords:
+        option.value === "lite"
+          ? ["minimal", "lightweight"]
+          : option.value === "auto"
+            ? ["adaptive", "balanced"]
+            : ["eager", "warmup", "quality"],
+    }));
+
+  const detectionOptions: Array<{
+    value: DetectionStrictness;
+    label: string;
+    keywords?: string[];
+  }> = [
+    { value: "relaxed", label: "Relaxed", keywords: ["faster", "lenient"] },
+    { value: "balanced", label: "Balanced", keywords: ["default", "recommended"] },
+    { value: "strict", label: "Strict", keywords: ["conservative", "careful"] },
   ] as const;
 
-  const normalizationOptions = [
-    { value: "smart", label: "Smart" },
-    { value: "exact", label: "Exact" },
-    { value: "base-locale", label: "Base Locale" },
+  const normalizationOptions: Array<{
+    value: LocaleNormalizationStrategy;
+    label: string;
+    keywords?: string[];
+  }> = [
+    { value: "smart", label: "Smart", keywords: ["recommended", "normalized"] },
+    { value: "exact", label: "Exact", keywords: ["strict", "full locale"] },
+    { value: "base-locale", label: "Base Locale", keywords: ["language only", "variants"] },
   ] as const;
 
-  const qualityOptions = [
-    { value: "speed", label: "Speed" },
-    { value: "balanced", label: "Balanced" },
-    { value: "quality", label: "Quality" },
+  const qualityOptions: Array<{ value: QualityStrategy; label: string; keywords?: string[] }> = [
+    { value: "speed", label: "Speed", keywords: ["fast", "low latency"] },
+    { value: "balanced", label: "Balanced", keywords: ["default", "recommended"] },
+    { value: "quality", label: "Quality", keywords: ["best output", "higher latency"] },
   ] as const;
 
-  const defaultPageBehaviorOptions: Array<{ value: DefaultPageBehavior; label: string }> = [
-    { value: "unavailable-only", label: "Unavailable only" },
-    { value: "ask-first", label: "Ask first" },
-    { value: "always-switch", label: "Always switch" },
-    { value: "manual-only", label: "Manual only" },
+  const defaultPageBehaviorOptions: Array<{
+    value: DefaultPageBehavior;
+    label: string;
+    keywords?: string[];
+  }> = [
+    { value: "unavailable-only", label: "Unavailable only", keywords: ["recommended", "native-first"] },
+    { value: "ask-first", label: "Ask first", keywords: ["confirm", "prompt"] },
+    { value: "always-switch", label: "Always switch", keywords: ["automatic", "aggressive"] },
+    { value: "manual-only", label: "Manual only", keywords: ["never auto", "hands-on"] },
   ];
 
   const sourceLanguageOptions = [
     { code: "auto", label: "Auto detect" },
     ...COMMON_LANGUAGE_OPTIONS,
+  ];
+  const fallbackProviderOptions = [
+    { value: "ollama", label: "Ollama", keywords: ["local server"] },
+    { value: "wasm-nmt", label: "WASM NMT", keywords: ["offline", "browser"] },
+    { value: "webllm", label: "WebLLM", keywords: ["webgpu", "browser"] },
+    ...(MOCK_TRANSLATION_ENABLED
+      ? [{ value: "mock", label: "Mock", keywords: ["test"] }]
+      : []),
   ];
 
   const sectionIcons = {
@@ -237,7 +297,7 @@
         provider.id === "ollama" ||
         provider.id === "webllm" ||
         provider.id === "wasm-nmt" ||
-        provider.id === "mock",
+        (MOCK_TRANSLATION_ENABLED && provider.id === "mock"),
     );
   }
 
@@ -313,89 +373,75 @@
             label="Default language"
             hint="Stored as the preferred target language for page switching and translation goals."
           >
-            <select
-              class="settings-select"
+            <LanguageSelector
               value={summary.settings.defaultTargetLanguage}
-              onchange={(event) =>
+              options={COMMON_LANGUAGE_OPTIONS}
+              placeholder="Choose a target language"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Default language",
-                  () => saveDefaultLanguage((event.currentTarget as HTMLSelectElement).value),
+                  () => saveDefaultLanguage(value),
                   "Default language updated.",
                 )}
-            >
-              {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
-                <option value={option.code}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Theme"
             hint="Controls the dashboard shell appearance for this extension workspace."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.themePreference}
-              onchange={(event) =>
+              options={themeSelectOptions}
+              placeholder="Choose a theme"
+              searchPlaceholder="Search themes"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Theme",
-                  () =>
-                    saveThemePreferenceValue(
-                      (event.currentTarget as HTMLSelectElement).value as "system" | "light" | "dark",
-                    ),
+                  () => saveThemePreferenceValue(value as ThemePreference),
                   "Theme preference updated.",
                 )}
-            >
-              {#each THEME_OPTIONS as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Default mode"
             hint="Applies a recommended preset for runtime quality, provider behavior, and automation defaults."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.defaultMode}
-              onchange={(event) =>
+              options={modePresetOptions}
+              placeholder="Choose a mode preset"
+              searchPlaceholder="Search presets"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Default mode",
-                  () =>
-                    applyModePreset(
-                      (event.currentTarget as HTMLSelectElement).value as "lite" | "balanced" | "quality",
-                    ),
+                  () => applyModePreset(value as DefaultMode),
                   "Mode preset updated.",
                 )}
-            >
-              {#each Object.values(MODE_PRESETS) as preset (preset.id)}
-                <option value={preset.id}>{preset.title}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="App start behavior"
             hint="Maps directly to the runtime startup policy used when the extension initializes."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.startupMode}
-              onchange={(event) =>
+              options={startupBehaviorOptions}
+              placeholder="Choose a startup behavior"
+              searchPlaceholder="Search startup behaviors"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "App start behavior",
-                  () =>
-                    saveAppStartBehavior(
-                      (event.currentTarget as HTMLSelectElement).value as "lite" | "auto" | "enhanced",
-                    ),
+                  () => saveAppStartBehavior(value as StartupMode),
                   "Startup behavior updated.",
                 )}
-            >
-              {#each START_BEHAVIOR_OPTIONS as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
         </div>
       </div>
@@ -613,7 +659,7 @@
                   >
                     Retry
                   </button>
-                {:else if provider.id === "mock"}
+                {:else if MOCK_TRANSLATION_ENABLED && provider.id === "mock"}
                   <button
                     class="settings-action-button"
                     type="button"
@@ -764,89 +810,75 @@
             label="Source language"
             hint="Use auto detect by default or lock the resolver to a specific source language."
           >
-            <select
-              class="settings-select"
+            <LanguageSelector
               value={summary.settings.sourceLanguage}
-              onchange={(event) =>
+              options={sourceLanguageOptions}
+              placeholder="Choose a source language"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Source language",
-                  () => saveSourceLanguageValue((event.currentTarget as HTMLSelectElement).value),
+                  () => saveSourceLanguageValue(value),
                   "Source language updated.",
                 )}
-            >
-              {#each sourceLanguageOptions as option (option.code)}
-                <option value={option.code}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Default page behavior"
             hint="How aggressively the extension should switch when a page supports language controls."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.defaultPageBehavior}
-              onchange={(event) =>
+              options={defaultPageBehaviorOptions}
+              placeholder="Choose page behavior"
+              searchPlaceholder="Search behaviors"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Default page behavior",
-                  () =>
-                    saveDefaultPageBehaviorValue(
-                      (event.currentTarget as HTMLSelectElement).value as DefaultPageBehavior,
-                    ),
+                  () => saveDefaultPageBehaviorValue(value as DefaultPageBehavior),
                   "Default page behavior updated.",
                 )}
-            >
-              {#each defaultPageBehaviorOptions as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Detection strictness"
             hint="How conservative the resolver should be before acting."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.detectionStrictness}
-              onchange={(event) =>
+              options={detectionOptions}
+              placeholder="Choose detection strictness"
+              searchPlaceholder="Search strictness modes"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Detection strictness",
-                  () =>
-                    saveDetectionStrictnessValue(
-                      (event.currentTarget as HTMLSelectElement).value as "relaxed" | "balanced" | "strict",
-                    ),
+                  () => saveDetectionStrictnessValue(value as DetectionStrictness),
                   "Detection strictness updated.",
                 )}
-            >
-              {#each detectionOptions as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Locale normalization strategy"
             hint="How locale variants should be normalized before matching."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.localeNormalizationStrategy}
-              onchange={(event) =>
+              options={normalizationOptions}
+              placeholder="Choose a normalization strategy"
+              searchPlaceholder="Search normalization modes"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Locale normalization",
-                  () =>
-                    saveLocaleNormalizationStrategyValue(
-                      (event.currentTarget as HTMLSelectElement).value as "smart" | "exact" | "base-locale",
-                    ),
+                  () => saveLocaleNormalizationStrategyValue(value as LocaleNormalizationStrategy),
                   "Locale normalization strategy updated.",
                 )}
-            >
-              {#each normalizationOptions as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
@@ -925,52 +957,43 @@
             label="Preferred fallback provider"
             hint="The first managed fallback provider to prefer when available."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.preferredFallbackProvider}
-              onchange={(event) =>
+              options={fallbackProviderOptions}
+              placeholder="Choose a fallback provider"
+              searchPlaceholder="Search providers"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Preferred fallback provider",
-                  () =>
-                    savePreferredFallback(
-                      (event.currentTarget as HTMLSelectElement).value as TranslationProviderId,
-                    ),
+                  () => savePreferredFallback(value as TranslationProviderId),
                   "Preferred fallback provider updated.",
                 )}
-            >
-              <option value="ollama">Ollama</option>
-              <option value="wasm-nmt">WASM NMT</option>
-              <option value="webllm">WebLLM</option>
-              <option value="mock">Mock</option>
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Quality strategy"
             hint="High-level quality tradeoff when choosing a fallback path."
           >
-            <select
-              class="settings-select"
+            <SearchableSelect
               value={summary.settings.qualityStrategy}
-              onchange={(event) =>
+              options={qualityOptions}
+              placeholder="Choose a quality strategy"
+              searchPlaceholder="Search quality modes"
+              triggerClass="w-full"
+              onSelect={(value) =>
                 runAction(
                   "Quality strategy",
-                  () =>
-                    saveQualityStrategyValue(
-                      (event.currentTarget as HTMLSelectElement).value as "speed" | "balanced" | "quality",
-                    ),
+                  () => saveQualityStrategyValue(value as QualityStrategy),
                   "Quality strategy updated.",
                 )}
-            >
-              {#each qualityOptions as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+            />
           </SettingRow>
 
           <SettingRow
             label="Provider priority order"
-            hint="Comma-separated priority order. Example: ollama, wasm-nmt, webllm, mock"
+            hint="Comma-separated priority order. Example: ollama, wasm-nmt, webllm"
           >
             <input
               class="settings-input"

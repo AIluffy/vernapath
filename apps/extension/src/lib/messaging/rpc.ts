@@ -1,5 +1,7 @@
 import type {
   DashboardOpenResponse,
+  DebugPanelClearPageCachesResponse,
+  DebugPanelSnapshotResponse,
   ExtensionMessage,
   ExtensionResponse,
   LanguageResolvePayload,
@@ -7,6 +9,7 @@ import type {
   LanguageStatusMessage,
   OffscreenTaskPayload,
   OffscreenTaskResult,
+  PageDebugPanelSnapshot,
 } from "~/lib/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
 
@@ -29,9 +32,12 @@ function assertSuccess(
   }
 }
 
-export async function requestLanguageResolve(): Promise<LanguageResolvePayload> {
+export async function requestLanguageResolve(
+  options: { forceFresh?: boolean } = {},
+): Promise<LanguageResolvePayload> {
   const response = await sendExtensionMessage({
     type: "language.resolve",
+    payload: options,
   });
   assertSuccess(response);
   return response.data as LanguageResolvePayload;
@@ -69,6 +75,25 @@ export async function requestOpenDashboard(
   });
   assertSuccess(response);
   return response.data as DashboardOpenResponse["data"];
+}
+
+export async function requestDebugPanelSnapshot(
+  options: { forceFresh?: boolean } = {},
+): Promise<PageDebugPanelSnapshot> {
+  const response = await sendExtensionMessage({
+    type: "debug.panel.snapshot",
+    payload: options,
+  });
+  assertSuccess(response);
+  return (response as DebugPanelSnapshotResponse).data;
+}
+
+export async function requestClearPageDebugCaches(): Promise<PageDebugPanelSnapshot> {
+  const response = await sendExtensionMessage({
+    type: "debug.panel.clear-page-caches",
+  });
+  assertSuccess(response);
+  return (response as DebugPanelClearPageCachesResponse).data;
 }
 
 export function createLanguageStatusMessage(

@@ -59,9 +59,6 @@ export async function getPermissionStatusSummary(url?: string): Promise<Permissi
   if (!summary.hasTabs) {
     summary.missingPermissions.push("tabs");
   }
-  if (!summary.hasScripting) {
-    summary.missingPermissions.push("scripting");
-  }
   if (!summary.hasHostAccess) {
     summary.missingOrigins.push(normalizedOrigin ?? "<all_urls>");
   }

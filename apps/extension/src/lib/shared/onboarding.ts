@@ -84,8 +84,8 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
     icon: "routing",
     name: "Smart Routing",
     description:
-      "Best default for most people. Prefer native pages first, then use the best local route available.",
-    chain: "Native site version -> Cache -> Ollama -> WebLLM -> Browser fallback",
+      "Best default for most people. Prefer native pages first, then let Ollama lead with WebLLM and WASM NMT as backup layers.",
+    chain: "Native site version -> Cache reuse -> Ollama -> WebLLM -> WASM NMT",
     label: "Recommended",
     mode: "balanced",
     settingsPatch: {
@@ -96,15 +96,16 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
       preferOllama: true,
       preferOfflineFallback: false,
       webllmAutoWarmup: false,
-      providerPriorityOrder: ["ollama", "webllm", "wasm-nmt", "mock"],
+      providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
     },
   },
   {
     id: "local-quality",
     icon: "quality",
     name: "Local Quality",
-    description: "Lean into Ollama-first quality when you already have a strong local model setup.",
-    chain: "Native site version -> Ollama -> Fallback",
+    description:
+      "Lean into Ollama-first quality when you already have a strong local model setup, with WebLLM and WASM NMT ready as backup paths.",
+    chain: "Native site version -> Ollama -> WebLLM backup -> WASM NMT backup",
     mode: "quality",
     settingsPatch: {
       defaultMode: "quality",
@@ -114,15 +115,16 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
       preferOllama: true,
       preferOfflineFallback: false,
       webllmAutoWarmup: true,
-      providerPriorityOrder: ["ollama", "webllm", "wasm-nmt", "mock"],
+      providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
     },
   },
   {
     id: "local-lightweight",
     icon: "feather",
     name: "Local Lightweight",
-    description: "Keep more work in-browser with a lighter local path and less server dependence.",
-    chain: "Native site version -> WebLLM -> Fallback",
+    description:
+      "Keep more work in-browser with a lighter local path and less server dependence, while retaining offline and local-model backups.",
+    chain: "Native site version -> WebLLM -> WASM NMT backup -> Ollama backup",
     mode: "balanced",
     settingsPatch: {
       defaultMode: "balanced",
@@ -132,15 +134,16 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
       preferOllama: false,
       preferOfflineFallback: true,
       webllmAutoWarmup: true,
-      providerPriorityOrder: ["webllm", "wasm-nmt", "ollama", "mock"],
+      providerPriorityOrder: ["webllm", "wasm-nmt", "ollama"],
     },
   },
   {
     id: "fast-compatibility",
     icon: "bolt",
     name: "Fast Compatibility",
-    description: "Prioritize the widest compatibility and a quick path to usable page switching.",
-    chain: "Native site version -> Browser translation -> Local assist",
+    description:
+      "Prioritize the widest compatibility and a quick path to usable page switching, with lightweight local translation taking over when needed.",
+    chain: "Native site version -> WASM NMT -> Ollama/WebLLM when available",
     mode: "lite",
     settingsPatch: {
       defaultMode: "lite",
@@ -150,7 +153,7 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
       preferOllama: false,
       preferOfflineFallback: true,
       webllmAutoWarmup: false,
-      providerPriorityOrder: ["wasm-nmt", "mock", "ollama", "webllm"],
+      providerPriorityOrder: ["wasm-nmt", "ollama", "webllm"],
     },
   },
 ] as const;

@@ -3,6 +3,7 @@ import type { PermissionStatusSummary } from "~/lib/browser/permissions";
 import type { BrowserTargetCapabilities } from "~/lib/browser/target";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import { getStoredWebLlmRuntimeState } from "~/lib/storage/state";
+import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import type { ExtensionSettings } from "~/lib/storage/settings";
 import {
   type ProviderState,
@@ -42,6 +43,9 @@ export interface ProviderSummary {
 }
 
 type ManagedProviderId = "mock" | "ollama" | "wasm-nmt" | "webllm";
+const MANAGED_PROVIDER_IDS: readonly ManagedProviderId[] = MOCK_TRANSLATION_ENABLED
+  ? ["mock", "ollama", "wasm-nmt", "webllm"]
+  : ["ollama", "wasm-nmt", "webllm"];
 
 interface ProviderPairSupport {
   pairSupported: boolean;
@@ -115,7 +119,7 @@ async function collectManagedProviderStatuses(
   providerContext: TranslationProviderContext,
 ): Promise<Map<ManagedProviderId, TranslationProviderStatus>> {
   const providerStatuses = await Promise.all(
-    (["mock", "ollama", "wasm-nmt", "webllm"] as const).map(async (providerId) => {
+    MANAGED_PROVIDER_IDS.map(async (providerId) => {
       const context = {
         ...providerContext,
         enabled: getTranslationProviderEnabled(providerId, settings),
@@ -537,7 +541,7 @@ function createProviderSummaries(
   return [
     createNativeSiteSummary(snapshot, settings),
     createBrowserBuiltInTranslationSummary(snapshot),
-    createMockSummary(snapshot, settings),
+    ...(MOCK_TRANSLATION_ENABLED ? [createMockSummary(snapshot, settings)] : []),
     createOllamaSummary(snapshot, settings),
     createWasmNmtSummary(snapshot, settings),
     createLmStudioSummary(snapshot),

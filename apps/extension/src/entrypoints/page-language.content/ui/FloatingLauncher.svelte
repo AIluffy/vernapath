@@ -1,14 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import LanguagesIcon from "@lucide/svelte/icons/languages";
   import { Button } from "~/components/ui/button/index.js";
   import {
     Card,
     CardContent,
     CardDescription,
+    CardFooter,
     CardHeader,
     CardTitle,
   } from "~/components/ui/card/index.js";
-  import { NativeSelect } from "~/components/ui/native-select/index.js";
+  import { COMMON_LANGUAGE_OPTIONS } from "~/lib/language/common-language-options";
   import type {
     LanguageUiStatus,
     ResolvedLanguageEntry,
@@ -16,14 +19,16 @@
   } from "~/lib/language/types";
   import { subscribeLanguageStatus } from "~/lib/messaging/content-handlers";
   import { requestLanguageSwitch, requestOpenDashboard } from "~/lib/messaging/rpc";
+  import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
     capability: SiteLanguageCapability;
     entries?: ResolvedLanguageEntry[];
+    defaultTargetLanguage?: string;
   }
 
-  let { capability, entries = [] }: Props = $props();
+  let { capability, entries = [], defaultTargetLanguage }: Props = $props();
 
   function createEmptyCapability(): SiteLanguageCapability {
     return {
@@ -33,16 +38,28 @@
     };
   }
 
-  function getInitialSelection(options: ResolvedLanguageEntry[]): string {
-    return (
-      options.find((entry) => !entry.active && entry.available)?.code ??
-      options.find((entry) => entry.available)?.code ??
-      ""
-    );
+  function getConfiguredSelection(code?: string): string {
+    if (code && COMMON_LANGUAGE_OPTIONS.some((option) => option.code === code)) {
+      return code;
+    }
+
+    return COMMON_LANGUAGE_OPTIONS[0]?.code ?? "";
   }
 
   function getInitialStatus(options: ResolvedLanguageEntry[]): LanguageUiStatus {
     return options.some((entry) => entry.available) ? "idle" : "failed";
+  }
+
+  function formatModeLabel(mode?: SiteLanguageCapability["switchMode"]): string {
+    return (mode ?? "unknown").replace(/-/g, " ");
+  }
+
+  function formatCapabilitySourceLabel(source?: SiteLanguageCapability["capabilitySource"]): string {
+    if (!source) {
+      return "live scan";
+    }
+
+    return source.replace(/\+/g, " + ").replace(/-/g, " ");
   }
 
   const initialState = (() => {
@@ -51,23 +68,35 @@
     return {
       capability: capability ?? createEmptyCapability(),
       entries: nextEntries,
-      selectedLanguage: getInitialSelection(nextEntries),
+      selectedLanguage: getConfiguredSelection(defaultTargetLanguage),
       status: getInitialStatus(nextEntries),
     };
   })();
 
   let isApplying = $state(false);
   let isOpeningDashboard = $state(false);
+  let isExpanded = $state(false);
   let currentCapability = $state<SiteLanguageCapability>(initialState.capability);
   let currentEntries = $state<ResolvedLanguageEntry[]>(initialState.entries);
   let selectedLanguage = $state(initialState.selectedLanguage);
   let status = $state<LanguageUiStatus>(initialState.status);
+  let launcherElement = $state<HTMLDivElement | null>(null);
 
   const availableEntries = $derived(currentEntries.filter((entry) => entry.available));
   const activeLanguage = $derived(
     currentEntries.find((entry) => entry.active)?.label ??
       currentCapability.pageLang ??
       "unknown",
+  );
+  const switchModeLabel = $derived(formatModeLabel(currentCapability.switchMode));
+  const capabilitySourceLabel = $derived(
+    formatCapabilitySourceLabel(currentCapability.capabilitySource),
+  );
+  const confidenceScore = $derived(
+    Math.max(0, Math.min(100, Math.round((currentCapability.confidence ?? 0) * 100))),
+  );
+  const choiceCountLabel = $derived(
+    `${availableEntries.length} ${availableEntries.length === 1 ? "choice" : "choices"}`,
   );
 
   function applyLanguageState(
@@ -77,8 +106,20 @@
   ) {
     currentCapability = nextCapability;
     currentEntries = nextEntries;
-    selectedLanguage = getInitialSelection(nextEntries);
+    selectedLanguage = getConfiguredSelection(selectedLanguage);
     status = nextStatus;
+  }
+
+  function handleDocumentPointerDown(event: PointerEvent) {
+    if (!isExpanded || !launcherElement) {
+      return;
+    }
+
+    if (event.composedPath().includes(launcherElement)) {
+      return;
+    }
+
+    isExpanded = false;
   }
 
   onMount(() => {
@@ -89,7 +130,12 @@
       }
     });
 
-    return unsubscribe;
+    document.addEventListener("pointerdown", handleDocumentPointerDown);
+
+    return () => {
+      unsubscribe();
+      document.removeEventListener("pointerdown", handleDocumentPointerDown);
+    };
   });
 
   async function handleApply() {
@@ -101,6 +147,9 @@
     const result = await requestLanguageSwitch(selectedLanguage);
     applyLanguageState(result.capability, result.entries, result.status);
     isApplying = false;
+    if (result.status === "success" || result.status === "fallback") {
+      isExpanded = false;
+    }
   }
 
   async function handleOpenDashboard() {
@@ -111,72 +160,414 @@
     isOpeningDashboard = true;
     try {
       await requestOpenDashboard("dashboard");
+      isExpanded = false;
     } finally {
       isOpeningDashboard = false;
     }
   }
 </script>
 
-<Card class="pointer-events-auto w-[304px] border-border/80 bg-background/95 shadow-lg backdrop-blur">
-  <CardHeader class="gap-3">
-    <div class="flex items-start justify-between gap-3">
-      <div>
-        <p class="eyebrow">Page launcher</p>
-        <CardTitle class="mt-2 text-base">Floating launcher</CardTitle>
-        <CardDescription class="mt-2 text-sm leading-6">
-        Lightweight controls only. Full settings and diagnostics now live in the dashboard tab.
+<div bind:this={launcherElement} class="pointer-events-auto relative flex flex-col items-end gap-2.5">
+  <Button
+    type="button"
+    variant="outline"
+    aria-expanded={isExpanded}
+    class="floating-launcher-trigger group h-auto w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] items-stretch justify-start overflow-hidden rounded-[17px] border border-border/85 bg-background/96 p-0 text-left shadow-[0_16px_28px_-24px_rgba(15,23,42,0.34)] backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_18px_36px_-24px_rgba(15,23,42,0.42)]"
+    onclick={() => {
+      isExpanded = !isExpanded;
+    }}
+  >
+    <div class="floating-launcher-trigger-shell">
+      <div class="floating-launcher-mark">
+        <LanguagesIcon class="size-4.5" />
+      </div>
+
+      <div class="floating-launcher-copy">
+        <div class="floating-launcher-title-row">
+          <p class="floating-launcher-title">{activeLanguage}</p>
+          <StatusBadge {status} />
+        </div>
+
+        <div class="floating-launcher-chip-row" aria-label="Launcher summary">
+          <span class="floating-launcher-chip">Mode: {switchModeLabel}</span>
+          <span class="floating-launcher-chip">{choiceCountLabel}</span>
+        </div>
+      </div>
+
+      <div class="floating-launcher-chevron-shell" aria-hidden="true">
+        <ChevronDownIcon
+          class={`size-4 text-foreground transition-transform duration-200 ${
+            isExpanded ? "rotate-180" : ""
+          }`}
+        />
+      </div>
+    </div>
+  </Button>
+
+  {#if isExpanded}
+    <Card class="floating-launcher-panel w-[min(23.5rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] border-border/85 bg-background/98 shadow-[0_20px_44px_-28px_rgba(15,23,42,0.42)] backdrop-blur-xl">
+      <CardHeader class="gap-3 pb-3">
+        <div class="floating-launcher-panel-header">
+          <div class="floating-launcher-panel-heading">
+            <p class="floating-launcher-eyebrow">Page switcher</p>
+            <div class="floating-launcher-panel-title-row">
+              <CardTitle class="min-w-0 truncate text-[1.05rem] font-semibold leading-tight">
+                {activeLanguage}
+              </CardTitle>
+              <StatusBadge {status} />
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="rounded-[0.8rem] border border-border/80 bg-background"
+            aria-label="Collapse launcher"
+            onclick={() => {
+              isExpanded = false;
+            }}
+          >
+            <ChevronDownIcon class="size-4 rotate-180 text-muted-foreground" />
+          </Button>
+        </div>
+
+        <CardDescription class="text-[0.76rem] leading-[1.45] text-muted-foreground">
+          Choose any common target language, or open the dashboard for full diagnostics.
         </CardDescription>
-      </div>
-      <StatusBadge {status} />
-    </div>
-  </CardHeader>
+      </CardHeader>
 
-  <CardContent class="space-y-4">
-    <div class="info-grid">
-      <div class="info-row">
-        <span>Current</span>
-        <strong>{activeLanguage}</strong>
-      </div>
-      <div class="info-row">
-        <span>Mode</span>
-        <strong>{currentCapability.switchMode ?? "unknown"}</strong>
-      </div>
-      <div class="info-row">
-        <span>Choices</span>
-        <strong>{availableEntries.length}</strong>
-      </div>
-    </div>
+      <CardContent class="grid gap-[0.85rem] pt-0">
+        <dl class="launcher-stats" aria-label="Language switch metadata">
+          <div class="launcher-stat">
+            <dt>Mode</dt>
+            <dd>{switchModeLabel}</dd>
+          </div>
 
-    <div class="space-y-3">
-      <label class="block text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground" for="floating-language-select">
-        Quick switch
-      </label>
-      <NativeSelect id="floating-language-select" bind:value={selectedLanguage}>
-        {#each availableEntries as entry (entry.code)}
-          <option value={entry.code}>{entry.label}</option>
-        {/each}
-      </NativeSelect>
-    </div>
+          <div class="launcher-stat">
+            <dt>Choices</dt>
+            <dd>{choiceCountLabel}</dd>
+          </div>
 
-    <div class="grid gap-3">
-      <Button
-        class="w-full"
-        type="button"
-        onclick={handleApply}
-        disabled={!selectedLanguage || isApplying}
-      >
-        {isApplying ? "Switching..." : "Apply Native-First Switch"}
-      </Button>
+          <div class="launcher-stat">
+            <dt>Confidence</dt>
+            <dd>{confidenceScore}%</dd>
+          </div>
 
-      <Button
-        variant="outline"
-        class="w-full"
-        type="button"
-        onclick={handleOpenDashboard}
-        disabled={isOpeningDashboard}
-      >
-        {isOpeningDashboard ? "Opening..." : "Open Dashboard"}
-      </Button>
-    </div>
-  </CardContent>
-</Card>
+          <div class="launcher-stat">
+            <dt>Source</dt>
+            <dd>{capabilitySourceLabel}</dd>
+          </div>
+        </dl>
+
+        <section class="launcher-control" aria-label="Language switcher">
+          <div class="launcher-section-head">
+            <label
+              class="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+              for="floating-language-select"
+            >
+              Switch to
+            </label>
+            <p class="text-[12px] leading-5 text-muted-foreground">
+              Use your configured target language or switch to another common language.
+            </p>
+          </div>
+
+          <PanelLanguageSelector
+            id="floating-language-select"
+            bind:value={selectedLanguage}
+            options={COMMON_LANGUAGE_OPTIONS}
+            placeholder="Choose a language"
+          />
+        </section>
+      </CardContent>
+
+      <CardFooter class="grid gap-[0.6rem] border-t border-border/78 bg-transparent pt-[0.9rem]">
+        <div class="grid w-full gap-2">
+          <Button
+            class="h-10 w-full rounded-[14px] font-semibold shadow-[0_12px_20px_-16px_hsl(var(--primary)/0.9)]"
+            type="button"
+            onclick={handleApply}
+            disabled={!selectedLanguage || isApplying}
+          >
+            {isApplying ? "Switching..." : "Apply Switch"}
+          </Button>
+
+          <Button
+            variant="outline"
+            class="h-10 w-full rounded-[14px] border-border/80 bg-transparent shadow-none"
+            type="button"
+            onclick={handleOpenDashboard}
+            disabled={isOpeningDashboard}
+          >
+            {isOpeningDashboard ? "Opening..." : "Open Dashboard"}
+          </Button>
+        </div>
+
+        <p class="floating-launcher-hint">
+          Full evidence and failure detail stay in the dashboard.
+        </p>
+      </CardFooter>
+    </Card>
+  {/if}
+</div>
+
+<style>
+  :global(.floating-launcher-trigger) {
+    position: relative;
+    isolation: isolate;
+    background:
+      linear-gradient(180deg, hsl(var(--background)), hsl(var(--background) / 0.98));
+  }
+
+  :global(.floating-launcher-trigger::after) {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      linear-gradient(90deg, hsl(var(--primary) / 0.1), transparent 34%),
+      linear-gradient(180deg, transparent, hsl(var(--foreground) / 0.02));
+    opacity: 0.95;
+    pointer-events: none;
+  }
+
+  .floating-launcher-trigger-shell {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.7rem 0.8rem;
+    align-items: center;
+  }
+
+  .floating-launcher-copy {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .floating-launcher-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+
+  .floating-launcher-title {
+    margin: 0;
+    min-width: 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: hsl(var(--foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .floating-launcher-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  :global(.floating-launcher-panel) {
+    transform-origin: top right;
+    overflow: hidden;
+    animation: launcher-panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    background:
+      linear-gradient(180deg, hsl(var(--background)), hsl(var(--background) / 0.985));
+  }
+
+  .floating-launcher-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.9rem;
+    border: 1px solid hsl(var(--primary) / 0.16);
+    background:
+      linear-gradient(180deg, hsl(var(--primary) / 0.08), hsl(var(--background)));
+    color: hsl(var(--primary));
+    box-shadow:
+      inset 0 1px 0 hsl(var(--background) / 0.92),
+      0 6px 12px -12px hsl(var(--primary) / 0.65);
+  }
+
+  .floating-launcher-chip {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    padding: 0.18rem 0.45rem;
+    border: 1px solid hsl(var(--border) / 0.82);
+    border-radius: 999px;
+    background: hsl(var(--muted) / 0.4);
+    color: hsl(var(--foreground) / 0.82);
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    text-transform: capitalize;
+    white-space: nowrap;
+  }
+
+  .floating-launcher-chevron-shell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid hsl(var(--border) / 0.84);
+    border-radius: 0.8rem;
+    background: hsl(var(--background));
+    box-shadow: inset 0 1px 0 hsl(var(--background) / 0.96);
+  }
+
+  .floating-launcher-eyebrow {
+    margin: 0;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: hsl(var(--primary));
+  }
+
+  .floating-launcher-panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .floating-launcher-panel-heading {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .floating-launcher-panel-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .launcher-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    border: 1px solid hsl(var(--border) / 0.8);
+    border-radius: 0.95rem;
+    overflow: hidden;
+    background: hsl(var(--muted) / 0.16);
+  }
+
+  .launcher-stat {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.7rem 0.8rem;
+    min-width: 0;
+    background: hsl(var(--background) / 0.66);
+    border-right: 1px solid hsl(var(--border) / 0.8);
+    border-bottom: 1px solid hsl(var(--border) / 0.8);
+  }
+
+  .launcher-stat:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .launcher-stat:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .launcher-stat dt {
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    color: hsl(var(--muted-foreground));
+    text-transform: uppercase;
+  }
+
+  .launcher-stat dd {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: hsl(var(--foreground));
+    text-transform: capitalize;
+    overflow-wrap: anywhere;
+  }
+
+  .launcher-section-head {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .launcher-control {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.9rem;
+    border: 1px solid hsl(var(--border) / 0.8);
+    border-radius: 0.95rem;
+    background: hsl(var(--background) / 0.84);
+  }
+
+  .floating-launcher-hint {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: hsl(var(--muted-foreground));
+  }
+
+  @keyframes launcher-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .floating-launcher-trigger-shell {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .floating-launcher-chevron-shell {
+      grid-column: 2;
+      justify-self: end;
+    }
+
+    .floating-launcher-title-row {
+      min-width: 0;
+    }
+
+    .floating-launcher-panel-title-row {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    .launcher-stats {
+      grid-template-columns: 1fr;
+    }
+
+    .launcher-stat {
+      border-right: 0;
+      border-bottom: 1px solid hsl(var(--border) / 0.8);
+    }
+
+    .launcher-stat:last-child {
+      border-bottom: 0;
+    }
+  }
+</style>

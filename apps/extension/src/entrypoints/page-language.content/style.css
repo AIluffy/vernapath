@@ -2,9 +2,20 @@
   all: initial;
 }
 
-#page-language-switcher-root {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 2147483647;
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+
+body {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 16px;
 }

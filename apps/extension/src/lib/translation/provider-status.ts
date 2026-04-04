@@ -1,5 +1,6 @@
 import { getAiProviderById } from "~/lib/ai/registry";
 import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
+import { isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import type { ExtensionSettings } from "~/lib/storage/settings";
 import {
   isManagedAiTranslationProviderId,
@@ -14,6 +15,10 @@ export function getTranslationProviderEnabled(
   providerId: TranslationProviderId,
   settings: ExtensionSettings,
 ): boolean {
+  if (!isRuntimeProviderEnabled(providerId)) {
+    return false;
+  }
+
   if (providerId === "webllm") {
     return settings.webllmEnabled;
   }

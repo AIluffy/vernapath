@@ -1,6 +1,8 @@
 import { normalizeAiProviderId } from "~/lib/ai/capabilities";
 import appConfig from "~/app.config";
+import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
+import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
 import type { TranslationProviderId } from "~/lib/translation/providers/base";
 
 export type DefaultFallbackProvider = TranslationProviderId;
@@ -99,8 +101,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   showFloatingSwitcher: true,
   disabledRecipeHosts: [],
   debug: false,
-  defaultFallbackProvider: "mock",
-  preferredFallbackProvider: "mock",
+  defaultFallbackProvider: "ollama",
+  preferredFallbackProvider: "ollama",
   preferOllama: true,
   ollamaBaseUrl: "http://127.0.0.1:11434",
   preferredOllamaModel: "",
@@ -113,7 +115,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   wasmNmtEnabled: true,
   wasmNmtAutoInitialize: true,
   preferOfflineFallback: false,
-  providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "mock"],
+  providerPriorityOrder: ["ollama", "wasm-nmt", "webllm"],
   detectionStrictness: "balanced",
   localeNormalizationStrategy: "smart",
   llmRecipeAssistEnabled: true,
@@ -135,7 +137,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 };
 
 export async function getSettings(): Promise<ExtensionSettings> {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.settings);
+  const stored = await storageLocalGet<ExtensionSettings>(STORAGE_KEYS.settings);
   const merged = {
     ...DEFAULT_SETTINGS,
     ...(stored[STORAGE_KEYS.settings] as Partial<ExtensionSettings> | undefined),
@@ -150,14 +152,21 @@ export async function getSettings(): Promise<ExtensionSettings> {
   merged.defaultFallbackProvider =
     normalizeTranslationProviderId(merged.defaultFallbackProvider) ??
     DEFAULT_SETTINGS.defaultFallbackProvider;
+  if (!isRuntimeProviderEnabled(merged.defaultFallbackProvider)) {
+    merged.defaultFallbackProvider = DEFAULT_SETTINGS.defaultFallbackProvider;
+  }
   merged.preferredFallbackProvider =
     normalizeTranslationProviderId(merged.preferredFallbackProvider) ??
     merged.defaultFallbackProvider;
+  if (!isRuntimeProviderEnabled(merged.preferredFallbackProvider)) {
+    merged.preferredFallbackProvider = merged.defaultFallbackProvider;
+  }
   merged.providerPriorityOrder = (
     merged.providerPriorityOrder
       ?.map((providerId) => normalizeTranslationProviderId(providerId))
       .filter((providerId): providerId is TranslationProviderId => Boolean(providerId)) ?? []
   ).filter((providerId, index, collection) => collection.indexOf(providerId) === index);
+  merged.providerPriorityOrder = filterRuntimeProviderIds(merged.providerPriorityOrder);
 
   if (merged.providerPriorityOrder.length === 0) {
     merged.providerPriorityOrder = [...DEFAULT_SETTINGS.providerPriorityOrder];
@@ -174,7 +183,7 @@ export async function updateSettings(
     ...patch,
   };
 
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.settings]: nextSettings,
   });
 

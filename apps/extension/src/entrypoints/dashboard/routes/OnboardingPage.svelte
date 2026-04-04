@@ -3,6 +3,8 @@
   import { fly, scale } from "svelte/transition";
   import appConfig from "~/app.config";
   import Badge from "~/components/onboarding/Badge.svelte";
+  import LanguageSelector from "~/components/language/LanguageSelector.svelte";
+  import SearchableSelect from "~/components/selectors/SearchableSelect.svelte";
   import IconGlyph from "~/components/onboarding/IconGlyph.svelte";
   import OnboardShell from "~/components/onboarding/OnboardShell.svelte";
   import PrimaryButton from "~/components/onboarding/PrimaryButton.svelte";
@@ -144,11 +146,14 @@
   let noticeTone = $state<"success" | "error">("success");
   let advancedOpen = $state(false);
   let revealedChecks = $state(0);
+  let hasAnimatedEnvironmentChecks = $state(false);
 
   const activeStepCopy = $derived(stepContent[currentStep as keyof typeof stepContent]);
   const recommendedStrategyId = $derived(summary ? getRecommendedStrategy(summary) : "smart-routing");
   const environmentChecks = $derived(summary ? buildEnvironmentChecks(summary) : []);
-  const visibleEnvironmentChecks = $derived(environmentChecks.slice(0, revealedChecks));
+  const visibleEnvironmentChecks = $derived(
+    hasAnimatedEnvironmentChecks ? environmentChecks : environmentChecks.slice(0, revealedChecks),
+  );
   const recommendedStrategy = $derived(getStrategyOption(recommendedStrategyId));
   const completionSummary = $derived(
     summary
@@ -226,6 +231,10 @@
     return "fast-compatibility";
   }
 
+  function handleReviewSettings() {
+    navigate("settings");
+  }
+
   function buildEnvironmentChecks(nextSummary: AppSettingsSummary): EnvironmentCheckRow[] {
     const wasmAvailable = typeof WebAssembly !== "undefined";
     const permissionSummary = nextSummary.runtime.permissionSummary;
@@ -249,7 +258,7 @@
           "Storage, scripting, tabs, and host access are available for the current page context.",
         status: permissionSummary.blockedReason ? "error" : "success",
         actionLabel: permissionSummary.blockedReason ? "Review" : undefined,
-        onAction: permissionSummary.blockedReason ? () => navigate("settings") : undefined,
+        onAction: permissionSummary.blockedReason ? handleReviewSettings : undefined,
       },
       {
         id: "wasm",
@@ -396,11 +405,18 @@
       return;
     }
 
-    revealedChecks = 0;
     const total = environmentChecks.length;
+    if (hasAnimatedEnvironmentChecks || total === 0) {
+      revealedChecks = total;
+      return;
+    }
+
+    revealedChecks = 0;
     const interval = window.setInterval(() => {
-      revealedChecks = Math.min(total, revealedChecks + 1);
-      if (revealedChecks >= total) {
+      const nextCount = Math.min(total, revealedChecks + 1);
+      revealedChecks = nextCount;
+      if (nextCount >= total) {
+        hasAnimatedEnvironmentChecks = true;
         window.clearInterval(interval);
       }
     }, 110);
@@ -540,15 +556,12 @@
                   >
                     Default target language
                   </label>
-                  <select
+                  <LanguageSelector
                     id="default-target-language"
-                    class="w-full rounded-xl border border-border/70 bg-muted/35 px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30 focus:bg-background"
                     bind:value={draft.defaultTargetLanguage}
-                  >
-                    {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
-                      <option value={option.code}>{option.label}</option>
-                    {/each}
-                  </select>
+                    options={COMMON_LANGUAGE_OPTIONS}
+                    placeholder="Choose a target language"
+                  />
                 </div>
 
                 <div>
@@ -578,15 +591,12 @@
                   >
                     Manual source language
                   </label>
-                  <select
+                  <LanguageSelector
                     id="manual-source-language"
-                    class="w-full rounded-xl border border-border/70 bg-muted/35 px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30 focus:bg-background"
                     bind:value={draft.sourceLanguage}
-                  >
-                    {#each COMMON_LANGUAGE_OPTIONS as option (option.code)}
-                      <option value={option.code}>{option.label}</option>
-                    {/each}
-                  </select>
+                    options={COMMON_LANGUAGE_OPTIONS}
+                    placeholder="Choose a source language"
+                  />
                 </div>
               {/if}
             </SettingsFieldGroup>
@@ -705,22 +715,28 @@
                   </div>
 
                   <div>
-                    <label
-                      class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
-                      for="ollama-model"
-                    >
-                      Model selection
-                    </label>
-                    <select
-                      id="ollama-model"
-                      class="w-full rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/30"
-                      bind:value={draft.preferredOllamaModel}
-                    >
-                      <option value="">Auto detect</option>
-                      {#each summary.ollama.modelOptions as model (model)}
-                        <option value={model}>{model}</option>
-                      {/each}
-                    </select>
+                  <label
+                    class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+                    for="ollama-model"
+                  >
+                    Model selection
+                  </label>
+                  <SearchableSelect
+                    id="ollama-model"
+                    bind:value={draft.preferredOllamaModel}
+                    options={[
+                      { value: "", label: "Auto detect", keywords: ["default"] },
+                      ...summary.ollama.modelOptions.map((model) => ({
+                        value: model,
+                        label: model,
+                        keywords: [model.toLowerCase()],
+                      })),
+                    ]}
+                    placeholder="Choose an Ollama model"
+                    searchPlaceholder="Search models"
+                    triggerClass="w-full border-border/70 bg-background text-foreground"
+                    contentClass="w-[min(24rem,calc(100vw-2rem))]"
+                  />
                   </div>
 
                   <div>

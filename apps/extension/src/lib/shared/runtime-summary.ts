@@ -4,6 +4,7 @@ import {
   getPermissionStatusSummary,
   type PermissionStatusSummary,
 } from "~/lib/browser/permissions";
+import { isDashboardPageUrl } from "~/lib/browser/dashboard-page";
 import { getBrowserTargetCapabilities, type BrowserTargetCapabilities } from "~/lib/browser/target";
 import { getCapabilityCacheSnapshot } from "~/lib/language/capability-cache";
 import {
@@ -21,6 +22,7 @@ import {
   updateTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/runtime/session-state";
+import { getLiveDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import {
   clearRuntimeModeOverride,
   resetRuntimeModeState,
@@ -76,6 +78,7 @@ import {
   storeRecentProviderSummary,
   type RecentProviderSummary,
 } from "~/lib/storage/state";
+import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import { getMetricsSnapshot, type MetricsSnapshot } from "~/lib/shared/metrics";
 import { RELEASE_CHECKLIST, type ReleaseChecklistItem } from "~/lib/shared/release-checklist";
 
@@ -181,7 +184,7 @@ export const FALLBACK_PROVIDER_OPTIONS: Array<{
   { value: "ollama", label: "Ollama" },
   { value: "wasm-nmt", label: "WASM NMT" },
   { value: "webllm", label: "WebLLM" },
-  { value: "mock", label: "Mock Translation" },
+  ...(MOCK_TRANSLATION_ENABLED ? ([{ value: "mock", label: "Mock Translation" }] as const) : []),
 ];
 
 export const PROVIDER_PRIORITY_OPTIONS = FALLBACK_PROVIDER_OPTIONS.map((option) => option.value);
@@ -194,6 +197,58 @@ function createEmptyCapability(): SiteLanguageCapability {
   };
 }
 
+function createNeutralPermissionSummary(): PermissionStatusSummary {
+  return {
+    hasStorage: true,
+    hasActiveTab: true,
+    hasTabs: true,
+    hasScripting: true,
+    hasHostAccess: true,
+    missingPermissions: [],
+    missingOrigins: [],
+    injectable: false,
+  };
+}
+
+async function resolveCurrentRuntimeTabContext(): Promise<{
+  tabId?: number;
+  sessionState?: TabRuntimeSessionState | null;
+  title?: string;
+  url?: string;
+  analyzable: boolean;
+}> {
+  const activeTab = await getActiveTab();
+
+  if (activeTab?.id && activeTab.url && !isDashboardPageUrl(activeTab.url)) {
+    return {
+      tabId: activeTab.id,
+      sessionState: await getTabSessionState(activeTab.id),
+      title: activeTab.title,
+      url: activeTab.url,
+      analyzable: /^(https?:|file:)/.test(activeTab.url),
+    };
+  }
+
+  const liveTarget = await getLiveDashboardTargetTab();
+  if (liveTarget?.stored.tabId != null) {
+    return {
+      tabId: liveTarget.stored.tabId,
+      sessionState: await getTabSessionState(liveTarget.stored.tabId),
+      title: liveTarget.liveTab?.title ?? liveTarget.stored.title,
+      url: liveTarget.liveTab?.url ?? liveTarget.stored.url,
+      analyzable: liveTarget.analyzable,
+    };
+  }
+
+  return {
+    tabId: activeTab?.id,
+    sessionState: activeTab?.id != null ? await getTabSessionState(activeTab.id) : null,
+    title: activeTab?.title,
+    url: activeTab?.url,
+    analyzable: Boolean(activeTab?.url && /^(https?:|file:)/.test(activeTab.url)),
+  };
+}
+
 async function resolveCapabilityFromActiveTab(): Promise<{
   activeTabId?: number;
   capability: SiteLanguageCapability | null;
@@ -202,8 +257,8 @@ async function resolveCapabilityFromActiveTab(): Promise<{
   currentTabUrl?: string;
   sessionState?: TabRuntimeSessionState | null;
 }> {
-  const activeTab = await getActiveTab();
-  if (!activeTab?.id || !activeTab.url) {
+  const runtimeTab = await resolveCurrentRuntimeTabContext();
+  if (!runtimeTab.tabId || !runtimeTab.url) {
     const emptyCapability = createEmptyCapability();
     return {
       capability: null,
@@ -211,31 +266,43 @@ async function resolveCapabilityFromActiveTab(): Promise<{
     };
   }
 
-  const sessionState = await getTabSessionState(activeTab.id);
+  const sessionState = runtimeTab.sessionState;
+  if (!runtimeTab.analyzable) {
+    const emptyCapability = createEmptyCapability();
+    return {
+      activeTabId: runtimeTab.tabId,
+      capability: null,
+      entries: resolveLanguageEntries(emptyCapability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
+      currentTabTitle: runtimeTab.title,
+      currentTabUrl: runtimeTab.url,
+      sessionState,
+    };
+  }
+
   if (
-    sessionState?.url === activeTab.url &&
+    sessionState?.url === runtimeTab.url &&
     sessionState.lastCapability &&
     sessionState.lastCapabilityAt &&
     Date.now() - new Date(sessionState.lastCapabilityAt).getTime() < 20_000
   ) {
     logger.debug("Using tab session capability snapshot", {
-      tabId: activeTab.id,
-      url: activeTab.url,
+      tabId: runtimeTab.tabId,
+      url: runtimeTab.url,
     });
     return {
-      activeTabId: activeTab.id,
+      activeTabId: runtimeTab.tabId,
       capability: sessionState.lastCapability,
       entries: resolveLanguageEntries(sessionState.lastCapability, [
         ...DEFAULT_FALLBACK_LANGUAGE_CODES,
       ]),
-      currentTabTitle: activeTab.title,
-      currentTabUrl: activeTab.url,
+      currentTabTitle: runtimeTab.title,
+      currentTabUrl: runtimeTab.url,
       sessionState,
     };
   }
 
   try {
-    const response = await sendTabMessage(activeTab.id, {
+    const response = await sendTabMessage(runtimeTab.tabId, {
       type: "language.resolve.local",
     });
 
@@ -244,33 +311,33 @@ async function resolveCapabilityFromActiveTab(): Promise<{
     }
 
     const data = response.data as LanguageResolvePayload;
-    await updateTabSessionState(activeTab.id, {
-      url: activeTab.url,
-      title: activeTab.title,
+    await updateTabSessionState(runtimeTab.tabId, {
+      url: runtimeTab.url,
+      title: runtimeTab.title,
       lastCapability: data.capability,
       lastCapabilityAt: new Date().toISOString(),
     });
 
     return {
-      activeTabId: activeTab.id,
+      activeTabId: runtimeTab.tabId,
       capability: data.capability,
       entries: data.entries,
-      currentTabTitle: activeTab.title,
-      currentTabUrl: activeTab.url,
-      sessionState: await getTabSessionState(activeTab.id),
+      currentTabTitle: runtimeTab.title,
+      currentTabUrl: runtimeTab.url,
+      sessionState: await getTabSessionState(runtimeTab.tabId),
     };
   } catch (error: unknown) {
     logger.warn("Failed to resolve capability in active tab", {
       error: error instanceof Error ? error.message : String(error),
-      tabId: activeTab.id,
+      tabId: runtimeTab.tabId,
     });
     const emptyCapability = createEmptyCapability();
     return {
-      activeTabId: activeTab.id,
+      activeTabId: runtimeTab.tabId,
       capability: null,
       entries: resolveLanguageEntries(emptyCapability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
-      currentTabTitle: activeTab.title,
-      currentTabUrl: activeTab.url,
+      currentTabTitle: runtimeTab.title,
+      currentTabUrl: runtimeTab.url,
       sessionState,
     };
   }
@@ -399,7 +466,10 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   const requestedMode =
     extensionState.lightweightMode || settings.startupMode === "lite" ? "lite" : "enhanced";
   const browserTarget = getBrowserTargetCapabilities();
-  const permissionSummary = await getPermissionStatusSummary(activeTabState.currentTabUrl);
+  const permissionSummary =
+    activeTabState.currentTabUrl && !isDashboardPageUrl(activeTabState.currentTabUrl)
+      ? await getPermissionStatusSummary(activeTabState.currentTabUrl)
+      : createNeutralPermissionSummary();
   const providers = await buildProviderSummaries(
     activeTabState.capability,
     settings,

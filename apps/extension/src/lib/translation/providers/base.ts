@@ -1,4 +1,5 @@
 import type { AiProviderId, AiProviderState, AiProviderStatus } from "~/lib/ai/types";
+import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 
 export type ProviderState = AiProviderStatus | "not-installed";
 
@@ -83,7 +84,11 @@ const AI_TRANSLATION_PROVIDER_META = {
 export function isManagedAiTranslationProviderId(
   providerId: TranslationProviderId,
 ): providerId is AiProviderId {
-  return providerId === "mock" || providerId === "ollama" || providerId === "webllm";
+  return (
+    providerId === "ollama" ||
+    providerId === "webllm" ||
+    (MOCK_TRANSLATION_ENABLED && providerId === "mock")
+  );
 }
 
 export function toTranslationProviderStatusFromAiState(

@@ -9,6 +9,7 @@ import type { RuntimeLogEvent } from "~/lib/shared/logger";
 import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import type { RuntimeModeState } from "~/lib/runtime/mode-manager";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
+import { storageLocalGet, storageLocalRemove, storageLocalSet } from "~/lib/storage/local";
 
 export interface ProviderStateSnapshot {
   id: string;
@@ -90,7 +91,7 @@ function normalizeStoredWebLlmRuntimeState(snapshot: unknown): StoredWebLlmRunti
 }
 
 export async function getExtensionState(): Promise<ExtensionState> {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.state);
+  const stored = await storageLocalGet<ExtensionState>(STORAGE_KEYS.state);
 
   return {
     ...DEFAULT_EXTENSION_STATE,
@@ -106,7 +107,7 @@ export async function updateExtensionState(
     ...patch,
   };
 
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.state]: nextState,
   });
 
@@ -268,7 +269,9 @@ export async function pruneDismissedDashboardNotices(
 export async function getStoredCapabilityCache(): Promise<
   Record<string, CachedSiteCapabilityEntry>
 > {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.capabilityCache);
+  const stored = await storageLocalGet<Record<string, CachedSiteCapabilityEntry>>(
+    STORAGE_KEYS.capabilityCache,
+  );
   return (
     (stored[STORAGE_KEYS.capabilityCache] as
       | Record<string, CachedSiteCapabilityEntry>
@@ -279,20 +282,22 @@ export async function getStoredCapabilityCache(): Promise<
 export async function setStoredCapabilityCache(
   capabilityCache: Record<string, CachedSiteCapabilityEntry>,
 ): Promise<void> {
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.capabilityCache]: capabilityCache,
   });
 }
 
 export async function getStoredRecipeCache(): Promise<Record<string, SiteLanguageRecipe>> {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.recipeCache);
+  const stored = await storageLocalGet<Record<string, SiteLanguageRecipe>>(
+    STORAGE_KEYS.recipeCache,
+  );
   return (stored[STORAGE_KEYS.recipeCache] as Record<string, SiteLanguageRecipe> | undefined) ?? {};
 }
 
 export async function setStoredRecipeCache(
   recipeCache: Record<string, SiteLanguageRecipe>,
 ): Promise<void> {
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.recipeCache]: recipeCache,
   });
 }
@@ -322,7 +327,9 @@ export async function setStoredWasmNmtRuntimeState(
 export async function getStoredTranslationCache(): Promise<
   Record<string, CachedTranslationResultEntry>
 > {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.translationCache);
+  const stored = await storageLocalGet<Record<string, CachedTranslationResultEntry>>(
+    STORAGE_KEYS.translationCache,
+  );
   return (
     (stored[STORAGE_KEYS.translationCache] as
       | Record<string, CachedTranslationResultEntry>
@@ -333,35 +340,37 @@ export async function getStoredTranslationCache(): Promise<
 export async function setStoredTranslationCache(
   translationCache: Record<string, CachedTranslationResultEntry>,
 ): Promise<void> {
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.translationCache]: translationCache,
   });
 }
 
 export async function getStoredMetrics(): Promise<MetricsSnapshot | null> {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.metrics);
+  const stored = await storageLocalGet<MetricsSnapshot>(STORAGE_KEYS.metrics);
   return (stored[STORAGE_KEYS.metrics] as MetricsSnapshot | undefined) ?? null;
 }
 
 export async function setStoredMetrics(metrics: MetricsSnapshot): Promise<void> {
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.metrics]: metrics,
   });
 }
 
 export async function getStoredRecentLogs(): Promise<RuntimeLogEvent[]> {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.logs);
+  const stored = await storageLocalGet<RuntimeLogEvent[]>(STORAGE_KEYS.logs);
   return (stored[STORAGE_KEYS.logs] as RuntimeLogEvent[] | undefined) ?? [];
 }
 
 export async function setStoredRecentLogs(logs: RuntimeLogEvent[]): Promise<void> {
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.logs]: logs,
   });
 }
 
 export async function getStoredTabSessionStates(): Promise<Record<string, TabRuntimeSessionState>> {
-  const stored = await browser.storage.local.get(STORAGE_KEYS.tabSessionState);
+  const stored = await storageLocalGet<Record<string, TabRuntimeSessionState>>(
+    STORAGE_KEYS.tabSessionState,
+  );
   return (
     (stored[STORAGE_KEYS.tabSessionState] as Record<string, TabRuntimeSessionState> | undefined) ??
     {}
@@ -371,13 +380,13 @@ export async function getStoredTabSessionStates(): Promise<Record<string, TabRun
 export async function setStoredTabSessionStates(
   sessions: Record<string, TabRuntimeSessionState>,
 ): Promise<void> {
-  await browser.storage.local.set({
+  await storageLocalSet({
     [STORAGE_KEYS.tabSessionState]: sessions,
   });
 }
 
 export async function clearStoredTabSessionStates(): Promise<void> {
-  await browser.storage.local.remove(STORAGE_KEYS.tabSessionState);
+  await storageLocalRemove(STORAGE_KEYS.tabSessionState);
 }
 
 export async function clearStoredProviderStates(): Promise<ExtensionState> {

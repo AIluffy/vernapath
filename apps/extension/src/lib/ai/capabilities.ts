@@ -1,9 +1,14 @@
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
+import { MOCK_TRANSLATION_ENABLED, filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 
-export const DEFAULT_AI_PROVIDER_PRIORITY: AiProviderId[] = ["ollama", "webllm", "mock"];
+export const DEFAULT_AI_PROVIDER_PRIORITY: AiProviderId[] = filterRuntimeProviderIds([
+  "ollama",
+  "webllm",
+  "mock",
+]) as AiProviderId[];
 
 export function isAiProviderId(value: string): value is AiProviderId {
-  return value === "ollama" || value === "webllm" || value === "mock";
+  return value === "ollama" || value === "webllm" || (MOCK_TRANSLATION_ENABLED && value === "mock");
 }
 
 export function normalizeAiProviderId(value?: string | null): AiProviderId | null {

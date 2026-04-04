@@ -14,7 +14,7 @@ export const SETTINGS_SECTIONS = [
     shortLabel: "Providers",
     eyebrow: "Runtime",
     title: "Provider Settings",
-    description: "Inspect native, browser, Ollama, WebLLM, WASM, and mock provider readiness.",
+    description: "Inspect native, browser, Ollama, WebLLM, and WASM provider readiness.",
     sidebarBadge: undefined,
   },
   {

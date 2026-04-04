@@ -67,9 +67,11 @@ import {
   type StartupMode,
   type ThemePreference,
 } from "~/lib/storage/settings";
+import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import { setLightweightMode } from "~/lib/storage/state";
 import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
 import type { TranslationProviderId } from "~/lib/translation/providers/base";
+export { COMMON_LANGUAGE_OPTIONS } from "~/lib/language/common-language-options";
 
 export interface LanguageOption {
   code: string;
@@ -124,26 +126,13 @@ export interface AppSettingsSummary {
   };
 }
 
-export const COMMON_LANGUAGE_OPTIONS: LanguageOption[] = [
-  "en",
-  "zh-CN",
-  "ja",
-  "ko",
-  "fr",
-  "de",
-  "es",
-].map((code) => ({
-  code,
-  label: getLocaleLabel(code),
-}));
-
 export const MODE_PRESETS: Record<DefaultMode, ModePresetSummary> = {
   lite: {
     id: "lite",
     title: "Lite",
     description: "Fastest path to a usable setup with native switching first and minimal fallback.",
     useCase: "Best for quick setup and browser-first use.",
-    strategy: "Native site switch, browser built-in summary, mock fallback if needed.",
+    strategy: "Native site switch, WASM NMT first, browser/runtime support paths when available.",
   },
   balanced: {
     id: "balanced",
@@ -363,10 +352,10 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
     if (defaultMode === "lite") {
       await updateSettings({
         startupMode: "lite",
-        preferredFallbackProvider: "mock",
-        defaultFallbackProvider: "mock",
+        preferredFallbackProvider: "wasm-nmt",
+        defaultFallbackProvider: "wasm-nmt",
         preferOllama: false,
-        providerPriorityOrder: ["mock", "wasm-nmt", "ollama", "webllm"],
+        providerPriorityOrder: ["wasm-nmt", "ollama", "webllm"],
       });
       await setLightweightMode(true);
     } else if (defaultMode === "balanced") {
@@ -375,7 +364,7 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         preferredFallbackProvider: "ollama",
         defaultFallbackProvider: "ollama",
         preferOllama: true,
-        providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "mock"],
+        providerPriorityOrder: ["ollama", "wasm-nmt", "webllm"],
       });
       await setLightweightMode(false);
     } else {
@@ -384,7 +373,7 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         preferredFallbackProvider: "ollama",
         defaultFallbackProvider: "ollama",
         preferOllama: true,
-        providerPriorityOrder: ["ollama", "webllm", "wasm-nmt", "mock"],
+        providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
       });
       await setLightweightMode(false);
     }
@@ -776,7 +765,10 @@ export function parseProviderPriorityOrderInput(value: string): TranslationProvi
     .map((part) => part.trim())
     .filter(
       (value): value is TranslationProviderId =>
-        value === "ollama" || value === "wasm-nmt" || value === "webllm" || value === "mock",
+        value === "ollama" ||
+        value === "wasm-nmt" ||
+        value === "webllm" ||
+        (MOCK_TRANSLATION_ENABLED && value === "mock"),
     );
 }
 

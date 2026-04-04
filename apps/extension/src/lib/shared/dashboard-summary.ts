@@ -21,6 +21,7 @@ import { getLiveDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import { getTabSessionState, updateTabSessionState } from "~/lib/runtime/session-state";
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
 import { getMetricsSnapshot } from "~/lib/shared/metrics";
+import { filterRuntimeLogsForScope } from "~/lib/shared/runtime-log-filter";
 import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
 import {
   dismissDashboardNotice as persistDismissedDashboardNotice,
@@ -235,24 +236,9 @@ function buildRelevantLogs(
   targetTab: DashboardTargetTabState | null,
   url?: string,
 ): RuntimeLogEvent[] {
-  if (!targetTab?.tabId) {
-    return [];
-  }
-
-  return logs.filter((log) => {
-    const payload = log.payload ?? {};
-    const payloadTabId = typeof payload.tabId === "number" ? payload.tabId : null;
-    const payloadUrl = typeof payload.url === "string" ? payload.url : null;
-    const payloadHref = typeof payload.href === "string" ? payload.href : null;
-    const payloadActiveTabUrl =
-      typeof payload.activeTabUrl === "string" ? payload.activeTabUrl : null;
-
-    return (
-      payloadTabId === targetTab.tabId ||
-      payloadUrl === url ||
-      payloadHref === url ||
-      payloadActiveTabUrl === url
-    );
+  return filterRuntimeLogsForScope(logs, {
+    tabId: targetTab?.tabId,
+    url,
   });
 }
 
@@ -895,10 +881,10 @@ export async function switchToLiteMode(): Promise<DashboardSummary> {
     setLightweightMode(true),
     setDefaultMode("lite"),
     setStartupMode("lite"),
-    setPreferredFallbackProvider("mock"),
+    setPreferredFallbackProvider("wasm-nmt"),
     updateSettings({
       preferOllama: false,
-      providerPriorityOrder: ["mock", "wasm-nmt", "ollama", "webllm"],
+      providerPriorityOrder: ["wasm-nmt", "ollama", "webllm"],
     }),
   ]);
   await clearRuntimeModeOverride();

@@ -167,6 +167,16 @@ export async function invalidateRecipe(url: string): Promise<void> {
   await setStoredRecipeCache(stored);
 }
 
+export async function getScopedRecipeCacheEntryCount(url: string): Promise<number> {
+  const cacheKey = createRecipeCacheKey(url);
+  if (!cacheKey) {
+    return 0;
+  }
+
+  const stored = pruneRecipeEntries(await getStoredRecipeCache());
+  return stored[cacheKey] ? 1 : 0;
+}
+
 export async function setCachedRecipe(
   url: string,
   capability: SiteLanguageCapability,

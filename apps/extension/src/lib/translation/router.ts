@@ -7,6 +7,7 @@ import {
   type TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
+import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
 import { getExtensionState } from "~/lib/storage/state";
 import { recordProviderSelection } from "~/lib/shared/metrics";
@@ -50,7 +51,12 @@ interface ProviderCandidateEvaluation {
   policyReason?: string;
 }
 
-const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = ["ollama", "wasm-nmt", "webllm", "mock"];
+const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = filterRuntimeProviderIds([
+  "ollama",
+  "wasm-nmt",
+  "webllm",
+  "mock",
+]) as TranslationProviderId[];
 
 function dedupeProviderIds(providerIds: readonly TranslationProviderId[]): TranslationProviderId[] {
   return providerIds.filter(
@@ -107,7 +113,9 @@ export async function buildProviderPriority(
 
   if (settings.preferOfflineFallback) {
     priority = moveToFront(priority, "wasm-nmt");
-    priority = moveBefore(priority, "mock", "webllm");
+    if (isRuntimeProviderEnabled("mock")) {
+      priority = moveBefore(priority, "mock", "webllm");
+    }
   }
 
   if (currentMode === "lite" && settings.preferredFallbackProvider !== "webllm") {
@@ -181,7 +189,7 @@ function getSelectionReason(providerId: TranslationProviderId): string {
     return "Selected WebLLM because it is ready and allowed by the current startup mode and translation policy.";
   }
 
-  return "Selected mock translation as the final deterministic fallback.";
+  return "Selected mock translation as the final deterministic fallback during tests.";
 }
 
 function evaluateProviderPolicy(
@@ -311,21 +319,9 @@ export async function resolveTranslationProviderRoute(
     }
   }
 
-  recordProviderSelection(
-    "mock",
-    "No higher-priority provider was both ready and compatible with the current language pair, so the router fell back to mock translation.",
+  throw new Error(
+    "No translation provider is currently ready and compatible with the requested language pair.",
   );
-
-  return {
-    providerId: "mock",
-    providerContext: {
-      ...providerContext,
-      enabled: true,
-    },
-    attempts,
-    reason:
-      "No higher-priority provider was both ready and compatible with the current language pair, so the router fell back to mock translation.",
-  };
 }
 
 export async function getFallbackProvider(
@@ -358,7 +354,7 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
   const providerIds = dedupeProviderIds([
     ...settings.providerPriorityOrder,
     ...DEFAULT_PROVIDER_PRIORITY,
-  ]);
+  ]).filter((providerId) => isRuntimeProviderEnabled(providerId));
 
   return Promise.all(
     providerIds.map(async (providerId) => {

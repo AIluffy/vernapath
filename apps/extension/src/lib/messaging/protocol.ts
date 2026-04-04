@@ -11,6 +11,10 @@ import type {
   TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
+import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
+import type { ProviderSummary } from "~/lib/shared/provider-summary";
+import type { RuntimeLogEvent } from "~/lib/shared/logger";
+import type { MetricsSnapshot } from "~/lib/shared/metrics";
 
 export interface LanguageResolveMessage {
   type: "language.resolve";
@@ -70,6 +74,17 @@ export interface TranslationFallbackLocalMessage {
   payload: TranslationRequest;
 }
 
+export interface DebugPanelSnapshotMessage {
+  type: "debug.panel.snapshot";
+  payload?: {
+    forceFresh?: boolean;
+  };
+}
+
+export interface DebugPanelClearPageCachesMessage {
+  type: "debug.panel.clear-page-caches";
+}
+
 export type OffscreenTaskPayload =
   | {
       task: "provider.get-status";
@@ -118,6 +133,23 @@ export interface OffscreenTaskLocalMessage {
   payload: OffscreenTaskPayload;
 }
 
+export interface StorageLocalProxyMessage {
+  type: "storage.local.proxy";
+  payload:
+    | {
+        operation: "get";
+        keys?: string | string[] | Record<string, unknown> | null;
+      }
+    | {
+        operation: "set";
+        items: Record<string, unknown>;
+      }
+    | {
+        operation: "remove";
+        keys: string | string[];
+      };
+}
+
 export type ExtensionMessage =
   | LanguageResolveMessage
   | LanguageResolveLocalMessage
@@ -128,8 +160,11 @@ export type ExtensionMessage =
   | RecipePromoteLocalMessage
   | TranslationFallbackMessage
   | TranslationFallbackLocalMessage
+  | DebugPanelSnapshotMessage
+  | DebugPanelClearPageCachesMessage
   | OffscreenTaskMessage
-  | OffscreenTaskLocalMessage;
+  | OffscreenTaskLocalMessage
+  | StorageLocalProxyMessage;
 
 export interface MessageErrorResponse {
   ok: false;
@@ -189,6 +224,62 @@ export interface RecipePromoteLocalResponse {
   data: LanguageResolvePayload;
 }
 
+export interface PageDebugPanelSnapshot {
+  settings: {
+    debug: boolean;
+    showFloatingSwitcher: boolean;
+    diagnosticsEnabled: boolean;
+    nativeFirst: boolean;
+    preferredFallbackProvider: TranslationProviderId;
+    currentMode: "lite" | "enhanced";
+  };
+  page: {
+    url?: string;
+    title?: string;
+  };
+  capability: SiteLanguageCapability;
+  entries: ResolvedLanguageEntry[];
+  session: TabRuntimeSessionState | null;
+  providers: ProviderSummary[];
+  cacheSummary: {
+    capability: {
+      hits: number;
+      misses: number;
+      entries: number;
+    };
+    recipe: {
+      hits: number;
+      misses: number;
+      entries: number;
+    };
+    translation: {
+      hits: number;
+      misses: number;
+      entries: number;
+    };
+  };
+  recentLogs: RuntimeLogEvent[];
+  lastProviderSelection?: MetricsSnapshot["recentProviderSelections"][number];
+  runtime: {
+    configuredStrategy: string;
+    activeStrategy: string;
+    currentStage: string;
+    stageDetail: string;
+  };
+}
+
+export interface DebugPanelSnapshotResponse {
+  ok: true;
+  type: "debug.panel.snapshot";
+  data: PageDebugPanelSnapshot;
+}
+
+export interface DebugPanelClearPageCachesResponse {
+  ok: true;
+  type: "debug.panel.clear-page-caches";
+  data: PageDebugPanelSnapshot;
+}
+
 export type OffscreenTaskResult =
   | {
       task: "provider.get-status" | "provider.initialize" | "provider.warmup";
@@ -221,6 +312,12 @@ export interface OffscreenTaskResponse {
   data: OffscreenTaskResult;
 }
 
+export interface StorageLocalProxyResponse {
+  ok: true;
+  type: "storage.local.proxy";
+  data: Record<string, unknown>;
+}
+
 export type ExtensionResponse =
   | LanguageResolveResponse
   | LanguageSwitchResponse
@@ -228,5 +325,8 @@ export type ExtensionResponse =
   | LanguageStatusResponse
   | DashboardOpenResponse
   | RecipePromoteLocalResponse
+  | DebugPanelSnapshotResponse
+  | DebugPanelClearPageCachesResponse
   | OffscreenTaskResponse
+  | StorageLocalProxyResponse
   | MessageErrorResponse;

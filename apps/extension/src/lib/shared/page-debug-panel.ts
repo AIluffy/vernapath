@@ -1,0 +1,268 @@
+import { getPermissionStatusSummary } from "~/lib/browser/permissions";
+import { getBrowserTargetCapabilities } from "~/lib/browser/target";
+import {
+  removeCachedCapability,
+  getScopedCapabilityCacheEntryCount,
+} from "~/lib/language/capability-cache";
+import { invalidateRecipe, getScopedRecipeCacheEntryCount } from "~/lib/language/recipe-cache";
+import {
+  DEFAULT_FALLBACK_LANGUAGE_CODES,
+  resolveLanguageEntries,
+} from "~/lib/language/orchestrator";
+import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/language/types";
+import type { PageDebugPanelSnapshot } from "~/lib/messaging/protocol";
+import { resolveLanguageForTab, type TargetTabContext } from "~/lib/messaging/tab-language-runtime";
+import {
+  clearTabSessionState,
+  getTabSessionState,
+  type TabRuntimeSessionState,
+} from "~/lib/runtime/session-state";
+import { getRecentLogEvents } from "~/lib/shared/logger";
+import { getMetricsSnapshot } from "~/lib/shared/metrics";
+import { buildProviderSummaries } from "~/lib/shared/provider-summary";
+import { filterRuntimeLogsForScope } from "~/lib/shared/runtime-log-filter";
+import { getSettings } from "~/lib/storage/settings";
+import { getExtensionState } from "~/lib/storage/state";
+import {
+  clearTranslationCacheScope,
+  getTranslationCacheScopeEntryCount,
+} from "~/lib/translation/cache";
+
+interface SnapshotBuildOptions {
+  forceFresh?: boolean;
+  resolveCapability?: boolean;
+  capabilityOverride?: SiteLanguageCapability;
+  entriesOverride?: ResolvedLanguageEntry[];
+  sessionOverride?: TabRuntimeSessionState | null;
+}
+
+function createEmptyCapability(): SiteLanguageCapability {
+  return {
+    supportedLanguages: [],
+    confidence: 0,
+    switchMode: "unknown",
+  };
+}
+
+function isCapabilityMissing(capability: SiteLanguageCapability | undefined): boolean {
+  return !capability || (!capability.pageLang && capability.supportedLanguages.length === 0);
+}
+
+function buildEntries(capability: SiteLanguageCapability): ResolvedLanguageEntry[] {
+  return resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]);
+}
+
+function buildRuntimeSummary(options: {
+  session: TabRuntimeSessionState | null;
+  capability: SiteLanguageCapability;
+  settings: Awaited<ReturnType<typeof getSettings>>;
+  currentMode: "lite" | "enhanced";
+}): PageDebugPanelSnapshot["runtime"] {
+  const { session, capability, settings, currentMode } = options;
+  const configuredStrategy = settings.nativeFirst
+    ? `Native First · ${currentMode}`
+    : `Fallback First · ${currentMode}`;
+
+  if (session?.uiStatus === "switching") {
+    return {
+      configuredStrategy,
+      activeStrategy: settings.nativeFirst ? "Native switching" : "Fallback translation",
+      currentStage: settings.nativeFirst ? "Native switch in progress" : "Fallback in progress",
+      stageDetail: settings.nativeFirst
+        ? "The runtime is trying the page's native language switch path before any fallback provider."
+        : "The runtime is executing the translation fallback path for the current page.",
+    };
+  }
+
+  if (session?.activeProvider === "native-site-switch") {
+    return {
+      configuredStrategy,
+      activeStrategy: "Native switching",
+      currentStage:
+        session.lastSwitchStatus === "partial"
+          ? "Native verification partial"
+          : "Native switch complete",
+      stageDetail:
+        capability.switchMode && capability.switchMode !== "unknown"
+          ? `The page is using ${capability.switchMode} as its native switch path.`
+          : "The page completed a native language switch on the current site.",
+    };
+  }
+
+  if (session?.activeProvider) {
+    return {
+      configuredStrategy,
+      activeStrategy: "Fallback translation",
+      currentStage:
+        session.uiStatus === "failed"
+          ? "Fallback failed"
+          : session.uiStatus === "fallback"
+            ? "Fallback applied"
+            : "Fallback provider selected",
+      stageDetail:
+        session.providerSelectionReason ??
+        `The runtime selected ${session.activeProvider} for the current page fallback path.`,
+    };
+  }
+
+  if (
+    capability.pageLang ||
+    capability.switchMode !== "unknown" ||
+    capability.detectorHits?.length ||
+    capability.evidence?.length
+  ) {
+    return {
+      configuredStrategy,
+      activeStrategy: "Detection analysis",
+      currentStage: "Detection complete",
+      stageDetail: capability.capabilitySource
+        ? `The current site has been analyzed with ${capability.capabilitySource} detection signals.`
+        : "The current site has a fresh detection snapshot, but no switch action has run yet.",
+    };
+  }
+
+  return {
+    configuredStrategy,
+    activeStrategy: "Detection analysis",
+    currentStage: "Awaiting detection",
+    stageDetail:
+      "Open refresh analysis to resolve the current site's language capability and route.",
+  };
+}
+
+async function buildSnapshot(
+  target: TargetTabContext,
+  options: SnapshotBuildOptions = {},
+): Promise<PageDebugPanelSnapshot> {
+  const settings = await getSettings();
+  let session =
+    options.sessionOverride !== undefined
+      ? options.sessionOverride
+      : await getTabSessionState(target.tabId);
+  let capability = options.capabilityOverride ?? session?.lastCapability ?? createEmptyCapability();
+  let entries = options.entriesOverride ?? buildEntries(capability);
+  const shouldResolveCapability =
+    options.resolveCapability !== false &&
+    (options.forceFresh ||
+      isCapabilityMissing(session?.lastCapability) ||
+      session?.url !== target.url);
+
+  if (shouldResolveCapability) {
+    const resolved = await resolveLanguageForTab(target, {
+      forceFresh: options.forceFresh,
+    });
+    capability = resolved.capability;
+    entries = resolved.entries;
+    session = await getTabSessionState(target.tabId);
+  }
+
+  const [
+    extensionState,
+    metrics,
+    logs,
+    permissionSummary,
+    scopedCapabilityEntries,
+    scopedRecipeEntries,
+    scopedTranslationEntries,
+  ] = await Promise.all([
+    getExtensionState(),
+    getMetricsSnapshot(),
+    getRecentLogEvents(),
+    getPermissionStatusSummary(target.url),
+    target.url ? getScopedCapabilityCacheEntryCount(target.url) : 0,
+    target.url ? getScopedRecipeCacheEntryCount(target.url) : 0,
+    target.url ? getTranslationCacheScopeEntryCount(target.url) : 0,
+  ]);
+  const browserTarget = getBrowserTargetCapabilities();
+  const currentMode =
+    extensionState.lightweightMode || settings.startupMode === "lite" ? "lite" : "enhanced";
+  const providers = await buildProviderSummaries(
+    capability,
+    settings,
+    currentMode,
+    browserTarget,
+    permissionSummary,
+  );
+
+  return {
+    settings: {
+      debug: settings.debug,
+      showFloatingSwitcher: settings.showFloatingSwitcher,
+      diagnosticsEnabled: settings.diagnosticsEnabled,
+      nativeFirst: settings.nativeFirst,
+      preferredFallbackProvider: settings.preferredFallbackProvider,
+      currentMode,
+    },
+    page: {
+      url: target.url,
+      title: target.title,
+    },
+    capability,
+    entries,
+    session: session ?? null,
+    providers,
+    cacheSummary: {
+      capability: {
+        hits: metrics.counters["cache.capability.hit"] ?? 0,
+        misses: metrics.counters["cache.capability.miss"] ?? 0,
+        entries: scopedCapabilityEntries,
+      },
+      recipe: {
+        hits: metrics.counters["cache.recipe.hit"] ?? 0,
+        misses: metrics.counters["cache.recipe.miss"] ?? 0,
+        entries: scopedRecipeEntries,
+      },
+      translation: {
+        hits: metrics.counters["cache.translation.hit"] ?? 0,
+        misses: metrics.counters["cache.translation.miss"] ?? 0,
+        entries: scopedTranslationEntries,
+      },
+    },
+    recentLogs: filterRuntimeLogsForScope(logs, {
+      tabId: target.tabId,
+      url: target.url,
+    }).slice(0, settings.maxRecentLogs),
+    lastProviderSelection: metrics.recentProviderSelections[0],
+    runtime: buildRuntimeSummary({
+      session: session ?? null,
+      capability,
+      settings,
+      currentMode,
+    }),
+  };
+}
+
+export async function getPageDebugPanelSnapshot(
+  target: TargetTabContext,
+  options: { forceFresh?: boolean } = {},
+): Promise<PageDebugPanelSnapshot> {
+  return buildSnapshot(target, {
+    forceFresh: options.forceFresh,
+    resolveCapability: true,
+  });
+}
+
+export async function clearPageDebugPanelCaches(
+  target: TargetTabContext,
+): Promise<PageDebugPanelSnapshot> {
+  const existingSession = await getTabSessionState(target.tabId);
+  const preservedCapability = existingSession?.lastCapability ?? createEmptyCapability();
+  const preservedEntries = buildEntries(preservedCapability);
+
+  if (target.url) {
+    await Promise.all([
+      removeCachedCapability(target.url),
+      invalidateRecipe(target.url),
+      clearTranslationCacheScope(target.url),
+    ]);
+  }
+
+  await clearTabSessionState(target.tabId);
+
+  return buildSnapshot(target, {
+    resolveCapability: false,
+    capabilityOverride: preservedCapability,
+    entriesOverride: preservedEntries,
+    sessionOverride: null,
+  });
+}

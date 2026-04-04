@@ -148,6 +148,15 @@ export async function getTranslationCacheSnapshot(): Promise<{
   };
 }
 
+export async function getTranslationCacheScopeEntryCount(url: string): Promise<number> {
+  await hydrateTranslationCache();
+  const scope = createScope(url);
+
+  return Array.from(translationCache.values()).filter(
+    (entry) => isFreshEntry(entry) && entry.scope === scope,
+  ).length;
+}
+
 export async function clearTranslationCache(): Promise<void> {
   translationCache.clear();
   await setStoredTranslationCache({});

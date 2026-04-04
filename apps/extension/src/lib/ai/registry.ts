@@ -6,6 +6,7 @@ import {
 import { mockAiProvider } from "~/lib/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/ai/providers/ollama";
 import { webLlmAiProvider } from "~/lib/ai/providers/webllm";
+import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import type { AiProvider, AiProviderId, AiProviderState } from "~/lib/ai/types";
 
 const providers = new Map<AiProviderId, AiProvider>();
@@ -60,4 +61,6 @@ export async function getBestAvailableAiProvider(
 
 registerAiProvider(ollamaAiProvider);
 registerAiProvider(webLlmAiProvider);
-registerAiProvider(mockAiProvider);
+if (MOCK_TRANSLATION_ENABLED) {
+  registerAiProvider(mockAiProvider);
+}

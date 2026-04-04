@@ -120,6 +120,21 @@ export const LOCALE_LABELS = Object.fromEntries(
   LOCALE_DEFINITIONS.map((definition) => [definition.code, definition.label]),
 ) as Record<string, string>;
 
+export const LOCALE_NATIVE_LABELS: Record<string, string> = {
+  de: "Deutsch",
+  en: "English",
+  "en-US": "English (US)",
+  es: "Español",
+  fr: "Français",
+  ja: "日本語",
+  "pt-BR": "Português do Brasil",
+  "pt-PT": "Português",
+  zh: "中文",
+  "zh-CN": "简体中文",
+  "zh-Hans": "简体中文",
+  "zh-Hant": "繁體中文",
+};
+
 export const LOCALE_ALIAS_MAP = Object.fromEntries(
   LOCALE_DEFINITIONS.flatMap((definition) => [
     [definition.code.toLowerCase(), definition.code],

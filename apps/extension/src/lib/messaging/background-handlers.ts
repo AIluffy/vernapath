@@ -1,5 +1,9 @@
 import { isDashboardPageUrl, openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
 import { runOffscreenTask } from "~/lib/browser/offscreen";
+import {
+  clearPageDebugPanelCaches,
+  getPageDebugPanelSnapshot,
+} from "~/lib/shared/page-debug-panel";
 import { createLogger } from "~/lib/shared/logger";
 import { updateTabSessionState, type TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
@@ -96,6 +100,41 @@ export function registerBackgroundHandlers(): void {
         return false;
       }
 
+      if (message.type === "storage.local.proxy") {
+        void Promise.resolve()
+          .then(async () => {
+            if (message.payload.operation === "get") {
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: await browser.storage.local.get(message.payload.keys ?? null),
+              });
+              return;
+            }
+
+            if (message.payload.operation === "set") {
+              await browser.storage.local.set(message.payload.items);
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            await browser.storage.local.remove(message.payload.keys);
+            sendResponse({
+              ok: true,
+              type: "storage.local.proxy",
+              data: {},
+            });
+          })
+          .catch((error: unknown) => {
+            sendResponse(toErrorResponse(message.type, error));
+          });
+        return true;
+      }
+
       if (message.type === "offscreen.task") {
         void runOffscreenTask(message.payload)
           .then((data) => {
@@ -172,6 +211,51 @@ export function registerBackgroundHandlers(): void {
           .catch((error: unknown) => {
             logger.error("Language resolve failed", { error, tabId });
             void recordRuntimeFailure("permissions", "Language resolve failed in background.");
+            sendResponse(toErrorResponse(message.type, error));
+          });
+        return true;
+      }
+
+      if (message.type === "debug.panel.snapshot") {
+        void getPageDebugPanelSnapshot(
+          {
+            tabId,
+            url: sender.tab?.url,
+            title: sender.tab?.title,
+          },
+          {
+            forceFresh: message.payload?.forceFresh,
+          },
+        )
+          .then((data) => {
+            sendResponse({
+              ok: true,
+              type: "debug.panel.snapshot",
+              data,
+            });
+          })
+          .catch((error: unknown) => {
+            logger.error("Debug panel snapshot failed", { error, tabId });
+            sendResponse(toErrorResponse(message.type, error));
+          });
+        return true;
+      }
+
+      if (message.type === "debug.panel.clear-page-caches") {
+        void clearPageDebugPanelCaches({
+          tabId,
+          url: sender.tab?.url,
+          title: sender.tab?.title,
+        })
+          .then((data) => {
+            sendResponse({
+              ok: true,
+              type: "debug.panel.clear-page-caches",
+              data,
+            });
+          })
+          .catch((error: unknown) => {
+            logger.error("Debug panel cache clear failed", { error, tabId });
             sendResponse(toErrorResponse(message.type, error));
           });
         return true;
