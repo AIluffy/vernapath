@@ -10,6 +10,7 @@ import { normalizeWhitespace, uniqueBy } from "~/utils";
 import { LANGUAGE_NAME_TO_LOCALE, LOCALE_ALIAS_MAP } from "~/lib/language/normalization/locale-map";
 import { getLocaleLabel, matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
 import { normalizeLocaleCode } from "~/lib/language/normalization/locale-normalizer";
+import { detectLocaleFromUrl } from "~/lib/language/detection/locale-url";
 
 const CLICKABLE_SELECTORS = [
   "button",
@@ -93,7 +94,7 @@ function extractCandidateCodes(text: string): string[] {
   }
 
   const codes = new Set<string>();
-  const localeTokens = normalizedText.match(/[a-z]{2,3}(?:[-_][a-z]{2,4})?/gi) ?? [];
+  const localeTokens = normalizedText.match(/\b[a-z]{2,3}(?:[-_][a-z]{2,4})?\b/gi) ?? [];
 
   for (const token of localeTokens) {
     const normalized = normalizeLocaleCode(token);
@@ -115,6 +116,15 @@ function extractCandidateCodes(text: string): string[] {
   }
 
   return Array.from(codes);
+}
+
+function extractCandidateCodesFromHref(href: string, baseUrl: string): string[] {
+  try {
+    const absoluteUrl = new URL(href, baseUrl).toString();
+    return detectLocaleFromUrl(absoluteUrl).languages;
+  } catch {
+    return [];
+  }
 }
 
 function scoreTrigger(element: HTMLElement): number {
@@ -280,7 +290,19 @@ function detectClickableTargets(
         return null;
       }
 
-      const candidateCodes = extractCandidateCodes(text);
+      const candidateCodes = uniqueBy(
+        [
+          ...extractCandidateCodes(text),
+          ...extractCandidateCodes(element.getAttribute("hreflang") ?? ""),
+          ...(element instanceof HTMLAnchorElement
+            ? extractCandidateCodesFromHref(
+                element.getAttribute("href") ?? element.href,
+                documentRef.baseURI,
+              )
+            : []),
+        ],
+        (code) => code,
+      );
       const code = matchLocaleLoose(text, candidateCodes) ?? candidateCodes[0];
       if (!code) {
         return null;

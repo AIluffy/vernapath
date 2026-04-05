@@ -44,10 +44,6 @@ function createEmptyCapability(): SiteLanguageCapability {
   };
 }
 
-function isCapabilityMissing(capability: SiteLanguageCapability | undefined): boolean {
-  return !capability || (!capability.pageLang && capability.supportedLanguages.length === 0);
-}
-
 function buildEntries(capability: SiteLanguageCapability): ResolvedLanguageEntry[] {
   return resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]);
 }
@@ -79,13 +75,18 @@ function buildRuntimeSummary(options: {
       configuredStrategy,
       activeStrategy: "Native switching",
       currentStage:
-        session.lastSwitchStatus === "partial"
-          ? "Native verification partial"
-          : "Native switch complete",
+        session.lastSwitchStatus === "failed"
+          ? "Native switch failed"
+          : session.lastSwitchStatus === "partial"
+            ? "Native verification partial"
+            : "Native switch complete",
       stageDetail:
-        capability.switchMode && capability.switchMode !== "unknown"
-          ? `The page is using ${capability.switchMode} as its native switch path.`
-          : "The page completed a native language switch on the current site.",
+        session.lastSwitchStatus === "failed"
+          ? (session.providerSelectionReason ??
+            "The native switch path failed and no translation fallback was invoked.")
+          : capability.switchMode && capability.switchMode !== "unknown"
+            ? `The page is using ${capability.switchMode} as its native switch path.`
+            : "The page completed a native language switch on the current site.",
     };
   }
 
@@ -141,15 +142,15 @@ async function buildSnapshot(
       : await getTabSessionState(target.tabId);
   let capability = options.capabilityOverride ?? session?.lastCapability ?? createEmptyCapability();
   let entries = options.entriesOverride ?? buildEntries(capability);
-  const shouldResolveCapability =
-    options.resolveCapability !== false &&
-    (options.forceFresh ||
-      isCapabilityMissing(session?.lastCapability) ||
-      session?.url !== target.url);
+  const shouldResolveCapability = options.resolveCapability !== false;
 
   if (shouldResolveCapability) {
     const resolved = await resolveLanguageForTab(target, {
       forceFresh: options.forceFresh,
+      useRecipeCache: false,
+      suppressPersistence: true,
+      persistSession: false,
+      debugAllowedActions: settings.debugEnabledActions,
     });
     capability = resolved.capability;
     entries = resolved.entries;
@@ -192,6 +193,7 @@ async function buildSnapshot(
       nativeFirst: settings.nativeFirst,
       preferredFallbackProvider: settings.preferredFallbackProvider,
       currentMode,
+      debugEnabledActions: settings.debugEnabledActions,
     },
     page: {
       url: target.url,

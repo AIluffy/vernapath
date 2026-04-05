@@ -22,6 +22,7 @@ import type { TranslationRequest } from "~/lib/translation/types";
 export interface TranslationRouterContext extends TranslationProviderContext {
   settings?: ExtensionSettings;
   excludedProviderIds?: TranslationProviderId[];
+  allowedProviderIds?: TranslationProviderId[];
 }
 
 export interface ProviderAttemptTrace {
@@ -269,7 +270,9 @@ export async function resolveTranslationProviderRoute(
   });
 
   const priority = (await buildProviderPriority(settings, currentMode)).filter(
-    (providerId) => !context?.excludedProviderIds?.includes(providerId),
+    (providerId) =>
+      !context?.excludedProviderIds?.includes(providerId) &&
+      (!context?.allowedProviderIds || context.allowedProviderIds.includes(providerId)),
   );
   const attempts: ProviderAttemptTrace[] = [];
 

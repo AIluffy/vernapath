@@ -10,6 +10,7 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import { Badge } from "~/components/ui/badge/index.js";
   import { Button } from "~/components/ui/button/index.js";
+  import { Checkbox } from "~/components/ui/checkbox/index.js";
   import {
     Card,
     CardContent,
@@ -31,14 +32,28 @@
     requestOpenDashboard,
     requestTranslationFallback,
   } from "~/lib/messaging/rpc";
+  import {
+    DEBUG_ACTION_DEFINITIONS,
+    DEBUG_ACTION_PROVIDER_GROUPS,
+    getDebugTranslationProviderIds,
+    normalizeDebugActionIds,
+    type DebugActionId,
+  } from "~/lib/debug/actions";
   import { STORAGE_KEYS } from "~/lib/storage/keys";
+  import { setDebugEnabledActions } from "~/lib/storage/settings";
   import type { TranslationResult } from "~/lib/translation/types";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
   type DebugTab = "switch" | "diagnostics" | "logs";
-  type ActionLoading = "" | "refresh" | "switch" | "fallback" | "clear" | "dashboard";
-  type ActionKind = "refresh" | "native-switch" | "fallback" | "clear-caches" | "error";
+  type ActionLoading = "" | "refresh" | "switch" | "fallback" | "clear" | "dashboard" | "settings";
+  type ActionKind =
+    | "refresh"
+    | "native-switch"
+    | "fallback"
+    | "clear-caches"
+    | "settings"
+    | "error";
 
   interface LastActionResult {
     kind: ActionKind;
@@ -67,6 +82,7 @@
         nativeFirst: true,
         preferredFallbackProvider: "ollama",
         currentMode: "enhanced",
+        debugEnabledActions: [],
       },
       page: {
         url: window.location.href,
@@ -238,6 +254,11 @@
   const detectionEvidence = $derived(snapshot.capability.evidence ?? []);
   const localeMapEntries = $derived(Object.entries(snapshot.capability.localeMap ?? {}));
   const panelBusy = $derived(snapshotLoading || actionLoading !== "");
+  const enabledDebugActions = $derived(normalizeDebugActionIds(snapshot.settings.debugEnabledActions));
+  const enabledTranslationProviders = $derived(getDebugTranslationProviderIds(enabledDebugActions));
+  const canRunNativeSwitch = $derived(enabledDebugActions.includes("native.switch"));
+  const canRunFallbackTranslation = $derived(enabledTranslationProviders.length > 0);
+  const debugWhitelistEmpty = $derived(enabledDebugActions.length === 0);
   const detectionSourceLabel = $derived(
     formatRuntimeLabel(snapshot.capability.capabilitySource ?? "unknown"),
   );
@@ -296,7 +317,9 @@
 
     actionLoading = "switch";
     try {
-      const result = await requestLanguageSwitch(selectedLanguage);
+      const result = await requestLanguageSwitch(selectedLanguage, {
+        debugAllowedActions: enabledDebugActions,
+      });
       status = result.status;
       lastActionResult = createActionResult("native-switch", result.status, getNativeSwitchDetail(result), {
         targetLanguage: result.targetLanguage,
@@ -326,6 +349,7 @@
       const result = await requestTranslationFallback({
         targetLanguage: selectedLanguage,
         sourceLanguage: snapshot.capability.pageLang,
+        debugAllowedActions: enabledDebugActions,
       });
       status = result.status;
       lastActionResult = createActionResult("fallback", result.status, getFallbackDetail(result), {
@@ -344,6 +368,58 @@
     } finally {
       actionLoading = "";
     }
+  }
+
+  function getGroupSelectionState(actionIds: DebugActionId[]): {
+    checked: boolean;
+    indeterminate: boolean;
+  } {
+    const enabledCount = actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length;
+    return {
+      checked: enabledCount === actionIds.length,
+      indeterminate: enabledCount > 0 && enabledCount < actionIds.length,
+    };
+  }
+
+  async function applyDebugWhitelist(nextActions: DebugActionId[]): Promise<void> {
+    actionLoading = "settings";
+
+    try {
+      await setDebugEnabledActions(nextActions);
+      await loadSnapshot();
+      lastActionResult = createActionResult(
+        "settings",
+        "idle",
+        nextActions.length > 0
+          ? `Debug whitelist updated with ${nextActions.length} enabled action${nextActions.length === 1 ? "" : "s"}.`
+          : "Debug whitelist cleared. Enable at least one action before running tests.",
+      );
+    } catch (error: unknown) {
+      status = "failed";
+      lastActionResult = createActionResult(
+        "error",
+        "failed",
+        error instanceof Error ? error.message : "Unable to update the debug whitelist.",
+      );
+    } finally {
+      actionLoading = "";
+    }
+  }
+
+  async function toggleDebugAction(actionId: DebugActionId): Promise<void> {
+    const nextActions = enabledDebugActions.includes(actionId)
+      ? enabledDebugActions.filter((candidate) => candidate !== actionId)
+      : [...enabledDebugActions, actionId];
+
+    await applyDebugWhitelist(normalizeDebugActionIds(nextActions));
+  }
+
+  async function toggleProviderGroup(actionIds: DebugActionId[]): Promise<void> {
+    const { checked } = getGroupSelectionState(actionIds);
+    const retained = enabledDebugActions.filter((actionId) => !actionIds.includes(actionId));
+    const nextActions = checked ? retained : [...retained, ...actionIds];
+
+    await applyDebugWhitelist(normalizeDebugActionIds(nextActions));
   }
 
   async function handleClearCaches(): Promise<void> {
@@ -674,15 +750,87 @@
                     />
                   </div>
 
+                  <div class="space-y-3 rounded-2xl border border-border/70 bg-accent/20 p-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div>
+                        <p class="debug-console-eyebrow">Debug feature whitelist</p>
+                        <p class="mt-1 text-sm leading-6 text-muted-foreground">
+                          Only the checked actions are allowed for Debug panel analysis and test
+                          runs.
+                        </p>
+                      </div>
+                      <Badge variant="outline" class="rounded-full px-2.5 py-1">
+                        {enabledDebugActions.length} enabled
+                      </Badge>
+                    </div>
+
+                    {#if debugWhitelistEmpty}
+                      <div class="rounded-2xl border border-amber-300/60 bg-amber-100/70 px-4 py-3 text-sm text-amber-900">
+                        Enable at least one debug action before running native switch or fallback
+                        translation tests. Refresh analysis will continue with heuristic-only
+                        detection.
+                      </div>
+                    {/if}
+
+                    <div class="space-y-3">
+                      {#each DEBUG_ACTION_PROVIDER_GROUPS as group (group.id)}
+                        {@const groupState = getGroupSelectionState(group.actionIds)}
+                        <div class="rounded-2xl border border-border/70 bg-background/75 p-3">
+                          <div class="flex items-start gap-3">
+                            <Checkbox
+                              checked={groupState.checked}
+                              indeterminate={groupState.indeterminate}
+                              onclick={() => void toggleProviderGroup(group.actionIds)}
+                              aria-label={`Toggle ${group.label} debug actions`}
+                            />
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-start justify-between gap-3">
+                                <div>
+                                  <p class="text-sm font-semibold text-foreground">{group.label}</p>
+                                  <p class="mt-1 text-xs leading-5 text-muted-foreground">
+                                    {group.description}
+                                  </p>
+                                </div>
+                                <Badge variant="outline" class="rounded-full px-2 py-0.5 text-[11px]">
+                                  {group.actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length}/{group.actionIds.length}
+                                </Badge>
+                              </div>
+
+                              <div class="mt-3 space-y-2">
+                                {#each group.actionIds as actionId (actionId)}
+                                  <div class="flex items-start gap-3 rounded-xl border border-border/60 bg-accent/15 px-3 py-2">
+                                    <Checkbox
+                                      checked={enabledDebugActions.includes(actionId)}
+                                      onclick={() => void toggleDebugAction(actionId)}
+                                      aria-label={`Toggle ${DEBUG_ACTION_DEFINITIONS[actionId].label}`}
+                                    />
+                                    <div class="min-w-0">
+                                      <p class="text-sm font-medium text-foreground">
+                                        {DEBUG_ACTION_DEFINITIONS[actionId].label}
+                                      </p>
+                                      <p class="mt-1 text-xs leading-5 text-muted-foreground">
+                                        {DEBUG_ACTION_DEFINITIONS[actionId].description}
+                                      </p>
+                                    </div>
+                                  </div>
+                                {/each}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      {/each}
+                    </div>
+                  </div>
+
                   <div class="grid gap-3 sm:grid-cols-2">
                     <Button
                       class="w-full rounded-2xl"
                       type="button"
                       onclick={handleNativeSwitch}
-                      disabled={!selectedLanguage || panelBusy}
+                      disabled={!selectedLanguage || panelBusy || !canRunNativeSwitch}
                     >
                       <LanguagesIcon class="size-4" />
-                      {actionLoading === "switch" ? "Running native-first..." : "Native-First Switch"}
+                      {actionLoading === "switch" ? "Running native..." : "Native Switch"}
                     </Button>
 
                     <Button
@@ -690,7 +838,7 @@
                       variant="outline"
                       type="button"
                       onclick={handleForceFallback}
-                      disabled={!selectedLanguage || panelBusy}
+                      disabled={!selectedLanguage || panelBusy || !canRunFallbackTranslation}
                     >
                       <ActivityIcon class="size-4" />
                       {actionLoading === "fallback" ? "Forcing fallback..." : "Force Fallback"}
@@ -717,6 +865,21 @@
                       <Trash2Icon class="size-4" />
                       {actionLoading === "clear" ? "Clearing caches..." : "Clear Page Caches"}
                     </Button>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="debug-metric-card">
+                      <span class="debug-summary-label">Native test</span>
+                      <strong>{canRunNativeSwitch ? "Enabled" : "Disabled"}</strong>
+                    </div>
+                    <div class="debug-metric-card">
+                      <span class="debug-summary-label">Fallback providers</span>
+                      <strong>
+                        {canRunFallbackTranslation
+                          ? enabledTranslationProviders.map((providerId) => formatProviderName(providerId)).join(", ")
+                          : "None"}
+                      </strong>
+                    </div>
                   </div>
 
                   <div class="rounded-2xl border border-border/70 bg-accent/35 p-4">

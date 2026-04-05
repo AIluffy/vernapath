@@ -1,6 +1,7 @@
 import { isAiProviderId } from "~/lib/ai/capabilities";
 import { translateWithAiUseCase } from "~/lib/ai/use-cases/translation";
 import { resolveTranslationProviderRoute } from "~/lib/translation/router";
+import type { TranslationProviderId } from "~/lib/translation/providers/base";
 import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
 import { normalizeWhitespace } from "~/utils";
@@ -94,12 +95,20 @@ function markFallbackAttempts(
 export async function runTranslationPipeline(
   input: TranslationRequest,
   documentRef: Document = document,
+  options: {
+    allowedProviderIds?: TranslationProviderId[];
+  } = {},
 ): Promise<TranslationResult> {
+  if (options.allowedProviderIds && options.allowedProviderIds.length === 0) {
+    throw new Error("Enable at least one translation action in the debug whitelist.");
+  }
+
   const settings = await getSettings();
   const route = await resolveTranslationProviderRoute(input, {
     settings,
     sourceLanguage: input.sourceLanguage,
     targetLanguage: input.targetLanguage,
+    allowedProviderIds: options.allowedProviderIds,
   });
   let providerId = route.providerId;
   let providerContext = route.providerContext;
@@ -173,6 +182,7 @@ export async function runTranslationPipeline(
               },
               {
                 preferredProviderIds: [providerId],
+                allowFallback: options.allowedProviderIds ? false : undefined,
               },
             )
           ).text
@@ -204,6 +214,7 @@ export async function runTranslationPipeline(
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       excludedProviderIds: [providerId],
+      allowedProviderIds: options.allowedProviderIds,
     });
 
     providerId = fallbackRoute.providerId;

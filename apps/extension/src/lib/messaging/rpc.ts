@@ -12,6 +12,7 @@ import type {
   PageDebugPanelSnapshot,
 } from "~/lib/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
+import type { DebugActionId } from "~/lib/debug/actions";
 
 export async function sendExtensionMessage(message: ExtensionMessage): Promise<ExtensionResponse> {
   return (await browser.runtime.sendMessage(message)) as ExtensionResponse;
@@ -33,7 +34,7 @@ function assertSuccess(
 }
 
 export async function requestLanguageResolve(
-  options: { forceFresh?: boolean } = {},
+  options: { forceFresh?: boolean; debugAllowedActions?: DebugActionId[] } = {},
 ): Promise<LanguageResolvePayload> {
   const response = await sendExtensionMessage({
     type: "language.resolve",
@@ -45,10 +46,11 @@ export async function requestLanguageResolve(
 
 export async function requestLanguageSwitch(
   targetLanguage: string,
+  options: { debugAllowedActions?: DebugActionId[] } = {},
 ): Promise<LanguageOperationPayload> {
   const response = await sendExtensionMessage({
     type: "language.switch",
-    payload: { targetLanguage },
+    payload: { targetLanguage, ...options },
   });
   assertSuccess(response);
   return response.data as LanguageOperationPayload;
@@ -57,6 +59,7 @@ export async function requestLanguageSwitch(
 export async function requestTranslationFallback(payload: {
   targetLanguage: string;
   sourceLanguage?: string;
+  debugAllowedActions?: DebugActionId[];
 }): Promise<LanguageOperationPayload> {
   const response = await sendExtensionMessage({
     type: "translation.fallback",

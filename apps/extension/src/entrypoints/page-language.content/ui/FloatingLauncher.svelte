@@ -2,7 +2,9 @@
   import { onMount, tick } from "svelte";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import LanguagesIcon from "@lucide/svelte/icons/languages";
+  import ActivityIcon from "@lucide/svelte/icons/activity";
   import { Button } from "~/components/ui/button/index.js";
+  import { Checkbox } from "~/components/ui/checkbox/index.js";
   import {
     Card,
     CardContent,
@@ -17,8 +19,25 @@
     ResolvedLanguageEntry,
     SiteLanguageCapability,
   } from "~/lib/language/types";
+  import {
+    DEBUG_ACTION_DEFINITIONS,
+    DEBUG_ACTION_PROVIDER_GROUPS,
+    getDebugTranslationProviderIds,
+    normalizeDebugActionIds,
+    type DebugActionId,
+  } from "~/lib/debug/actions";
   import { subscribeLanguageStatus } from "~/lib/messaging/content-handlers";
-  import { requestLanguageSwitch, requestOpenDashboard } from "~/lib/messaging/rpc";
+  import {
+    requestLanguageSwitch,
+    requestOpenDashboard,
+    requestTranslationFallback,
+  } from "~/lib/messaging/rpc";
+  import { STORAGE_KEYS } from "~/lib/storage/keys";
+  import {
+    getSettings,
+    setDebugEnabledActions,
+    type ExtensionSettings,
+  } from "~/lib/storage/settings";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
@@ -85,12 +104,15 @@
   })();
 
   let isApplying = $state(false);
+  let isTestingNative = $state(false);
+  let isTestingFallback = $state(false);
   let isOpeningDashboard = $state(false);
   let isExpanded = $state(false);
   let currentCapability = $state<SiteLanguageCapability>(initialState.capability);
   let currentEntries = $state<ResolvedLanguageEntry[]>(initialState.entries);
   let selectedLanguage = $state(initialState.selectedLanguage);
   let status = $state<LanguageUiStatus>(initialState.status);
+  let enabledDebugActions = $state<DebugActionId[]>([]);
   let launcherElement = $state<HTMLDivElement | null>(null);
   let launcherX = $state(0);
   let launcherY = $state(0);
@@ -119,6 +141,10 @@
       ? `position: fixed; left: ${launcherX}px; top: ${launcherY}px;`
       : undefined,
   );
+  const enabledTranslationProviders = $derived(getDebugTranslationProviderIds(enabledDebugActions));
+  const canRunNativeSwitchTest = $derived(enabledDebugActions.includes("native.switch"));
+  const canRunFallbackTest = $derived(enabledTranslationProviders.length > 0);
+  const testWhitelistEmpty = $derived(enabledDebugActions.length === 0);
 
   function applyLanguageState(
     nextCapability: SiteLanguageCapability,
@@ -129,6 +155,43 @@
     currentEntries = nextEntries;
     selectedLanguage = getConfiguredSelection(selectedLanguage);
     status = nextStatus;
+  }
+
+  function syncSettings(settings: ExtensionSettings): void {
+    enabledDebugActions = normalizeDebugActionIds(settings.debugEnabledActions);
+  }
+
+  function getGroupSelectionState(actionIds: DebugActionId[]): {
+    checked: boolean;
+    indeterminate: boolean;
+  } {
+    const enabledCount = actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length;
+    return {
+      checked: enabledCount === actionIds.length,
+      indeterminate: enabledCount > 0 && enabledCount < actionIds.length,
+    };
+  }
+
+  async function applyDebugWhitelist(nextActions: DebugActionId[]): Promise<void> {
+    const normalized = normalizeDebugActionIds(nextActions);
+    enabledDebugActions = normalized;
+    await setDebugEnabledActions(normalized);
+  }
+
+  async function toggleDebugAction(actionId: DebugActionId): Promise<void> {
+    const nextActions = enabledDebugActions.includes(actionId)
+      ? enabledDebugActions.filter((candidate) => candidate !== actionId)
+      : [...enabledDebugActions, actionId];
+
+    await applyDebugWhitelist(nextActions);
+  }
+
+  async function toggleProviderGroup(actionIds: DebugActionId[]): Promise<void> {
+    const { checked } = getGroupSelectionState(actionIds);
+    const retained = enabledDebugActions.filter((actionId) => !actionIds.includes(actionId));
+    const nextActions = checked ? retained : [...retained, ...actionIds];
+
+    await applyDebugWhitelist(nextActions);
   }
 
   function handleDocumentPointerDown(event: PointerEvent) {
@@ -254,6 +317,8 @@
       status = payload.status;
       if (payload.status !== "switching") {
         isApplying = false;
+        isTestingNative = false;
+        isTestingFallback = false;
       }
     });
     const resizeObserver =
@@ -276,7 +341,28 @@
     document.addEventListener("pointerup", releaseDrag);
     document.addEventListener("pointercancel", releaseDrag);
     window.addEventListener("resize", syncLauncherPositionToViewport);
+    void getSettings().then(syncSettings);
     void initializeLauncherPosition();
+
+    const handleStorageChange = (
+      changes: Record<string, { newValue?: unknown }>,
+      areaName: string,
+    ) => {
+      if (areaName !== "local" || !(STORAGE_KEYS.settings in changes)) {
+        return;
+      }
+
+      const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
+        | ExtensionSettings
+        | undefined;
+      if (!nextSettings) {
+        return;
+      }
+
+      syncSettings(nextSettings);
+    };
+
+    browser.storage.onChanged.addListener(handleStorageChange);
 
     return () => {
       unsubscribe();
@@ -286,6 +372,7 @@
       document.removeEventListener("pointerup", releaseDrag);
       document.removeEventListener("pointercancel", releaseDrag);
       window.removeEventListener("resize", syncLauncherPositionToViewport);
+      browser.storage.onChanged.removeListener(handleStorageChange);
     };
   });
 
@@ -314,6 +401,40 @@
       await setExpanded(false);
     } finally {
       isOpeningDashboard = false;
+    }
+  }
+
+  async function handleTestNativeSwitch() {
+    if (!selectedLanguage || isTestingNative || !canRunNativeSwitchTest) {
+      return;
+    }
+
+    isTestingNative = true;
+    try {
+      const result = await requestLanguageSwitch(selectedLanguage, {
+        debugAllowedActions: enabledDebugActions,
+      });
+      applyLanguageState(result.capability, result.entries, result.status);
+    } finally {
+      isTestingNative = false;
+    }
+  }
+
+  async function handleTestFallback() {
+    if (!selectedLanguage || isTestingFallback || !canRunFallbackTest) {
+      return;
+    }
+
+    isTestingFallback = true;
+    try {
+      const result = await requestTranslationFallback({
+        targetLanguage: selectedLanguage,
+        sourceLanguage: currentCapability.pageLang,
+        debugAllowedActions: enabledDebugActions,
+      });
+      applyLanguageState(result.capability, result.entries, result.status);
+    } finally {
+      isTestingFallback = false;
     }
   }
 </script>
@@ -367,7 +488,7 @@
   </Button>
 
   {#if isExpanded}
-    <Card class="floating-launcher-panel w-[min(23.5rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] border-border/85 bg-background/98 shadow-[0_20px_44px_-28px_rgba(15,23,42,0.42)] backdrop-blur-xl">
+    <Card class="floating-launcher-panel flex max-h-[calc(100vh-2rem)] w-[min(23.5rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col border-border/85 bg-background/98 shadow-[0_20px_44px_-28px_rgba(15,23,42,0.42)] backdrop-blur-xl">
       <CardHeader class="gap-3 pb-3">
         <div class="floating-launcher-panel-header">
           <button
@@ -403,7 +524,7 @@
         </CardDescription>
       </CardHeader>
 
-      <CardContent class="grid gap-[0.85rem] pt-0">
+      <CardContent class="floating-launcher-panel-content min-h-0 overflow-y-auto overscroll-contain grid gap-[0.85rem] pt-0 pb-1">
         <dl class="launcher-stats" aria-label="Language switch metadata">
           <div class="launcher-stat">
             <dt>Mode</dt>
@@ -446,6 +567,68 @@
             placeholder="Choose a language"
           />
         </section>
+
+        <section class="launcher-control" aria-label="Quick test whitelist">
+          <div class="launcher-section-head">
+            <p class="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Quick tests
+            </p>
+            <p class="text-[12px] leading-5 text-muted-foreground">
+              These controls only affect test actions below. Normal apply switch keeps the default route.
+            </p>
+          </div>
+
+          {#if testWhitelistEmpty}
+            <div class="launcher-test-notice">
+              Enable at least one test action before running native or fallback tests.
+            </div>
+          {/if}
+
+          <div class="launcher-test-groups">
+            {#each DEBUG_ACTION_PROVIDER_GROUPS as group (group.id)}
+              {@const groupState = getGroupSelectionState(group.actionIds)}
+              <div class="launcher-test-group">
+                <div class="launcher-test-group-header">
+                  <label class="launcher-test-checkbox-row">
+                    <Checkbox
+                      checked={groupState.checked}
+                      indeterminate={groupState.indeterminate}
+                      onclick={() => void toggleProviderGroup(group.actionIds)}
+                      aria-label={`Toggle ${group.label} test actions`}
+                    />
+                    <span class="launcher-test-group-copy">
+                      <span class="launcher-test-group-title">{group.label}</span>
+                      <span class="launcher-test-group-description">{group.description}</span>
+                    </span>
+                  </label>
+                  <span class="floating-launcher-chip">
+                    {group.actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length}/{group.actionIds.length}
+                  </span>
+                </div>
+
+                <div class="launcher-test-action-list">
+                  {#each group.actionIds as actionId (actionId)}
+                    <label class="launcher-test-checkbox-row launcher-test-action-row">
+                      <Checkbox
+                        checked={enabledDebugActions.includes(actionId)}
+                        onclick={() => void toggleDebugAction(actionId)}
+                        aria-label={`Toggle ${DEBUG_ACTION_DEFINITIONS[actionId].label}`}
+                      />
+                      <span class="launcher-test-group-copy">
+                        <span class="launcher-test-group-title">
+                          {DEBUG_ACTION_DEFINITIONS[actionId].label}
+                        </span>
+                        <span class="launcher-test-group-description">
+                          {DEBUG_ACTION_DEFINITIONS[actionId].description}
+                        </span>
+                      </span>
+                    </label>
+                  {/each}
+                </div>
+              </div>
+            {/each}
+          </div>
+        </section>
       </CardContent>
 
       <CardFooter class="grid gap-[0.6rem] border-t border-border/78 bg-transparent pt-[0.9rem]">
@@ -458,6 +641,30 @@
           >
             {isApplying ? "Switching..." : "Apply Switch"}
           </Button>
+
+          <div class="grid gap-2 sm:grid-cols-2">
+            <Button
+              variant="outline"
+              class="h-10 w-full rounded-[14px] border-border/80 bg-transparent shadow-none"
+              type="button"
+              onclick={handleTestNativeSwitch}
+              disabled={!selectedLanguage || isTestingNative || !canRunNativeSwitchTest}
+            >
+              <LanguagesIcon class="size-4" />
+              {isTestingNative ? "Testing native..." : "Test Native"}
+            </Button>
+
+            <Button
+              variant="outline"
+              class="h-10 w-full rounded-[14px] border-border/80 bg-transparent shadow-none"
+              type="button"
+              onclick={handleTestFallback}
+              disabled={!selectedLanguage || isTestingFallback || !canRunFallbackTest}
+            >
+              <ActivityIcon class="size-4" />
+              {isTestingFallback ? "Testing fallback..." : "Test Fallback"}
+            </Button>
+          </div>
 
           <Button
             variant="outline"
@@ -704,6 +911,72 @@
     border: 1px solid hsl(var(--border) / 0.8);
     border-radius: 0.95rem;
     background: hsl(var(--background) / 0.84);
+  }
+
+  .launcher-test-notice {
+    padding: 0.72rem 0.85rem;
+    border: 1px solid hsl(var(--amber-300, 45 93% 47%) / 0.55);
+    border-radius: 0.85rem;
+    background: hsl(45 100% 96% / 0.85);
+    color: hsl(28 80% 28%);
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .launcher-test-groups {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .launcher-test-group {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.72rem;
+    border: 1px solid hsl(var(--border) / 0.78);
+    border-radius: 0.85rem;
+    background: hsl(var(--background) / 0.9);
+  }
+
+  .launcher-test-group-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .launcher-test-action-list {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .launcher-test-checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .launcher-test-action-row {
+    padding-top: 0.15rem;
+  }
+
+  .launcher-test-group-copy {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
+  .launcher-test-group-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: hsl(var(--foreground));
+  }
+
+  .launcher-test-group-description {
+    font-size: 0.7rem;
+    line-height: 1.45;
+    color: hsl(var(--muted-foreground));
   }
 
   .floating-launcher-hint {

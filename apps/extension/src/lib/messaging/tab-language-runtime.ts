@@ -12,6 +12,7 @@ import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
   resolveLanguageEntries,
 } from "~/lib/language/orchestrator";
+import { isDebugActionEnabled, type DebugActionId } from "~/lib/debug/actions";
 
 const logger = createLogger("tab-language-runtime");
 
@@ -70,7 +71,13 @@ async function notifyStatus(
 
 export async function resolveLanguageForTab(
   target: TargetTabContext,
-  options: { forceFresh?: boolean } = {},
+  options: {
+    forceFresh?: boolean;
+    useRecipeCache?: boolean;
+    suppressPersistence?: boolean;
+    debugAllowedActions?: DebugActionId[];
+    persistSession?: boolean;
+  } = {},
 ): Promise<LanguageResolvePayload> {
   const response = await sendTabMessage(target.tabId, {
     type: "language.resolve.local",
@@ -82,13 +89,15 @@ export async function resolveLanguageForTab(
   }
 
   const data = response.data as LanguageResolvePayload;
-  await updateTabSessionState(target.tabId, {
-    url: target.url,
-    title: target.title,
-    lastCapability: data.capability,
-    lastCapabilityAt: new Date().toISOString(),
-    uiStatus: "idle",
-  });
+  if (options.persistSession !== false) {
+    await updateTabSessionState(target.tabId, {
+      url: target.url,
+      title: target.title,
+      lastCapability: data.capability,
+      lastCapabilityAt: new Date().toISOString(),
+      uiStatus: "idle",
+    });
+  }
 
   return data;
 }
@@ -97,12 +106,14 @@ async function fallbackInTab(
   target: TargetTabContext,
   targetLanguage: string,
   sourceLanguage?: string,
+  debugAllowedActions?: DebugActionId[],
 ): Promise<TranslationFallbackResponse["data"]> {
   const response = await sendTabMessage(target.tabId, {
     type: "translation.fallback.local",
     payload: {
       targetLanguage,
       sourceLanguage,
+      debugAllowedActions,
     },
   });
 
@@ -116,6 +127,9 @@ async function fallbackInTab(
 export async function switchLanguageForTab(
   target: TargetTabContext,
   targetLanguage: string,
+  options: {
+    debugAllowedActions?: DebugActionId[];
+  } = {},
 ): Promise<LanguageOperationPayload> {
   await notifyStatus(target.tabId, {
     status: "switching",
@@ -126,6 +140,7 @@ export async function switchLanguageForTab(
     type: "language.switch.local",
     payload: {
       targetLanguage,
+      debugAllowedActions: options.debugAllowedActions,
     },
   });
 
@@ -137,6 +152,71 @@ export async function switchLanguageForTab(
   const nativeResult = nativePayload.nativeResult;
   if (!nativeResult) {
     throw new Error("Native switch payload is missing verification data.");
+  }
+
+  if (options.debugAllowedActions) {
+    if (!isDebugActionEnabled("native.switch", options.debugAllowedActions)) {
+      throw new Error("Enable native.switch in the debug whitelist to run native switch tests.");
+    }
+
+    const debugCapability =
+      nativeResult.status === "success" || nativeResult.status === "partial"
+        ? {
+            ...nativeResult.capability,
+            pageLang: targetLanguage,
+          }
+        : nativeResult.capability;
+    const debugEntries = resolveLanguageEntries(debugCapability, [
+      ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+    ]);
+    const debugStatus =
+      nativeResult.status === "success" || nativeResult.status === "partial" ? "success" : "failed";
+
+    await notifyStatus(target.tabId, {
+      status: debugStatus,
+      targetLanguage,
+      detail:
+        debugStatus === "failed"
+          ? "Native switch test failed without invoking translation fallback because the debug whitelist is active."
+          : undefined,
+    });
+    incrementMetric(
+      debugStatus === "success" ? "switch.end-to-end.native-success" : "switch.end-to-end.failed",
+      1,
+    );
+    await updateTabSessionState(target.tabId, {
+      url: target.url,
+      title: target.title,
+      lastCapability: debugCapability,
+      lastCapabilityAt: new Date().toISOString(),
+      lastSwitchStatus: nativeResult.status,
+      lastSwitchTarget: targetLanguage,
+      lastSwitchAt: new Date().toISOString(),
+      activeProvider: "native-site-switch",
+      providerSelectionReason:
+        debugStatus === "success"
+          ? "Native switch completed successfully."
+          : (nativeResult.failureReason ??
+            "Native switch failed under the active debug whitelist without translation fallback."),
+      uiStatus: debugStatus,
+    });
+
+    if (debugStatus === "success") {
+      await recordRuntimeSuccess("switcher");
+    } else {
+      await recordRuntimeFailure(
+        "switcher",
+        "Native switch test failed under the active debug whitelist.",
+      );
+    }
+
+    return {
+      status: debugStatus,
+      targetLanguage,
+      capability: debugCapability,
+      entries: debugEntries,
+      nativeResult,
+    };
   }
 
   if (nativeResult.status === "success" || nativeResult.status === "partial") {
@@ -184,6 +264,7 @@ export async function switchLanguageForTab(
     target,
     targetLanguage,
     nativeResult.capability.pageLang,
+    options.debugAllowedActions,
   );
 
   if (fallbackResult.translationResult?.status === "success") {

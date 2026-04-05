@@ -107,6 +107,7 @@ export async function inferLanguageCapabilityWithLlm(options: {
   documentRef: Document;
   probes: DetectionProbeResult[];
   capability: SiteLanguageCapability;
+  allowedProviderIds?: AiProviderId[];
 }): Promise<LlmDetectorResult> {
   if (!options.settings.llmRecipeAssistEnabled) {
     return {
@@ -124,5 +125,6 @@ export async function inferLanguageCapabilityWithLlm(options: {
   return inferLanguageCapabilityWithAiUseCase({
     settings: options.settings,
     summary,
+    allowedProviderIds: options.allowedProviderIds,
   });
 }

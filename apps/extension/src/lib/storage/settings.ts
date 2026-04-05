@@ -1,5 +1,6 @@
 import { normalizeAiProviderId } from "~/lib/ai/capabilities";
 import appConfig from "~/app.config";
+import { normalizeDebugActionIds, type DebugActionId } from "~/lib/debug/actions";
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
@@ -51,6 +52,7 @@ export interface ExtensionSettings {
   showFloatingSwitcher: boolean;
   disabledRecipeHosts: string[];
   debug: boolean;
+  debugEnabledActions: DebugActionId[];
   // Legacy storage alias kept only for backward compatibility.
   // `preferredFallbackProvider` is the canonical setting used by runtime code.
   defaultFallbackProvider: DefaultFallbackProvider;
@@ -101,6 +103,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   showFloatingSwitcher: true,
   disabledRecipeHosts: [],
   debug: false,
+  debugEnabledActions: [],
   defaultFallbackProvider: "ollama",
   preferredFallbackProvider: "ollama",
   preferOllama: true,
@@ -148,6 +151,7 @@ export async function getSettings(): Promise<ExtensionSettings> {
   }
 
   merged.themePreference = normalizeThemePreference(merged.themePreference);
+  merged.debugEnabledActions = normalizeDebugActionIds(merged.debugEnabledActions);
 
   merged.defaultFallbackProvider =
     normalizeTranslationProviderId(merged.defaultFallbackProvider) ??
@@ -275,6 +279,14 @@ export async function enableRecipeForHost(host: string): Promise<ExtensionSettin
 
 export async function setDebug(debug: boolean): Promise<ExtensionSettings> {
   return updateSettings({ debug });
+}
+
+export async function setDebugEnabledActions(
+  debugEnabledActions: DebugActionId[],
+): Promise<ExtensionSettings> {
+  return updateSettings({
+    debugEnabledActions: normalizeDebugActionIds(debugEnabledActions),
+  });
 }
 
 export async function setPreferredFallbackProvider(

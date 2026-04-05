@@ -8,6 +8,7 @@ import { promoteRecipeToVerified } from "~/lib/language/recipe-cache";
 import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
 import { runTranslationPipeline } from "~/lib/translation/pipeline";
+import { getDebugTranslationProviderIds, isDebugActionEnabled } from "~/lib/debug/actions";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -42,9 +43,11 @@ export function registerContentHandlers(): void {
         void getSettings()
           .then((settings) => {
             return resolveSiteLanguageCapability(document, window.location.href, {
-              useRecipeCache: settings.recipeCacheEnabled,
+              useRecipeCache: message.payload?.useRecipeCache ?? settings.recipeCacheEnabled,
               settings,
               forceFresh: message.payload?.forceFresh,
+              suppressPersistence: message.payload?.suppressPersistence,
+              debugAllowedActions: message.payload?.debugAllowedActions,
             });
           })
           .then((capability) => {
@@ -69,15 +72,24 @@ export function registerContentHandlers(): void {
 
       if (message.type === "language.switch.local") {
         void getSettings()
-          .then((settings) =>
-            switchPageLanguage(
+          .then((settings) => {
+            if (
+              message.payload.debugAllowedActions &&
+              !isDebugActionEnabled("native.switch", message.payload.debugAllowedActions)
+            ) {
+              throw new Error(
+                "Enable native.switch in the debug whitelist to run native switch tests.",
+              );
+            }
+
+            return switchPageLanguage(
               message.payload.targetLanguage,
               document,
               window.location.href,
               settings.recipeCacheEnabled,
               settings,
-            ),
-          )
+            );
+          })
           .then((nativeResult) => {
             sendResponse({
               ok: true,
@@ -114,7 +126,19 @@ export function registerContentHandlers(): void {
               useRecipeCache: settings.recipeCacheEnabled,
               settings,
             });
-            const translationResult = await runTranslationPipeline(message.payload, document);
+            const allowedProviderIds = message.payload.debugAllowedActions
+              ? getDebugTranslationProviderIds(message.payload.debugAllowedActions)
+              : undefined;
+            const translationResult = await runTranslationPipeline(
+              {
+                targetLanguage: message.payload.targetLanguage,
+                sourceLanguage: message.payload.sourceLanguage,
+              },
+              document,
+              {
+                allowedProviderIds,
+              },
+            );
             const fallbackCapability = {
               ...capability,
               pageLang: message.payload.targetLanguage,

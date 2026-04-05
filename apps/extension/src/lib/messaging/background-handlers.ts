@@ -15,6 +15,7 @@ import type {
 } from "~/lib/messaging/protocol";
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc";
 import { resolveLanguageForTab, switchLanguageForTab } from "~/lib/messaging/tab-language-runtime";
+import type { DebugActionId } from "~/lib/debug/actions";
 
 const logger = createLogger("background-handlers");
 
@@ -77,12 +78,14 @@ async function fallbackInTab(
   tabId: number,
   targetLanguage: string,
   sourceLanguage?: string,
+  debugAllowedActions?: DebugActionId[],
 ): Promise<TranslationFallbackResponse["data"]> {
   const response = await sendTabMessage(tabId, {
     type: "translation.fallback.local",
     payload: {
       targetLanguage,
       sourceLanguage,
+      debugAllowedActions,
     },
   });
 
@@ -271,6 +274,9 @@ export function registerBackgroundHandlers(): void {
                 title: sender.tab?.title,
               },
               message.payload.targetLanguage,
+              {
+                debugAllowedActions: message.payload.debugAllowedActions,
+              },
             );
             sendResponse({
               ok: true,
@@ -297,6 +303,7 @@ export function registerBackgroundHandlers(): void {
               tabId,
               message.payload.targetLanguage,
               message.payload.sourceLanguage,
+              message.payload.debugAllowedActions,
             );
             await updateTabSessionState(tabId, {
               url: sender.tab?.url,

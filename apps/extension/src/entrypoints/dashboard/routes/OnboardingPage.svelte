@@ -66,7 +66,7 @@
     onAction?: () => void;
   }
 
-  const TEST_SITE_URL = "https://www.wikipedia.org/";
+  const TEST_SITE_URL = "https://starlight.astro.build/";
   const welcomeBenefits = [
     "Native language version first",
     "Local AI translation fallback",

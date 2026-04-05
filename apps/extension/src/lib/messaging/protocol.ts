@@ -15,11 +15,13 @@ import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import type { ProviderSummary } from "~/lib/shared/provider-summary";
 import type { RuntimeLogEvent } from "~/lib/shared/logger";
 import type { MetricsSnapshot } from "~/lib/shared/metrics";
+import type { DebugActionId } from "~/lib/debug/actions";
 
 export interface LanguageResolveMessage {
   type: "language.resolve";
   payload?: {
     forceFresh?: boolean;
+    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -27,6 +29,9 @@ export interface LanguageResolveLocalMessage {
   type: "language.resolve.local";
   payload?: {
     forceFresh?: boolean;
+    useRecipeCache?: boolean;
+    suppressPersistence?: boolean;
+    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -34,6 +39,7 @@ export interface LanguageSwitchMessage {
   type: "language.switch";
   payload: {
     targetLanguage: string;
+    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -41,6 +47,7 @@ export interface LanguageSwitchLocalMessage {
   type: "language.switch.local";
   payload: {
     targetLanguage: string;
+    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -66,12 +73,16 @@ export interface RecipePromoteLocalMessage {
 
 export interface TranslationFallbackMessage {
   type: "translation.fallback";
-  payload: TranslationRequest;
+  payload: TranslationRequest & {
+    debugAllowedActions?: DebugActionId[];
+  };
 }
 
 export interface TranslationFallbackLocalMessage {
   type: "translation.fallback.local";
-  payload: TranslationRequest;
+  payload: TranslationRequest & {
+    debugAllowedActions?: DebugActionId[];
+  };
 }
 
 export interface DebugPanelSnapshotMessage {
@@ -232,6 +243,7 @@ export interface PageDebugPanelSnapshot {
     nativeFirst: boolean;
     preferredFallbackProvider: TranslationProviderId;
     currentMode: "lite" | "enhanced";
+    debugEnabledActions: DebugActionId[];
   };
   page: {
     url?: string;

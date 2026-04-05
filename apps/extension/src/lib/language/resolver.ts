@@ -25,6 +25,7 @@ import { generateRecipeFromLlmResult } from "~/lib/language/inference/recipe-gen
 import { createLogger } from "~/lib/shared/logger";
 import { findTabSessionStateByUrl } from "~/lib/runtime/session-state";
 import { incrementMetric, recordDetectorSummary, recordDuration } from "~/lib/shared/metrics";
+import { getDebugDetectionProviderIds, type DebugActionId } from "~/lib/debug/actions";
 
 const logger = createLogger("language-resolver");
 const inFlightCapabilityResolves = new Map<string, Promise<SiteLanguageCapability>>();
@@ -33,6 +34,8 @@ export interface ResolverOptions {
   useRecipeCache?: boolean;
   settings?: ExtensionSettings;
   forceFresh?: boolean;
+  suppressPersistence?: boolean;
+  debugAllowedActions?: DebugActionId[];
 }
 
 const DETECTOR_WEIGHTS: Record<string, number> = {
@@ -355,16 +358,26 @@ export async function resolveSiteLanguageCapability(
     const startedAt = performance.now();
     const settings =
       typeof options === "object" && options.settings ? options.settings : await getSettings();
-    const useRecipeCache =
-      typeof options === "boolean"
+    const suppressPersistence =
+      typeof options === "object" ? Boolean(options.suppressPersistence) : false;
+    const debugAllowedActions =
+      typeof options === "object" ? options.debugAllowedActions : undefined;
+    const allowedDetectionProviderIds =
+      debugAllowedActions !== undefined
+        ? getDebugDetectionProviderIds(debugAllowedActions)
+        : undefined;
+    const useRecipeCache = suppressPersistence
+      ? false
+      : typeof options === "boolean"
         ? options
         : (options.useRecipeCache ?? settings.recipeCacheEnabled);
     const forceFresh = typeof options === "object" ? Boolean(options.forceFresh) : false;
-    const cacheEnabled = settings.cacheEnabled;
+    const cacheEnabled = suppressPersistence ? false : settings.cacheEnabled;
     const recipeCacheAllowed = useRecipeCache && !isRecipeSiteDisabled(url, settings);
 
     const sessionState = await findTabSessionStateByUrl(url);
     if (
+      !suppressPersistence &&
       !forceFresh &&
       cacheEnabled &&
       sessionState?.lastCapability &&
@@ -404,6 +417,22 @@ export async function resolveSiteLanguageCapability(
     const cachedCapability = cacheEnabled && !forceFresh ? getCachedCapability(url) : null;
     const heuristicCapability = buildHeuristicCapability(probes, cachedCapability);
 
+    if (debugAllowedActions !== undefined && allowedDetectionProviderIds?.length === 0) {
+      const capability: SiteLanguageCapability = {
+        ...heuristicCapability,
+        evidence: [
+          ...(heuristicCapability.evidence ?? []),
+          "LLM detection disabled by debug whitelist.",
+        ],
+      };
+
+      logger.info("LLM detection skipped by debug whitelist", {
+        url,
+      });
+      recordDuration("capability.resolve.duration", performance.now() - startedAt);
+      return capability;
+    }
+
     if (!shouldUseLlmAssist(probes, heuristicCapability, settings)) {
       if (cacheEnabled) {
         await setCachedCapability(url, heuristicCapability, probes);
@@ -432,6 +461,7 @@ export async function resolveSiteLanguageCapability(
       documentRef,
       probes,
       capability: heuristicCapability,
+      allowedProviderIds: allowedDetectionProviderIds,
     });
 
     if (!llmResult.enabled || !llmResult.output) {

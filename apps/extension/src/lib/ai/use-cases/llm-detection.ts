@@ -129,6 +129,7 @@ function mergeStructuredOutput(
 export async function inferLanguageCapabilityWithAiUseCase(options: {
   settings: ExtensionSettings;
   summary: LlmDetectorInputSummary;
+  allowedProviderIds?: AiProviderId[];
 }): Promise<LlmDetectionUseCaseResult> {
   if (!options.settings.llmRecipeAssistEnabled) {
     return {
@@ -138,11 +139,18 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
   }
 
   const facade = getDefaultAiFacade();
-  const provider = await facade.getBestAvailableProvider(["ollama", "webllm"]);
+  const allowedProviderIds: AiProviderId[] =
+    options.allowedProviderIds && options.allowedProviderIds.length > 0
+      ? options.allowedProviderIds
+      : ["ollama", "webllm"];
+  const provider = await facade.getBestAvailableProvider(allowedProviderIds);
   if (!provider) {
     return {
       enabled: false,
-      reason: "No eligible LLM-backed provider is ready. Falling back to heuristic resolution.",
+      reason:
+        options.allowedProviderIds !== undefined
+          ? `No eligible LLM-backed provider is ready in the debug whitelist (${allowedProviderIds.join(", ")}). Falling back to heuristic resolution.`
+          : "No eligible LLM-backed provider is ready. Falling back to heuristic resolution.",
     };
   }
 
