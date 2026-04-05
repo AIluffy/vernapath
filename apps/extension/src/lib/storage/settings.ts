@@ -1,10 +1,13 @@
-import { normalizeAiProviderId } from "~/lib/ai/capabilities";
 import appConfig from "~/app.config";
 import { normalizeDebugActionIds, type DebugActionId } from "~/lib/debug/actions";
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
+import {
+  listRegisteredTranslationProviderIds,
+  normalizeRegisteredTranslationProviderId,
+  type TranslationProviderId,
+} from "~/lib/translation/providers/base";
 
 export type DefaultFallbackProvider = TranslationProviderId;
 export type StartupMode = "lite" | "auto" | "enhanced";
@@ -22,15 +25,7 @@ export type ThemePreference = "system" | "light" | "dark";
 function normalizeTranslationProviderId(
   providerId: string | undefined,
 ): TranslationProviderId | undefined {
-  if (!providerId) {
-    return undefined;
-  }
-
-  if (providerId === "wasm-nmt") {
-    return "wasm-nmt";
-  }
-
-  return normalizeAiProviderId(providerId) ?? undefined;
+  return normalizeRegisteredTranslationProviderId(providerId);
 }
 
 function normalizeThemePreference(value: string | undefined): ThemePreference {
@@ -118,7 +113,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   wasmNmtEnabled: true,
   wasmNmtAutoInitialize: true,
   preferOfflineFallback: false,
-  providerPriorityOrder: ["ollama", "wasm-nmt", "webllm"],
+  providerPriorityOrder: filterRuntimeProviderIds(listRegisteredTranslationProviderIds()),
   detectionStrictness: "balanced",
   localeNormalizationStrategy: "smart",
   llmRecipeAssistEnabled: true,

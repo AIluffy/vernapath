@@ -41,7 +41,10 @@ import {
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
 import { getTranslationCacheSnapshot } from "~/lib/translation/cache";
 import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
+import {
+  getRegisteredTranslationProviders,
+  type TranslationProviderId,
+} from "~/lib/translation/providers/base";
 import {
   getSettings,
   setAllowRecipeAutoPromote,
@@ -78,7 +81,7 @@ import {
   storeRecentProviderSummary,
   type RecentProviderSummary,
 } from "~/lib/storage/state";
-import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
+import { filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 import { getMetricsSnapshot, type MetricsSnapshot } from "~/lib/shared/metrics";
 import { RELEASE_CHECKLIST, type ReleaseChecklistItem } from "~/lib/shared/release-checklist";
 
@@ -180,12 +183,12 @@ export const TARGET_LANGUAGE_OPTIONS = [...DEFAULT_FALLBACK_LANGUAGE_CODES].map(
 export const FALLBACK_PROVIDER_OPTIONS: Array<{
   value: TranslationProviderId;
   label: string;
-}> = [
-  { value: "ollama", label: "Ollama" },
-  { value: "wasm-nmt", label: "WASM NMT" },
-  { value: "webllm", label: "WebLLM" },
-  ...(MOCK_TRANSLATION_ENABLED ? ([{ value: "mock", label: "Mock Translation" }] as const) : []),
-];
+}> = getRegisteredTranslationProviders()
+  .filter((provider) => filterRuntimeProviderIds([provider.id]).length > 0)
+  .map((provider) => ({
+    value: provider.id,
+    label: provider.meta.label,
+  }));
 
 export const PROVIDER_PRIORITY_OPTIONS = FALLBACK_PROVIDER_OPTIONS.map((option) => option.value);
 
@@ -354,19 +357,19 @@ async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<
 
 async function refreshRuntimeSummaryAfterProviderTask(
   task: "provider.initialize",
-  providerId: "webllm" | "wasm-nmt",
+  providerId: TranslationProviderId,
 ): Promise<RuntimeSummary>;
 async function refreshRuntimeSummaryAfterProviderTask(
   task: "provider.warmup",
-  providerId: "webllm",
+  providerId: TranslationProviderId,
 ): Promise<RuntimeSummary>;
 async function refreshRuntimeSummaryAfterProviderTask(
   task: "provider.initialize" | "provider.warmup",
-  providerId: "webllm" | "wasm-nmt",
+  providerId: TranslationProviderId,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     if (task === "provider.warmup") {
-      await requestOffscreenTask({ task, providerId: "webllm" });
+      await requestOffscreenTask({ task, providerId });
       return;
     }
 

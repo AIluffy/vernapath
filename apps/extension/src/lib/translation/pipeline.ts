@@ -1,8 +1,8 @@
-import { isAiProviderId } from "~/lib/ai/capabilities";
-import { translateWithAiUseCase } from "~/lib/ai/use-cases/translation";
 import { resolveTranslationProviderRoute } from "~/lib/translation/router";
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
-import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
+import {
+  getTranslationProviderById,
+  type TranslationProviderId,
+} from "~/lib/translation/providers/base";
 import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
 import { normalizeWhitespace } from "~/utils";
 import { getSettings } from "~/lib/storage/settings";
@@ -10,6 +10,7 @@ import { getCachedTranslationResult, setCachedTranslationResult } from "~/lib/tr
 import { requestOffscreenTask } from "~/lib/messaging/rpc";
 import { createLogger } from "~/lib/shared/logger";
 import { incrementMetric, recordDuration } from "~/lib/shared/metrics";
+import { translateWithManagedTranslationProvider } from "~/lib/translation/provider-status";
 
 const logger = createLogger("translation-pipeline");
 
@@ -153,7 +154,12 @@ export async function runTranslationPipeline(
       return;
     }
 
-    if (providerId === "webllm" || providerId === "wasm-nmt" || candidateTexts.length >= 8) {
+    const provider = getTranslationProviderById(providerId);
+    if (!provider) {
+      throw new Error(`Missing translation provider ${providerId}`);
+    }
+
+    if (provider.meta.transport === "browser-direct" || candidateTexts.length >= 8) {
       const result = await requestOffscreenTask({
         task: "translation.batch",
         providerId,
@@ -172,28 +178,15 @@ export async function runTranslationPipeline(
     }
 
     for (const originalText of candidateTexts) {
-      const translatedText = isAiProviderId(providerId)
-        ? (
-            await translateWithAiUseCase(
-              {
-                sourceLang: input.sourceLanguage,
-                targetLang: input.targetLanguage,
-                text: originalText,
-              },
-              {
-                preferredProviderIds: [providerId],
-                allowFallback: options.allowedProviderIds ? false : undefined,
-              },
-            )
-          ).text
-        : await wasmNmtTranslationProvider.translate(
-            {
-              sourceLanguage: input.sourceLanguage,
-              targetLanguage: input.targetLanguage,
-              text: originalText,
-            },
-            providerContext,
-          );
+      const translatedText = await translateWithManagedTranslationProvider(
+        providerId,
+        {
+          sourceLanguage: input.sourceLanguage,
+          targetLanguage: input.targetLanguage,
+          text: originalText,
+        },
+        providerContext,
+      );
       translationMap.set(originalText, translatedText);
     }
   }

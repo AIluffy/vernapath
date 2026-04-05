@@ -37,3 +37,5 @@ export {
   createTranslationProviderStatus,
   createUnavailableTranslationProviderStatus,
 } from "./provider-status.js";
+
+export type { CreateTranslationProviderStatusInput } from "./provider-status.js";

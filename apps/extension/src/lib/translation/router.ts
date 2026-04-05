@@ -1,4 +1,6 @@
 import {
+  getTranslationProviderById,
+  listRegisteredTranslationProviderIds,
   type ProviderPairSupportResult,
   type TranslationProviderContext,
   type TranslationProviderId,
@@ -6,7 +8,6 @@ import {
   type TranslationRouteAttemptStage,
   type TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
-import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
 import { getExtensionState } from "~/lib/storage/state";
@@ -52,12 +53,9 @@ interface ProviderCandidateEvaluation {
   policyReason?: string;
 }
 
-const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = filterRuntimeProviderIds([
-  "ollama",
-  "wasm-nmt",
-  "webllm",
-  "mock",
-]) as TranslationProviderId[];
+const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = filterRuntimeProviderIds(
+  listRegisteredTranslationProviderIds(),
+) as TranslationProviderId[];
 
 function dedupeProviderIds(providerIds: readonly TranslationProviderId[]): TranslationProviderId[] {
   return providerIds.filter(
@@ -132,17 +130,16 @@ async function getPairSupport(
   targetLanguage: string,
   context: TranslationProviderContext,
 ): Promise<ProviderPairSupportResult> {
-  if (providerId === "wasm-nmt") {
-    return (
-      (await wasmNmtTranslationProvider.supportsPair?.(
-        sourceLanguage,
-        targetLanguage,
-        context,
-      )) ?? {
-        supported: true,
-        reason: "WASM NMT did not advertise pair constraints for this request.",
-      }
-    );
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    return {
+      supported: false,
+      reason: `Provider ${providerId} is not registered.`,
+    };
+  }
+
+  if (provider.supportsPair) {
+    return provider.supportsPair(sourceLanguage, targetLanguage, context);
   }
 
   return {
@@ -150,7 +147,7 @@ async function getPairSupport(
     reason:
       providerId === "mock"
         ? "Mock translation accepts every language pair as a deterministic last resort."
-        : `${providerId} is treated as broadly capable when the provider is ready.`,
+        : `${provider.meta.label} is treated as broadly capable when the provider is ready.`,
   };
 }
 

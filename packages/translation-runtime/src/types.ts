@@ -1,16 +1,16 @@
 export type TranslationProviderId = string;
 
-export type TranslationTransport =
-  | "local-runtime"
-  | "browser-direct"
-  | "http-api";
+export type TranslationTransport = "local-runtime" | "browser-direct" | "http-api";
 
 export type TranslationTaskKind = "page-fallback" | "batch";
 export type TranslationProviderState =
   | "checking"
+  | "initializing"
   | "ready"
   | "warming-up"
   | "download-required"
+  | "offline"
+  | "unsupported"
   | "disabled"
   | "not-installed"
   | "unavailable"
@@ -26,11 +26,7 @@ export interface TranslationPairSupportResult {
   reason: string;
 }
 
-export type TranslationProviderCapabilityValue =
-  | string
-  | number
-  | boolean
-  | null;
+export type TranslationProviderCapabilityValue = string | number | boolean | null;
 
 export interface TranslationProviderCapabilityMap {
   [capability: string]: TranslationProviderCapabilityValue;

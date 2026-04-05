@@ -99,15 +99,15 @@ export interface DebugPanelClearPageCachesMessage {
 export type OffscreenTaskPayload =
   | {
       task: "provider.get-status";
-      providerId: "webllm" | "wasm-nmt";
+      providerId: TranslationProviderId;
     }
   | {
       task: "provider.initialize";
-      providerId: "webllm" | "wasm-nmt";
+      providerId: TranslationProviderId;
     }
   | {
       task: "provider.warmup";
-      providerId: "webllm";
+      providerId: TranslationProviderId;
     }
   | {
       task: "webllm.get-state";
@@ -295,7 +295,7 @@ export interface DebugPanelClearPageCachesResponse {
 export type OffscreenTaskResult =
   | {
       task: "provider.get-status" | "provider.initialize" | "provider.warmup";
-      providerId: "webllm" | "wasm-nmt";
+      providerId: TranslationProviderId;
       status: TranslationProviderStatus;
     }
   | {

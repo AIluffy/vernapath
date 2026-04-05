@@ -10,6 +10,22 @@ import {
   supportsPair,
   translateBatch,
 } from "~/lib/translation/providers/wasm-nmt-runtime";
+import {
+  createTranslationProviderMeta,
+  type TranslationBatchRequest,
+} from "../../../../../../packages/translation-runtime/src/index.js";
+
+const WASM_NMT_META = createTranslationProviderMeta({
+  id: "wasm-nmt",
+  label: "WASM NMT",
+  description:
+    "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
+  transport: "local-runtime",
+  capabilities: {
+    deterministic: true,
+    offline: true,
+  },
+});
 
 function getStatusDetail(state: Awaited<ReturnType<typeof getRuntimeState>>): string {
   if (state.state === "unsupported") {
@@ -38,9 +54,7 @@ function getStatusDetail(state: Awaited<ReturnType<typeof getRuntimeState>>): st
 export const wasmNmtTranslationProvider = {
   id: "wasm-nmt",
   kind: "wasm-runtime",
-  label: "WASM NMT",
-  description:
-    "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
+  meta: WASM_NMT_META,
   async isAvailable(context?: TranslationProviderContext) {
     if (context?.enabled === false) {
       return false;
@@ -72,10 +86,10 @@ export const wasmNmtTranslationProvider = {
       return {
         id: "wasm-nmt",
         kind: "wasm-runtime",
-        label: "WASM NMT",
-        description:
-          "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
-        state: "unsupported",
+        label: WASM_NMT_META.label,
+        description: WASM_NMT_META.description,
+        transport: WASM_NMT_META.transport,
+        state: "disabled",
         available: false,
         detail: "WASM NMT is disabled in settings.",
         checkedAt: new Date().toISOString(),
@@ -88,9 +102,9 @@ export const wasmNmtTranslationProvider = {
     return {
       id: "wasm-nmt",
       kind: "wasm-runtime",
-      label: "WASM NMT",
-      description:
-        "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
+      label: WASM_NMT_META.label,
+      description: WASM_NMT_META.description,
+      transport: WASM_NMT_META.transport,
       state: state.state,
       available: state.state === "ready",
       detail: getStatusDetail(state),
@@ -104,5 +118,11 @@ export const wasmNmtTranslationProvider = {
       targetLanguage: input.targetLanguage,
     });
     return translatedText;
+  },
+  async translateBatch(input: TranslationBatchRequest) {
+    return translateBatch(input.texts, {
+      sourceLanguage: input.sourceLanguage,
+      targetLanguage: input.targetLanguage,
+    });
   },
 };

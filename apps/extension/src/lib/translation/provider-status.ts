@@ -1,15 +1,15 @@
-import { getAiProviderById } from "~/lib/ai/registry";
-import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
 import { isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import type { ExtensionSettings } from "~/lib/storage/settings";
 import {
-  isManagedAiTranslationProviderId,
+  getTranslationProviderById,
+  translateBatchWithRegisteredTranslationProvider,
+  translateWithRegisteredTranslationProvider,
   type TranslationProviderContext,
   type TranslationProviderId,
   type TranslationProviderStatus,
-  toTranslationProviderStatusFromAiState,
 } from "~/lib/translation/providers/base";
-import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
+import type { TranslationTextRequest } from "~/lib/translation/types";
+import type { TranslationBatchRequest } from "../../../../../packages/translation-runtime/src/index.js";
 
 export function getTranslationProviderEnabled(
   providerId: TranslationProviderId,
@@ -67,39 +67,28 @@ export async function getManagedTranslationProviderStatus(
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   const enabled = resolveProviderEnabled(providerId, settings, context);
-
-  if (providerId === "wasm-nmt") {
-    let status = await wasmNmtTranslationProvider.getStatus({
-      ...context,
-      enabled,
-    });
-
-    if (
-      context.eagerLifecycle !== false &&
-      enabled &&
-      settings.wasmNmtAutoInitialize &&
-      (status.state === "download-required" || status.state === "checking")
-    ) {
-      status =
-        (await wasmNmtTranslationProvider.initialize?.({
-          ...context,
-          enabled,
-        })) ?? status;
-    }
-
-    return status;
-  }
-
-  if (!isManagedAiTranslationProviderId(providerId)) {
-    throw new Error(`Missing AI provider ${providerId}`);
-  }
-
-  const provider = getAiProviderById(providerId);
+  const provider = getTranslationProviderById(providerId);
   if (!provider) {
     throw new Error(`Missing AI provider ${providerId}`);
   }
+  let status = await provider.getStatus({
+    ...context,
+    enabled,
+  });
 
-  let status = toTranslationProviderStatusFromAiState(await provider.getStatus());
+  if (
+    context.eagerLifecycle !== false &&
+    enabled &&
+    providerId === "wasm-nmt" &&
+    settings.wasmNmtAutoInitialize &&
+    (status.state === "download-required" || status.state === "checking")
+  ) {
+    status =
+      (await provider.initialize?.({
+        ...context,
+        enabled,
+      })) ?? status;
+  }
 
   if (
     providerId === "webllm" &&
@@ -109,13 +98,19 @@ export async function getManagedTranslationProviderStatus(
     context.currentMode === "enhanced"
   ) {
     if (status.state === "download-required" || status.state === "error") {
-      await provider.ensureReady?.();
-      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
+      status =
+        (await provider.initialize?.({
+          ...context,
+          enabled,
+        })) ?? status;
     }
 
     if (status.state === "ready") {
-      await warmupWebLlmRuntime(context.model);
-      status = toTranslationProviderStatusFromAiState(await provider.getStatus());
+      status =
+        (await provider.warmup?.({
+          ...context,
+          enabled,
+        })) ?? status;
     }
   }
 
@@ -128,22 +123,56 @@ export async function getPassiveTranslationProviderStatus(
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   const enabled = resolveProviderEnabled(providerId, settings, context);
-
-  if (providerId === "wasm-nmt") {
-    return wasmNmtTranslationProvider.getStatus({
-      ...context,
-      enabled,
-    });
-  }
-
-  if (!isManagedAiTranslationProviderId(providerId)) {
-    throw new Error(`Missing AI provider ${providerId}`);
-  }
-
-  const provider = getAiProviderById(providerId);
+  const provider = getTranslationProviderById(providerId);
   if (!provider) {
-    throw new Error(`Missing AI provider ${providerId}`);
+    throw new Error(`Missing translation provider ${providerId}`);
   }
 
-  return toTranslationProviderStatusFromAiState(await provider.getStatus());
+  return provider.getStatus({
+    ...context,
+    enabled,
+  });
+}
+
+export async function runManagedTranslationProviderTask(
+  task: "provider.get-status" | "provider.initialize" | "provider.warmup",
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing translation provider ${providerId}`);
+  }
+
+  const resolvedContext = {
+    ...context,
+    enabled: resolveProviderEnabled(providerId, settings, context),
+  };
+
+  if (task === "provider.get-status") {
+    return provider.getStatus(resolvedContext);
+  }
+
+  if (task === "provider.initialize") {
+    return (await provider.initialize?.(resolvedContext)) ?? provider.getStatus(resolvedContext);
+  }
+
+  return (await provider.warmup?.(resolvedContext)) ?? provider.getStatus(resolvedContext);
+}
+
+export async function translateWithManagedTranslationProvider(
+  providerId: TranslationProviderId,
+  request: TranslationTextRequest,
+  context?: TranslationProviderContext,
+): Promise<string> {
+  return translateWithRegisteredTranslationProvider(providerId, request, context);
+}
+
+export async function translateBatchWithManagedTranslationProvider(
+  providerId: TranslationProviderId,
+  request: TranslationBatchRequest,
+  context?: TranslationProviderContext,
+): Promise<string[]> {
+  return translateBatchWithRegisteredTranslationProvider(providerId, request, context);
 }

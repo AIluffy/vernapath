@@ -1,5 +1,4 @@
 import { isAiProviderId } from "~/lib/ai/capabilities";
-import { getAiProviderById } from "~/lib/ai/registry";
 import {
   generateWithWebLlmHost,
   getWebLlmHostState,
@@ -9,8 +8,7 @@ import {
   warmupWebLlmHost,
 } from "~/lib/ai/runtime/webllm-offscreen-host";
 import { getWebLlmRuntimeMessage } from "~/lib/ai/runtime/webllm-runtime";
-import { translateWithAiUseCase } from "~/lib/ai/use-cases/translation";
-import type { AiProviderId, AiProviderState, StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type { AiProviderState, StoredWebLlmRuntimeState } from "~/lib/ai/types";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -19,9 +17,12 @@ import type {
 } from "~/lib/messaging/protocol";
 import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
+import {
+  buildTranslationProviderContext,
+  runManagedTranslationProviderTask,
+  translateBatchWithManagedTranslationProvider,
+} from "~/lib/translation/provider-status";
 import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
-import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
-import { translateBatch as translateBatchWithWasmNmt } from "~/lib/translation/providers/wasm-nmt-runtime";
 
 const logger = createLogger("offscreen-handlers");
 const WEBLLM_TRANSLATION_GENERATION_CONFIG = {
@@ -57,35 +58,13 @@ async function runProviderTask(
     return toTranslationProviderStatusFromAiState(toWebLlmAiProviderState(state));
   }
 
-  if (isAiProviderId(providerId)) {
-    const provider = getAiProviderById(providerId);
-    if (!provider) {
-      throw new Error(`Missing AI provider ${providerId}`);
-    }
-
-    if (task === "provider.initialize") {
-      await provider.ensureReady?.();
-    }
-
-    if (task === "provider.warmup") {
-      await provider.ensureReady?.();
-    }
-
-    return toTranslationProviderStatusFromAiState(await provider.getStatus());
-  }
-
-  if (providerId === "wasm-nmt") {
-    if (task === "provider.initialize" || task === "provider.warmup") {
-      return (
-        (await wasmNmtTranslationProvider.initialize?.()) ??
-        (await wasmNmtTranslationProvider.getStatus())
-      );
-    }
-
-    return wasmNmtTranslationProvider.getStatus();
-  }
-
-  throw new Error(`Missing provider ${providerId}`);
+  const settings = await getSettings();
+  return runManagedTranslationProviderTask(
+    task,
+    providerId,
+    settings,
+    buildTranslationProviderContext(settings),
+  );
 }
 
 async function runWebLlmTask(
@@ -245,41 +224,29 @@ export function registerOffscreenHandlers(): void {
 
           if (message.payload.task === "translation.batch") {
             const payload = message.payload;
-            let translatedTexts: string[];
-
-            if (payload.providerId === "webllm") {
-              translatedTexts = await Promise.all(
-                payload.texts.map((text) =>
-                  translateTextWithWebLlm(text, {
-                    sourceLanguage: payload.sourceLanguage,
-                    targetLanguage: payload.targetLanguage,
-                  }),
-                ),
-              );
-            } else if (isAiProviderId(payload.providerId)) {
-              const preferredProviderId: AiProviderId = payload.providerId;
-              translatedTexts = await Promise.all(
-                payload.texts.map(async (text) => {
-                  const result = await translateWithAiUseCase(
+            const settings = await getSettings();
+            const translatedTexts =
+              payload.providerId === "webllm"
+                ? await Promise.all(
+                    payload.texts.map((text) =>
+                      translateTextWithWebLlm(text, {
+                        sourceLanguage: payload.sourceLanguage,
+                        targetLanguage: payload.targetLanguage,
+                      }),
+                    ),
+                  )
+                : await translateBatchWithManagedTranslationProvider(
+                    payload.providerId,
                     {
-                      sourceLang: payload.sourceLanguage,
-                      targetLang: payload.targetLanguage,
-                      text,
+                      sourceLanguage: payload.sourceLanguage,
+                      targetLanguage: payload.targetLanguage,
+                      texts: payload.texts,
                     },
-                    {
-                      preferredProviderIds: [preferredProviderId],
-                      allowFallback: false,
-                    },
+                    buildTranslationProviderContext(settings, {
+                      sourceLanguage: payload.sourceLanguage,
+                      targetLanguage: payload.targetLanguage,
+                    }),
                   );
-                  return result.text;
-                }),
-              );
-            } else {
-              translatedTexts = await translateBatchWithWasmNmt(payload.texts, {
-                sourceLanguage: payload.sourceLanguage,
-                targetLanguage: payload.targetLanguage,
-              });
-            }
 
             sendResponse({
               ok: true,

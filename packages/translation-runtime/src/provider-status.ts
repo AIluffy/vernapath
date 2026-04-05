@@ -23,13 +23,28 @@ function normalizeCheckedAt(checkedAt?: string | Date): string {
   return checkedAt instanceof Date ? checkedAt.toISOString() : new Date(checkedAt).toISOString();
 }
 
-function buildDefaultDetail(meta: TranslationProviderMeta, state: TranslationProviderState): string {
+function buildDefaultDetail(
+  meta: TranslationProviderMeta,
+  state: TranslationProviderState,
+): string {
   if (state === "ready") {
     return `${meta.label} is ready.`;
   }
 
   if (state === "download-required") {
     return `${meta.label} requires a download before it can run.`;
+  }
+
+  if (state === "initializing") {
+    return `${meta.label} is initializing.`;
+  }
+
+  if (state === "offline") {
+    return `${meta.label} is offline.`;
+  }
+
+  if (state === "unsupported") {
+    return `${meta.label} is unsupported in the current runtime.`;
   }
 
   if (state === "disabled") {

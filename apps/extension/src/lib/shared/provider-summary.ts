@@ -151,6 +151,7 @@ function createNativeStatus(nativeSupported: boolean): TranslationProviderStatus
   return {
     id: "mock",
     kind: "mock",
+    transport: "local-runtime",
     label: "Native Site Switch",
     description: "",
     state: nativeSupported ? "ready" : "unsupported",
