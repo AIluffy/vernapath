@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: verifying
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-04-05T14:38:05.856Z"
+status: planning
+stopped_at: Captured Phase 08 context
+last_updated: "2026-04-05T14:59:37.000Z"
 last_activity: 2026-04-05
 progress:
   total_phases: 5
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-05)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 07 — anylang-adapter-integration
+**Current focus:** Phase 08 — dom-translation-engine-integration
 
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 07 (anylang-adapter-integration) — COMPLETE
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-04-05 -- Completed Phase 07
+Phase: 08 (dom-translation-engine-integration) — CONTEXT CAPTURED
+Plan: not started
+Status: Discussion complete — ready for planning
+Last activity: 2026-04-05 -- Captured Phase 08 context
 
 Progress: [██████████] 100%
 
@@ -87,17 +87,17 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Verify Phase 7 behavior through UAT and route-trace inspection.
-- Discuss and plan Phase 8 to integrate `domtranslator` on top of the new provider runtime.
+- Resume Phase 7 UAT and complete the remaining verification checkpoints.
+- Plan Phase 8 to integrate `domtranslator` on top of the new provider runtime.
 
 ### Blockers/Concerns
 
 - Remote providers still introduce CORS, secret storage, and gateway-boundary risks that Phase 7/9 must constrain explicitly.
-- The current page-translation engine is still manual mutation based; `domtranslator` integration remains an upcoming architectural boundary in Phase 8.
+- The current page-translation engine is still manual mutation based; Phase 8 now has a locked integration boundary but is not implemented yet.
 - The shared runtime now exists, but provider-summary UI still assumes a curated provider surface and will need broader generalization as more adapters land.
 
 ## Session Continuity
 
-Last session: 2026-04-05T14:38:05.853Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-04-05T14:59:37.000Z
+Stopped at: Captured Phase 08 context
 Resume file: None
