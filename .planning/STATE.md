@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: Ready for `$gsd-plan-phase 6`
-stopped_at: Phase 6 context gathered (assumptions mode)
-last_updated: "2026-04-05T12:11:23.581Z"
-last_activity: 2026-04-05 -- Milestone v1.1 initialized and roadmap created
+status: Ready for `$gsd-execute-phase 6`
+stopped_at: Phase 6 planned
+last_updated: "2026-04-05T12:18:15.006Z"
+last_activity: 2026-04-05 -- Phase 6 planning completed
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 0
+  total_plans: 2
   completed_plans: 0
   percent: 0
 ---
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-05)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 6 planning
+**Current focus:** Execute Phase 6
 
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
 Phase: 6 - Provider Runtime Foundation
-Plan: —
-Status: Ready for `$gsd-plan-phase 6`
-Last activity: 2026-04-05 -- Milestone v1.1 initialized and roadmap created
+Plan: 06-01 and 06-02 ready
+Status: Ready for `$gsd-execute-phase 6`
+Last activity: 2026-04-05 -- Phase 6 planning completed
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -81,7 +81,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Start planning Phase 6: Provider Runtime Foundation.
+- Execute Phase 6 plans: `06-01` shared runtime foundation, then `06-02` extension migration.
 - Validate how `anylang` adapters and `domtranslator` integrate with the existing translation pipeline before implementation.
 
 ### Blockers/Concerns
@@ -92,6 +92,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-05T12:11:23.575Z
-Stopped at: Phase 6 context gathered (assumptions mode)
-Resume file: .planning/phases/06-provider-runtime-foundation/06-CONTEXT.md
+Last session: 2026-04-05T12:18:15.004Z
+Stopped at: Phase 6 planned
+Resume file: .planning/phases/06-provider-runtime-foundation/06-01-PLAN.md
