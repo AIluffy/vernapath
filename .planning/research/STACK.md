@@ -1,95 +1,112 @@
 # Stack Research
 
-**Domain:** MV3 browser extension with in-browser WebLLM enhancement
-**Researched:** 2026-03-28
+**Domain:** Provider expansion for a Native First browser extension
+**Researched:** 2026-04-05
 **Confidence:** HIGH
 
 ## Recommended Stack
 
 ### Core Technologies
 
-| Technology                        | Version                           | Purpose                        | Why Recommended                                                                                    |
-| --------------------------------- | --------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `@mlc-ai/web-llm`                 | 0.2.x docs baseline (`0.2.82`)    | Official WebLLM engine/runtime | 官方 `MLCEngine` 覆盖了当前项目缺失的加载、重载、卸载、worker、GPU 信息和 generation config 能力。 |
-| WXT + MV3 offscreen document      | current repo stack                | 承载扩展 runtime 和后台任务    | 现有项目已围绕 background/content/offscreen 拆分，最适合承接 WebLLM 重计算与生命周期控制。         |
-| TypeScript + Svelte               | current repo stack                | 类型化 runtime 与控制面 UI     | 当前代码已全面采用，适合把 WebLLM capability、状态机和 diagnostics 接到现有 summary/UI。           |
-| Browser storage + IndexedDB cache | browser native + WebLLM appConfig | 持久化设置、状态与模型缓存     | WebLLM 官方支持 IndexedDB cache，可降低二次加载成本，且与扩展本地存储策略相容。                    |
+| Technology                                               | Version            | Purpose                                                                   | Why Recommended                                                                                                                                                                         |
+| -------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anylang`                                                | `3.3.3`            | Translator primitives, scheduler, cache decorator, custom fetcher support | Lets the project add more translation services and LLM-backed translators behind one adapter layer instead of hand-writing every provider.                                              |
+| `domtranslator`                                          | `1.3.1`            | Persistent DOM translation engine                                         | Provides `NodesTranslator`, `DOMTranslator`, `PersistentDOMTranslator`, filtering, lazy scheduling, and restore semantics that are stronger than the current manual node-mutation path. |
+| Existing `WXT + MV3 + Svelte + TypeScript` stack         | current repo stack | Extension runtime, UI, settings, diagnostics                              | The current extension architecture already has background, content, and offscreen boundaries that can host new provider work without rewriting the product.                             |
+| Existing local runtimes (`ollama`, `webllm`, `wasm-nmt`) | current repo stack | Local and browser-side fallback execution                                 | These providers are already user-visible and should be migrated into the new runtime rather than replaced.                                                                              |
 
-### Supporting Libraries
+### Supporting Libraries and Primitives
 
-| Library                                          | Version    | Purpose                                                     | When to Use                                         |
-| ------------------------------------------------ | ---------- | ----------------------------------------------------------- | --------------------------------------------------- |
-| `@mlc-ai/web-llm` worker helpers                 | 0.2.x      | `CreateWebWorkerMLCEngine` / `CreateServiceWorkerMLCEngine` | 当 offscreen 之外需要更强隔离或更长生命周期时使用。 |
-| Existing `provider registry` + `runtime-summary` | repo local | 接入 provider 路由和诊断展示                                | 用于把 WebLLM 新状态暴露给现有 UI 和 metrics。      |
-| Existing `offscreen` RPC layer                   | repo local | 把初始化、预热、批量任务移出可见 UI                         | 用于吸收 WebLLM 的重初始化与批量推理调用。          |
+| Library / Primitive                     | Purpose                                                                                                                   | When to Use                                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `anylang/translators`                   | Translator implementations including Google/Bing/Yandex/DeepL-style services and LLM translators such as ChatGPT / Gemini | Use inside provider adapters, not directly from content scripts or UI.                                            |
+| `anylang/scheduling/Scheduler`          | Batches many translate calls into fewer provider requests                                                                 | Use between DOM translation and remote providers to avoid per-node request storms.                                |
+| `anylang/scheduling/SchedulerWithCache` | Decorates scheduler with cache integration                                                                                | Use when provider calls are expensive or rate-limited.                                                            |
+| `anylang` custom `fetcher`              | Transport abstraction and proxy/gateway hook                                                                              | Use to route unsupported browser-direct providers through background fetch, custom gateway, or future `apps/api`. |
+| `PersistentDOMTranslator`               | Persistent DOM translation using `MutationObserver`                                                                       | Use when the page is in fallback translation mode and must keep up with dynamic DOM.                              |
+| `IntersectionScheduler`                 | Lazy DOM translation by viewport intersection                                                                             | Use for long pages or expensive remote translators where translating everything eagerly would be wasteful.        |
+| `createNodesFilter`                     | Filter nodes and attributes for translation                                                                               | Use to preserve ignored nodes such as `script`, `style`, extension-owned UI, and other non-content selectors.     |
 
-### Development Tools
+### Recommended Execution Modes
 
-| Tool                     | Purpose        | Notes                                                      |
-| ------------------------ | -------------- | ---------------------------------------------------------- |
-| `vp install`             | 安装依赖       | 遵循仓库 Vite+ 约束，不直接用 `pnpm install`。             |
-| `vp run extension#check` | Svelte/TS 验证 | WebLLM 类型接入后优先跑这个。                              |
-| `vp run extension#build` | 扩展构建验证   | 检查 offscreen、background 与 entrypoint wiring 是否正常。 |
+| Mode             | Best For                                                                                                  | Notes                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `local-runtime`  | `ollama`, `wasm-nmt`, `webllm`                                                                            | Keeps current local-first strengths and privacy defaults. |
+| `browser-direct` | Free or low-friction providers that can work from extension fetch with explicit host permissions          | Must still respect CORS/CSP and per-provider policy.      |
+| `http-api`       | ChatGPT / Gemini / DeepL-style providers, or any provider that should not expose secrets in the extension | Best long-term option for secure remote provider support. |
 
 ## Installation
 
 ```bash
-# Core
-vp add -F extension @mlc-ai/web-llm
-
-# Validation
+vp add -F extension anylang domtranslator
 vp run extension#check
 vp run extension#build
 ```
 
+For a future Web API transport, keep room for a new application such as `apps/api/` rather than forcing server concerns into `apps/website/`.
+
 ## Alternatives Considered
 
-| Recommended                      | Alternative                               | When to Use Alternative                                                      |
-| -------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
-| Official `MLCEngine` integration | Continue probing global `CreateMLCEngine` | 仅适合 demo 或外部页面注入场景；当前扩展需要正式 runtime，不适合继续依赖。   |
-| Offscreen-first integration      | Service-worker-first WebLLM integration   | 当需要更强的后台持久化，并确认 MV3/service worker 生命周期风险可控时再切换。 |
-| IndexedDB-backed cache           | 每次启动重新下载/重载模型                 | 仅适合极轻量实验；正式扩展会导致初始化时间和带宽成本过高。                   |
+| Recommended                                                  | Alternative                                                                                           | When to Use Alternative                                                                  |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `anylang` adapter layer                                      | Keep adding one-off provider implementations in `apps/extension/src/lib/ai/providers`                 | Only if the project intentionally limits itself to 1-2 providers forever.                |
+| `domtranslator` for persistent DOM work                      | Keep manual `TreeWalker` + `textContent` mutation in `apps/extension/src/lib/translation/pipeline.ts` | Only if fallback translation remains tiny and static; current goals already exceed that. |
+| Explicit `local / browser-direct / http-api` transport modes | Ad hoc `fetch` logic inside each provider                                                             | Avoided because it duplicates secret policy, CORS policy, and diagnostics logic.         |
 
 ## What NOT to Use
 
-| Avoid                                                  | Why                                                                | Use Instead                                           |
-| ------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------- |
-| 把 `placeholder` transport 当生产能力                  | 无法验证真实模型生命周期、错误恢复或性能特征                       | 直接接入官方 `MLCEngine`。                            |
-| 只接 `chat.completions.create()` 而不建 runtime facade | 会把 WebLLM 能力压扁成聊天接口，难以支持 cache/GPU/progress/reload | 建正式 `engine adapter + task facade`。               |
-| 默认上大模型并自动预热                                 | 扩展首次体验、显存占用和下载成本不可控                             | 先用小模型建立闭环，再按能力分层扩展模型档位。        |
-| 把 WebLLM 变成主链路唯一 provider                      | 一旦 WebGPU / model load 失败，产品就不可用                        | 保留 `ollama / wasm-nmt / mock / heuristics` 降级链。 |
+| Avoid                                                               | Why                                                                                            | Use Instead                                                                   |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Directly exposing OpenAI/Gemini keys as the default extension setup | Browser extensions are a weak trust boundary for high-value credentials                        | Prefer `http-api` transport or explicit BYO-key advanced setup with warnings. |
+| Treating `anylang` as the new product runtime                       | `anylang` is a primitives library, not the source of product routing, observability, or policy | Wrap it in project-owned provider adapters and transport policy.              |
+| Letting `domtranslator` decide provider selection or app state      | It solves DOM translation, not product routing or provider governance                          | Put it behind a project-owned translation engine boundary.                    |
+| Enabling every remote provider at once                              | Quality, rate limits, CORS, and policy verification multiply quickly                           | Start with a curated initial set of representative providers.                 |
 
-## Stack Patterns by Variant
+## Integration Patterns
 
-**If focus is structured detection first:**
+### `anylang` as provider adapter layer
 
-- Use a small instruct model with stable JSON behavior.
-- Because detector输出短、对延迟敏感，比翻译更适合先验证结构化推断闭环。
+- Create project-owned adapters that implement the shared translation provider contract.
+- Bind one `anylang` translator instance plus scheduler/cache policy per provider.
+- Surface capability metadata from the adapter:
+  - provider ID
+  - display label
+  - transport mode
+  - whether API key is required
+  - whether `auto` source is supported
+  - supported directions if known
 
-**If focus is translation enhancement first:**
+### `domtranslator` as content translation engine
 
-- Keep router gating strict and use WebLLM only in `enhanced` or explicitly ready contexts.
-- Because translation volume更高，更容易暴露性能和缓存问题。
+- Use `PersistentDOMTranslator` only after the router has already selected fallback mode.
+- Translate through a callback that delegates to the project translation runtime, not directly to vendor code.
+- Provide a custom node filter to preserve:
+  - extension UI roots
+  - `script`, `style`, `noscript`, `code`, `textarea`
+  - selectors already excluded by the current pipeline
 
-**If background persistence becomes critical later:**
+### Transport-aware execution
 
-- Evaluate `CreateServiceWorkerMLCEngine`.
-- Because官方文档明确支持 service worker，但也提示线程可能被浏览器回收，需要额外心跳与错误恢复设计。
+- `local-runtime`: run local and browser-side providers in background/offscreen.
+- `browser-direct`: allow only providers whose request path is acceptable in an extension.
+- `http-api`: reserved for providers that need better secret handling or gateway behavior.
 
 ## Version Compatibility
 
-| Package A                        | Compatible With                      | Notes                                                          |
-| -------------------------------- | ------------------------------------ | -------------------------------------------------------------- |
-| `@mlc-ai/web-llm@0.2.x`          | current WXT/Vite browser bundle      | 以官方 `0.2.82` 文档为接口基线，真正安装时再确认当前可用版本。 |
-| Existing offscreen/message layer | WebLLM worker/service worker helpers | 需要明确 worker host 和消息边界，避免让 UI 直接持有重引擎。    |
+| Package               | Compatible With                          | Notes                                                                                                                           |
+| --------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `anylang@3.3.3`       | current monorepo TypeScript stack        | Package metadata shows active maintenance and built-in translator/scheduler/fetcher primitives.                                 |
+| `domtranslator@1.3.1` | content-script DOM translation use cases | Repository documentation shows `PersistentDOMTranslator`, `DOMTranslator`, `NodesTranslator`, and viewport scheduling patterns. |
 
 ## Sources
 
-- Official docs: [WebLLM API Reference](https://webllm.mlc.ai/docs/user/api_reference.html) — verified `MLCEngine`, `reload`, `unload`, generation config, GPU info
-- Official docs: [Advanced Use Cases](https://webllm.mlc.ai/docs/user/advanced_usage.html) — verified worker, service worker, Chrome extension, IndexedDB cache patterns
-- Local codebase: `apps/extension/src/lib/ai/runtime/webllm-runtime.ts`, `apps/extension/src/lib/messaging/offscreen-handlers.ts`, `.planning/codebase/ARCHITECTURE.md`
+- `vp info anylang` on 2026-04-05 — verified package version `3.3.3`, description, repository, dependency footprint
+- `vp info domtranslator` on 2026-04-05 — verified package version `1.3.1`, description, repository
+- [AnyLang npm package](https://www.npmjs.com/package/anylang) — verified translator list, custom fetcher, scheduler, cache decorator, and LLM translator examples
+- [translate-tools/domtranslator](https://github.com/translate-tools/domtranslator) — verified `PersistentDOMTranslator`, `DOMTranslator`, `NodesTranslator`, `IntersectionScheduler`, and filter usage
+- Local codebase: `apps/extension/src/lib/translation/pipeline.ts`, `apps/extension/src/lib/translation/router.ts`, `apps/extension/src/lib/storage/settings.ts`, `apps/extension/src/lib/messaging/protocol.ts`
 
 ---
 
-_Stack research for: MV3 browser extension with WebLLM enhancement_
-_Researched: 2026-03-28_
+_Stack research for: provider expansion and DOM translation integration_
+_Researched: 2026-04-05_

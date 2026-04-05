@@ -1,195 +1,207 @@
 # Architecture Research
 
-**Domain:** Browser extension WebLLM runtime integration
-**Researched:** 2026-03-28
+**Domain:** Architecture for `anylang` + `domtranslator` integration in a Native First extension
+**Researched:** 2026-04-05
 **Confidence:** HIGH
 
-## Standard Architecture
+## Recommended Architecture
 
-### System Overview
+Use a layered design that separates product routing, provider execution, and DOM mutation:
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│ Extension UI / Runtime Surfaces                            │
-├─────────────────────────────────────────────────────────────┤
-│ popup │ options │ sidepanel │ content script │ background  │
-└──────────────┬──────────────────────────────────────────────┘
-               │ typed RPC / provider actions
-┌──────────────▼──────────────────────────────────────────────┐
-│ WebLLM Application Facade                                  │
-├─────────────────────────────────────────────────────────────┤
-│ task presets │ readiness policy │ state machine │ telemetry │
-└──────────────┬──────────────────────────────────────────────┘
-               │
-┌──────────────▼──────────────────────────────────────────────┐
-│ Engine Adapter                                             │
-├─────────────────────────────────────────────────────────────┤
-│ CreateMLCEngine │ reload/unload │ generation config        │
-│ structured output │ GPU info │ cache config                │
-└──────────────┬──────────────────────────────────────────────┘
-               │ offloaded execution
-┌──────────────▼──────────────────────────────────────────────┐
-│ Offscreen / Worker Host                                    │
-├─────────────────────────────────────────────────────────────┤
-│ init │ warmup │ generate │ batch translate │ recovery      │
-└──────────────┬──────────────────────────────────────────────┘
-               │
-┌──────────────▼──────────────────────────────────────────────┐
-│ Browser Storage / IndexedDB / Metrics                      │
-│ settings │ runtime snapshot │ progress │ cache hints       │
-└─────────────────────────────────────────────────────────────┘
-```
+1. **Language Orchestrator layer** stays responsible for `Native First` policy and decides whether the page uses native switching or translation fallback.
+2. **Translation Runtime layer** owns provider registry, capability metadata, transport policy, batching, and selection.
+3. **DOM Translation Engine layer** owns translating/restoring visible page content and reacting to dynamic DOM updates.
+4. **Transport layer** executes provider calls through `local-runtime`, `browser-direct`, or `http-api`.
 
-### Component Responsibilities
+This preserves the current product boundary while letting `anylang` and `domtranslator` do the jobs they are good at.
 
-| Component           | Responsibility                                       | Typical Implementation                                           |
-| ------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
-| WebLLM facade       | 将业务场景映射成 task 级调用约束                     | `detection / translation / warmup` 三类任务接口                  |
-| Engine adapter      | 屏蔽官方 WebLLM 与项目自定义 provider 之间的接口差异 | 包装 `MLCEngine`、`reload`、`unload`、GPU API、generation config |
-| Offscreen host      | 承接重初始化与推理任务                               | 复用现有 `offscreen-handlers` 和消息协议                         |
-| Runtime state store | 记录 ready/error/download-required/progress 等状态   | 扩展现有 `storage/state.ts`                                      |
-| Diagnostics bridge  | 将 WebLLM 内部状态暴露给 dashboard/provider summary  | 扩展 `runtime-summary.ts` / `provider-summary.ts`                |
+## Why the Current Architecture Needs Refactoring
 
-## Recommended Project Structure
+Current extension code already has good boundaries for orchestration and heavy runtime work, but provider expansion is blocked by hard-coded assumptions:
 
-```text
-apps/extension/src/lib/ai/
-├── runtime/
-│   ├── webllm-engine.ts        # 官方 MLCEngine adapter
-│   ├── webllm-runtime.ts       # provider-facing lifecycle/state facade
-│   ├── webllm-tasks.ts         # detection/translation/warmup task presets
-│   └── healthcheck.ts          # readiness and recovery checks
-├── providers/
-│   └── webllm.ts               # provider registry 接入点
-├── use-cases/
-│   ├── llm-detection.ts        # structured output path
-│   └── translation.ts          # guarded translation use case
-apps/extension/src/lib/messaging/
-├── offscreen-handlers.ts       # init/warmup/generate/batch task host
-└── protocol.ts                 # 扩展 message contract
-apps/extension/src/lib/shared/
-├── runtime-summary.ts          # dashboard read model
-└── provider-summary.ts         # provider diagnostics summary
-```
+- `apps/extension/src/lib/translation/providers/base.ts` hard-codes `TranslationProviderId` to `AiProviderId | "wasm-nmt"`.
+- `apps/extension/src/lib/storage/settings.ts` stores `preferredFallbackProvider` and `providerPriorityOrder` against that narrow ID set.
+- `apps/extension/src/lib/messaging/protocol.ts` only knows special provider lifecycle tasks for `webllm` and `wasm-nmt`.
+- `apps/extension/src/lib/shared/runtime-summary.ts` hard-codes fallback provider options in UI-facing data.
+- `apps/extension/src/lib/translation/pipeline.ts` performs manual text-node collection and mutation rather than delegating to a dedicated DOM translation engine.
 
-### Structure Rationale
+These are good reasons to refactor before adding many new providers.
 
-- **`runtime/webllm-engine.ts`:** 把官方 API 细节限制在一层，避免 `use-cases` 直接感知 `MLCEngine` 细节。
-- **`runtime/webllm-tasks.ts`:** 用任务预设表达“非 chat 产品，但保留生成核心能力”的边界。
-- **`messaging/offscreen-handlers.ts`:** 继续承担重计算执行点，减少对 UI surface 的侵入。
-- **`shared/*summary.ts`:** 复用已有观察面，不额外发明一套 debug 页面。
+## Proposed Runtime Layers
 
-## Architectural Patterns
+### 1. Provider Contract Layer
 
-### Pattern 1: Task-Oriented Facade
+Add a project-owned contract in a shared runtime package or shared extension module, for example:
 
-**What:** 按业务任务而不是按“聊天产品”暴露 WebLLM。
-**When to use:** 当项目只需要结构化推断、短生成或翻译增强时。
-**Trade-offs:** 会牺牲一部分通用性，但更符合当前产品边界。
+- `packages/translation-runtime/src/providers/types.ts`
+- `packages/translation-runtime/src/providers/registry.ts`
+- `packages/translation-runtime/src/providers/status.ts`
 
-### Pattern 2: Engine Adapter Boundary
+Responsibilities:
 
-**What:** 用单独 adapter 包装官方 `MLCEngine`。
-**When to use:** 当 provider 层、UI 层、offscreen 层都要共享同一 runtime 能力时。
-**Trade-offs:** 多一层抽象，但能显著降低未来切换 transport 或补 GPU/caching 能力时的耦合。
+- provider identity and display metadata
+- capability/status checks
+- supported direction / auto-detect metadata
+- transport mode and credential requirements
+- `translateBatch` as the primary execution API
 
-### Pattern 3: Offloaded Runtime Host
+### 2. Provider Adapter Layer
 
-**What:** 将模型加载、预热和批量任务放在 offscreen/worker。
-**When to use:** 浏览器扩展、长任务、模型初始化明显重于 UI 交互时。
-**Trade-offs:** 需要额外消息协议和恢复处理，但能保护 UI 响应性。
+Mount provider implementations behind adapters:
+
+- Existing adapters:
+  - `ollama`
+  - `webllm`
+  - `wasm-nmt`
+- New adapters:
+  - `anylang-google-free`
+  - `anylang-libretranslate`
+  - `anylang-chatgpt`
+  - `anylang-gemini`
+
+Each adapter wraps vendor primitives but publishes project-owned status and diagnostics.
+
+### 3. DOM Translation Engine Layer
+
+Replace the manual node mutation path with a boundary such as:
+
+- `apps/extension/src/lib/translation/dom/engine.ts`
+- `apps/extension/src/lib/translation/dom/domtranslator-engine.ts`
+- `apps/extension/src/lib/translation/dom/filter.ts`
+
+Responsibilities:
+
+- translate a page region
+- restore original text
+- track translated nodes
+- handle dynamic DOM updates
+- ignore extension-owned UI and blocked selectors
+
+`domtranslator` should live here, not in provider or router code.
+
+### 4. Transport Layer
+
+Add explicit execution modes:
+
+- `local-runtime`
+- `browser-direct`
+- `http-api`
+
+Suggested locations:
+
+- `packages/translation-runtime/src/transport/types.ts`
+- `packages/translation-runtime/src/transport/direct-fetch.ts`
+- `packages/translation-runtime/src/transport/http-api.ts`
+
+This is where `anylang` custom `fetcher` support becomes valuable.
 
 ## Data Flow
 
-### Request Flow
-
 ```text
-User action / background trigger
-    ↓
-provider/use-case
-    ↓
-WebLLM facade
-    ↓
-offscreen task request
-    ↓
-engine adapter + MLCEngine
-    ↓
-result normalization + state persistence
-    ↓
-runtime summary / router / caller
+User selects target language
+-> language orchestrator checks native path first
+-> if native switch unavailable or failed
+-> translation router selects provider + transport
+-> DOM translation engine starts page translation mode
+-> DOM engine forwards text batches to translation runtime
+-> runtime batches requests and dispatches through provider adapter
+-> provider adapter executes via local-runtime / browser-direct / http-api
+-> translated text returns to DOM engine
+-> DOM engine applies/updates/restores page nodes
+-> diagnostics record provider, transport, cache, and fallback reason
 ```
 
-### State Management
+## Integration Points With Existing Code
 
-```text
-Settings + runtime snapshot
-    ↓
-Provider status evaluation
-    ↓
-Router / dashboard read model
-    ↓
-User action or automatic retry
-    ↓
-Updated runtime snapshot
-```
+### Keep
 
-### Key Data Flows
+- `apps/extension/src/lib/language/orchestrator.ts`
+- `apps/extension/src/lib/messaging/tab-language-runtime.ts`
+- `apps/extension/src/lib/messaging/background-handlers.ts`
+- `apps/extension/src/lib/browser/offscreen.ts`
+- existing diagnostics surfaces under `apps/extension/src/lib/shared/`
 
-1. **Detection flow:** `llm-detection` 请求 structured generation，结果经 schema 校验后再补充到 heuristic summary。
-2. **Translation flow:** router 只在 WebLLM ready 且策略允许时，把 translation task 交给 offscreen host。
-3. **Diagnostics flow:** init progress、GPU 信息、错误与 cache 状态进入 persisted snapshot，再聚合到 dashboard。
+### Refactor
 
-## Scaling Considerations
+- `apps/extension/src/lib/translation/providers/base.ts`
+- `apps/extension/src/lib/translation/provider-status.ts`
+- `apps/extension/src/lib/translation/router.ts`
+- `apps/extension/src/lib/translation/pipeline.ts`
+- `apps/extension/src/lib/storage/settings.ts`
+- `apps/extension/src/lib/messaging/protocol.ts`
 
-| Scale            | Architecture Adjustments                                                       |
-| ---------------- | ------------------------------------------------------------------------------ |
-| 单用户浏览器扩展 | 单 runtime + 单模型即可，重点是稳定初始化与恢复                                |
-| 高频翻译页面     | 增加批量任务节流、warmup policy 与 task-specific presets                       |
-| 多模型/多任务    | 再考虑 multi-model reload、task-to-model mapping 与 service worker persistence |
+### Add
 
-### Scaling Priorities
+- shared provider contract and transport modules
+- `anylang` adapters
+- `domtranslator` engine wrapper
+- provider config models for remote services
 
-1. **First bottleneck:** 模型加载与预热时延 — 先用 cache、offscreen 承载和更小默认模型解决。
-2. **Second bottleneck:** MV3 生命周期中断 — 通过显式状态恢复、重试和后续 service worker 路径解决。
+## Build Order
 
-## Anti-Patterns
+### Phase 6
 
-### Anti-Pattern 1: Chat-Centric Integration
+Refactor types, registry, settings, and summaries so the runtime stops assuming a fixed provider set.
 
-**What people do:** 只把 WebLLM 当 chat demo 接进来。
-**Why it's wrong:** 当前产品不是聊天产品，结果会让 runtime 设计和 UI 目标偏航。
-**Do this instead:** 用 task-oriented facade 暴露结构化推断与翻译增强。
+### Phase 7
 
-### Anti-Pattern 2: UI-Held Engine
+Add `anylang` adapter base plus initial providers and transport-aware execution.
 
-**What people do:** 在 popup/options/content 里直接持有重引擎实例。
-**Why it's wrong:** 模型初始化重、上下文不稳定，UI surface 很容易被拖慢或销毁。
-**Do this instead:** 让 offscreen/worker 承载真实引擎，UI 只发消息和看状态。
+### Phase 8
 
-## Integration Points
+Integrate `domtranslator` behind a project-owned DOM translation engine boundary and retire the manual mutation-first path.
 
-### External Services
+### Phase 9
 
-| Service         | Integration Pattern                       | Notes                                         |
-| --------------- | ----------------------------------------- | --------------------------------------------- |
-| WebLLM docs/API | Official package + official API semantics | 以官方 `MLCEngine` 为准，不继续依赖隐式全局。 |
-| Browser WebGPU  | Capability check before initialization    | WebGPU 不可用时必须快速降级。                 |
+Expose dynamic provider configuration and remote-provider policy in dashboard/settings.
 
-### Internal Boundaries
+### Phase 10
 
-| Boundary                          | Communication          | Notes                                           |
-| --------------------------------- | ---------------------- | ----------------------------------------------- |
-| `provider ↔ runtime facade`       | direct module API      | provider 不应直接碰 UI concerns。               |
-| `runtime facade ↔ offscreen host` | typed RPC              | 要能表达 init、warmup、generate、retry 等任务。 |
-| `runtime snapshot ↔ dashboard`    | read model aggregation | diagnostics 必须与业务调用解耦。                |
+Expand diagnostics, traces, and verification coverage across provider + transport + DOM-engine behavior.
+
+## Recommended Boundaries
+
+### What `anylang` should own
+
+- translator implementation details
+- request batching primitives
+- cache decorator primitives
+- custom fetcher hook
+
+### What the project should own
+
+- provider IDs and labels exposed to users
+- routing policy and `Native First`
+- settings schema
+- diagnostics and runtime summaries
+- secret and privacy policy
+
+### What `domtranslator` should own
+
+- node-level translation and restore mechanics
+- dynamic DOM tracking
+- lazy translation scheduling
+
+### What the project should own around `domtranslator`
+
+- when fallback mode starts and stops
+- which provider is selected
+- how translated state maps to tab session/runtime summaries
+- which nodes or selectors must never be translated
 
 ## Sources
 
-- [WebLLM API Reference](https://webllm.mlc.ai/docs/user/api_reference.html)
-- [Advanced Use Cases](https://webllm.mlc.ai/docs/user/advanced_usage.html)
-- Local architecture docs and current extension runtime structure
+- [AnyLang npm package](https://www.npmjs.com/package/anylang)
+- [translate-tools/domtranslator](https://github.com/translate-tools/domtranslator)
+- Local codebase:
+  - `apps/extension/src/lib/translation/pipeline.ts`
+  - `apps/extension/src/lib/translation/router.ts`
+  - `apps/extension/src/lib/translation/providers/base.ts`
+  - `apps/extension/src/lib/storage/settings.ts`
+  - `apps/extension/src/lib/messaging/protocol.ts`
+  - `apps/extension/src/lib/shared/runtime-summary.ts`
 
 ---
 
-_Architecture research for: Browser extension WebLLM runtime integration_
-_Researched: 2026-03-28_
+_Architecture research for: `anylang` + `domtranslator` integration_
+_Researched: 2026-04-05_
