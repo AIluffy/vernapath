@@ -2,6 +2,7 @@ import { getAiProviderById } from "~/lib/ai/registry";
 import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
 import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
+import { isAnylangProviderMeta } from "~/lib/translation/providers/anylang/base";
 import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import {
   createTranslationProviderMeta,
@@ -33,13 +34,20 @@ export type TranslationRouteAttemptReasonCode =
   | "disabled"
   | "blocked-by-mode"
   | "blocked-by-policy"
+  | "blocked-by-transport"
   | "not-ready"
+  | "setup-required"
   | "pair-unsupported"
   | "selected"
   | "failed"
   | "fallback-selected";
 
-export type TranslationProviderKind = "mock" | "local-server" | "wasm-runtime" | "browser-runtime";
+export type TranslationProviderKind =
+  | "mock"
+  | "local-server"
+  | "wasm-runtime"
+  | "browser-runtime"
+  | "remote-service";
 
 export type TranslationLanguagePair = SharedTranslationLanguagePair;
 export type ProviderPairSupportResult = SharedTranslationPairSupportResult;
@@ -324,4 +332,15 @@ export async function translateBatchWithRegisteredTranslationProvider(
       ),
     ),
   );
+}
+
+export function getTranslationProviderSelectionLabel(
+  providerId: TranslationProviderId,
+): string | undefined {
+  return getTranslationProviderById(providerId)?.meta.label;
+}
+
+export function isAnylangTranslationProvider(providerId: TranslationProviderId): boolean {
+  const provider = getTranslationProviderById(providerId);
+  return provider ? isAnylangProviderMeta(provider.meta) : false;
 }

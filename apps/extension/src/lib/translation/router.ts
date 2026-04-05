@@ -1,5 +1,6 @@
 import {
   getTranslationProviderById,
+  getTranslationProviderSelectionLabel,
   listRegisteredTranslationProviderIds,
   type ProviderPairSupportResult,
   type TranslationProviderContext,
@@ -18,6 +19,7 @@ import {
   getPassiveTranslationProviderStatus,
   getTranslationProviderEnabled,
 } from "~/lib/translation/provider-status";
+import { resolveAnylangTransportPolicy } from "~/lib/translation/providers/anylang/transport-policy";
 import type { TranslationRequest } from "~/lib/translation/types";
 
 export interface TranslationRouterContext extends TranslationProviderContext {
@@ -175,6 +177,9 @@ function getAttemptReason(
 }
 
 function getSelectionReason(providerId: TranslationProviderId): string {
+  const provider = getTranslationProviderById(providerId);
+  const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
+
   if (providerId === "wasm-nmt") {
     return "Selected WASM NMT because an offline deterministic fallback is available.";
   }
@@ -185,6 +190,10 @@ function getSelectionReason(providerId: TranslationProviderId): string {
 
   if (providerId === "webllm") {
     return "Selected WebLLM because it is ready and allowed by the current startup mode and translation policy.";
+  }
+
+  if (provider && provider.meta.capabilities?.providerFamily === "anylang") {
+    return `Selected ${label} because the curated adapter is ready and allowed by the current transport policy.`;
   }
 
   return "Selected mock translation as the final deterministic fallback during tests.";
@@ -215,6 +224,23 @@ function evaluateProviderPolicy(
       allowed: false,
       reasonCode: "blocked-by-policy",
       reason: "WebLLM translation is blocked by the current translation task policy.",
+    };
+  }
+
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    return { allowed: true };
+  }
+
+  const transportPolicy = resolveAnylangTransportPolicy({
+    meta: provider.meta,
+    context,
+  });
+  if (!transportPolicy.allowed) {
+    return {
+      allowed: false,
+      reasonCode: transportPolicy.reasonCode,
+      reason: transportPolicy.reason,
     };
   }
 

@@ -27,6 +27,11 @@ export function getTranslationProviderEnabled(
     return settings.wasmNmtEnabled;
   }
 
+  const provider = getTranslationProviderById(providerId);
+  if (provider?.meta.capabilities?.defaultEnabled === false) {
+    return false;
+  }
+
   return true;
 }
 
