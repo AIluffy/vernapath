@@ -1,9 +1,13 @@
-# Roadmap: Page Language Switcher WebLLM Upgrade
+# Roadmap: Page Language Switcher Provider Expansion
 
 ## Milestones
 
 - ✅ **v1.0 WebLLM Upgrade** — Phases 1-5 (shipped 2026-03-29) — [Archive](/Users/zhangxueai/Projects/idea/translate/.planning/milestones/v1.0-ROADMAP.md)
-- 🚧 **Next milestone** — Not started yet. Run `$gsd-new-milestone` to define fresh requirements and roadmap scope.
+- 🚧 **v1.1 Provider Expansion** — Phases 6-10 (initialized 2026-04-05)
+
+## Overview
+
+这一轮路线图的目标是在现有浏览器扩展架构内，把 translation fallback 从少数硬编码 provider 升级成可插拔 runtime，并把 DOM 翻译引擎从手工文本节点回填升级成更稳定的 persistent engine。顺序上先做 provider runtime foundation，再接 `anylang` adapters，再接 `domtranslator`，最后收口到 provider UX、安全策略、诊断与验证，确保始终不破坏 `Native First`。
 
 ## Archived Milestone
 
@@ -18,13 +22,125 @@
 
 </details>
 
+## Phases
+
+**Phase Numbering:**
+
+- Integer phases (6, 7, 8): Planned milestone work
+- Decimal phases (6.1, 6.2): Urgent insertions (marked with INSERTED)
+
+- [ ] **Phase 6: Provider Runtime Foundation** - Replace the hard-coded provider model with a transport-aware translation runtime.
+- [ ] **Phase 7: AnyLang Adapter Integration** - Add `anylang` translators and batching primitives behind curated provider adapters.
+- [ ] **Phase 8: DOM Translation Engine Integration** - Introduce `domtranslator` as the persistent page-translation engine.
+- [ ] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers.
+- [ ] **Phase 10: Diagnostics and Verification** - Make the new runtime explainable, testable, and ready for rollout.
+
+## Phase Details
+
+### Phase 6: Provider Runtime Foundation
+
+**Goal**: Build a shared translation runtime that no longer assumes a fixed provider set.
+**Depends on**: Nothing (first phase this milestone)
+**Requirements**: [PRV-01, PRV-02, PRV-03]
+**UI hint**: no
+**Success Criteria** (what must be TRUE):
+
+1. Translation providers can be registered through a shared contract rather than hard-coded unions spread across settings, router, protocol, and summary code.
+2. Provider metadata includes execution transport, status/capability fields, and setup requirements that routing and UI can consume consistently.
+3. Existing `ollama / wasm-nmt / webllm` behaviors still work through the new runtime contract.
+   **Plans**: 2 plans
+
+Plans:
+
+- [ ] 06-01: Introduce the shared translation provider contract, registry, status model, and transport metadata.
+- [ ] 06-02: Migrate existing providers, settings normalization, protocol types, and summary options off the old hard-coded provider unions.
+
+### Phase 7: AnyLang Adapter Integration
+
+**Goal**: Add curated `anylang`-backed providers and batch translation execution without duplicating app routing logic.
+**Depends on**: Phase 6
+**Requirements**: [TRN-01, TRN-02, TRN-03]
+**UI hint**: no
+**Success Criteria** (what must be TRUE):
+
+1. At least one classic translator and one LLM-backed translator can run through `anylang` provider adapters under the shared runtime.
+2. Runtime can distinguish `local-runtime`, `browser-direct`, and `http-api` transports and skip unsupported paths with explicit reasons.
+3. Batch translation uses scheduling/cache instead of issuing one provider call per DOM text node.
+   **Plans**: 2 plans
+
+Plans:
+
+- [ ] 07-01: Build the `anylang` adapter base, fetcher bridge, and transport-policy contract.
+- [ ] 07-02: Add an initial curated provider set with scheduler-backed batching and cache-aware execution.
+
+### Phase 8: DOM Translation Engine Integration
+
+**Goal**: Replace the manual text-mutation-first fallback path with a persistent DOM translation engine.
+**Depends on**: Phase 7
+**Requirements**: [DOM-01, DOM-02, DOM-03]
+**UI hint**: no
+**Success Criteria** (what must be TRUE):
+
+1. Fallback translation can translate and restore page content through a dedicated DOM engine while preserving ignored selectors and extension-owned UI.
+2. Dynamic DOM updates and lazy translation are supported without recursive translation loops or stale node ownership.
+3. Switching between original, native-switched, and translated states leaves the page in a consistent state.
+   **Plans**: 2 plans
+
+Plans:
+
+- [ ] 08-01: Introduce a `domtranslator`-backed engine behind the current page-translation boundary.
+- [ ] 08-02: Replace the manual mutation/restore flow with persistent translation, filter configuration, and session-safe state management.
+
+### Phase 9: Provider UX, Security, and Policy
+
+**Goal**: Expose dynamic provider configuration and safe remote-provider behavior to users and diagnostics.
+**Depends on**: Phase 8
+**Requirements**: [CFG-01, CFG-02]
+**UI hint**: yes
+**Success Criteria** (what must be TRUE):
+
+1. Settings can manage provider enablement, order, transport, and provider-specific configuration fields without hard-coded UI assumptions.
+2. Providers that need secrets or gateways clearly describe setup requirements, privacy implications, and recommended transport.
+3. Native-first routing continues to win whenever native switching is available and verified.
+   **Plans**: 2 plans
+
+Plans:
+
+- [ ] 09-01: Expand settings storage and dashboard UI for dynamic provider configuration and priority management.
+- [ ] 09-02: Add security/privacy guidance, remote-provider policy, and route guardrails for remote transports.
+
+### Phase 10: Diagnostics and Verification
+
+**Goal**: Make provider expansion and persistent DOM translation observable, explainable, and release-ready.
+**Depends on**: Phase 9
+**Requirements**: [OBS-01, OBS-02]
+**UI hint**: yes
+**Success Criteria** (what must be TRUE):
+
+1. Debug/runtime summaries show provider, transport, batching/cache behavior, and skip/fallback reasons for translation events.
+2. Verification covers native-first success, provider failure, blocked transport, dynamic DOM translation, and restore-original flows.
+3. Release checklist highlights unsupported transport, secret setup, gateway, and downgrade issues before ship.
+   **Plans**: 2 plans
+
+Plans:
+
+- [ ] 10-01: Extend summaries, traces, metrics, and debug surfaces for dynamic providers and transports.
+- [ ] 10-02: Add milestone verification scenarios and fallback hardening for provider and DOM translation failures.
+
 ## Current Focus
 
-- `v1.0` 已归档到 [v1.0-ROADMAP.md](/Users/zhangxueai/Projects/idea/translate/.planning/milestones/v1.0-ROADMAP.md)。
-- 下一里程碑尚未定义，先用 `$gsd-new-milestone` 创建新的 requirements 和 roadmap。
+- `v1.1` 已初始化，当前目标是把 provider expansion 的 requirements 和 phases 固化为可执行计划。
+- 第一阶段从 runtime foundation 开始，先解耦 provider model，再接 external translators 和 DOM engine。
 
 ## Progress
 
-| Milestone           | Phases | Plans | Status   | Shipped    |
-| ------------------- | ------ | ----- | -------- | ---------- |
-| v1.0 WebLLM Upgrade | 1-5    | 10/10 | Complete | 2026-03-29 |
+**Execution Order:**
+Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10
+
+| Phase                                 | Plans Complete | Status  | Completed |
+| ------------------------------------- | -------------- | ------- | --------- |
+| 6. Provider Runtime Foundation        | 0/2            | Pending | —         |
+| 7. AnyLang Adapter Integration        | 0/2            | Pending | —         |
+| 8. DOM Translation Engine Integration | 0/2            | Pending | —         |
+| 9. Provider UX, Security, and Policy  | 0/2            | Pending | —         |
+| 10. Diagnostics and Verification      | 0/2            | Pending | —         |
