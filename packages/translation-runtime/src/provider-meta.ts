@@ -21,6 +21,8 @@ export interface CreateTranslationProviderMetaInput {
   label: string;
   description: string;
   transport: TranslationTransport;
+  supportedTransports?: TranslationTransport[];
+  recommendedTransport?: TranslationTransport;
   setupRequirements?: TranslationProviderSetupRequirement[];
   supportedLanguagePairs?: TranslationLanguagePair[];
   capabilities?: TranslationProviderCapabilityMap;
@@ -47,6 +49,8 @@ export function createTranslationProviderMeta(
     label: input.label.trim(),
     description: input.description.trim(),
     transport: input.transport,
+    supportedTransports: input.supportedTransports?.map((transport) => transport),
+    recommendedTransport: input.recommendedTransport,
     setupRequirements: input.setupRequirements?.map((requirement) =>
       createTranslationProviderSetupRequirement(requirement),
     ),
@@ -64,7 +68,7 @@ export function withTranslationProviderCapabilities(
 ): TranslationProviderMeta {
   return {
     ...meta,
-    capabilities: { ...(meta.capabilities ?? {}), ...capabilities },
+    capabilities: { ...meta.capabilities, ...capabilities },
   };
 }
 

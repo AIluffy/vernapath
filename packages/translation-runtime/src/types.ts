@@ -45,6 +45,8 @@ export interface TranslationProviderMeta {
   label: string;
   description: string;
   transport: TranslationTransport;
+  supportedTransports?: TranslationTransport[];
+  recommendedTransport?: TranslationTransport;
   setupRequirements?: TranslationProviderSetupRequirement[];
   supportedLanguagePairs?: TranslationLanguagePair[];
   capabilities?: TranslationProviderCapabilityMap;
