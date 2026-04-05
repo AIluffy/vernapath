@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: executing
-stopped_at: Completed 07-01-PLAN.md
-last_updated: "2026-04-05T14:22:05.176Z"
+status: verifying
+stopped_at: Completed 07-02-PLAN.md
+last_updated: "2026-04-05T14:38:05.856Z"
 last_activity: 2026-04-05
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 4
-  completed_plans: 3
-  percent: 75
+  completed_plans: 4
+  percent: 100
 ---
 
 # Project State
@@ -26,20 +26,20 @@ See: .planning/PROJECT.md (updated 2026-04-05)
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 07 (anylang-adapter-integration) — EXECUTING
+Phase: 07 (anylang-adapter-integration) — COMPLETE
 Plan: 2 of 2
-Status: Ready to execute Plan 2
-Last activity: 2026-04-05 -- Completed Phase 07 Plan 01
+Status: Phase complete — ready for verification
+Last activity: 2026-04-05 -- Completed Phase 07
 
-Progress: [████████░░] 75%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 11
-- Average duration: 9 min
-- Total execution time: 1.7 hours
+- Total plans completed: 12
+- Average duration: 10 min
+- Total execution time: 1.9 hours
 
 **By Phase:**
 
@@ -53,7 +53,7 @@ Progress: [████████░░] 75%
 
 **Recent Trend:**
 
-- Last 5 plans: Phase 07 Plan 01 (11 min), Phase 05 Plan 02 (8 min), Phase 05 Plan 01 (11 min), Phase 04 Plan 02 (9 min), Phase 04 Plan 01 (12 min)
+- Last 5 plans: Phase 07 Plan 02 (14 min), Phase 07 Plan 01 (11 min), Phase 05 Plan 02 (8 min), Phase 05 Plan 01 (11 min), Phase 04 Plan 02 (9 min)
 - Trend: Stable
 
 _Updated after each plan completion_
@@ -68,6 +68,7 @@ _Updated after each plan completion_
 | Phase 05 P01 | 11 | 2 tasks | 4 files |
 | Phase 05 P02 | 8 | 2 tasks | 3 files |
 | Phase 07 P01 | 11m | 2 tasks | 11 files |
+| Phase 07 P02 | 14m | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -81,20 +82,22 @@ Recent decisions affecting current work:
 - [v1.1] Expand fallback runtime through pluggable providers and transport modes without weakening `Native First`.
 - [v1.1/07-01] Register `anylang` translators through a project-owned adapter/fetcher layer instead of package-specific wrappers.
 - [v1.1/07-01] Keep remote-capable adapters registered but disabled by default until transport and setup policy allow execution.
+- [v1.1/07-02] Use a gateway-style ChatGPT adapter built on `anylang` LLM primitives instead of adding raw API-key handling to the extension.
+- [v1.1/07-02] Treat batch capability as a provider concern and make translation cache identity variant-aware by transport, endpoint, and model.
 
 ### Pending Todos
 
-- Execute Phase 7 Plan 02 to register `LibreTranslate` and `ChatGPT` adapters with scheduler-backed batch execution.
+- Verify Phase 7 behavior through UAT and route-trace inspection.
+- Discuss and plan Phase 8 to integrate `domtranslator` on top of the new provider runtime.
 
 ### Blockers/Concerns
 
 - Remote providers still introduce CORS, secret storage, and gateway-boundary risks that Phase 7/9 must constrain explicitly.
-- Phase 7 execution now needs to prove scheduler-backed batch execution without duplicating logic between adapters, offscreen execution, and the page pipeline.
 - The current page-translation engine is still manual mutation based; `domtranslator` integration remains an upcoming architectural boundary in Phase 8.
 - The shared runtime now exists, but provider-summary UI still assumes a curated provider surface and will need broader generalization as more adapters land.
 
 ## Session Continuity
 
-Last session: 2026-04-05T14:22:05.174Z
-Stopped at: Completed 07-01-PLAN.md
+Last session: 2026-04-05T14:38:05.853Z
+Stopped at: Completed 07-02-PLAN.md
 Resume file: None

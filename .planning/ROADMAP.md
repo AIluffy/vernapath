@@ -71,7 +71,7 @@ Plans:
 Plans:
 
 - [x] 07-01: Build the `anylang` adapter base, fetcher bridge, and transport-policy contract.
-- [ ] 07-02: Add an initial curated provider set with scheduler-backed batching and cache-aware execution.
+- [x] 07-02: Add an initial curated provider set with scheduler-backed batching and cache-aware execution.
 
 ### Phase 8: DOM Translation Engine Integration
 
