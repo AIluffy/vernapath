@@ -12,59 +12,13 @@ import { getCachedTranslationResult, setCachedTranslationResult } from "~/lib/tr
 import { requestOffscreenTask } from "~/lib/messaging/rpc";
 import { createLogger } from "~/lib/shared/logger";
 import { incrementMetric, recordDuration } from "~/lib/shared/metrics";
+import { createDomTranslatorEngine } from "~/lib/translation/dom/domtranslator-engine";
 import {
   translateBatchWithManagedTranslationProvider,
   translateWithManagedTranslationProvider,
 } from "~/lib/translation/provider-status";
 
 const logger = createLogger("translation-pipeline");
-
-const BLOCKED_PARENT_TAGS = new Set([
-  "SCRIPT",
-  "STYLE",
-  "NOSCRIPT",
-  "TEXTAREA",
-  "INPUT",
-  "SELECT",
-  "OPTION",
-]);
-
-function shouldTranslateNode(node: Text): boolean {
-  const parent = node.parentElement;
-  if (!parent || BLOCKED_PARENT_TAGS.has(parent.tagName)) {
-    return false;
-  }
-
-  if (parent.closest("page-language-switcher-root")) {
-    return false;
-  }
-
-  const text = normalizeWhitespace(node.textContent ?? "");
-  return text.length >= 3 && text.length <= 160;
-}
-
-function collectTextNodes(documentRef: Document, maxNodes: number): Text[] {
-  const walker = documentRef.createTreeWalker(documentRef.body, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      return shouldTranslateNode(node as Text)
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT;
-    },
-  });
-
-  const nodes: Text[] = [];
-
-  while (nodes.length < maxNodes) {
-    const node = walker.nextNode();
-    if (!node) {
-      break;
-    }
-
-    nodes.push(node as Text);
-  }
-
-  return nodes;
-}
 
 function markPrimaryAttemptFailed(
   attempts: Awaited<ReturnType<typeof resolveTranslationProviderRoute>>["attempts"],
@@ -116,45 +70,41 @@ export async function runTranslationPipeline(
     targetLanguage: input.targetLanguage,
     allowedProviderIds: options.allowedProviderIds,
   });
+  const rootElement = documentRef.body ?? documentRef.documentElement;
   let providerId = route.providerId;
   let providerContext = route.providerContext;
   let selectionReason = route.reason;
   let attemptedProviders = [...route.attempts];
-  const nodes = collectTextNodes(documentRef, input.maxNodes ?? 24);
-  const mutations: TranslationResult["mutations"] = [];
+  const domEngine = createDomTranslatorEngine();
   const translationStartedAt = performance.now();
   const translationMap = new Map<string, string>();
   let cacheHits = 0;
   let cacheMisses = 0;
   let usedOffscreen = false;
 
-  const uniqueTexts = Array.from(
-    new Set(nodes.map((node) => normalizeWhitespace(node.textContent ?? "")).filter(Boolean)),
-  );
-
-  for (const originalText of uniqueTexts) {
-    const providerVariant = getTranslationProviderVariant(providerId, providerContext);
-    const cached =
-      settings.cacheEnabled && settings.translationCacheEnabled
-        ? await getCachedTranslationResult(
-            window.location.href,
-            originalText,
-            input.targetLanguage,
-            providerId,
-            providerVariant,
-          )
-        : { hit: false, entry: null };
-
-    if (cached.hit && cached.entry) {
-      translationMap.set(originalText, cached.entry.translatedText);
-      cacheHits += 1;
-      continue;
-    }
-
-    cacheMisses += 1;
+  if (!rootElement) {
+    return {
+      status: "failed",
+      provider: providerId,
+      sourceLanguage: input.sourceLanguage,
+      targetLanguage: input.targetLanguage,
+      translatedNodes: 0,
+      mutations: [],
+      selectionReason: `${selectionReason} The page does not expose a translatable root element.`,
+      cacheHits,
+      cacheMisses,
+      usedOffscreen,
+      attemptedProviders: attemptedProviders.map((attempt) => ({
+        providerId: attempt.providerId,
+        state: attempt.status,
+        available: attempt.available,
+        pairSupported: attempt.pairSupported,
+        reasonCode: attempt.reasonCode,
+        stage: attempt.stage,
+        reason: attempt.reason,
+      })),
+    };
   }
-
-  const pendingTexts = uniqueTexts.filter((text) => !translationMap.has(text));
 
   async function translateTexts(candidateTexts: string[]): Promise<void> {
     if (candidateTexts.length === 0) {
@@ -223,75 +173,119 @@ export async function runTranslationPipeline(
     }
   }
 
-  try {
-    await translateTexts(pendingTexts);
-  } catch (error: unknown) {
-    const failureReason = error instanceof Error ? error.message : String(error);
-    const failedProviderId = providerId;
-    logger.warn("Primary translation provider failed, attempting fast fallback", {
-      providerId,
-      error: failureReason,
-    });
-    incrementMetric("translation.provider.fast-fallback", 1);
+  async function translateTextsWithFastFallback(candidateTexts: string[]): Promise<void> {
+    if (candidateTexts.length === 0) {
+      return;
+    }
 
-    const fallbackRoute = await resolveTranslationProviderRoute(input, {
-      settings,
-      sourceLanguage: input.sourceLanguage,
-      targetLanguage: input.targetLanguage,
-      excludedProviderIds: [providerId],
-      allowedProviderIds: options.allowedProviderIds,
-    });
+    try {
+      await translateTexts(candidateTexts);
+    } catch (error: unknown) {
+      const failureReason = error instanceof Error ? error.message : String(error);
+      const failedProviderId = providerId;
+      logger.warn("Primary translation provider failed, attempting fast fallback", {
+        providerId,
+        error: failureReason,
+      });
+      incrementMetric("translation.provider.fast-fallback", 1);
 
-    providerId = fallbackRoute.providerId;
-    providerContext = fallbackRoute.providerContext;
-    selectionReason = `${route.reason} Fast fallback engaged after ${failedProviderId} failed: ${failureReason}. ${fallbackRoute.reason}`;
-    attemptedProviders = [
-      ...markPrimaryAttemptFailed(route.attempts, failedProviderId, failureReason),
-      ...markFallbackAttempts(fallbackRoute.attempts),
-    ];
-    await translateTexts(pendingTexts);
+      const fallbackRoute = await resolveTranslationProviderRoute(input, {
+        settings,
+        sourceLanguage: input.sourceLanguage,
+        targetLanguage: input.targetLanguage,
+        excludedProviderIds: [providerId],
+        allowedProviderIds: options.allowedProviderIds,
+      });
+
+      providerId = fallbackRoute.providerId;
+      providerContext = fallbackRoute.providerContext;
+      selectionReason = `${route.reason} Fast fallback engaged after ${failedProviderId} failed: ${failureReason}. ${fallbackRoute.reason}`;
+      attemptedProviders = [
+        ...markPrimaryAttemptFailed(route.attempts, failedProviderId, failureReason),
+        ...markFallbackAttempts(fallbackRoute.attempts),
+      ];
+      await translateTexts(candidateTexts);
+    }
   }
 
-  for (const node of nodes) {
-    const originalText = normalizeWhitespace(node.textContent ?? "");
-    if (!originalText) {
-      continue;
+  async function resolveTranslations(candidateTexts: string[]): Promise<Map<string, string>> {
+    const uniqueTexts = Array.from(
+      new Set(candidateTexts.map((text) => normalizeWhitespace(text)).filter(Boolean)),
+    );
+
+    if (uniqueTexts.length === 0) {
+      return new Map();
     }
 
-    const translatedText = translationMap.get(originalText);
-    if (!translatedText) {
-      continue;
+    const providerVariant = getTranslationProviderVariant(providerId, providerContext);
+
+    for (const originalText of uniqueTexts) {
+      if (translationMap.has(originalText)) {
+        continue;
+      }
+
+      const cached =
+        settings.cacheEnabled && settings.translationCacheEnabled
+          ? await getCachedTranslationResult(
+              window.location.href,
+              originalText,
+              input.targetLanguage,
+              providerId,
+              providerVariant,
+            )
+          : { hit: false, entry: null };
+
+      if (cached.hit && cached.entry) {
+        translationMap.set(originalText, cached.entry.translatedText);
+        cacheHits += 1;
+        continue;
+      }
+
+      cacheMisses += 1;
     }
+
+    const pendingTexts = uniqueTexts.filter((text) => !translationMap.has(text));
+    await translateTextsWithFastFallback(pendingTexts);
 
     if (settings.cacheEnabled && settings.translationCacheEnabled) {
-      const providerVariant = getTranslationProviderVariant(providerId, providerContext);
-      await setCachedTranslationResult(
-        window.location.href,
-        originalText,
-        input.targetLanguage,
-        providerId,
-        providerVariant,
-        translatedText,
-        settings.maxCacheEntries,
-      );
+      const activeProviderVariant = getTranslationProviderVariant(providerId, providerContext);
+
+      for (const originalText of pendingTexts) {
+        const translatedText = translationMap.get(originalText);
+        if (!translatedText) {
+          continue;
+        }
+
+        await setCachedTranslationResult(
+          window.location.href,
+          originalText,
+          input.targetLanguage,
+          providerId,
+          activeProviderVariant,
+          translatedText,
+          settings.maxCacheEntries,
+        );
+      }
     }
 
-    node.textContent = translatedText;
-    mutations.push({
-      originalText,
-      translatedText,
-    });
+    return new Map(uniqueTexts.map((text) => [text, translationMap.get(text) ?? text]));
   }
+
+  const domTranslationResult = await domEngine.translate({
+    root: rootElement,
+    maxNodes: input.maxNodes ?? 24,
+    resolveTranslations,
+  });
 
   recordDuration("translation.fallback.duration", performance.now() - translationStartedAt);
 
   return {
-    status: mutations.length > 0 ? "success" : "failed",
+    status: domTranslationResult.translatedNodes > 0 ? "success" : "failed",
     provider: providerId,
     sourceLanguage: input.sourceLanguage,
     targetLanguage: input.targetLanguage,
-    translatedNodes: mutations.length,
-    mutations,
+    translatedNodes: domTranslationResult.translatedNodes,
+    mutations: domTranslationResult.mutations,
     selectionReason,
     cacheHits,
     cacheMisses,
