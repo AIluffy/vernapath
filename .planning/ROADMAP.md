@@ -88,7 +88,7 @@ Plans:
 
 Plans:
 
-- [ ] 08-01: Introduce a `domtranslator`-backed engine behind the current page-translation boundary.
+- [x] 08-01: Introduce a `domtranslator`-backed engine behind the current page-translation boundary.
 - [ ] 08-02: Replace the manual mutation/restore flow with persistent translation, filter configuration, and session-safe state management.
 
 ### Phase 9: Provider UX, Security, and Policy
