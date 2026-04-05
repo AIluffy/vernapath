@@ -43,8 +43,8 @@ export function buildTranslationProviderContext(
     overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced");
 
   return {
-    baseUrl: overrides.baseUrl ?? settings.ollamaBaseUrl,
-    model: overrides.model ?? settings.preferredWebllmModel,
+    baseUrl: overrides.baseUrl,
+    model: overrides.model,
     enabled: overrides.enabled,
     autoWarmup: overrides.autoWarmup ?? settings.webllmAutoWarmup,
     eagerLifecycle: overrides.eagerLifecycle ?? true,

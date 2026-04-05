@@ -9,6 +9,7 @@ import {
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL,
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT,
 } from "./base";
+import { createAnylangSchedulerBatchExecutor } from "./scheduler";
 
 const CHATGPT_PROVIDER_ID = "chatgpt";
 const CHATGPT_SUPPORTED_LANGUAGES = new Set(ChatGPTLLMTranslator.getSupportedLanguages());
@@ -77,6 +78,14 @@ class ChatGptGatewayFetcher implements LLMFetcher {
 
 function resolveChatGptModel(model?: string): string {
   return model?.trim() || DEFAULT_CHATGPT_MODEL;
+}
+
+function createChatGptProviderVariant(baseUrl: string, model?: string): string {
+  return [
+    "http-api",
+    `base=${baseUrl.replace(/\/+$/, "")}`,
+    `model=${resolveChatGptModel(model)}`,
+  ].join("|");
 }
 
 function resolveChatGptPairSupport(
@@ -150,4 +159,10 @@ export const chatgptTranslationProvider = createAnylangTranslationProvider({
       : "ChatGPT requires a configured gateway base URL before it can execute.";
   },
   supportsPair: resolveChatGptPairSupport,
+  translateBatch: createAnylangSchedulerBatchExecutor({
+    createProviderVariant(_request, context) {
+      const baseUrl = context?.baseUrl?.trim();
+      return createChatGptProviderVariant(baseUrl || "missing-base-url", context?.model);
+    },
+  }),
 });

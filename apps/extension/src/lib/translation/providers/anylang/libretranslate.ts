@@ -8,6 +8,7 @@ import {
   TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL,
 } from "./base";
 import { createAnylangFetcher } from "./fetcher";
+import { createAnylangSchedulerBatchExecutor } from "./scheduler";
 
 const LIBRETRANSLATE_PROVIDER_ID = "libretranslate";
 const LIBRETRANSLATE_DEFAULT_API_HOST = "https://translate.terraprint.co/translate";
@@ -24,6 +25,12 @@ function normalizeLibreTranslateApiHost(baseUrl?: string): string {
   return normalizedBaseUrl.endsWith("/translate")
     ? normalizedBaseUrl
     : `${normalizedBaseUrl}/translate`;
+}
+
+function createLibreTranslateProviderVariant(baseUrl?: string): string {
+  const transport = baseUrl?.trim() ? "http-api" : "browser-direct";
+  const apiHost = normalizeLibreTranslateApiHost(baseUrl);
+  return [transport, `base=${apiHost}`].join("|");
 }
 
 function resolveLibreTranslatePairSupport(
@@ -99,4 +106,9 @@ export const libretranslateTranslationProvider = createAnylangTranslationProvide
     return "LibreTranslate is ready for browser-direct transport when the chosen instance allows CORS/CSP access.";
   },
   supportsPair: resolveLibreTranslatePairSupport,
+  translateBatch: createAnylangSchedulerBatchExecutor({
+    createProviderVariant(_request, context) {
+      return createLibreTranslateProviderVariant(context?.baseUrl);
+    },
+  }),
 });

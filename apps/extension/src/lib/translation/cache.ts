@@ -8,6 +8,7 @@ export interface CachedTranslationResultEntry {
   sourceTextHash: string;
   targetLanguage: string;
   providerId: string;
+  providerVariant: string;
   translatedText: string;
   createdAt: string;
   expiresAt: number;
@@ -49,8 +50,11 @@ function createTranslationCacheKey(
   text: string,
   targetLanguage: string,
   providerId: string,
+  providerVariant: string,
 ): string {
-  return [createScope(url), hashSourceText(text), targetLanguage, providerId].join("::");
+  return [createScope(url), hashSourceText(text), targetLanguage, providerId, providerVariant].join(
+    "::",
+  );
 }
 
 function isFreshEntry(entry: CachedTranslationResultEntry): boolean {
@@ -91,10 +95,11 @@ export async function getCachedTranslationResult(
   text: string,
   targetLanguage: string,
   providerId: string,
+  providerVariant: string,
 ): Promise<TranslationCacheLookupResult> {
   await hydrateTranslationCache();
 
-  const key = createTranslationCacheKey(url, text, targetLanguage, providerId);
+  const key = createTranslationCacheKey(url, text, targetLanguage, providerId, providerVariant);
   const entry = translationCache.get(key);
 
   if (!entry || !isFreshEntry(entry)) {
@@ -118,17 +123,19 @@ export async function setCachedTranslationResult(
   text: string,
   targetLanguage: string,
   providerId: string,
+  providerVariant: string,
   translatedText: string,
   maxEntries = 200,
 ): Promise<CachedTranslationResultEntry> {
   await hydrateTranslationCache();
 
   const entry: CachedTranslationResultEntry = {
-    key: createTranslationCacheKey(url, text, targetLanguage, providerId),
+    key: createTranslationCacheKey(url, text, targetLanguage, providerId, providerVariant),
     scope: createScope(url),
     sourceTextHash: hashSourceText(text),
     targetLanguage,
     providerId,
+    providerVariant,
     translatedText,
     createdAt: new Date().toISOString(),
     expiresAt: Date.now() + TRANSLATION_CACHE_TTL_MS,

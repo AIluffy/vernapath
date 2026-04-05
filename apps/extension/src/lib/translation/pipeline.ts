@@ -1,6 +1,8 @@
 import { resolveTranslationProviderRoute } from "~/lib/translation/router";
 import {
   getTranslationProviderById,
+  getTranslationProviderVariant,
+  isAnylangTranslationProvider,
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
 import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
@@ -10,7 +12,10 @@ import { getCachedTranslationResult, setCachedTranslationResult } from "~/lib/tr
 import { requestOffscreenTask } from "~/lib/messaging/rpc";
 import { createLogger } from "~/lib/shared/logger";
 import { incrementMetric, recordDuration } from "~/lib/shared/metrics";
-import { translateWithManagedTranslationProvider } from "~/lib/translation/provider-status";
+import {
+  translateBatchWithManagedTranslationProvider,
+  translateWithManagedTranslationProvider,
+} from "~/lib/translation/provider-status";
 
 const logger = createLogger("translation-pipeline");
 
@@ -128,6 +133,7 @@ export async function runTranslationPipeline(
   );
 
   for (const originalText of uniqueTexts) {
+    const providerVariant = getTranslationProviderVariant(providerId, providerContext);
     const cached =
       settings.cacheEnabled && settings.translationCacheEnabled
         ? await getCachedTranslationResult(
@@ -135,6 +141,7 @@ export async function runTranslationPipeline(
             originalText,
             input.targetLanguage,
             providerId,
+            providerVariant,
           )
         : { hit: false, entry: null };
 
@@ -159,13 +166,21 @@ export async function runTranslationPipeline(
       throw new Error(`Missing translation provider ${providerId}`);
     }
 
-    if (provider.meta.transport === "browser-direct" || candidateTexts.length >= 8) {
+    const canBatchTranslate = Boolean(provider.translateBatch) && candidateTexts.length > 1;
+    const shouldUseOffscreenBatch =
+      canBatchTranslate &&
+      (provider.meta.transport === "browser-direct" ||
+        isAnylangTranslationProvider(providerId) ||
+        candidateTexts.length >= 8);
+
+    if (shouldUseOffscreenBatch) {
       const result = await requestOffscreenTask({
         task: "translation.batch",
         providerId,
         sourceLanguage: input.sourceLanguage,
         targetLanguage: input.targetLanguage,
         texts: candidateTexts,
+        providerContext,
       });
       usedOffscreen = true;
 
@@ -175,6 +190,23 @@ export async function runTranslationPipeline(
         });
         return;
       }
+    }
+
+    if (canBatchTranslate) {
+      const translatedTexts = await translateBatchWithManagedTranslationProvider(
+        providerId,
+        {
+          sourceLanguage: input.sourceLanguage,
+          targetLanguage: input.targetLanguage,
+          texts: candidateTexts,
+        },
+        providerContext,
+      );
+
+      candidateTexts.forEach((text, index) => {
+        translationMap.set(text, translatedTexts[index] ?? text);
+      });
+      return;
     }
 
     for (const originalText of candidateTexts) {
@@ -232,11 +264,13 @@ export async function runTranslationPipeline(
     }
 
     if (settings.cacheEnabled && settings.translationCacheEnabled) {
+      const providerVariant = getTranslationProviderVariant(providerId, providerContext);
       await setCachedTranslationResult(
         window.location.href,
         originalText,
         input.targetLanguage,
         providerId,
+        providerVariant,
         translatedText,
         settings.maxCacheEntries,
       );

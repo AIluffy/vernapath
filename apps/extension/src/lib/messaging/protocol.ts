@@ -8,6 +8,7 @@ import type { AiGenerateInput, AiGenerateResult, StoredWebLlmRuntimeState } from
 import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
 import type {
   TranslationProviderId,
+  TranslationProviderContext,
   TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
@@ -132,6 +133,7 @@ export type OffscreenTaskPayload =
       sourceLanguage?: string;
       targetLanguage: string;
       texts: string[];
+      providerContext?: Partial<TranslationProviderContext>;
     };
 
 export interface OffscreenTaskMessage {

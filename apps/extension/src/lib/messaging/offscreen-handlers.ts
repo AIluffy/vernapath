@@ -243,6 +243,7 @@ export function registerOffscreenHandlers(): void {
                       texts: payload.texts,
                     },
                     buildTranslationProviderContext(settings, {
+                      ...payload.providerContext,
                       sourceLanguage: payload.sourceLanguage,
                       targetLanguage: payload.targetLanguage,
                     }),

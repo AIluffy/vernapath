@@ -3,7 +3,10 @@ import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
 import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import { chatgptTranslationProvider } from "~/lib/translation/providers/anylang/chatgpt";
-import { isAnylangProviderMeta } from "~/lib/translation/providers/anylang/base";
+import {
+  isAnylangProviderMeta,
+  resolveAnylangTransport,
+} from "~/lib/translation/providers/anylang/base";
 import { libretranslateTranslationProvider } from "~/lib/translation/providers/anylang/libretranslate";
 import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import {
@@ -368,4 +371,53 @@ export function getTranslationProviderSelectionLabel(
 export function isAnylangTranslationProvider(providerId: TranslationProviderId): boolean {
   const provider = getTranslationProviderById(providerId);
   return provider ? isAnylangProviderMeta(provider.meta) : false;
+}
+
+export function getTranslationProviderTransport(
+  providerId: TranslationProviderId,
+  context?: TranslationProviderContext,
+): TranslationProviderMeta["transport"] | undefined {
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    return undefined;
+  }
+
+  return isAnylangProviderMeta(provider.meta)
+    ? resolveAnylangTransport(provider.meta, context)
+    : provider.meta.transport;
+}
+
+function normalizeProviderVariantSegment(value: string | undefined): string | undefined {
+  const normalizedValue = value?.trim();
+  if (!normalizedValue) {
+    return undefined;
+  }
+
+  return normalizedValue.replace(/\/+$/, "");
+}
+
+export function getTranslationProviderVariant(
+  providerId: TranslationProviderId,
+  context?: TranslationProviderContext,
+): string {
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    return "unknown";
+  }
+
+  const segments: string[] = [
+    getTranslationProviderTransport(providerId, context) ?? provider.meta.transport,
+  ];
+
+  const baseUrl = normalizeProviderVariantSegment(context?.baseUrl);
+  if (baseUrl && isAnylangProviderMeta(provider.meta)) {
+    segments.push(`base=${baseUrl}`);
+  }
+
+  const model = normalizeProviderVariantSegment(context?.model);
+  if (model && (providerId === "chatgpt" || providerId === "webllm")) {
+    segments.push(`model=${model}`);
+  }
+
+  return segments.join("|");
 }
