@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: executing
-stopped_at: Completed 08 planning
-last_updated: "2026-04-05T15:46:13.646Z"
+status: verifying
+stopped_at: Completed 08-02-PLAN.md
+last_updated: "2026-04-05T16:23:25Z"
 last_activity: 2026-04-05
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 100
 ---
 
@@ -26,10 +26,10 @@ See: .planning/PROJECT.md (updated 2026-04-05)
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 08 (dom-translation-engine-integration) — EXECUTING
+Phase: 08 (dom-translation-engine-integration) — COMPLETE
 Plan: 2 of 2
-Status: Ready to execute
-Last activity: 2026-04-05
+Status: Phase complete — ready for verification
+Last activity: 2026-04-05 -- Completed Phase 08
 
 Progress: [██████████] 100%
 
@@ -69,6 +69,7 @@ _Updated after each plan completion_
 | Phase 05 P02 | 8 | 2 tasks | 3 files |
 | Phase 07 P01 | 11m | 2 tasks | 11 files |
 | Phase 07 P02 | 14m | 2 tasks | 12 files |
+| Phase 08 P02 | 18m | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -84,20 +85,23 @@ Recent decisions affecting current work:
 - [v1.1/07-01] Keep remote-capable adapters registered but disabled by default until transport and setup policy allow execution.
 - [v1.1/07-02] Use a gateway-style ChatGPT adapter built on `anylang` LLM primitives instead of adding raw API-key handling to the extension.
 - [v1.1/07-02] Treat batch capability as a provider concern and make translation cache identity variant-aware by transport, endpoint, and model.
+- [v1.1/08-02] Make fallback DOM translation a page-owned persistent session with explicit `observe` / `restore` lifecycle instead of a one-shot mutation pass.
+- [v1.1/08-02] Restore active fallback DOM sessions before native switch success or fallback replacement so translated ownership never becomes stale.
 
 ### Pending Todos
 
 - Resume Phase 7 UAT and complete the remaining verification checkpoints.
-- Execute Phase 8 to integrate `domtranslator` on top of the new provider runtime.
+- Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
+- Discuss and plan Phase 9 provider UX, security, and policy work.
 
 ### Blockers/Concerns
 
 - Remote providers still introduce CORS, secret storage, and gateway-boundary risks that Phase 7/9 must constrain explicitly.
-- The current page-translation engine is still manual mutation based; Phase 8 is planned but not yet implemented.
+- Dynamic-provider settings and user guidance still need to catch up with the new runtime and DOM session model in Phase 9.
 - The shared runtime now exists, but provider-summary UI still assumes a curated provider surface and will need broader generalization as more adapters land.
 
 ## Session Continuity
 
 Last session: 2026-04-05T15:08:46.000Z
-Stopped at: Completed 08 planning
+Stopped at: Completed 08-02-PLAN.md
 Resume file: None

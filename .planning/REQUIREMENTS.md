@@ -7,9 +7,9 @@
 
 ### Provider Runtime
 
-- [ ] **PRV-01**: 扩展可以通过统一 translation provider contract 注册和调用 provider，而不是继续把 provider 集合硬编码在类型、设置和 UI 选项中。
-- [ ] **PRV-02**: 每个 provider 都能暴露统一的 capability/status 元数据，包括 provider label、execution transport、可用性、pair support 和 setup requirements。
-- [ ] **PRV-03**: 当前 `ollama / wasm-nmt / webllm` 路径迁移到新 runtime 后仍然保持现有 fallback 能力和 diagnostics 可见性。
+- [x] **PRV-01**: 扩展可以通过统一 translation provider contract 注册和调用 provider，而不是继续把 provider 集合硬编码在类型、设置和 UI 选项中。
+- [x] **PRV-02**: 每个 provider 都能暴露统一的 capability/status 元数据，包括 provider label、execution transport、可用性、pair support 和 setup requirements。
+- [x] **PRV-03**: 当前 `ollama / wasm-nmt / webllm` 路径迁移到新 runtime 后仍然保持现有 fallback 能力和 diagnostics 可见性。
 
 ### Transport and AnyLang Integration
 
@@ -19,9 +19,9 @@
 
 ### DOM Translation Engine
 
-- [ ] **DOM-01**: fallback translation 可以在页面上持续翻译并在需要时完整恢复原文，而不是只做一次性文本替换。
-- [ ] **DOM-02**: DOM translation engine 支持过滤节点和属性、忽略扩展 UI、并可按 viewport 或其他调度策略延迟翻译。
-- [ ] **DOM-03**: 页面在“原文 / 原生切换 / fallback 翻译”之间切换时，不会出现递归翻译、脏状态或不可恢复节点。
+- [x] **DOM-01**: fallback translation 可以在页面上持续翻译并在需要时完整恢复原文，而不是只做一次性文本替换。
+- [x] **DOM-02**: DOM translation engine 支持过滤节点和属性、忽略扩展 UI、并可按 viewport 或其他调度策略延迟翻译。
+- [x] **DOM-03**: 页面在“原文 / 原生切换 / fallback 翻译”之间切换时，不会出现递归翻译、脏状态或不可恢复节点。
 
 ### Provider UX and Security
 
@@ -54,15 +54,15 @@
 
 | Requirement | Phase    | Status   |
 | ----------- | -------- | -------- |
-| PRV-01      | Phase 6  | Pending  |
-| PRV-02      | Phase 6  | Pending  |
-| PRV-03      | Phase 6  | Pending  |
+| PRV-01      | Phase 6  | Complete |
+| PRV-02      | Phase 6  | Complete |
+| PRV-03      | Phase 6  | Complete |
 | TRN-01      | Phase 7  | Complete |
 | TRN-02      | Phase 7  | Complete |
 | TRN-03      | Phase 7  | Complete |
-| DOM-01      | Phase 8  | Pending  |
-| DOM-02      | Phase 8  | Pending  |
-| DOM-03      | Phase 8  | Pending  |
+| DOM-01      | Phase 8  | Complete |
+| DOM-02      | Phase 8  | Complete |
+| DOM-03      | Phase 8  | Complete |
 | CFG-01      | Phase 9  | Pending  |
 | CFG-02      | Phase 9  | Pending  |
 | OBS-01      | Phase 10 | Pending  |
@@ -77,4 +77,4 @@
 ---
 
 _Requirements defined: 2026-04-05_
-_Last updated: 2026-04-05 after initial milestone definition_
+_Last updated: 2026-04-05 after phases 6 and 8 completion_
