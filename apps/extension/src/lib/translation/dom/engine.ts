@@ -3,6 +3,7 @@ import type { TranslationMutation } from "~/lib/translation/types";
 export interface PageTranslationDomSession {
   readonly root: Element;
   readonly persistent: boolean;
+  observe(): void;
   restore(): Promise<void>;
 }
 

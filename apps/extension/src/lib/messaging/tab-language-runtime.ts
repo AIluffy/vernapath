@@ -2,11 +2,16 @@ import type {
   LanguageOperationPayload,
   LanguageResolvePayload,
   TranslationFallbackResponse,
+  TranslationRestoreResponse,
 } from "~/lib/messaging/protocol";
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc";
 import { incrementMetric } from "~/lib/shared/metrics";
 import { createLogger } from "~/lib/shared/logger";
-import { updateTabSessionState, type TabRuntimeSessionState } from "~/lib/runtime/session-state";
+import {
+  getTabSessionState,
+  updateTabSessionState,
+  type TabRuntimeSessionState,
+} from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
 import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
@@ -108,6 +113,8 @@ async function fallbackInTab(
   sourceLanguage?: string,
   debugAllowedActions?: DebugActionId[],
 ): Promise<TranslationFallbackResponse["data"]> {
+  await markFallbackTranslationRestoring(target);
+  await restoreFallbackInTab(target);
   const response = await sendTabMessage(target.tabId, {
     type: "translation.fallback.local",
     payload: {
@@ -124,6 +131,33 @@ async function fallbackInTab(
   return response.data as TranslationFallbackResponse["data"];
 }
 
+async function markFallbackTranslationRestoring(target: TargetTabContext): Promise<void> {
+  const existingState = await getTabSessionState(target.tabId);
+  if (existingState?.fallbackTranslationState !== "translated") {
+    return;
+  }
+
+  await updateTabSessionState(target.tabId, {
+    url: target.url,
+    title: target.title,
+    fallbackTranslationState: "restoring",
+  });
+}
+
+async function restoreFallbackInTab(
+  target: TargetTabContext,
+): Promise<TranslationRestoreResponse["data"]> {
+  const response = await sendTabMessage(target.tabId, {
+    type: "translation.restore.local",
+  });
+
+  if (!response.ok) {
+    throw new Error(response.error);
+  }
+
+  return response.data as TranslationRestoreResponse["data"];
+}
+
 export async function switchLanguageForTab(
   target: TargetTabContext,
   targetLanguage: string,
@@ -131,6 +165,8 @@ export async function switchLanguageForTab(
     debugAllowedActions?: DebugActionId[];
   } = {},
 ): Promise<LanguageOperationPayload> {
+  await markFallbackTranslationRestoring(target);
+  await restoreFallbackInTab(target);
   await notifyStatus(target.tabId, {
     status: "switching",
     targetLanguage,
@@ -199,6 +235,7 @@ export async function switchLanguageForTab(
           : (nativeResult.failureReason ??
             "Native switch failed under the active debug whitelist without translation fallback."),
       uiStatus: debugStatus,
+      fallbackTranslationState: "idle",
     });
 
     if (debugStatus === "success") {
@@ -242,6 +279,7 @@ export async function switchLanguageForTab(
       activeProvider: "native-site-switch",
       providerSelectionReason: "Native switch completed successfully.",
       uiStatus: "success",
+      fallbackTranslationState: "idle",
     });
     await recordRuntimeSuccess("switcher");
 
@@ -281,6 +319,7 @@ export async function switchLanguageForTab(
         .provider as TabRuntimeSessionState["activeProvider"],
       providerSelectionReason: getProviderSelectionReason(fallbackResult.translationResult),
       uiStatus: "fallback",
+      fallbackTranslationState: "translated",
     });
     await recordRuntimeSuccess("provider");
     return fallbackResult;
@@ -303,6 +342,7 @@ export async function switchLanguageForTab(
       ?.provider as TabRuntimeSessionState["activeProvider"],
     providerSelectionReason: getProviderSelectionReason(fallbackResult.translationResult),
     uiStatus: "failed",
+    fallbackTranslationState: "idle",
   });
   await recordRuntimeFailure(
     "provider",

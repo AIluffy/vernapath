@@ -13,6 +13,7 @@ import { requestOffscreenTask } from "~/lib/messaging/rpc";
 import { createLogger } from "~/lib/shared/logger";
 import { incrementMetric, recordDuration } from "~/lib/shared/metrics";
 import { createDomTranslatorEngine } from "~/lib/translation/dom/domtranslator-engine";
+import type { PageTranslationDomSession } from "~/lib/translation/dom/engine";
 import {
   translateBatchWithManagedTranslationProvider,
   translateWithManagedTranslationProvider,
@@ -57,6 +58,9 @@ export async function runTranslationPipeline(
   documentRef: Document = document,
   options: {
     allowedProviderIds?: TranslationProviderId[];
+    persistent?: boolean;
+    lazy?: boolean;
+    onSession?: (session: PageTranslationDomSession) => void;
   } = {},
 ): Promise<TranslationResult> {
   if (options.allowedProviderIds && options.allowedProviderIds.length === 0) {
@@ -274,8 +278,11 @@ export async function runTranslationPipeline(
   const domTranslationResult = await domEngine.translate({
     root: rootElement,
     maxNodes: input.maxNodes ?? 24,
+    lazy: options.lazy,
+    persistent: options.persistent,
     resolveTranslations,
   });
+  options.onSession?.(domTranslationResult.session);
 
   recordDuration("translation.fallback.duration", performance.now() - translationStartedAt);
 

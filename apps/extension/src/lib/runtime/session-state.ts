@@ -14,6 +14,7 @@ export interface TabRuntimeSessionState {
   activeProvider?: TranslationProviderId | "native-site-switch";
   providerSelectionReason?: string;
   uiStatus?: LanguageUiStatus;
+  fallbackTranslationState?: "idle" | "translated" | "restoring";
   lastUpdatedAt: string;
   lastError?: {
     code: string;

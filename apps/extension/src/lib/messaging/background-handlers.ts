@@ -5,13 +5,18 @@ import {
   getPageDebugPanelSnapshot,
 } from "~/lib/shared/page-debug-panel";
 import { createLogger } from "~/lib/shared/logger";
-import { updateTabSessionState, type TabRuntimeSessionState } from "~/lib/runtime/session-state";
+import {
+  getTabSessionState,
+  updateTabSessionState,
+  type TabRuntimeSessionState,
+} from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
 import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import type {
   ExtensionMessage,
   ExtensionResponse,
   TranslationFallbackResponse,
+  TranslationRestoreResponse,
 } from "~/lib/messaging/protocol";
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc";
 import { resolveLanguageForTab, switchLanguageForTab } from "~/lib/messaging/tab-language-runtime";
@@ -80,6 +85,7 @@ async function fallbackInTab(
   sourceLanguage?: string,
   debugAllowedActions?: DebugActionId[],
 ): Promise<TranslationFallbackResponse["data"]> {
+  await restoreInTab(tabId);
   const response = await sendTabMessage(tabId, {
     type: "translation.fallback.local",
     payload: {
@@ -94,6 +100,37 @@ async function fallbackInTab(
   }
 
   return response.data as TranslationFallbackResponse["data"];
+}
+
+async function markFallbackTranslationRestoring(
+  tabId: number,
+  context: {
+    url?: string;
+    title?: string;
+  },
+): Promise<void> {
+  const existingState = await getTabSessionState(tabId);
+  if (existingState?.fallbackTranslationState !== "translated") {
+    return;
+  }
+
+  await updateTabSessionState(tabId, {
+    url: context.url,
+    title: context.title,
+    fallbackTranslationState: "restoring",
+  });
+}
+
+async function restoreInTab(tabId: number): Promise<TranslationRestoreResponse["data"]> {
+  const response = await sendTabMessage(tabId, {
+    type: "translation.restore.local",
+  });
+
+  if (!response.ok) {
+    throw new Error(response.error);
+  }
+
+  return response.data as TranslationRestoreResponse["data"];
 }
 
 export function registerBackgroundHandlers(): void {
@@ -295,6 +332,10 @@ export function registerBackgroundHandlers(): void {
       if (message.type === "translation.fallback") {
         void (async () => {
           try {
+            await markFallbackTranslationRestoring(tabId, {
+              url: sender.tab?.url,
+              title: sender.tab?.title,
+            });
             await notifyStatus(tabId, {
               status: "fallback",
               targetLanguage: message.payload.targetLanguage,
@@ -318,6 +359,8 @@ export function registerBackgroundHandlers(): void {
                 ?.provider as TabRuntimeSessionState["activeProvider"],
               providerSelectionReason: getProviderSelectionReason(result.translationResult),
               uiStatus: result.translationResult?.status === "success" ? "fallback" : "failed",
+              fallbackTranslationState:
+                result.translationResult?.status === "success" ? "translated" : "idle",
             });
             if (result.translationResult?.status === "success") {
               await recordRuntimeSuccess("provider");
@@ -332,6 +375,39 @@ export function registerBackgroundHandlers(): void {
           } catch (error: unknown) {
             logger.error("Translation fallback failed", { error, tabId });
             void recordRuntimeFailure("provider", "Translation fallback request failed.");
+            sendResponse(toErrorResponse(message.type, error));
+          }
+        })();
+        return true;
+      }
+
+      if (message.type === "translation.restore") {
+        void (async () => {
+          try {
+            await markFallbackTranslationRestoring(tabId, {
+              url: sender.tab?.url,
+              title: sender.tab?.title,
+            });
+            const result = await restoreInTab(tabId);
+            await updateTabSessionState(tabId, {
+              url: sender.tab?.url,
+              title: sender.tab?.title,
+              ...(result.restored
+                ? {
+                    activeProvider: undefined,
+                    providerSelectionReason: "Fallback translation restored to original content.",
+                    uiStatus: "idle" as const,
+                    fallbackTranslationState: "idle" as const,
+                  }
+                : {}),
+            });
+            sendResponse({
+              ok: true,
+              type: "translation.restore",
+              data: result,
+            });
+          } catch (error: unknown) {
+            logger.error("Translation restore failed", { error, tabId });
             sendResponse(toErrorResponse(message.type, error));
           }
         })();

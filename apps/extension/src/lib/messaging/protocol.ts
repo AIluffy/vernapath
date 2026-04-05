@@ -86,6 +86,14 @@ export interface TranslationFallbackLocalMessage {
   };
 }
 
+export interface TranslationRestoreMessage {
+  type: "translation.restore";
+}
+
+export interface TranslationRestoreLocalMessage {
+  type: "translation.restore.local";
+}
+
 export interface DebugPanelSnapshotMessage {
   type: "debug.panel.snapshot";
   payload?: {
@@ -173,6 +181,8 @@ export type ExtensionMessage =
   | RecipePromoteLocalMessage
   | TranslationFallbackMessage
   | TranslationFallbackLocalMessage
+  | TranslationRestoreMessage
+  | TranslationRestoreLocalMessage
   | DebugPanelSnapshotMessage
   | DebugPanelClearPageCachesMessage
   | OffscreenTaskMessage
@@ -215,6 +225,14 @@ export interface TranslationFallbackResponse {
   ok: true;
   type: "translation.fallback" | "translation.fallback.local";
   data: LanguageOperationPayload;
+}
+
+export interface TranslationRestoreResponse {
+  ok: true;
+  type: "translation.restore" | "translation.restore.local";
+  data: {
+    restored: boolean;
+  };
 }
 
 export interface LanguageStatusResponse {
@@ -336,6 +354,7 @@ export type ExtensionResponse =
   | LanguageResolveResponse
   | LanguageSwitchResponse
   | TranslationFallbackResponse
+  | TranslationRestoreResponse
   | LanguageStatusResponse
   | DashboardOpenResponse
   | RecipePromoteLocalResponse

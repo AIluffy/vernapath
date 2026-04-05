@@ -9,6 +9,7 @@ import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
 import { runTranslationPipeline } from "~/lib/translation/pipeline";
 import { getDebugTranslationProviderIds, isDebugActionEnabled } from "~/lib/debug/actions";
+import type { PageTranslationDomSession } from "~/lib/translation/dom/engine";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -18,6 +19,7 @@ import type {
 const logger = createLogger("content-handlers");
 const statusListeners = new Set<(payload: LanguageStatusMessage["payload"]) => void>();
 let handlersRegistered = false;
+let activeTranslationSession: PageTranslationDomSession | null = null;
 
 export function subscribeLanguageStatus(
   listener: (payload: LanguageStatusMessage["payload"]) => void,
@@ -30,6 +32,17 @@ function emitStatus(payload: LanguageStatusMessage["payload"]): void {
   for (const listener of statusListeners) {
     listener(payload);
   }
+}
+
+async function restoreActiveTranslationSession(): Promise<boolean> {
+  if (!activeTranslationSession) {
+    return false;
+  }
+
+  const session = activeTranslationSession;
+  activeTranslationSession = null;
+  await session.restore();
+  return true;
 }
 
 export function registerContentHandlers(): void {
@@ -121,6 +134,7 @@ export function registerContentHandlers(): void {
       if (message.type === "translation.fallback.local") {
         void (async () => {
           try {
+            await restoreActiveTranslationSession();
             const settings = await getSettings();
             const capability = await resolveSiteLanguageCapability(document, window.location.href, {
               useRecipeCache: settings.recipeCacheEnabled,
@@ -129,6 +143,7 @@ export function registerContentHandlers(): void {
             const allowedProviderIds = message.payload.debugAllowedActions
               ? getDebugTranslationProviderIds(message.payload.debugAllowedActions)
               : undefined;
+            let pendingSession: PageTranslationDomSession | null = null;
             const translationResult = await runTranslationPipeline(
               {
                 targetLanguage: message.payload.targetLanguage,
@@ -137,8 +152,19 @@ export function registerContentHandlers(): void {
               document,
               {
                 allowedProviderIds,
+                persistent: true,
+                lazy: true,
+                onSession(session) {
+                  pendingSession = session;
+                },
               },
             );
+            const nextSession = pendingSession as PageTranslationDomSession | null;
+            if (translationResult.status === "success" && nextSession !== null) {
+              activeTranslationSession = nextSession;
+            } else if (nextSession !== null) {
+              await nextSession.restore();
+            }
             const fallbackCapability = {
               ...capability,
               pageLang: message.payload.targetLanguage,
@@ -165,6 +191,25 @@ export function registerContentHandlers(): void {
             });
           }
         })();
+        return true;
+      }
+
+      if (message.type === "translation.restore.local") {
+        void restoreActiveTranslationSession()
+          .then((restored) => {
+            sendResponse({
+              ok: true,
+              type: "translation.restore.local",
+              data: { restored },
+            });
+          })
+          .catch((error: unknown) => {
+            sendResponse({
+              ok: false,
+              type: message.type,
+              error: error instanceof Error ? error.message : "Local translation restore failed",
+            });
+          });
         return true;
       }
 

@@ -10,6 +10,7 @@ import type {
   OffscreenTaskPayload,
   OffscreenTaskResult,
   PageDebugPanelSnapshot,
+  TranslationRestoreResponse,
 } from "~/lib/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
 import type { DebugActionId } from "~/lib/debug/actions";
@@ -67,6 +68,14 @@ export async function requestTranslationFallback(payload: {
   });
   assertSuccess(response);
   return response.data as LanguageOperationPayload;
+}
+
+export async function requestTranslationRestore(): Promise<TranslationRestoreResponse["data"]> {
+  const response = await sendExtensionMessage({
+    type: "translation.restore",
+  });
+  assertSuccess(response);
+  return response.data as TranslationRestoreResponse["data"];
 }
 
 export async function requestOpenDashboard(

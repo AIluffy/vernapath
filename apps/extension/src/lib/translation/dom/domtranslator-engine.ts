@@ -14,6 +14,42 @@ import type {
 } from "~/lib/translation/dom/engine";
 import { createPageTranslationNodeFilter } from "~/lib/translation/dom/filter";
 
+class ForwardingDomTranslator {
+  readonly #translator: DOMTranslator;
+  readonly #handleProcessedNode: (node: Node) => void;
+
+  constructor(translator: DOMTranslator, handleProcessedNode: (node: Node) => void) {
+    this.#translator = translator;
+    this.#handleProcessedNode = handleProcessedNode;
+  }
+
+  translate(node: Node, callback?: (node: Node) => void): void {
+    this.#translator.translate(node, (processedNode) => {
+      this.#handleProcessedNode(processedNode);
+      callback?.(processedNode);
+    });
+  }
+
+  restore(node: Node, callback?: (node: Node) => void): void {
+    this.#translator.restore(node, callback);
+  }
+
+  update(node: Node, callback?: (node: Node) => void): void {
+    this.#translator.update(node, (processedNode) => {
+      this.#handleProcessedNode(processedNode);
+      callback?.(processedNode);
+    });
+  }
+
+  has(node: Node): boolean {
+    return this.#translator.has(node);
+  }
+
+  getState(node: Node) {
+    return this.#translator.getState(node);
+  }
+}
+
 function collectTranslatableNodes(
   root: Element,
   filter: (node: Node) => boolean,
@@ -67,15 +103,32 @@ async function flushPendingTranslations(pendingTranslations: Set<Promise<unknown
 class DomTranslatorSession implements PageTranslationDomSession {
   readonly root: Element;
   readonly persistent: boolean;
+  #observeCallback: (() => void) | null;
   #restoreCallback: (() => void) | null;
 
-  constructor(root: Element, persistent: boolean, restoreCallback: () => void) {
+  constructor(
+    root: Element,
+    persistent: boolean,
+    callbacks: {
+      observe: () => void;
+      restore: () => void;
+    },
+  ) {
     this.root = root;
     this.persistent = persistent;
-    this.#restoreCallback = restoreCallback;
+    this.#observeCallback = callbacks.observe;
+    this.#restoreCallback = callbacks.restore;
+  }
+
+  observe(): void {
+    this.#observeCallback?.();
+    if (!this.persistent) {
+      this.#observeCallback = null;
+    }
   }
 
   async restore(): Promise<void> {
+    this.#observeCallback = null;
     this.#restoreCallback?.();
     this.#restoreCallback = null;
   }
@@ -116,7 +169,6 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
         filter,
         scheduler: input.lazy ? new IntersectionScheduler() : undefined,
       });
-      const runner = input.persistent ? new PersistentDOMTranslator(domTranslator) : null;
 
       const handleProcessedNode = (node: Node) => {
         if (translatedNodes.has(node)) {
@@ -134,29 +186,30 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
           translatedText: normalizeWhitespace(node.nodeValue ?? ""),
         });
       };
+      const forwardingTranslator = new ForwardingDomTranslator(domTranslator, handleProcessedNode);
+      const runner = input.persistent ? new PersistentDOMTranslator(forwardingTranslator) : null;
+      const session = new DomTranslatorSession(input.root, Boolean(input.persistent), {
+        observe() {
+          if (runner) {
+            runner.translate(input.root);
+            return;
+          }
 
-      if (runner) {
-        runner.translate(input.root);
-      } else {
-        domTranslator.translate(input.root, handleProcessedNode);
-      }
+          domTranslator.translate(input.root, handleProcessedNode);
+        },
+        restore() {
+          if (runner) {
+            runner.restore(input.root);
+            return;
+          }
+
+          domTranslator.restore(input.root);
+        },
+      });
+
+      session.observe();
 
       await flushPendingTranslations(pendingTranslations);
-
-      if (runner) {
-        for (const node of candidateNodes) {
-          handleProcessedNode(node);
-        }
-      }
-
-      const session = new DomTranslatorSession(input.root, Boolean(input.persistent), () => {
-        if (runner) {
-          runner.restore(input.root);
-          return;
-        }
-
-        domTranslator.restore(input.root);
-      });
 
       return {
         translatedNodes: mutations.length,
