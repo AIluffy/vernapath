@@ -5,7 +5,9 @@ import type {
 } from "../../../../../../../packages/translation-runtime/src/index.js";
 import {
   getTranslationProviderBooleanCapability,
+  hasConfiguredBaseUrl,
   isAnylangProviderMeta,
+  resolveAnylangTransport,
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL,
 } from "./base";
 
@@ -44,19 +46,21 @@ export function resolveAnylangTransportPolicy(
     };
   }
 
-  if (needsConfiguredBaseUrl(meta) && !context.baseUrl?.trim()) {
+  const transport = resolveAnylangTransport(meta, context);
+
+  if (needsConfiguredBaseUrl(meta) && !hasConfiguredBaseUrl(context)) {
     return {
       allowed: false,
-      transport: meta.transport,
+      transport,
       reasonCode: "setup-required",
       reason: `${meta.label} requires configured http-api base URL.`,
     };
   }
 
-  if (meta.transport === "browser-direct" && context.allowBrowserRuntimeTranslation === false) {
+  if (transport === "browser-direct" && context.allowBrowserRuntimeTranslation === false) {
     return {
       allowed: false,
-      transport: meta.transport,
+      transport,
       reasonCode: "blocked-by-transport",
       reason: `${meta.label} browser-direct transport is not allowed for this request.`,
     };
@@ -64,6 +68,6 @@ export function resolveAnylangTransportPolicy(
 
   return {
     allowed: true,
-    transport: meta.transport,
+    transport,
   };
 }

@@ -21,6 +21,7 @@ export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL =
 export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT =
   "requiresExplicitEnablement";
 export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY = "requiresApiKey";
+export const TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL = "useHttpApiWithBaseUrl";
 
 type AnylangBatchExecutor = (
   translator: TranslatorInstanceMembers,
@@ -38,6 +39,7 @@ interface CreateAnylangTranslationProviderInput {
   setupRequirements?: TranslationProviderSetupRequirement[];
   supportedLanguagePairs?: TranslationProviderMeta["supportedLanguagePairs"];
   capabilities?: TranslationProviderCapabilityMap;
+  resolveTransport?: (context?: TranslationProviderContext) => TranslationTransport;
   createTranslator: (context?: TranslationProviderContext) => TranslatorInstanceMembers;
   getStatusDetail?: (context?: TranslationProviderContext) => string;
   supportsPair?: (
@@ -73,6 +75,8 @@ function createAnylangCapabilities(
       capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT] ?? false,
     [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY]:
       capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY] ?? false,
+    [TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL]:
+      capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL] ?? false,
     ...capabilities,
   };
 }
@@ -90,6 +94,29 @@ function normalizeTranslatedBatch(
 
 export function isAnylangProviderMeta(meta: TranslationProviderMeta): boolean {
   return meta.capabilities?.providerFamily === ANYLANG_PROVIDER_FAMILY;
+}
+
+export function hasConfiguredBaseUrl(context?: TranslationProviderContext): boolean {
+  return Boolean(context?.baseUrl?.trim());
+}
+
+export function resolveAnylangTransport(
+  meta: TranslationProviderMeta,
+  context?: TranslationProviderContext,
+): TranslationTransport {
+  if (
+    getTranslationProviderBooleanCapability(
+      meta,
+      TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL,
+      false,
+    ) &&
+    meta.supportedTransports?.includes("http-api") &&
+    hasConfiguredBaseUrl(context)
+  ) {
+    return "http-api";
+  }
+
+  return meta.transport;
 }
 
 export function getTranslationProviderBooleanCapability(
@@ -120,6 +147,7 @@ export function createAnylangTranslationProvider(
     id: meta.id,
     meta,
     async getStatus(context) {
+      const transport = input.resolveTransport?.(context) ?? resolveAnylangTransport(meta, context);
       if (context?.enabled === false) {
         return createTranslationProviderStatus(meta, {
           state: "disabled",
@@ -132,8 +160,7 @@ export function createAnylangTranslationProvider(
         state: "ready",
         available: true,
         detail:
-          input.getStatusDetail?.(context) ??
-          `${meta.label} is ready for ${meta.transport} execution.`,
+          input.getStatusDetail?.(context) ?? `${meta.label} is ready for ${transport} execution.`,
       });
     },
     supportsPair(sourceLanguage, targetLanguage, context) {

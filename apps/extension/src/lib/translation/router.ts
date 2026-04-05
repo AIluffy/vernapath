@@ -207,24 +207,22 @@ function evaluateProviderPolicy(
   reasonCode?: TranslationRouteAttemptReasonCode;
   reason?: string;
 } {
-  if (providerId !== "webllm") {
-    return { allowed: true };
-  }
+  if (providerId === "webllm") {
+    if (context.currentMode === "lite") {
+      return {
+        allowed: false,
+        reasonCode: "blocked-by-mode",
+        reason: "WebLLM translation is blocked in lite mode.",
+      };
+    }
 
-  if (context.currentMode === "lite") {
-    return {
-      allowed: false,
-      reasonCode: "blocked-by-mode",
-      reason: "WebLLM translation is blocked in lite mode.",
-    };
-  }
-
-  if (context.allowBrowserRuntimeTranslation === false) {
-    return {
-      allowed: false,
-      reasonCode: "blocked-by-policy",
-      reason: "WebLLM translation is blocked by the current translation task policy.",
-    };
+    if (context.allowBrowserRuntimeTranslation === false) {
+      return {
+        allowed: false,
+        reasonCode: "blocked-by-policy",
+        reason: "WebLLM translation is blocked by the current translation task policy.",
+      };
+    }
   }
 
   const provider = getTranslationProviderById(providerId);

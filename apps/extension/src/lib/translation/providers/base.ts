@@ -2,7 +2,9 @@ import { getAiProviderById } from "~/lib/ai/registry";
 import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
 import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
+import { chatgptTranslationProvider } from "~/lib/translation/providers/anylang/chatgpt";
 import { isAnylangProviderMeta } from "~/lib/translation/providers/anylang/base";
+import { libretranslateTranslationProvider } from "~/lib/translation/providers/anylang/libretranslate";
 import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import {
   createTranslationProviderMeta,
@@ -144,6 +146,27 @@ function createTranslationProviderStatus(
   };
 }
 
+function withTranslationProviderKind(
+  provider: SharedTranslationProvider,
+  kind: TranslationProviderKind,
+): ExtensionTranslationProvider {
+  return {
+    ...provider,
+    kind,
+    meta: provider.meta,
+    async getStatus(context) {
+      const status = await provider.getStatus(context);
+      return {
+        ...status,
+        kind,
+      };
+    },
+    supportsPair: provider.supportsPair?.bind(provider),
+    translate: provider.translate.bind(provider),
+    translateBatch: provider.translateBatch?.bind(provider),
+  };
+}
+
 function createAiTranslationProvider(providerId: AiProviderId): ExtensionTranslationProvider {
   const entry = AI_TRANSLATION_PROVIDER_META[providerId];
 
@@ -227,6 +250,8 @@ const registeredTranslationProviders: ExtensionTranslationProvider[] = [
   createAiTranslationProvider("ollama"),
   wasmNmtTranslationProvider as ExtensionTranslationProvider,
   createAiTranslationProvider("webllm"),
+  withTranslationProviderKind(libretranslateTranslationProvider, "remote-service"),
+  withTranslationProviderKind(chatgptTranslationProvider, "remote-service"),
   ...(MOCK_TRANSLATION_ENABLED ? [createAiTranslationProvider("mock")] : []),
 ];
 
