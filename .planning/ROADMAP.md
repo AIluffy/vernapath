@@ -29,7 +29,7 @@
 - Integer phases (6, 7, 8): Planned milestone work
 - Decimal phases (6.1, 6.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 6: Provider Runtime Foundation** - Replace the hard-coded provider model with a transport-aware translation runtime.
+- [x] **Phase 6: Provider Runtime Foundation** - Replace the hard-coded provider model with a transport-aware translation runtime. (completed 2026-04-05)
 - [ ] **Phase 7: AnyLang Adapter Integration** - Add `anylang` translators and batching primitives behind curated provider adapters.
 - [ ] **Phase 8: DOM Translation Engine Integration** - Introduce `domtranslator` as the persistent page-translation engine.
 - [ ] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers.
@@ -52,8 +52,8 @@
 
 Plans:
 
-- [ ] 06-01: Introduce the shared translation provider contract, registry, status model, and transport metadata.
-- [ ] 06-02: Migrate existing providers, settings normalization, protocol types, and summary options off the old hard-coded provider unions.
+- [x] 06-01: Introduce the shared translation provider contract, registry, status model, and transport metadata.
+- [x] 06-02: Migrate existing providers, settings normalization, protocol types, and summary options off the old hard-coded provider unions.
 
 ### Phase 7: AnyLang Adapter Integration
 
@@ -129,18 +129,18 @@ Plans:
 
 ## Current Focus
 
-- `v1.1` 已初始化，当前目标是把 provider expansion 的 requirements 和 phases 固化为可执行计划。
-- 第一阶段从 runtime foundation 开始，先解耦 provider model，再接 external translators 和 DOM engine。
+- Phase 6 已完成，shared translation runtime 和 extension migration foundation 已经落地。
+- 下一步进入 Phase 7，开始把 `anylang` provider adapter 和 batching/scheduler execution 接到这套 runtime 上。
 
 ## Progress
 
 **Execution Order:**
 Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10
 
-| Phase                                 | Plans Complete | Status  | Completed |
-| ------------------------------------- | -------------- | ------- | --------- |
-| 6. Provider Runtime Foundation        | 0/2            | Pending | —         |
-| 7. AnyLang Adapter Integration        | 0/2            | Pending | —         |
-| 8. DOM Translation Engine Integration | 0/2            | Pending | —         |
-| 9. Provider UX, Security, and Policy  | 0/2            | Pending | —         |
-| 10. Diagnostics and Verification      | 0/2            | Pending | —         |
+| Phase                                 | Plans Complete | Status   | Completed  |
+| ------------------------------------- | -------------- | -------- | ---------- |
+| 6. Provider Runtime Foundation        | 2/2            | Complete | 2026-04-05 |
+| 7. AnyLang Adapter Integration        | 0/2            | Pending  | —          |
+| 8. DOM Translation Engine Integration | 0/2            | Pending  | —          |
+| 9. Provider UX, Security, and Policy  | 0/2            | Pending  | —          |
+| 10. Diagnostics and Verification      | 0/2            | Pending  | —          |
