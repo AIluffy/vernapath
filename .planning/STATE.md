@@ -1,35 +1,37 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: WebLLM Upgrade
-status: milestone_complete
-stopped_at: Milestone v1.0 archived
-last_updated: "2026-03-29T11:30:00.000Z"
-last_activity: 2026-03-29 -- Milestone v1.0 archived
+milestone: v1.1
+milestone_name: Provider Expansion
+status: roadmap_ready
+stopped_at: Milestone v1.1 initialized and roadmap created
+last_updated: "2026-04-05T10:05:11Z"
+last_activity: 2026-04-05 -- Milestone v1.1 initialized and roadmap created
 progress:
   total_phases: 5
-  completed_phases: 5
-  total_plans: 10
-  completed_plans: 10
-  percent: 100
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-28)
+See: .planning/PROJECT.md (updated 2026-04-05)
 
-**Core value:** 在不破坏 `Native First` 的前提下，把 WebLLM 升级成真正可用的增强能力层，而不是只停留在占位 runtime。
-**Current focus:** Planning next milestone
+**Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
+**Current focus:** Phase 6 planning
 
 ## Current Position
 
-Milestone: v1.0 WebLLM Upgrade — ARCHIVED
-Status: Ready for next milestone
-Last activity: 2026-03-29 -- Milestone v1.0 archived
+Milestone: v1.1 Provider Expansion
+Phase: 6 - Provider Runtime Foundation
+Plan: —
+Status: Ready for `$gsd-plan-phase 6`
+Last activity: 2026-04-05 -- Milestone v1.1 initialized and roadmap created
 
-Progress: [██████████] 100%
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -75,17 +77,21 @@ Recent decisions affecting current work:
 
 - [v1.0] Keep WebLLM scoped to enhancement tasks; do not add chat mode.
 - [v1.0] Reuse offscreen hosting first, then evaluate service worker persistence later.
+- [v1.1] Expand fallback runtime through pluggable providers and transport modes without weakening `Native First`.
 
 ### Pending Todos
 
-- Define next milestone scope and fresh requirements.
+- Start planning Phase 6: Provider Runtime Foundation.
+- Validate how `anylang` adapters and `domtranslator` integrate with the existing translation pipeline before implementation.
 
 ### Blockers/Concerns
 
-- Build still warns about WebLLM's browser externalization of Node `url` and large bundle chunks; these carry into the next milestone as non-blocking optimization work.
+- Provider IDs, protocol payloads, settings, and dashboard options are still hard-coded to a small set of translators.
+- Remote providers introduce CORS, secret storage, and gateway-boundary risks that must be solved before broad rollout.
+- `domtranslator` and the current manual mutation pipeline cannot both be first-class forever; the integration boundary must be explicit.
 
 ## Session Continuity
 
-Last session: 2026-03-28T14:59:17.000Z
-Stopped at: Milestone v1.0 archived
-Resume file: .planning/PROJECT.md
+Last session: 2026-04-05T10:05:11Z
+Stopped at: Milestone v1.1 initialized and roadmap created
+Resume file: .planning/ROADMAP.md
