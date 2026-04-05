@@ -13,8 +13,8 @@
 
 ### Transport and AnyLang Integration
 
-- [ ] **TRN-01**: 扩展可以把 `anylang` translator 作为 provider adapter 挂到统一 runtime 下，而不需要重写页面 translation pipeline。
-- [ ] **TRN-02**: runtime 可以区分并编排 `local-runtime`、`browser-direct` 和 `http-api` 三类 transport，并在 transport 不可用或不安全时给出明确 skip reason。
+- [x] **TRN-01**: 扩展可以把 `anylang` translator 作为 provider adapter 挂到统一 runtime 下，而不需要重写页面 translation pipeline。
+- [x] **TRN-02**: runtime 可以区分并编排 `local-runtime`、`browser-direct` 和 `http-api` 三类 transport，并在 transport 不可用或不安全时给出明确 skip reason。
 - [ ] **TRN-03**: 大批量 DOM translation 请求会经过 batching/scheduling/cache，而不是为每个文本节点发起独立 provider 请求。
 
 ### DOM Translation Engine
@@ -52,21 +52,21 @@
 
 ## Traceability
 
-| Requirement | Phase    | Status  |
-| ----------- | -------- | ------- |
-| PRV-01      | Phase 6  | Pending |
-| PRV-02      | Phase 6  | Pending |
-| PRV-03      | Phase 6  | Pending |
-| TRN-01      | Phase 7  | Pending |
-| TRN-02      | Phase 7  | Pending |
-| TRN-03      | Phase 7  | Pending |
-| DOM-01      | Phase 8  | Pending |
-| DOM-02      | Phase 8  | Pending |
-| DOM-03      | Phase 8  | Pending |
-| CFG-01      | Phase 9  | Pending |
-| CFG-02      | Phase 9  | Pending |
-| OBS-01      | Phase 10 | Pending |
-| OBS-02      | Phase 10 | Pending |
+| Requirement | Phase    | Status   |
+| ----------- | -------- | -------- |
+| PRV-01      | Phase 6  | Pending  |
+| PRV-02      | Phase 6  | Pending  |
+| PRV-03      | Phase 6  | Pending  |
+| TRN-01      | Phase 7  | Complete |
+| TRN-02      | Phase 7  | Complete |
+| TRN-03      | Phase 7  | Pending  |
+| DOM-01      | Phase 8  | Pending  |
+| DOM-02      | Phase 8  | Pending  |
+| DOM-03      | Phase 8  | Pending  |
+| CFG-01      | Phase 9  | Pending  |
+| CFG-02      | Phase 9  | Pending  |
+| OBS-01      | Phase 10 | Pending  |
+| OBS-02      | Phase 10 | Pending  |
 
 **Coverage:**
 
