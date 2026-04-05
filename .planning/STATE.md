@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: Ready for `$gsd-discuss-phase 7`
-stopped_at: Phase 6 executed and verified
-last_updated: "2026-04-05T13:25:57Z"
-last_activity: 2026-04-05 -- Phase 06 completed and verified
+status: Ready for `$gsd-plan-phase 7`
+stopped_at: Phase 7 context captured
+last_updated: "2026-04-05T13:51:28Z"
+last_activity: 2026-04-05 -- Phase 07 context captured
 progress:
   total_phases: 5
   completed_phases: 1
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-05)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 7 discovery
+**Current focus:** Phase 7 planning
 
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
 Phase: 7 - AnyLang Adapter Integration
 Plan: Not started
-Status: Ready for `$gsd-discuss-phase 7`
-Last activity: 2026-04-05 -- Phase 06 completed and verified
+Status: Ready for `$gsd-plan-phase 7`
+Last activity: 2026-04-05 -- Phase 07 context captured
 
 Progress: [██░░░░░░░░] 20%
 
@@ -81,17 +81,18 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Start Phase 7 context capture for `anylang` adapter integration.
-- Validate the initial curated provider set, transport policy, and batching strategy that should sit on top of the new runtime.
+- Create the Phase 7 plan for the curated `anylang` rollout, transport policy, and scheduler-backed batch execution.
+- Validate which single LLM-backed provider should represent the first secret-bearing adapter shape during Phase 7 research.
 
 ### Blockers/Concerns
 
 - Remote providers still introduce CORS, secret storage, and gateway-boundary risks that Phase 7/9 must constrain explicitly.
+- Phase 7 now needs to prove scheduler-backed batch execution without duplicating logic between adapters, offscreen execution, and the page pipeline.
 - The current page-translation engine is still manual mutation based; `domtranslator` integration remains an upcoming architectural boundary in Phase 8.
 - The shared runtime now exists, but provider-summary UI still assumes a curated provider surface and will need broader generalization as more adapters land.
 
 ## Session Continuity
 
-Last session: 2026-04-05T13:25:57Z
-Stopped at: Phase 6 executed and verified
+Last session: 2026-04-05T13:51:28Z
+Stopped at: Phase 7 context captured
 Resume file: .planning/ROADMAP.md
