@@ -1,163 +1,191 @@
 # Architecture
 
-**Analysis Date:** 2026-03-27
+**Analysis Date:** 2026-04-05
 
 ## Pattern Overview
 
-**Overall:** Vite+ monorepo with one primary product app in `apps/extension/` and one small standalone site in `apps/website/`
+**Overall:** Vite+ monorepo with one production browser extension in `apps/extension/` and one separate starter website in `apps/website/`
 
 **Key Characteristics:**
 
-- `apps/extension/` is the real application surface; `apps/website/` is still close to a starter Vite site.
-- The extension has already been reorganized around `apps/extension/src/entrypoints/`, `apps/extension/src/lib/`, `apps/extension/src/components/`, `apps/extension/src/assets/styles/`, and `apps/extension/src/utils/`.
-- There is no `apps/extension/src/modules/` directory in the current tree; planning should target `src/lib/*` for shared runtime logic.
-- Runtime work is split by browser context: background, content script, offscreen document, and Svelte-backed extension pages.
-- Product flow stays native-first: detect site capability, try a native switch, verify the outcome, then fall back to translation only when needed.
+- The extension is the real product and is structured as an MV3 multi-context application: background service worker, content script, offscreen document, and Svelte extension pages.
+- Shared business logic now lives under `apps/extension/src/lib/*`; the old `src/modules/*` paths referenced in older docs are no longer the live structure.
+- The visible extension UI is dashboard-centric: install and toolbar actions open the `dashboard` entrypoint, while `options` is still declared in the manifest and the content script renders its own in-page launcher.
+- Product flow remains `Native First`: resolve native language capability, attempt native switching, verify results, then fall back to translation only if needed.
+- Translation fallback is policy-driven rather than provider-hardcoded: routing considers runtime mode, settings, provider readiness, pair support, and a fast fallback path.
 
 ## Layers
 
-**Workspace / Build Layer:**
+**Workspace / Tooling Layer:**
 
-- Purpose: Define monorepo boundaries, toolchain defaults, and app-level commands.
-- Contains: `package.json`, `pnpm-workspace.yaml`, `vite.config.ts`, app package manifests, WXT and TypeScript config.
-- Depends on: Vite+, WXT, TypeScript, Tailwind/PostCSS.
-- Used by: Both apps and local development workflows.
+- Purpose: Define the monorepo, command surface, package catalog, and extension build wiring.
+- Contains: Root `package.json`, `pnpm-workspace.yaml`, root configs, `apps/extension/package.json`, `apps/extension/wxt.config.ts`, `apps/website/package.json`.
+- Depends on: Vite+, WXT, TypeScript, Svelte, Tailwind.
+- Used by: Both apps and all local CI-style workflows.
 
-**Entrypoint Layer:**
+**Runtime Surface Layer:**
 
-- Purpose: Bootstrap each browser/runtime surface and keep startup code thin.
-- Contains: `apps/extension/src/entrypoints/background.ts`, `apps/extension/src/entrypoints/page-language.content/index.ts`, `apps/extension/src/entrypoints/offscreen/main.ts`, `apps/extension/src/entrypoints/popup/main.ts`, `apps/extension/src/entrypoints/options/main.ts`, `apps/extension/src/entrypoints/sidepanel/main.ts`.
-- Depends on: `apps/extension/src/lib/messaging/*`, `apps/extension/src/lib/shared/*`, `apps/extension/src/components/*`, and `apps/extension/src/assets/styles/app.css`.
-- Used by: WXT runtime wiring from `apps/extension/wxt.config.ts`.
+- Purpose: Bootstrap each browser execution context and keep context-specific startup thin.
+- Contains: `apps/extension/src/entrypoints/background.ts`, `apps/extension/src/entrypoints/page-language.content/index.ts`, `apps/extension/src/entrypoints/offscreen/main.ts`, `apps/extension/src/entrypoints/dashboard/*`, `apps/extension/src/entrypoints/options/*`.
+- Depends on: Messaging, browser abstractions, shared state readers, and Svelte components.
+- Used by: WXT manifest/runtime wiring.
 
 **Presentation Layer:**
 
-- Purpose: Render shared extension UI and keep view composition separate from runtime orchestration.
-- Contains: `apps/extension/src/components/dashboard/StartupDashboard.svelte` plus entrypoint-local Svelte files under `apps/extension/src/entrypoints/*`.
-- Depends on: Runtime summary and action helpers from `apps/extension/src/lib/shared/runtime-summary.ts`.
-- Used by: `popup`, `options`, `sidepanel`, and the content-script UI in `apps/extension/src/entrypoints/page-language.content/ui/*`.
+- Purpose: Render extension UI for dashboard pages and the injected page overlay without embedding heavy domain logic into components.
+- Contains: `apps/extension/src/entrypoints/dashboard/*`, `apps/extension/src/entrypoints/page-language.content/ui/*`, `apps/extension/src/components/onboarding/*`, `apps/extension/src/components/language/*`, and the large `apps/extension/src/components/ui/*` design system.
+- Depends on: `lib/shared/runtime-summary.ts`, storage setters, messaging helpers, and shared styles.
+- Used by: Dashboard route pages, onboarding/settings shells, and content-script launchers.
 
 **Domain Services Layer:**
 
-- Purpose: Hold the shared extension behavior that must work across multiple browser contexts.
-- Contains: `apps/extension/src/lib/language/*`, `apps/extension/src/lib/translation/*`, `apps/extension/src/lib/ai/*`, `apps/extension/src/lib/browser/*`, `apps/extension/src/lib/messaging/*`, `apps/extension/src/lib/runtime/*`, `apps/extension/src/lib/storage/*`, and `apps/extension/src/lib/shared/*`.
-- Depends on: Browser APIs, storage, provider runtimes, and utility helpers.
-- Used by: All extension entrypoints.
+- Purpose: Hold cross-context extension behavior and all substantive product logic.
+- Contains: `apps/extension/src/lib/language/*`, `apps/extension/src/lib/translation/*`, `apps/extension/src/lib/ai/*`, `apps/extension/src/lib/messaging/*`, `apps/extension/src/lib/runtime/*`, `apps/extension/src/lib/storage/*`, `apps/extension/src/lib/browser/*`, `apps/extension/src/lib/shared/*`, `apps/extension/src/lib/debug/*`.
+- Depends on: Browser APIs, storage, provider runtimes, and low-level utilities.
+- Used by: Every extension entrypoint.
 
 **Support Layer:**
 
-- Purpose: Provide cross-cutting helpers and shared styling outside the domain folders.
-- Contains: `apps/extension/src/utils/index.ts`, `apps/extension/src/assets/styles/app.css`, and `apps/extension/src/app.config.ts`.
-- Depends on: Minimal browser/runtime assumptions.
-- Used by: Shared services and UI surfaces.
+- Purpose: Provide app-wide constants, utilities, hooks, and styling that do not define product behavior themselves.
+- Contains: `apps/extension/src/app.config.ts`, `apps/extension/src/assets/styles/app.css`, `apps/extension/src/utils/index.ts`, `apps/extension/src/lib/utils.ts`, `apps/extension/src/hooks/is-mobile.svelte.ts`.
+- Depends on: Minimal runtime assumptions.
+- Used by: UI and domain-service layers.
+
+**Website Layer:**
+
+- Purpose: Keep a standalone Vite site separate from the extension runtime.
+- Contains: `apps/website/src/*`.
+- Depends on: Vite and plain TypeScript.
+- Used by: Root `vp run website#dev`; it does not participate in extension flows.
 
 ## Data Flow
 
-**Language Resolve Flow:**
+**Capability Resolve Flow:**
 
-1. A UI surface or extension page triggers a typed RPC call through `apps/extension/src/lib/messaging/rpc.ts`.
-2. Background routes `language.resolve` requests back into the active tab.
-3. Content-side handlers in `apps/extension/src/lib/messaging/content-handlers.ts` resolve the current site capability via `apps/extension/src/lib/language/resolver.ts`.
-4. Resolver/orchestrator code combines detection probes, normalization, cache state, and optional LLM-assisted inference from `apps/extension/src/lib/language/inference/*`.
-5. The result is returned as typed protocol payloads from `apps/extension/src/lib/messaging/protocol.ts` and can be cached in runtime/session storage.
+1. A dashboard action or the content script requests `language.resolve` through `apps/extension/src/lib/messaging/rpc.ts`.
+2. Background-side messaging in `apps/extension/src/lib/messaging/background-handlers.ts` resolves the active tab context and dispatches into tab-local runtime helpers.
+3. Content handlers call `apps/extension/src/lib/language/resolver.ts`.
+4. The resolver consults session state, capability cache, recipe cache, deterministic detectors, and only then LLM-assisted inference under `apps/extension/src/lib/language/inference/*`.
+5. The resulting `SiteLanguageCapability` and resolved entries flow back through typed messaging and are exposed to dashboard/content UI.
 
 **Native Switch Then Translation Fallback:**
 
-1. Background receives `language.switch` in `apps/extension/src/lib/messaging/background-handlers.ts`.
-2. It asks the content script to attempt a local switch through `apps/extension/src/lib/language/orchestrator.ts`.
-3. Orchestrator tries DOM, URL, query-param, and `hreflang` strategies from `apps/extension/src/lib/language/switching/*`.
-4. If native switching works, background updates session state in `apps/extension/src/lib/runtime/session-state.ts` and reports success.
-5. If native switching fails, content-side fallback calls `apps/extension/src/lib/translation/pipeline.ts`, which chooses a provider through `apps/extension/src/lib/translation/router.ts`.
+1. A user picks a target language from the page launcher or dashboard.
+2. Background coordinates the request through `apps/extension/src/lib/messaging/tab-language-runtime.ts` and notifies the tab of status changes.
+3. Content-side orchestration in `apps/extension/src/lib/language/orchestrator.ts` attempts native switching through DOM, URL, query, and verification helpers in `apps/extension/src/lib/language/switching/*`.
+4. If native switching succeeds, session state and diagnostics are updated and the flow ends.
+5. If native switching is unavailable or fails, content code calls `apps/extension/src/lib/translation/pipeline.ts` to mutate page text as fallback.
 
-**Provider / Offscreen Flow:**
+**Translation Provider Flow:**
 
-1. Provider choice is built from settings and runtime mode in `apps/extension/src/lib/translation/router.ts`.
-2. AI-backed providers are discovered through `apps/extension/src/lib/ai/registry.ts`; `wasm-nmt` stays in `apps/extension/src/lib/translation/providers/*`.
-3. Heavy initialization, warmup, and batch translation can be moved into the offscreen document through `apps/extension/src/lib/messaging/offscreen-handlers.ts` and `apps/extension/src/lib/browser/offscreen.ts`.
-4. The pipeline mutates matching page text nodes only after a route is selected and cached translations are checked.
+1. `runTranslationPipeline()` loads settings, current mode, caches, and the candidate provider route.
+2. `resolveTranslationProviderRoute()` in `apps/extension/src/lib/translation/router.ts` evaluates provider priority, enablement, readiness, policy gates, and pair support.
+3. Cached translations are reused where possible; uncached text is deduplicated before translation.
+4. Large batches and heavy providers (`webllm`, `wasm-nmt`, or large text sets) are delegated to the offscreen document through `requestOffscreenTask()`.
+5. If the primary provider fails, the pipeline asks the router for a fast fallback route and retries before returning failure.
 
-**Dashboard / Settings Flow:**
+**Offscreen Runtime Flow:**
 
-1. `apps/extension/src/components/dashboard/StartupDashboard.svelte` mounts in popup, options, and sidepanel surfaces.
-2. It calls read/write helpers exported from `apps/extension/src/lib/shared/runtime-summary.ts`.
-3. That module aggregates settings, provider readiness, cache snapshots, metrics, logs, active-tab capability, and reset actions into a single read model.
-4. UI actions write back through storage/runtime modules rather than talking directly to individual providers.
+1. Background receives an offscreen task request and dispatches it through `apps/extension/src/lib/browser/offscreen.ts`.
+2. `apps/extension/src/lib/messaging/offscreen-handlers.ts` handles provider status, provider initialization, WebLLM lifecycle, and translation batch requests.
+3. AI providers use the AI registry and WebLLM host helpers; `wasm-nmt` uses its own runtime wrappers.
+4. Offscreen results return as typed responses and update runtime status, metrics, and UI summaries.
+
+**Dashboard Summary Flow:**
+
+1. The dashboard Svelte app mounts `apps/extension/src/entrypoints/dashboard/App.svelte`.
+2. Dashboard pages read from `apps/extension/src/lib/shared/runtime-summary.ts`.
+3. That summary layer aggregates active-tab capability, provider summaries, caches, logs, metrics, release checklist items, browser permissions, and persisted settings.
+4. Dashboard interactions write through storage setters and runtime reset helpers rather than manipulating provider implementations directly.
 
 **State Management:**
 
-- Persistent state lives in browser storage through `apps/extension/src/lib/storage/settings.ts` and `apps/extension/src/lib/storage/state.ts`.
+- Persistent user settings and durable extension state live in `apps/extension/src/lib/storage/settings.ts` and `apps/extension/src/lib/storage/state.ts`.
 - Per-tab operational state lives in `apps/extension/src/lib/runtime/session-state.ts`.
-- Capability, recipe, and translation caches are separate subsystems under `apps/extension/src/lib/language/*` and `apps/extension/src/lib/translation/cache.ts`.
-- The website app is independent and currently has no shared state with the extension.
+- Capability, recipe, and translation caches are separate storage-backed subsystems.
+- Runtime mode, provider summaries, and dashboard-target tab context bridge the gap between background-only and page-visible surfaces.
+- The website app is isolated and has no shared runtime state with the extension.
 
 ## Key Abstractions
 
 **Typed Extension Protocol:**
 
-- Purpose: Standardize cross-context requests and responses between background, content, and offscreen surfaces.
+- Purpose: Define safe cross-context contracts between background, content, dashboard pages, and offscreen runtime.
 - Examples: `ExtensionMessage`, `ExtensionResponse`, `LanguageResolvePayload`, `OffscreenTaskPayload` in `apps/extension/src/lib/messaging/protocol.ts`.
-- Pattern: Discriminated-union message contracts with small RPC helpers.
+- Pattern: Discriminated unions plus thin RPC helpers.
 
 **Site Language Capability:**
 
-- Purpose: Represent what a page supports natively and how trustworthy that conclusion is.
-- Examples: `SiteLanguageCapability`, `ResolvedLanguageEntry`, and resolver/orchestrator code in `apps/extension/src/lib/language/*`.
-- Pattern: Domain model passed from detection through switching, messaging, and dashboard summaries.
+- Purpose: Describe whether a site can switch languages natively and how confident the extension is in that judgment.
+- Examples: `SiteLanguageCapability`, `ResolvedLanguageEntry`, cache entries, resolver/orchestrator outputs.
+- Pattern: Shared domain model used across detection, switching, diagnostics, and UI.
 
-**Translation Provider Route:**
+**Translation Route Decision:**
 
-- Purpose: Decide which fallback engine should handle translation work for the current mode and settings.
-- Examples: `resolveTranslationProviderRoute()` in `apps/extension/src/lib/translation/router.ts`, provider adapters in `apps/extension/src/lib/ai/providers/*` and `apps/extension/src/lib/translation/providers/*`.
-- Pattern: Ordered provider selection with readiness checks, pair support checks, and retry/fallback traces.
+- Purpose: Explain not just which provider was chosen, but why others were skipped or blocked.
+- Examples: `TranslationRouteDecision`, `ProviderAttemptTrace`, provider-status helpers in `apps/extension/src/lib/translation/*`.
+- Pattern: Traceable routing decision with ranked attempts and explicit reason codes.
 
 **Runtime Summary:**
 
-- Purpose: Collapse many extension subsystems into one diagnostics/settings view model.
-- Examples: `RuntimeSummary`, `ProviderSummary`, and the save/reset helper exports in `apps/extension/src/lib/shared/runtime-summary.ts`.
-- Pattern: Read-model facade used by shared dashboard UI.
+- Purpose: Present a single read model for dashboard pages and diagnostics.
+- Examples: `RuntimeSummary`, provider summary builders, release checklist aggregation.
+- Pattern: Aggregation facade over storage, runtime, cache, metrics, and browser capability APIs.
+
+**Provider Runtime Split:**
+
+- Purpose: Separate AI-backed providers from deterministic fallback providers while keeping one routing model.
+- Examples: `apps/extension/src/lib/ai/providers/*`, `apps/extension/src/lib/ai/runtime/*`, `apps/extension/src/lib/translation/providers/wasm-nmt*.ts`.
+- Pattern: Registry-backed AI providers plus special-case non-AI translation runtime.
 
 ## Entry Points
 
 **Background Runtime:**
 
 - Location: `apps/extension/src/entrypoints/background.ts`
-- Triggers: Extension install lifecycle and runtime messaging.
-- Responsibilities: Register background handlers and coordinate end-to-end language operations.
+- Triggers: Extension install, toolbar click, and runtime messages.
+- Responsibilities: Register global handlers, open/focus dashboard routes, capture target tabs, and coordinate extension-wide operations.
 
 **Content Script:**
 
 - Location: `apps/extension/src/entrypoints/page-language.content/index.ts`
-- Triggers: Injection on matching pages.
-- Responsibilities: Hydrate caches, resolve page capability, mount the inline switcher UI, and perform local switching/fallback work.
+- Triggers: Injection on matching pages (`<all_urls>`).
+- Responsibilities: Register content handlers, hydrate caches, resolve compact/debug launcher state, mount injected UI, and react to settings changes.
 
 **Offscreen Document:**
 
 - Location: `apps/extension/src/entrypoints/offscreen/main.ts`
-- Triggers: Explicit offscreen task requests.
-- Responsibilities: Host heavy provider lifecycle and batch translation tasks away from visible UI surfaces.
+- Triggers: Provider lifecycle or translation tasks that background delegates offscreen.
+- Responsibilities: Host WebLLM lifecycle, provider warmup/status work, and batched translation.
 
-**Extension Pages:**
+**Dashboard Page:**
 
-- Location: `apps/extension/src/entrypoints/popup/App.svelte`, `apps/extension/src/entrypoints/options/App.svelte`, `apps/extension/src/entrypoints/sidepanel/App.svelte`
-- Triggers: User opens the popup, options page, or sidepanel.
-- Responsibilities: Reuse `StartupDashboard` with surface-specific framing.
+- Location: `apps/extension/src/entrypoints/dashboard/*`
+- Triggers: Install flow and toolbar clicks open `dashboard`; internal routing also supports onboarding/settings sections.
+- Responsibilities: Provide the main extension control surface for onboarding, settings, provider diagnostics, and current-page runtime state.
+
+**Options Page:**
+
+- Location: `apps/extension/src/entrypoints/options/*`
+- Triggers: Browser manifest `options_ui`.
+- Responsibilities: Provide an extension-owned page surface; currently secondary to the dashboard-first flow.
 
 **Website App:**
 
 - Location: `apps/website/src/main.ts`
-- Triggers: Vite dev/build for the website app.
-- Responsibilities: Render the standalone website; it is not part of the extension runtime.
+- Triggers: Vite dev/build for the website workspace app.
+- Responsibilities: Render a starter website unrelated to extension behavior.
 
 ## Error Handling
 
-**Strategy:** Let subsystem code throw or return domain failures, then normalize them at messaging and dashboard boundaries.
+**Strategy:** Let domain modules fail with descriptive errors, then normalize at messaging, routing, and summary boundaries so UI surfaces can show degraded states instead of crashing silently.
 
 **Patterns:**
 
-- `apps/extension/src/lib/messaging/background-handlers.ts` and `apps/extension/src/lib/messaging/content-handlers.ts` convert thrown errors into typed failure responses.
-- `apps/extension/src/lib/translation/pipeline.ts` attempts a fast provider fallback when the first provider fails.
-- Provider/offscreen failures are surfaced explicitly by `apps/extension/src/lib/messaging/offscreen-handlers.ts`.
-- Runtime mode and session modules record success/failure state so the UI can expose degraded conditions instead of hiding them.
+- `apps/extension/src/lib/messaging/background-handlers.ts` converts thrown failures into typed `ExtensionResponse` objects.
+- `apps/extension/src/lib/translation/pipeline.ts` records provider failure details and performs a fast fallback reroute before surfacing an error.
+- `apps/extension/src/lib/messaging/offscreen-handlers.ts` contains provider/task-specific branching and returns typed task results.
+- Runtime mode/session helpers record failures and successes so the dashboard can reflect degraded provider or permission states.
 
 ## Cross-Cutting Concerns
 
@@ -165,21 +193,23 @@
 
 - Centralized in `apps/extension/src/lib/shared/logger.ts` and `apps/extension/src/lib/shared/metrics.ts`.
 
-**Configuration:**
+**Configuration and Policy:**
 
-- Shared product constants live in `apps/extension/src/app.config.ts`.
-- Build/runtime coupling for the source layout lives in `apps/extension/wxt.config.ts`, `apps/extension/tsconfig.json`, and `apps/extension/tailwind.config.js`.
+- Product constants live in `apps/extension/src/app.config.ts`.
+- Runtime feature gates and policy toggles live across `apps/extension/src/lib/runtime/feature-flags.ts` and storage-backed settings.
+- Build/path coupling lives in `apps/extension/wxt.config.ts`, `apps/extension/tsconfig.json`, and `apps/extension/tailwind.config.js`.
 
 **Imports and Layout Discipline:**
 
-- Shared extension code is expected to use the `~/*` alias rooted at `apps/extension/src/*`.
-- Reusable UI belongs in `apps/extension/src/components/*`; business logic belongs in `apps/extension/src/lib/*`; generic helpers belong in `apps/extension/src/utils/index.ts`.
+- Shared extension code uses the `~/*` alias rooted at `apps/extension/src/*`.
+- Business logic belongs in `src/lib/*`; reusable UI belongs in `src/components/*`; entrypoint folders keep surface-specific composition only.
 
-**Browser Compatibility / Permissions:**
+**Browser Permissions and Compatibility:**
 
-- Browser capability and permission logic is isolated under `apps/extension/src/lib/browser/*` rather than spread across UI modules.
+- Permission checks, active-tab logic, offscreen lifecycle, and target-browser capability summaries are isolated under `apps/extension/src/lib/browser/*`.
+- The extension currently requests broad host access and injects a lightweight content surface broadly so it can decide native-first behavior per page.
 
 ---
 
-_Architecture analysis: 2026-03-27_
-_Refresh when entrypoint boundaries, provider routing, or shared source layout change_
+_Architecture analysis: 2026-04-05_
+_Refresh when runtime surfaces, routing policy, or shared source layout changes_

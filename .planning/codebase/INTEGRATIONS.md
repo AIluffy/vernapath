@@ -1,141 +1,162 @@
 # External Integrations
 
-**Analysis Date:** 2026-03-27
+**Analysis Date:** 2026-04-05
 
 ## APIs & External Services
 
 **Local LLM Service:**
 
-- Ollama - Optional local AI/translation backend used for generation and translation fallback
-  - SDK/Client: fetch-based provider in `apps/extension/src/lib/ai/providers/ollama.ts`
-  - Auth: none in code; assumes a reachable local service
-  - Endpoints used: `/api/tags`, `/v1/models`, `/models`, `/api/generate`, `/v1/chat/completions`
-  - Configuration: `ollamaBaseUrl` in `apps/extension/src/lib/storage/settings.ts`, defaulting to `http://127.0.0.1:11434`
+- Ollama - Optional local AI backend for translation and LLM-assisted detection
+  - Integration method: direct HTTP requests from `apps/extension/src/lib/ai/providers/ollama.ts`
+  - Endpoints probed/used: `/api/tags`, `/v1/models`, `/models`, `/api/generate`, `/v1/chat/completions`
+  - Configuration: `ollamaBaseUrl`, `preferredOllamaModel`, `ollamaAutoDetect`, and health-check cadence from `apps/extension/src/lib/storage/settings.ts`
+  - Auth: none in code; assumes a locally reachable endpoint, defaulting to `http://127.0.0.1:11434`
 
-**External Pages:**
+**Arbitrary Visited Websites:**
 
-- Arbitrary websites - The extension inspects and interacts with active pages to detect native language capability and perform native switching or fallback translation
-  - Integration method: content script + DOM heuristics in `apps/extension/src/entrypoints/page-language.content/index.ts` and `apps/extension/src/lib/language/**/*`
+- Active browser pages - The extension inspects page structure, language hints, and native language controls on arbitrary sites
+  - Integration method: injected content script plus DOM heuristics under `apps/extension/src/entrypoints/page-language.content` and `apps/extension/src/lib/language/**/*`
   - Access model: `host_permissions: ["<all_urls>"]` in `apps/extension/wxt.config.ts`
-  - Auth: none; integration depends on page structure, permissions, and injectability
+  - Auth: none; success depends on site structure, injectability, and extension permissions
 
 **Browser-side AI Runtime:**
 
-- WebLLM hook point - Optional in-browser runtime detected through a global `CreateMLCEngine` / `webllm.CreateMLCEngine`
-  - Integration method: runtime probe in `apps/extension/src/lib/ai/runtime/webllm-runtime.ts`
+- WebLLM via `@mlc-ai/web-llm` - In-browser enhancement runtime for local inference
+  - Integration method: `MLCEngine` wrapper in `apps/extension/src/lib/ai/runtime/webllm-engine.ts`
+  - Execution host: offscreen document lifecycle managed through `apps/extension/src/lib/browser/offscreen.ts` and `apps/extension/src/lib/messaging/offscreen-handlers.ts`
+  - Requirements: WebGPU/browser capability checks in `apps/extension/src/lib/browser/target.ts`
   - Auth: none
-  - Current state: no direct package dependency is installed for WebLLM; the code falls back to an internal placeholder runtime when no external engine is present
+
+**Offline Translation Runtime:**
+
+- WASM NMT baseline - Local deterministic fallback runtime
+  - Integration method: in-extension runtime scaffold in `apps/extension/src/lib/translation/providers/wasm-nmt-runtime.ts`
+  - Current behavior: no remote service; uses local runtime checks plus a lightweight placeholder translation implementation and persisted runtime state
 
 ## Data Storage
 
 **Databases:**
 
 - None found
-  - No SQL/NoSQL database client, ORM, migrations, or server-side persistence layer is present in the current repository
+  - No server-side database, ORM, migrations, or remote persistence layer exists in the current repository
 
-**File Storage:**
+**File / Object Storage:**
 
 - None found
-  - No S3, GCS, Blob Storage, or similar integration is wired into the repo
+  - No S3, GCS, Blob Storage, or similar external storage integration is wired into the repo
 
-**Caching / Local Persistence:**
+**Local Persistence / Cache Layers:**
 
-- `browser.storage.local` - Main persistence layer for settings, runtime state, caches, logs, metrics, and tab session snapshots
-  - Connection: WebExtension storage API used in `apps/extension/src/lib/storage/settings.ts` and `apps/extension/src/lib/storage/state.ts`
-  - Cached data: capability cache, recipe cache, translation cache, runtime logs, metrics, provider state, and session state
+- `browser.storage.local` - Main persistence substrate for settings, provider/runtime state, caches, metrics, logs, and dashboard snapshots
+  - Direct access: `apps/extension/src/lib/storage/local.ts`, `apps/extension/src/lib/storage/settings.ts`, and `apps/extension/src/lib/storage/state.ts`
+  - Proxying: contexts without direct storage access fall back to background-mediated `storage.local.proxy` messages handled in `apps/extension/src/lib/messaging/background-handlers.ts`
+  - Stored data includes capability cache, recipe cache, translation cache, runtime mode state, WebLLM/WASM runtime snapshots, provider summaries, and recent logs/metrics
 
 ## Authentication & Identity
 
 **Auth Provider:**
 
 - None found
-  - No user accounts, OAuth flow, token exchange, or third-party identity SDKs are present
+  - No user accounts, OAuth flow, token exchange, or identity provider SDK is present
 
-**OAuth Integrations:**
+**OAuth / API Keys:**
 
-- None found
+- None found in repo
+  - The current runtime model is local-first and unauthenticated
 
 ## Monitoring & Observability
 
-**Error Tracking:**
+**External Monitoring:**
 
 - None found
-  - No Sentry, Bugsnag, Datadog, or similar external error service is integrated
+  - No Sentry, Datadog, Bugsnag, PostHog, or similar remote monitoring/analytics integration is committed
 
-**Analytics:**
+**Local Diagnostics:**
 
-- None found
-  - Diagnostics are local-only and exposed through the extension dashboard rather than a remote analytics backend
+- Runtime logs - `apps/extension/src/lib/shared/logger.ts`
+- Metrics snapshots - `apps/extension/src/lib/shared/metrics.ts`
+- Runtime summary aggregation - `apps/extension/src/lib/shared/runtime-summary.ts`
+- Provider summary and release checklist surfaces - `apps/extension/src/lib/shared/provider-summary.ts` and `apps/extension/src/lib/shared/release-checklist.ts`
 
-**Logs:**
-
-- Local runtime logs - Stored in browser storage and surfaced in diagnostics
-  - Integration: `apps/extension/src/lib/shared/logger.ts` plus the persisted state helpers in `apps/extension/src/lib/storage/state.ts`
+These diagnostics are stored locally and surfaced in the extension dashboard/debug UI rather than exported to a remote service.
 
 ## CI/CD & Deployment
 
-**Hosting:**
+**Packaging / Delivery:**
 
-- Browser extension packaging via WXT - Main delivery path for `apps/extension`
-  - Deployment: local build/zip commands in `apps/extension/package.json`
-  - Environment vars: none required in code today
-
-- Vite website scaffold - Buildable app in `apps/website`, but no hosting adapter/config is committed
-  - Deployment: local `vp build` / `vp preview` only
+- WXT build and zip flow - Primary delivery path for the extension via `vp run extension#build` and `vp run extension#zip`
+- Firefox build variants exist in `apps/extension/package.json`, but runtime capability still depends on browser API support
+- `apps/website` can be locally built and previewed with Vite, but no deployment target or hosting adapter is configured in the repository
 
 **CI Pipeline:**
 
 - None committed
-  - No `.github/workflows/*` or other CI config was found in the current repo tree
+  - No `.github/workflows/*` or other CI/CD pipeline definitions were found in the current repository tree
 
 ## Environment Configuration
 
 **Development:**
 
 - Required env vars: none found
-- Secrets location: none in repo
-- Mock/stub services:
-  - `mock` AI provider in `apps/extension/src/lib/ai/providers/mock.ts`
-  - Placeholder WebLLM runtime in `apps/extension/src/lib/ai/runtime/webllm-runtime.ts`
-  - Lightweight in-browser WASM NMT baseline in `apps/extension/src/lib/translation/providers/wasm-nmt-runtime.ts`
+- Checked-in `.env*` files: none found
+- Configuration is stored in extension settings rather than process-level environment variables
 
-**Staging:**
+**Local Stub / Fallback Services:**
 
-- No separate staging environment contract was found
+- `mock` AI provider exists for test-mode/runtime fallback in `apps/extension/src/lib/ai/providers/mock.ts`
+- WASM NMT placeholder runtime provides local offline fallback behavior
+- WebLLM offscreen runtime persists state locally even when the model is not yet initialized
 
-**Production:**
+**Staging / Production:**
 
-- No external secrets-management or hosted backend configuration was found
-- Current runtime is local-first: browser APIs, local storage, optional local Ollama, and in-browser fallback runtimes
+- No separate staging/production environment contract was found
+- No secrets manager, hosted backend, or remote config service is configured
 
 ## Webhooks & Callbacks
 
-**Incoming:**
+**Incoming Webhooks:**
 
 - None found
 
-**Outgoing:**
+**Outgoing Webhooks / Callbacks:**
 
-- No webhook integrations found
-- Direct HTTP requests are limited to the optional Ollama provider in `apps/extension/src/lib/ai/providers/ollama.ts`
+- None found
+  - Network traffic is limited to direct provider HTTP requests such as the Ollama integration
 
 ## Browser Platform Integrations
 
-**Extension APIs:**
+**Extension APIs in Active Use:**
 
-- WebExtension messaging - `browser.runtime.sendMessage` / listeners in `apps/extension/src/lib/messaging/*.ts`
-- Tabs and page targeting - `browser.tabs` in `apps/extension/src/lib/browser/tabs.ts`
-- Permission inspection - `browser.permissions` in `apps/extension/src/lib/browser/permissions.ts`
-- Persistent extension storage - `browser.storage.local` in `apps/extension/src/lib/storage/*.ts`
-- Offscreen document support - `chrome.offscreen` wrapper in `apps/extension/src/lib/browser/offscreen.ts`
+- `browser.runtime.sendMessage` / `browser.runtime.onMessage` - Cross-context messaging in `apps/extension/src/lib/messaging/*.ts`
+- `browser.tabs` - Active tab lookup, tab messaging, target capture, and dashboard routing in `apps/extension/src/lib/browser/tabs.ts` and related runtime helpers
+- `browser.permissions` - Permission introspection in `apps/extension/src/lib/browser/permissions.ts`
+- `browser.storage.local` and `browser.storage.onChanged` - Persistence and reactive UI refresh across dashboard/content surfaces
+- `chrome.offscreen` plus `chrome.runtime.getContexts` - Offscreen document management in `apps/extension/src/lib/browser/offscreen.ts`
 
 **Manifest Permissions:**
 
-- Required permissions: `storage`, `activeTab`, `tabs`, `offscreen`, `sidePanel`
+- Required permissions: `storage`, `activeTab`, `tabs`, `offscreen`
 - Optional permission: `scripting`
+- Broad origin access: `host_permissions: ["<all_urls>"]`
 - Declared in `apps/extension/wxt.config.ts`
+
+**Browser Capability Probing:**
+
+- WebGPU support, offscreen availability, and `sidePanel` capability are inferred in `apps/extension/src/lib/browser/target.ts`
+- The dashboard/onboarding flows consume those capability summaries to explain which enhancement features are available on the current browser
+
+## Integration Boundaries
+
+**No Hosted Backend:**
+
+- The repository does not currently contain a server application, API service, or remote persistence layer
+
+**Local-first Product Shape:**
+
+- Current integration boundaries are browser APIs, arbitrary visited websites, optional local Ollama, and in-browser inference runtimes
+- This keeps the product aligned with the repo’s stated privacy/local-processing goals and explains why most “integrations” are browser/runtime integrations rather than SaaS dependencies
 
 ---
 
-_Integration audit: 2026-03-27_
+_Integration audit: 2026-04-05_
 _Update when adding or removing external services, browser APIs, or persistence layers_

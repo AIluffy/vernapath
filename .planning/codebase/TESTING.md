@@ -1,58 +1,61 @@
 # Testing Patterns
 
-**Analysis Date:** 2026-03-27
+**Analysis Date:** 2026-04-05
 
 ## Test Framework
 
 **Runner:**
 
-- No checked-in unit, integration, or end-to-end test suite exists in the current repository state.
-- Vite+ provides the standard `vp test` entrypoint and `pnpm-workspace.yaml` carries a `vitest` catalog entry, but there is no `vitest.config.*`, no `playwright.config.*`, and no test files for the runner to discover.
-- Extension validation currently relies on package scripts in `apps/extension/package.json`: `check`, `build`, and `smoke`.
+- No checked-in unit, integration, or end-to-end test suite exists in the repository today.
+- The toolchain exposes `vp test` at the root through Vite+, and `pnpm-workspace.yaml` includes a `vitest` catalog entry, but the repo does not contain a local `vitest.config.*`, `playwright.config.*`, `jest.config.*`, or any discovered `*.test.*` / `*.spec.*` files.
+- Extension validation currently relies on executable quality gates in `apps/extension/package.json`: `check`, `build`, and `smoke`.
 
 **Assertion Library:**
 
-- No assertion library is in active use because there are no checked-in tests yet.
-- When tests are added, project-wide guidance in `AGENTS.md` means JavaScript tests should import from `vite-plus/test`, not from `vitest` directly.
+- No assertion library is in active use because there are no committed tests.
+- If tests are introduced, repository guidance in `AGENTS.md` requires imports from `vite-plus/test` rather than direct `vitest` imports.
 
 **Run Commands:**
 
 ```bash
-vp check                         # Repo-wide format/lint/type checks
-vp run extension#check          # Svelte + TS validation for the extension
-vp run extension#build          # WXT production build smoke test
-vp run extension#smoke          # extension check + build
-vp test                         # Test runner entrypoint exists, but no tests are present today
+vp check                    # Repo-wide format, lint, and type-aware validation
+vp run extension#check      # Extension Svelte + TypeScript validation via svelte-check
+vp run extension#build      # WXT production build
+vp run extension#smoke      # Extension check + build smoke path
+vp test                     # Test entrypoint exists, but no tests are discovered today
 ```
 
 ## Test File Organization
 
 **Location:**
 
-- A repository search found no `tests/`, `__tests__/`, `*.test.*`, or `*.spec.*` files in the current tree.
-- If tests are introduced, the current source layout suggests co-locating them beside the code they protect under `apps/extension/src/lib`, `apps/extension/src/components`, and `apps/extension/src/utils`.
+- A repository search found no `tests/`, `__tests__/`, `*.test.*`, or `*.spec.*` files under `apps/`, `packages/`, or the repo root.
+- The extension source is organized by runtime and domain under `apps/extension/src/entrypoints`, `apps/extension/src/lib`, `apps/extension/src/components`, `apps/extension/src/hooks`, and `apps/extension/src/utils`, so co-locating future tests beside source files would fit the current structure.
+- Browser-driven extension tests would be cleaner in a dedicated `apps/extension/e2e/` or top-level `e2e/` directory once a harness exists.
 
 **Naming:**
 
-- No naming convention is established yet because no tests exist.
-- The least disruptive fit would be co-located names like `resolver.test.ts`, `router.test.ts`, or `StartupDashboard.test.ts`.
-- If browser-driven extension tests are added later, a dedicated top-level `e2e/` or app-scoped `apps/extension/e2e/` directory would be cleaner than mixing them into `src`.
+- No naming convention is established yet because there are no committed tests.
+- The least disruptive fit for this repository would be co-located names such as `router.test.ts`, `settings.test.ts`, `dashboard-page.test.ts`, or `FloatingLauncher.test.ts`.
+- If browser-level flows are added later, suffixes like `.e2e.test.ts` or separate E2E directories would help distinguish them from pure module tests.
 
 **Structure:**
 
 ```text
 apps/extension/src/
   lib/
-    language/
-      resolver.ts
-      resolver.test.ts
+    translation/
+      router.ts
+      router.test.ts
   components/
+    onboarding/
+      OnboardShell.svelte
+      OnboardShell.test.ts
+  entrypoints/
     dashboard/
-      StartupDashboard.svelte
-      StartupDashboard.test.ts
-  utils/
-    index.ts
-    index.test.ts
+      routes/
+        DashboardPage.svelte
+        DashboardPage.test.ts
 ```
 
 ## Test Structure
@@ -64,48 +67,48 @@ import { describe, expect, it } from "vite-plus/test";
 import { buildProviderPriority } from "~/lib/translation/router";
 
 describe("buildProviderPriority", () => {
-  it("keeps preferred fallback providers near the front", async () => {
-    const result = await buildProviderPriority(settings, "lite");
-    expect(result[0]).toBe("wasm-nmt");
+  it("moves the preferred provider to the front", async () => {
+    const result = await buildProviderPriority(settings, "enhanced");
+    expect(result[0]).toBe("ollama");
   });
 });
 ```
 
 **Patterns:**
 
-- There is no existing suite structure to mirror exactly.
-- The most natural fit for this repo is small, focused tests around pure logic and decision outputs, especially functions that return typed `status` and `reason` fields.
-- Use `beforeEach` and `afterEach` only when shared browser or storage mocks need reset; many helpers can stay single-test and data-driven.
+- There is no active suite structure to mirror exactly, so the best future fit is small focused tests around decision functions with explicit outputs.
+- Arrange/act/assert is a natural fit for this codebase because many modules return rich objects rather than mutating hidden global state.
+- `beforeEach` and `afterEach` should be reserved for resetting browser mocks, storage state, or timers; many normalization and routing helpers can stay table-driven and self-contained.
 
 ## Mocking
 
 **Framework:**
 
-- No active mocking setup exists today.
-- Future tests should use `vite-plus/test` mocking utilities so they stay aligned with the project toolchain.
+- No active mocking setup exists because there are no committed tests.
+- Future tests should use `vi` from `vite-plus/test` so they match the mandated toolchain instead of importing from `vitest` directly.
 
 **Patterns:**
 
 ```ts
 import { vi } from "vite-plus/test";
 
-vi.mock("~/lib/messaging/rpc", () => ({
-  requestOffscreenTask: vi.fn(),
+vi.mock("~/lib/storage/settings", () => ({
+  getSettings: vi.fn(),
 }));
 ```
 
 **What to Mock:**
 
-- `browser.*` extension APIs used in `apps/extension/src/lib/browser`, `apps/extension/src/lib/storage`, and message handlers
-- Offscreen behavior and message transport in `apps/extension/src/lib/browser/offscreen.ts` and `apps/extension/src/lib/messaging/rpc.ts`
-- Provider readiness and network-bound flows for `ollama`, `webllm`, and `wasm-nmt`
-- DOM-heavy detection inputs when testing `apps/extension/src/lib/language/detection/dom-language-menu.ts`
+- `browser.*` APIs used in `apps/extension/src/lib/browser/*`, `apps/extension/src/lib/storage/*`, and messaging handlers
+- Offscreen transport and cross-context RPC boundaries in `apps/extension/src/lib/browser/offscreen.ts` and `apps/extension/src/lib/messaging/rpc.ts`
+- Provider readiness and network- or runtime-bound behavior for `ollama`, `webllm`, and `wasm-nmt`
+- DOM-heavy inputs for language detection and content-script behavior, especially under `apps/extension/src/lib/language/detection/*` and `apps/extension/src/entrypoints/page-language.content/*`
 
 **What NOT to Mock:**
 
-- Pure normalization and matching helpers under `apps/extension/src/lib/language/normalization`
-- Generic helpers in `apps/extension/src/utils/index.ts`
-- Route and cache-key calculations when inputs can be constructed directly
+- Pure normalization helpers under `apps/extension/src/lib/language/normalization/*`
+- Generic utilities in `apps/extension/src/utils/index.ts`
+- Deterministic route ordering, cache-key, and settings-merging logic when direct inputs can exercise the real code cheaply
 
 ## Fixtures and Factories
 
@@ -114,8 +117,9 @@ vi.mock("~/lib/messaging/rpc", () => ({
 ```ts
 function createTranslationRequest(overrides = {}) {
   return {
-    targetLanguage: "en",
     sourceLanguage: "auto",
+    targetLanguage: "en",
+    text: "hello world",
     ...overrides,
   };
 }
@@ -124,25 +128,25 @@ function createTranslationRequest(overrides = {}) {
 **Location:**
 
 - No shared fixtures or factories exist today.
-- Small factories can be co-located beside tests at first.
-- If repeated DOM or provider-state fixtures appear, a shared test helper area under `apps/extension/src/test` would fit the current app-centric layout.
+- The most natural starting point is local factory helpers inside each test file or next to a small cluster of related tests.
+- If repeated provider-state fixtures, DOM snapshots, or protocol payloads emerge, a shared helper area such as `apps/extension/src/test/` would match the app-centric layout without forcing a separate package.
 
 ## Coverage
 
 **Requirements:**
 
-- No coverage target or enforcement exists today.
-- No CI gate references coverage in the current repository files.
+- No coverage threshold or enforcement exists in the checked-in repository.
+- There is no CI workflow in `.github/workflows/` and no coverage gate referenced by `package.json` scripts.
 
 **Configuration:**
 
-- There is no dedicated coverage config because there is no checked-in test suite.
-- Coverage should be treated as future work after executable tests exist.
+- There is no dedicated coverage configuration because there is no executable test suite.
+- Coverage should be considered future work after baseline unit and integration tests exist.
 
 **View Coverage:**
 
 ```bash
-# Not wired today because the repo has no test suite yet.
+# Not wired today because the repo has no committed tests or coverage config.
 vp test
 ```
 
@@ -150,18 +154,18 @@ vp test
 
 **Unit Tests:**
 
-- Best first candidates are pure and near-pure helpers such as `apps/extension/src/lib/language/normalization/locale-normalizer.ts`, `apps/extension/src/lib/language/resolver.ts`, `apps/extension/src/lib/translation/router.ts`, and `apps/extension/src/utils/index.ts`.
-- These areas have clear inputs and outputs and minimal browser coupling.
+- Best initial targets are pure and near-pure helpers such as `apps/extension/src/lib/language/normalization/locale-normalizer.ts`, `apps/extension/src/lib/browser/dashboard-page.ts`, `apps/extension/src/lib/translation/router.ts`, `apps/extension/src/lib/shared/errors.ts`, and `apps/extension/src/utils/index.ts`.
+- These modules have typed inputs and deterministic outputs with minimal browser coupling.
 
 **Integration Tests:**
 
-- Highest-value integration targets are message and runtime boundaries in `apps/extension/src/lib/messaging`, `apps/extension/src/lib/browser/offscreen.ts`, and `apps/extension/src/lib/shared/runtime-summary.ts`.
-- These flows exercise the Native First path, fallback routing, and extension status aggregation without requiring a full browser harness immediately.
+- Highest-value integration targets are the cross-context and stateful boundaries in `apps/extension/src/lib/messaging/*`, `apps/extension/src/lib/browser/offscreen.ts`, `apps/extension/src/lib/shared/runtime-summary.ts`, and `apps/extension/src/lib/storage/settings.ts`.
+- These flows exercise Native First routing, fallback selection, provider readiness, and storage-backed summary aggregation without requiring a full browser harness immediately.
 
 **E2E Tests:**
 
 - No E2E harness exists today.
-- If added, focus on the runtime surfaces under `apps/extension/src/entrypoints/popup`, `apps/extension/src/entrypoints/options`, `apps/extension/src/entrypoints/sidepanel`, and `apps/extension/src/entrypoints/page-language.content`.
+- If added, the highest-value user flows are onboarding and settings navigation in `apps/extension/src/entrypoints/dashboard`, content-script launcher behavior in `apps/extension/src/entrypoints/page-language.content`, and background-to-dashboard routing via `apps/extension/src/lib/browser/dashboard-page.ts`.
 
 ## Common Patterns
 
@@ -177,18 +181,28 @@ it("returns a structured route decision", async () => {
 **Error Testing:**
 
 ```ts
-it("rejects when a provider is missing", async () => {
-  await expect(runOffscreenTask(payload)).rejects.toThrow("Missing provider");
+it("serializes unknown failures into extension errors", () => {
+  expect(() => toExtensionError(new Error("boom"), fallbackError)).not.toThrow();
+});
+
+it("rejects when an offscreen task cannot be completed", async () => {
+  await expect(requestOffscreenTask(payload)).rejects.toThrow();
 });
 ```
 
+**Snapshot Testing:**
+
+- Snapshot testing is not used in the current repository.
+- If tests are introduced, snapshots should be applied sparingly because most high-value flows here are stateful routing, browser integration, and explicit structured result objects rather than large presentational trees.
+
 ## Current Verification Workflow
 
-- For now, the practical regression gate is `vp run extension#check` followed by `vp run extension#build`.
-- Manual runtime checks are still necessary for content-script UI, popup/options/sidepanel rendering, browser permissions, and Native First vs fallback behavior.
-- The repo-level `ready` script in `package.json` assumes a broader future validation story, but today the extension smoke commands are the only established executable checks.
+- The practical regression gate today is `vp run extension#check` followed by `vp run extension#build`, with `vp run extension#smoke` combining the two at the app level.
+- If a `.svelte` file changes, `apps/extension/AGENTS.md` also requires running `npx @sveltejs/mcp svelte-autofixer /absolute/path/to/file.svelte --svelte-version 5`.
+- Manual browser validation is still required for content-script UI mounting, dashboard navigation, permissions, offscreen behavior, and Native First versus translation fallback behavior.
+- The root `ready` script in `package.json` sketches a broader future quality gate, but the only established executable checks in the current tree are lint/format/type validation and the extension smoke build path.
 
 ---
 
-_Testing analysis: 2026-03-27_
-_Update when test tooling or patterns change_
+_Testing analysis: 2026-04-05_
+_Update when test patterns change_
