@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
 status: planning
-stopped_at: Completed Phase 09 execution
-last_updated: "2026-04-06T14:06:13Z"
+stopped_at: Captured Phase 10 context
+last_updated: "2026-04-06T14:25:04Z"
 last_activity: 2026-04-06
 progress:
   total_phases: 5
@@ -26,10 +26,10 @@ See: .planning/PROJECT.md (updated 2026-04-05)
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 10 (diagnostics-and-verification) — NEXT
+Phase: 10 (diagnostics-and-verification) — ACTIVE
 Plan: 0 of 2
-Status: Phase 9 complete — ready to discuss and plan Phase 10
-Last activity: 2026-04-06 -- Completed Phase 09 execution
+Status: Phase 10 context captured — ready to plan
+Last activity: 2026-04-06 -- Captured Phase 10 context
 
 Progress: [████████░░] 80%
 
@@ -92,21 +92,25 @@ Recent decisions affecting current work:
 - [v1.1/09] Store provider configuration in a registry-driven `providerSettings` map and keep legacy local-provider fields synchronized for compatibility.
 - [v1.1/09] Render provider cards from summary metadata so setup requirements, recommended transport, and privacy notes are visible before remote providers are enabled.
 - [v1.1/09] Preserve explicit remote reordering over legacy local-bias flags so remote providers outrank local providers only when the user explicitly enables and reorders them.
+- [v1.1/10-context] Extend the existing runtime summary and page debug panel instead of introducing a separate diagnostics surface.
+- [v1.1/10-context] Center observability on the latest page-level route and translation trace, including provider, transport, cache or batch, and DOM restore/session outcomes.
+- [v1.1/10-context] Combine milestone-closing manual verification scenarios with targeted automated tests on stable runtime contracts.
+- [v1.1/10-context] Keep release readiness human-readable while making it provider-aware and severity-shaped through blocking and warning distinctions.
 
 ### Pending Todos
 
 - Resume Phase 7 UAT and complete the remaining verification checkpoints.
 - Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
-- Discuss and plan Phase 10 diagnostics, observability, and verification work.
+- Plan and execute Phase 10 diagnostics, observability, and verification work.
 
 ### Blockers/Concerns
 
-- Remote providers still carry CORS, privacy, and gateway-boundary risks; Phase 10 needs to make blocked transports and downgrade reasons more observable.
+- Remote providers still carry CORS, privacy, and gateway-boundary risks; Phase 10 must surface blocked transports, setup gaps, and downgrade reasons clearly.
 - Outstanding UAT remains for Phase 7 and Phase 8, so user-facing behavior still needs conversational verification before milestone closeout.
-- Provider expansion is now configurable, but richer trace and release-readiness diagnostics are still missing until Phase 10 lands.
+- Provider expansion is now configurable, but richer trace detail and release-readiness diagnostics are still missing until Phase 10 lands.
 
 ## Session Continuity
 
-Last session: 2026-04-06T14:06:13Z
-Stopped at: Completed Phase 09 execution
+Last session: 2026-04-06T14:25:04Z
+Stopped at: Captured Phase 10 context
 Resume file: None
