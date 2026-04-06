@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
 status: planning
-stopped_at: Completed 09 planning
-last_updated: "2026-04-06T12:46:00Z"
+stopped_at: Completed Phase 09 execution
+last_updated: "2026-04-06T14:06:13Z"
 last_activity: 2026-04-06
 progress:
   total_phases: 5
-  completed_phases: 3
-  total_plans: 6
-  completed_plans: 6
-  percent: 100
+  completed_phases: 4
+  total_plans: 10
+  completed_plans: 8
+  percent: 80
 ---
 
 # Project State
@@ -21,17 +21,17 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-05)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 09 — provider-ux-security-and-policy
+**Current focus:** Phase 10 — diagnostics-and-verification
 
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 09 (provider-ux-security-and-policy) — PLANNED
-Plan: 2 of 2
-Status: Phase planned — ready for execution
-Last activity: 2026-04-06 -- Planned Phase 09
+Phase: 10 (diagnostics-and-verification) — NEXT
+Plan: 0 of 2
+Status: Phase 9 complete — ready to discuss and plan Phase 10
+Last activity: 2026-04-06 -- Completed Phase 09 execution
 
-Progress: [██████████] 100%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -89,21 +89,24 @@ Recent decisions affecting current work:
 - [v1.1/08-02] Restore active fallback DOM sessions before native switch success or fallback replacement so translated ownership never becomes stale.
 - [v1.1/09-context] Split provider UX so `Providers` owns setup and transport, while `Translation & Fallback` owns ordering and route strategy.
 - [v1.1/09-context] Keep remote providers opt-in with explicit privacy and gateway guidance, and preserve local-first ordering unless the user explicitly overrides it.
+- [v1.1/09] Store provider configuration in a registry-driven `providerSettings` map and keep legacy local-provider fields synchronized for compatibility.
+- [v1.1/09] Render provider cards from summary metadata so setup requirements, recommended transport, and privacy notes are visible before remote providers are enabled.
+- [v1.1/09] Preserve explicit remote reordering over legacy local-bias flags so remote providers outrank local providers only when the user explicitly enables and reorders them.
 
 ### Pending Todos
 
 - Resume Phase 7 UAT and complete the remaining verification checkpoints.
 - Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
-- Execute Phase 9 provider UX, security, and policy work.
+- Discuss and plan Phase 10 diagnostics, observability, and verification work.
 
 ### Blockers/Concerns
 
-- Remote providers still introduce CORS, secret storage, and gateway-boundary risks that Phase 7/9 must constrain explicitly.
-- Dynamic-provider settings and user guidance still need to catch up with the new runtime and DOM session model in Phase 9.
-- The shared runtime now exists, but provider-summary UI still assumes a curated provider surface and will need broader generalization as more adapters land.
+- Remote providers still carry CORS, privacy, and gateway-boundary risks; Phase 10 needs to make blocked transports and downgrade reasons more observable.
+- Outstanding UAT remains for Phase 7 and Phase 8, so user-facing behavior still needs conversational verification before milestone closeout.
+- Provider expansion is now configurable, but richer trace and release-readiness diagnostics are still missing until Phase 10 lands.
 
 ## Session Continuity
 
-Last session: 2026-04-06T12:46:00Z
-Stopped at: Completed 09 planning
+Last session: 2026-04-06T14:06:13Z
+Stopped at: Completed Phase 09 execution
 Resume file: None

@@ -32,7 +32,7 @@
 - [x] **Phase 6: Provider Runtime Foundation** - Replace the hard-coded provider model with a transport-aware translation runtime. (completed 2026-04-05)
 - [x] **Phase 7: AnyLang Adapter Integration** - Add `anylang` translators and batching primitives behind curated provider adapters. (completed 2026-04-05)
 - [x] **Phase 8: DOM Translation Engine Integration** - Introduce `domtranslator` as the persistent page-translation engine. (completed 2026-04-05)
-- [ ] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers.
+- [x] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers. (completed 2026-04-06)
 - [ ] **Phase 10: Diagnostics and Verification** - Make the new runtime explainable, testable, and ready for rollout.
 
 ## Phase Details
@@ -106,8 +106,8 @@ Plans:
 
 Plans:
 
-- [ ] 09-01: Expand settings storage and dashboard UI for dynamic provider configuration and priority management.
-- [ ] 09-02: Add security/privacy guidance, remote-provider policy, and route guardrails for remote transports.
+- [x] 09-01: Expand settings storage and dashboard UI for dynamic provider configuration and priority management.
+- [x] 09-02: Add security/privacy guidance, remote-provider policy, and route guardrails for remote transports.
 
 ### Phase 10: Diagnostics and Verification
 
@@ -129,8 +129,8 @@ Plans:
 
 ## Current Focus
 
-- Phase 8 已完成，fallback DOM translation 现在通过 `domtranslator` 运行在持久 session 和显式 restore contract 上。
-- 下一步进入 Phase 9，开始补 provider UX、安全策略、setup guidance 和远程 transport policy。
+- Phase 9 已完成，provider settings、远程 provider 风险提示和 transport-aware guardrails 已经落到 dashboard 与 routing runtime。
+- 下一步进入 Phase 10，补 observability、verification 场景和 release-ready diagnostics。
 
 ## Progress
 
@@ -142,5 +142,5 @@ Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10
 | 6. Provider Runtime Foundation        | 2/2            | Complete | 2026-04-05 |
 | 7. AnyLang Adapter Integration        | 2/2            | Complete | 2026-04-05 |
 | 8. DOM Translation Engine Integration | 2/2            | Complete | 2026-04-05 |
-| 9. Provider UX, Security, and Policy  | 0/2            | Pending  | —          |
+| 9. Provider UX, Security, and Policy  | 2/2            | Complete | 2026-04-06 |
 | 10. Diagnostics and Verification      | 0/2            | Pending  | —          |

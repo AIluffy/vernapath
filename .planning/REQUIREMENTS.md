@@ -25,8 +25,8 @@
 
 ### Provider UX and Security
 
-- [ ] **CFG-01**: Dashboard/settings 可以管理动态 provider 的 enable/disable、priority order、transport、base URL、model 和其他 provider-specific config。
-- [ ] **CFG-02**: 需要远程凭证或网关的 provider 会明确展示 setup requirements、privacy impact 和推荐 transport，不把扩展本地存储当成默认安全方案。
+- [x] **CFG-01**: Dashboard/settings 可以管理动态 provider 的 enable/disable、priority order、transport、base URL、model 和其他 provider-specific config。
+- [x] **CFG-02**: 需要远程凭证或网关的 provider 会明确展示 setup requirements、privacy impact 和推荐 transport，不把扩展本地存储当成默认安全方案。
 
 ### Observability and Verification
 
@@ -63,8 +63,8 @@
 | DOM-01      | Phase 8  | Complete |
 | DOM-02      | Phase 8  | Complete |
 | DOM-03      | Phase 8  | Complete |
-| CFG-01      | Phase 9  | Pending  |
-| CFG-02      | Phase 9  | Pending  |
+| CFG-01      | Phase 9  | Complete |
+| CFG-02      | Phase 9  | Complete |
 | OBS-01      | Phase 10 | Pending  |
 | OBS-02      | Phase 10 | Pending  |
 
@@ -77,4 +77,4 @@
 ---
 
 _Requirements defined: 2026-04-05_
-_Last updated: 2026-04-05 after phases 6 and 8 completion_
+_Last updated: 2026-04-06 after Phase 9 completion_
