@@ -13,9 +13,9 @@
 
 ### Transport and AnyLang Integration
 
-- [x] **TRN-01**: 扩展可以把 `anylang` translator 作为 provider adapter 挂到统一 runtime 下，而不需要重写页面 translation pipeline。
-- [x] **TRN-02**: runtime 可以区分并编排 `local-runtime`、`browser-direct` 和 `http-api` 三类 transport，并在 transport 不可用或不安全时给出明确 skip reason。
-- [x] **TRN-03**: 大批量 DOM translation 请求会经过 batching/scheduling/cache，而不是为每个文本节点发起独立 provider 请求。
+- [ ] **TRN-01**: 扩展可以把 `anylang` translator 作为 provider adapter 挂到统一 runtime 下，而不需要重写页面 translation pipeline。
+- [ ] **TRN-02**: runtime 可以区分并编排 `local-runtime`、`browser-direct` 和 `http-api` 三类 transport，并在 transport 不可用或不安全时给出明确 skip reason。
+- [ ] **TRN-03**: 大批量 DOM translation 请求会经过 batching/scheduling/cache，而不是为每个文本节点发起独立 provider 请求。
 
 ### DOM Translation Engine
 
@@ -31,7 +31,7 @@
 ### Observability and Verification
 
 - [x] **OBS-01**: runtime/debug surfaces 可以解释每次 fallback 使用了哪个 provider、哪个 transport、为什么被选择、为什么被跳过、以及是否发生 fallback/downgrade。
-- [x] **OBS-02**: 验证覆盖 native-first success、provider failure、dynamic DOM updates、restore original、transport downgrade 和 blocked remote-provider 场景。
+- [ ] **OBS-02**: 验证覆盖 native-first success、provider failure、dynamic DOM updates、restore original、transport downgrade 和 blocked remote-provider 场景。
 
 ## v2 Requirements
 
@@ -57,24 +57,26 @@
 | PRV-01      | Phase 6  | Complete |
 | PRV-02      | Phase 6  | Complete |
 | PRV-03      | Phase 6  | Complete |
-| TRN-01      | Phase 7  | Complete |
-| TRN-02      | Phase 7  | Complete |
-| TRN-03      | Phase 7  | Complete |
+| TRN-01      | Phase 11 | Pending  |
+| TRN-02      | Phase 11 | Pending  |
+| TRN-03      | Phase 11 | Pending  |
 | DOM-01      | Phase 8  | Complete |
 | DOM-02      | Phase 8  | Complete |
 | DOM-03      | Phase 8  | Complete |
 | CFG-01      | Phase 9  | Complete |
 | CFG-02      | Phase 9  | Complete |
 | OBS-01      | Phase 10 | Complete |
-| OBS-02      | Phase 10 | Complete |
+| OBS-02      | Phase 12 | Pending  |
 
 **Coverage:**
 
 - v1.1 requirements: 13 total
+- Checked off: 9
+- Pending gap closure: 4
 - Mapped to phases: 13
 - Unmapped: 0 ✓
 
 ---
 
 _Requirements defined: 2026-04-05_
-_Last updated: 2026-04-06 after Phase 10 completion_
+_Last updated: 2026-04-06 after milestone gap closure planning_

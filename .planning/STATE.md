@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
 status: planning
-stopped_at: Completed Phase 10 execution
-last_updated: "2026-04-06T15:16:05Z"
+stopped_at: Planned milestone gap closure phases 11-12
+last_updated: "2026-04-06T17:12:07Z"
 last_activity: 2026-04-06
 progress:
-  total_phases: 5
+  total_phases: 7
   completed_phases: 5
   total_plans: 10
   completed_plans: 10
-  percent: 100
+  percent: 71
 ---
 
 # Project State
@@ -21,17 +21,17 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-05)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 10 — diagnostics-and-verification
+**Current focus:** Gap closure planning for milestone `v1.1`
 
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 10 (diagnostics-and-verification) — COMPLETE
-Plan: 2 of 2 complete
-Status: Phase 10 complete — milestone implementation complete
-Last activity: 2026-04-06 -- Completed Phase 10 execution
+Phase: 11 (phase-7-verification-backfill) — NOT STARTED
+Plan: 0 of 0 complete
+Status: Milestone audit found gap-closure work; Phase 11 and Phase 12 were added
+Last activity: 2026-04-06 -- Planned gap closure phases 11-12
 
-Progress: [████████░░] 80%
+Progress: [███████░░░] 71%
 
 ## Performance Metrics
 
@@ -103,17 +103,17 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Resume Phase 7 UAT and complete the remaining verification checkpoints.
-- Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
-- Run milestone closeout after finishing the remaining conversational UAT coverage.
+- Plan and execute Phase 11 to backfill Phase 7 verification and validation artifacts.
+- Plan and execute Phase 12 to close the remaining dynamic DOM and restore-original real-page flows.
+- Re-run milestone audit, then complete and archive milestone `v1.1`.
 
 ### Blockers/Concerns
 
-- Remote providers still carry CORS, privacy, and gateway-boundary risks; milestone closeout should include the remaining user-facing UAT before ship/archive.
-- Outstanding UAT remains for Phase 7 and Phase 8, so conversational verification is still the last open milestone-close task.
+- Remote providers still carry CORS, privacy, and gateway-boundary risks; milestone closeout should keep explicit real-page verification in scope.
+- Milestone archive is currently blocked on Phase 7 verification backfill and real-page DOM flow closeout.
 
 ## Session Continuity
 
-Last session: 2026-04-06T15:16:05Z
-Stopped at: Completed Phase 10 execution
+Last session: 2026-04-06T17:12:07Z
+Stopped at: Planned milestone gap closure phases 11-12
 Resume file: None
