@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: verifying
-stopped_at: Completed 08-02-PLAN.md
-last_updated: "2026-04-05T16:23:25Z"
-last_activity: 2026-04-05
+status: planning
+stopped_at: Captured Phase 09 context
+last_updated: "2026-04-06T12:28:11Z"
+last_activity: 2026-04-06
 progress:
   total_phases: 5
   completed_phases: 3
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-05)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 08 — dom-translation-engine-integration
+**Current focus:** Phase 09 — provider-ux-security-and-policy
 
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 08 (dom-translation-engine-integration) — COMPLETE
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-04-05 -- Completed Phase 08
+Phase: 09 (provider-ux-security-and-policy) — CONTEXT CAPTURED
+Plan: not started
+Status: Discussion complete — ready for planning
+Last activity: 2026-04-06 -- Captured Phase 09 context
 
 Progress: [██████████] 100%
 
@@ -87,12 +87,14 @@ Recent decisions affecting current work:
 - [v1.1/07-02] Treat batch capability as a provider concern and make translation cache identity variant-aware by transport, endpoint, and model.
 - [v1.1/08-02] Make fallback DOM translation a page-owned persistent session with explicit `observe` / `restore` lifecycle instead of a one-shot mutation pass.
 - [v1.1/08-02] Restore active fallback DOM sessions before native switch success or fallback replacement so translated ownership never becomes stale.
+- [v1.1/09-context] Split provider UX so `Providers` owns setup and transport, while `Translation & Fallback` owns ordering and route strategy.
+- [v1.1/09-context] Keep remote providers opt-in with explicit privacy and gateway guidance, and preserve local-first ordering unless the user explicitly overrides it.
 
 ### Pending Todos
 
 - Resume Phase 7 UAT and complete the remaining verification checkpoints.
 - Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
-- Discuss and plan Phase 9 provider UX, security, and policy work.
+- Plan Phase 9 provider UX, security, and policy work.
 
 ### Blockers/Concerns
 
@@ -102,6 +104,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-05T15:08:46.000Z
-Stopped at: Completed 08-02-PLAN.md
+Last session: 2026-04-06T12:28:11Z
+Stopped at: Captured Phase 09 context
 Resume file: None
