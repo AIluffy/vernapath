@@ -12,6 +12,7 @@ import {
 } from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
 import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
+import { recordLatestRouteTrace } from "~/lib/shared/metrics";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -21,40 +22,13 @@ import type {
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc";
 import { resolveLanguageForTab, switchLanguageForTab } from "~/lib/messaging/tab-language-runtime";
 import type { DebugActionId } from "~/lib/debug/actions";
+import {
+  createRestoreResultTrace,
+  createRestoreStartedTrace,
+  getTranslationResultSelectionReason,
+} from "~/lib/translation/route-trace";
 
 const logger = createLogger("background-handlers");
-
-function getProviderSelectionReason(
-  translationResult?: {
-    selectionReason?: string;
-    attemptedProviders?: Array<{
-      providerId: string;
-      reason: string;
-      stage?: string;
-      reasonCode?: string;
-    }>;
-  } | null,
-): string | undefined {
-  if (translationResult?.selectionReason) {
-    return translationResult.selectionReason;
-  }
-
-  const fallbackSelection = translationResult?.attemptedProviders?.find(
-    (attempt) => attempt.reasonCode === "fallback-selected",
-  );
-  if (fallbackSelection) {
-    return `${fallbackSelection.providerId}: ${fallbackSelection.reason}`;
-  }
-
-  const selectedAttempt = translationResult?.attemptedProviders?.find(
-    (attempt) => attempt.reasonCode === "selected",
-  );
-  if (selectedAttempt) {
-    return `${selectedAttempt.providerId}: ${selectedAttempt.reason}`;
-  }
-
-  return translationResult?.attemptedProviders?.[0]?.reason;
-}
 
 function toErrorResponse(type: ExtensionMessage["type"], error: unknown): ExtensionResponse {
   return {
@@ -114,11 +88,16 @@ async function markFallbackTranslationRestoring(
     return;
   }
 
+  const latestRouteTrace = createRestoreStartedTrace(existingState.latestRouteTrace);
   await updateTabSessionState(tabId, {
     url: context.url,
     title: context.title,
     fallbackTranslationState: "restoring",
+    latestRouteTrace,
   });
+  if (latestRouteTrace) {
+    recordLatestRouteTrace(latestRouteTrace);
+  }
 }
 
 async function restoreInTab(tabId: number): Promise<TranslationRestoreResponse["data"]> {
@@ -357,11 +336,17 @@ export function registerBackgroundHandlers(): void {
               lastSwitchAt: new Date().toISOString(),
               activeProvider: result.translationResult
                 ?.provider as TabRuntimeSessionState["activeProvider"],
-              providerSelectionReason: getProviderSelectionReason(result.translationResult),
+              providerSelectionReason: getTranslationResultSelectionReason(
+                result.translationResult,
+              ),
+              latestRouteTrace: result.translationResult?.latestRouteTrace,
               uiStatus: result.translationResult?.status === "success" ? "fallback" : "failed",
               fallbackTranslationState:
                 result.translationResult?.status === "success" ? "translated" : "idle",
             });
+            if (result.translationResult?.latestRouteTrace) {
+              recordLatestRouteTrace(result.translationResult.latestRouteTrace);
+            }
             if (result.translationResult?.status === "success") {
               await recordRuntimeSuccess("provider");
             } else {
@@ -389,9 +374,15 @@ export function registerBackgroundHandlers(): void {
               title: sender.tab?.title,
             });
             const result = await restoreInTab(tabId);
+            const existingState = await getTabSessionState(tabId);
+            const latestRouteTrace = createRestoreResultTrace(
+              existingState?.latestRouteTrace,
+              result.restored,
+            );
             await updateTabSessionState(tabId, {
               url: sender.tab?.url,
               title: sender.tab?.title,
+              latestRouteTrace,
               ...(result.restored
                 ? {
                     activeProvider: undefined,
@@ -401,6 +392,9 @@ export function registerBackgroundHandlers(): void {
                   }
                 : {}),
             });
+            if (latestRouteTrace) {
+              recordLatestRouteTrace(latestRouteTrace);
+            }
             sendResponse({
               ok: true,
               type: "translation.restore",

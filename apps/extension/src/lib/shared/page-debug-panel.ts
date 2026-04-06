@@ -27,6 +27,7 @@ import {
   clearTranslationCacheScope,
   getTranslationCacheScopeEntryCount,
 } from "~/lib/translation/cache";
+import { summarizeLatestRouteTrace } from "~/lib/translation/route-trace";
 
 interface SnapshotBuildOptions {
   forceFresh?: boolean;
@@ -100,9 +101,10 @@ function buildRuntimeSummary(options: {
           : session.uiStatus === "fallback"
             ? "Fallback applied"
             : "Fallback provider selected",
-      stageDetail:
-        session.providerSelectionReason ??
-        `The runtime selected ${session.activeProvider} for the current page fallback path.`,
+      stageDetail: session.latestRouteTrace
+        ? summarizeLatestRouteTrace(session.latestRouteTrace)
+        : (session.providerSelectionReason ??
+          `The runtime selected ${session.activeProvider} for the current page fallback path.`),
     };
   }
 
@@ -225,6 +227,7 @@ async function buildSnapshot(
       url: target.url,
     }).slice(0, settings.maxRecentLogs),
     lastProviderSelection: metrics.recentProviderSelections[0],
+    latestRouteTrace: session?.latestRouteTrace ?? metrics.latestRouteTrace,
     runtime: buildRuntimeSummary({
       session: session ?? null,
       capability,

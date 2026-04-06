@@ -5,7 +5,7 @@ import type {
   TranslationRestoreResponse,
 } from "~/lib/messaging/protocol";
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/messaging/rpc";
-import { incrementMetric } from "~/lib/shared/metrics";
+import { incrementMetric, recordLatestRouteTrace } from "~/lib/shared/metrics";
 import { createLogger } from "~/lib/shared/logger";
 import {
   getTabSessionState,
@@ -18,6 +18,11 @@ import {
   resolveLanguageEntries,
 } from "~/lib/language/orchestrator";
 import { isDebugActionEnabled, type DebugActionId } from "~/lib/debug/actions";
+import {
+  createNativeRouteTrace,
+  createRestoreStartedTrace,
+  getTranslationResultSelectionReason,
+} from "~/lib/translation/route-trace";
 
 const logger = createLogger("tab-language-runtime");
 
@@ -25,38 +30,6 @@ export interface TargetTabContext {
   tabId: number;
   url?: string;
   title?: string;
-}
-
-function getProviderSelectionReason(
-  translationResult?: {
-    selectionReason?: string;
-    attemptedProviders?: Array<{
-      providerId: string;
-      reason: string;
-      stage?: string;
-      reasonCode?: string;
-    }>;
-  } | null,
-): string | undefined {
-  if (translationResult?.selectionReason) {
-    return translationResult.selectionReason;
-  }
-
-  const fallbackSelection = translationResult?.attemptedProviders?.find(
-    (attempt) => attempt.reasonCode === "fallback-selected",
-  );
-  if (fallbackSelection) {
-    return `${fallbackSelection.providerId}: ${fallbackSelection.reason}`;
-  }
-
-  const selectedAttempt = translationResult?.attemptedProviders?.find(
-    (attempt) => attempt.reasonCode === "selected",
-  );
-  if (selectedAttempt) {
-    return `${selectedAttempt.providerId}: ${selectedAttempt.reason}`;
-  }
-
-  return translationResult?.attemptedProviders?.[0]?.reason;
 }
 
 async function notifyStatus(
@@ -137,11 +110,16 @@ async function markFallbackTranslationRestoring(target: TargetTabContext): Promi
     return;
   }
 
+  const latestRouteTrace = createRestoreStartedTrace(existingState.latestRouteTrace);
   await updateTabSessionState(target.tabId, {
     url: target.url,
     title: target.title,
     fallbackTranslationState: "restoring",
+    latestRouteTrace,
   });
+  if (latestRouteTrace) {
+    recordLatestRouteTrace(latestRouteTrace);
+  }
 }
 
 async function restoreFallbackInTab(
@@ -207,6 +185,15 @@ export async function switchLanguageForTab(
     ]);
     const debugStatus =
       nativeResult.status === "success" || nativeResult.status === "partial" ? "success" : "failed";
+    const latestRouteTrace = createNativeRouteTrace({
+      targetLanguage,
+      outcome: debugStatus === "success" ? "native-success" : "native-failed",
+      detail:
+        debugStatus === "success"
+          ? "Native switch completed successfully."
+          : (nativeResult.failureReason ??
+            "Native switch failed under the active debug whitelist without translation fallback."),
+    });
 
     await notifyStatus(target.tabId, {
       status: debugStatus,
@@ -234,9 +221,11 @@ export async function switchLanguageForTab(
           ? "Native switch completed successfully."
           : (nativeResult.failureReason ??
             "Native switch failed under the active debug whitelist without translation fallback."),
+      latestRouteTrace,
       uiStatus: debugStatus,
       fallbackTranslationState: "idle",
     });
+    recordLatestRouteTrace(latestRouteTrace);
 
     if (debugStatus === "success") {
       await recordRuntimeSuccess("switcher");
@@ -262,6 +251,11 @@ export async function switchLanguageForTab(
       pageLang: targetLanguage,
     };
     const entries = resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]);
+    const latestRouteTrace = createNativeRouteTrace({
+      targetLanguage,
+      outcome: "native-success",
+      detail: "Native switch completed successfully.",
+    });
 
     await notifyStatus(target.tabId, {
       status: "success",
@@ -278,9 +272,11 @@ export async function switchLanguageForTab(
       lastSwitchAt: new Date().toISOString(),
       activeProvider: "native-site-switch",
       providerSelectionReason: "Native switch completed successfully.",
+      latestRouteTrace,
       uiStatus: "success",
       fallbackTranslationState: "idle",
     });
+    recordLatestRouteTrace(latestRouteTrace);
     await recordRuntimeSuccess("switcher");
 
     return {
@@ -317,10 +313,16 @@ export async function switchLanguageForTab(
       lastSwitchAt: new Date().toISOString(),
       activeProvider: fallbackResult.translationResult
         .provider as TabRuntimeSessionState["activeProvider"],
-      providerSelectionReason: getProviderSelectionReason(fallbackResult.translationResult),
+      providerSelectionReason: getTranslationResultSelectionReason(
+        fallbackResult.translationResult,
+      ),
+      latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
       uiStatus: "fallback",
       fallbackTranslationState: "translated",
     });
+    if (fallbackResult.translationResult?.latestRouteTrace) {
+      recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
+    }
     await recordRuntimeSuccess("provider");
     return fallbackResult;
   }
@@ -340,10 +342,14 @@ export async function switchLanguageForTab(
     lastSwitchAt: new Date().toISOString(),
     activeProvider: fallbackResult.translationResult
       ?.provider as TabRuntimeSessionState["activeProvider"],
-    providerSelectionReason: getProviderSelectionReason(fallbackResult.translationResult),
+    providerSelectionReason: getTranslationResultSelectionReason(fallbackResult.translationResult),
+    latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
     uiStatus: "failed",
     fallbackTranslationState: "idle",
   });
+  if (fallbackResult.translationResult?.latestRouteTrace) {
+    recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
+  }
   await recordRuntimeFailure(
     "provider",
     "Fallback translation failed after native switching failed.",

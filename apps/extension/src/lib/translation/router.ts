@@ -25,7 +25,7 @@ import {
   getTranslationProviderEnabled,
 } from "~/lib/translation/provider-status";
 import { resolveAnylangTransportPolicy } from "~/lib/translation/providers/anylang/transport-policy";
-import type { TranslationRequest } from "~/lib/translation/types";
+import type { LatestRouteTraceAttempt, TranslationRequest } from "~/lib/translation/types";
 
 export interface TranslationRouterContext extends TranslationProviderContext {
   settings?: ExtensionSettings;
@@ -33,15 +33,7 @@ export interface TranslationRouterContext extends TranslationProviderContext {
   allowedProviderIds?: TranslationProviderId[];
 }
 
-export interface ProviderAttemptTrace {
-  providerId: TranslationProviderId;
-  status: TranslationProviderStatus["state"];
-  available: boolean;
-  pairSupported: boolean;
-  reasonCode: TranslationRouteAttemptReasonCode;
-  stage: TranslationRouteAttemptStage;
-  reason: string;
-}
+export interface ProviderAttemptTrace extends LatestRouteTraceAttempt {}
 
 export interface TranslationRouteDecision {
   providerId: TranslationProviderId;
@@ -330,7 +322,8 @@ export async function resolveTranslationProviderRoute(
 
     attempts.push({
       providerId,
-      status: evaluation.status.state,
+      transport: evaluation.context.transport ?? evaluation.status.transport,
+      state: evaluation.status.state,
       available: evaluation.status.available,
       pairSupported: evaluation.pairSupport.supported,
       reasonCode: !evaluation.enabled

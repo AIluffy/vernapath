@@ -2,6 +2,7 @@ import type {
   TranslationProviderId,
   TranslationRouteAttemptReasonCode,
   TranslationRouteAttemptStage,
+  TranslationTransport,
 } from "~/lib/translation/providers/base";
 
 export interface TranslationTextRequest {
@@ -21,6 +22,46 @@ export interface TranslationMutation {
   translatedText: string;
 }
 
+export interface LatestRouteTraceAttempt {
+  providerId: TranslationProviderId;
+  transport?: TranslationTransport;
+  state: string;
+  available: boolean;
+  pairSupported: boolean;
+  reasonCode?: TranslationRouteAttemptReasonCode;
+  stage?: TranslationRouteAttemptStage;
+  reason: string;
+}
+
+export interface LatestRouteTrace {
+  requestedSourceLanguage?: string;
+  requestedTargetLanguage: string;
+  selectedProvider?: TranslationProviderId | "native-site-switch";
+  selectedTransport?: TranslationTransport;
+  selectedProviderVariant?: string;
+  selectionReason?: string;
+  attempts: LatestRouteTraceAttempt[];
+  cacheHits?: number;
+  cacheMisses?: number;
+  translatedNodes?: number;
+  usedOffscreen?: boolean;
+  usedBatch?: boolean;
+  fallbackTriggered?: boolean;
+  primaryFailureReason?: string;
+  domTranslationState?: "idle" | "translated" | "restoring";
+  outcome:
+    | "route-selected"
+    | "translation-success"
+    | "translation-failed"
+    | "native-success"
+    | "native-failed"
+    | "restore-started"
+    | "restore-success"
+    | "restore-skipped";
+  detail?: string;
+  updatedAt: string;
+}
+
 export interface TranslationResult {
   status: "success" | "failed";
   provider: TranslationProviderId;
@@ -32,13 +73,6 @@ export interface TranslationResult {
   cacheHits?: number;
   cacheMisses?: number;
   usedOffscreen?: boolean;
-  attemptedProviders?: Array<{
-    providerId: TranslationProviderId;
-    state: string;
-    available: boolean;
-    pairSupported: boolean;
-    reasonCode?: TranslationRouteAttemptReasonCode;
-    stage?: TranslationRouteAttemptStage;
-    reason: string;
-  }>;
+  latestRouteTrace?: LatestRouteTrace;
+  attemptedProviders?: LatestRouteTraceAttempt[];
 }

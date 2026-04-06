@@ -5,7 +5,11 @@ import {
   isAnylangTranslationProvider,
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
-import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
+import type {
+  LatestRouteTrace,
+  TranslationRequest,
+  TranslationResult,
+} from "~/lib/translation/types";
 import { normalizeWhitespace } from "~/utils";
 import { getSettings } from "~/lib/storage/settings";
 import { getCachedTranslationResult, setCachedTranslationResult } from "~/lib/translation/cache";
@@ -79,12 +83,28 @@ export async function runTranslationPipeline(
   let providerContext = route.providerContext;
   let selectionReason = route.reason;
   let attemptedProviders = [...route.attempts];
+  let latestRouteTrace: LatestRouteTrace = {
+    requestedSourceLanguage: input.sourceLanguage,
+    requestedTargetLanguage: input.targetLanguage,
+    selectedProvider: route.providerId,
+    selectedTransport:
+      route.providerContext.transport ??
+      getTranslationProviderById(route.providerId)?.meta.transport,
+    selectedProviderVariant: getTranslationProviderVariant(route.providerId, route.providerContext),
+    selectionReason: route.reason,
+    attempts: attemptedProviders.map((attempt) => ({ ...attempt })),
+    fallbackTriggered: false,
+    usedBatch: false,
+    outcome: "route-selected",
+    updatedAt: new Date().toISOString(),
+  };
   const domEngine = createDomTranslatorEngine();
   const translationStartedAt = performance.now();
   const translationMap = new Map<string, string>();
   let cacheHits = 0;
   let cacheMisses = 0;
   let usedOffscreen = false;
+  let usedBatch = false;
 
   if (!rootElement) {
     return {
@@ -98,9 +118,21 @@ export async function runTranslationPipeline(
       cacheHits,
       cacheMisses,
       usedOffscreen,
+      latestRouteTrace: {
+        ...latestRouteTrace,
+        cacheHits,
+        cacheMisses,
+        usedOffscreen,
+        usedBatch,
+        domTranslationState: "idle",
+        outcome: "translation-failed",
+        detail: "The page does not expose a translatable root element.",
+        updatedAt: new Date().toISOString(),
+      },
       attemptedProviders: attemptedProviders.map((attempt) => ({
         providerId: attempt.providerId,
-        state: attempt.status,
+        transport: attempt.transport,
+        state: attempt.state,
         available: attempt.available,
         pairSupported: attempt.pairSupported,
         reasonCode: attempt.reasonCode,
@@ -121,6 +153,7 @@ export async function runTranslationPipeline(
     }
 
     const canBatchTranslate = Boolean(provider.translateBatch) && candidateTexts.length > 1;
+    usedBatch = usedBatch || canBatchTranslate;
     const shouldUseOffscreenBatch =
       canBatchTranslate &&
       (provider.meta.transport === "browser-direct" ||
@@ -208,6 +241,22 @@ export async function runTranslationPipeline(
         ...markPrimaryAttemptFailed(route.attempts, failedProviderId, failureReason),
         ...markFallbackAttempts(fallbackRoute.attempts),
       ];
+      latestRouteTrace = {
+        ...latestRouteTrace,
+        selectedProvider: fallbackRoute.providerId,
+        selectedTransport:
+          fallbackRoute.providerContext.transport ??
+          getTranslationProviderById(fallbackRoute.providerId)?.meta.transport,
+        selectedProviderVariant: getTranslationProviderVariant(
+          fallbackRoute.providerId,
+          fallbackRoute.providerContext,
+        ),
+        selectionReason,
+        attempts: attemptedProviders.map((attempt) => ({ ...attempt })),
+        fallbackTriggered: true,
+        primaryFailureReason: failureReason,
+        updatedAt: new Date().toISOString(),
+      };
       await translateTexts(candidateTexts);
     }
   }
@@ -285,9 +334,25 @@ export async function runTranslationPipeline(
   options.onSession?.(domTranslationResult.session);
 
   recordDuration("translation.fallback.duration", performance.now() - translationStartedAt);
+  const status = domTranslationResult.translatedNodes > 0 ? "success" : "failed";
+  latestRouteTrace = {
+    ...latestRouteTrace,
+    cacheHits,
+    cacheMisses,
+    translatedNodes: domTranslationResult.translatedNodes,
+    usedOffscreen,
+    usedBatch,
+    domTranslationState: status === "success" && options.persistent ? "translated" : "idle",
+    outcome: status === "success" ? "translation-success" : "translation-failed",
+    detail:
+      status === "success"
+        ? `Fallback translation applied ${domTranslationResult.translatedNodes} node mutations.`
+        : "Fallback translation did not mutate any page nodes.",
+    updatedAt: new Date().toISOString(),
+  };
 
   return {
-    status: domTranslationResult.translatedNodes > 0 ? "success" : "failed",
+    status,
     provider: providerId,
     sourceLanguage: input.sourceLanguage,
     targetLanguage: input.targetLanguage,
@@ -297,9 +362,11 @@ export async function runTranslationPipeline(
     cacheHits,
     cacheMisses,
     usedOffscreen,
+    latestRouteTrace,
     attemptedProviders: attemptedProviders.map((attempt) => ({
       providerId: attempt.providerId,
-      state: attempt.status,
+      transport: attempt.transport,
+      state: attempt.state,
       available: attempt.available,
       pairSupported: attempt.pairSupported,
       reasonCode: attempt.reasonCode,

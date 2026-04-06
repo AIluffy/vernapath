@@ -1,5 +1,6 @@
 import type { SiteLanguageCapability, SwitchStatus, LanguageUiStatus } from "~/lib/language/types";
 import type { TranslationProviderId } from "~/lib/translation/providers/base";
+import type { LatestRouteTrace } from "~/lib/translation/types";
 import { getStoredTabSessionStates, setStoredTabSessionStates } from "~/lib/storage/state";
 
 export interface TabRuntimeSessionState {
@@ -13,6 +14,7 @@ export interface TabRuntimeSessionState {
   lastSwitchAt?: string;
   activeProvider?: TranslationProviderId | "native-site-switch";
   providerSelectionReason?: string;
+  latestRouteTrace?: LatestRouteTrace;
   uiStatus?: LanguageUiStatus;
   fallbackTranslationState?: "idle" | "translated" | "restoring";
   lastUpdatedAt: string;

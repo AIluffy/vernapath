@@ -84,6 +84,8 @@ import {
 import { filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 import { getMetricsSnapshot, type MetricsSnapshot } from "~/lib/shared/metrics";
 import { RELEASE_CHECKLIST, type ReleaseChecklistItem } from "~/lib/shared/release-checklist";
+import type { LatestRouteTrace } from "~/lib/translation/types";
+import { summarizeLatestRouteTrace } from "~/lib/translation/route-trace";
 
 const logger = createLogger("runtime-summary");
 
@@ -141,6 +143,7 @@ export interface RuntimeSummary {
     switchMode?: SiteLanguageCapability["switchMode"];
     activeProvider?: TabRuntimeSessionState["activeProvider"];
     providerSelectionReason?: string;
+    latestRouteTrace?: LatestRouteTrace;
     uiStatus?: TabRuntimeSessionState["uiStatus"];
   };
   cacheSummary: {
@@ -151,6 +154,7 @@ export interface RuntimeSummary {
   metrics: MetricsSnapshot;
   recentLogs: RuntimeLogEvent[];
   lastProviderSelection?: MetricsSnapshot["recentProviderSelections"][number];
+  latestRouteTrace?: LatestRouteTrace;
   activeTabSession?: TabRuntimeSessionState | null;
   recentTabSessions: TabRuntimeSessionState[];
   releaseChecklist: ReleaseChecklistItem[];
@@ -433,9 +437,11 @@ function getVerificationHighlights(
   currentPageSummary: RuntimeSummary["currentPageSummary"],
 ): string[] {
   const highlights = [
-    currentPageSummary.providerSelectionReason
-      ? `Latest provider decision: ${currentPageSummary.providerSelectionReason}`
-      : "Latest provider decision is not available yet for the current tab.",
+    currentPageSummary.latestRouteTrace
+      ? `Latest provider trace: ${summarizeLatestRouteTrace(currentPageSummary.latestRouteTrace)}`
+      : currentPageSummary.providerSelectionReason
+        ? `Latest provider decision: ${currentPageSummary.providerSelectionReason}`
+        : "Latest provider decision is not available yet for the current tab.",
     runtimeState?.state === "unsupported"
       ? "WebLLM is currently unsupported in this environment; release verification should confirm the UI does not imply ready."
       : runtimeState?.state === "error"
@@ -553,6 +559,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
       switchMode: activeTabState.capability?.switchMode,
       activeProvider: activeTabState.sessionState?.activeProvider,
       providerSelectionReason: activeTabState.sessionState?.providerSelectionReason,
+      latestRouteTrace: activeTabState.sessionState?.latestRouteTrace,
       uiStatus: activeTabState.sessionState?.uiStatus,
     },
     cacheSummary: {
@@ -575,6 +582,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     metrics,
     recentLogs: logs.slice(0, settings.maxRecentLogs),
     lastProviderSelection: metrics.recentProviderSelections[0],
+    latestRouteTrace: activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace,
     activeTabSession: activeTabState.sessionState,
     recentTabSessions: recentSessions.slice(0, 6),
     releaseChecklist: RELEASE_CHECKLIST,
@@ -585,6 +593,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
       switchMode: activeTabState.capability?.switchMode,
       activeProvider: activeTabState.sessionState?.activeProvider,
       providerSelectionReason: activeTabState.sessionState?.providerSelectionReason,
+      latestRouteTrace: activeTabState.sessionState?.latestRouteTrace,
       uiStatus: activeTabState.sessionState?.uiStatus,
     }),
     providers,

@@ -41,6 +41,7 @@
   } from "~/lib/debug/actions";
   import { STORAGE_KEYS } from "~/lib/storage/keys";
   import { setDebugEnabledActions } from "~/lib/storage/settings";
+  import { summarizeLatestRouteTrace } from "~/lib/translation/route-trace";
   import type { TranslationResult } from "~/lib/translation/types";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
@@ -264,6 +265,15 @@
   );
   const strategyLabel = $derived(snapshot.runtime.configuredStrategy);
   const stageLabel = $derived(snapshot.runtime.currentStage);
+  const latestRouteTrace = $derived(snapshot.latestRouteTrace ?? snapshot.session?.latestRouteTrace);
+  const latestRouteDecision = $derived(
+    latestRouteTrace
+      ? summarizeLatestRouteTrace(latestRouteTrace)
+      : (snapshot.session?.providerSelectionReason ??
+        snapshot.lastProviderSelection?.reason ??
+        "No provider decision has been recorded for this page yet."),
+  );
+  const routeAttempts = $derived(latestRouteTrace?.attempts ?? []);
 
   function syncSnapshot(nextSnapshot: PageDebugPanelSnapshot): void {
     snapshot = nextSnapshot;
@@ -885,9 +895,7 @@
                   <div class="rounded-2xl border border-border/70 bg-accent/35 p-4">
                     <p class="debug-console-eyebrow">Latest route decision</p>
                     <p class="mt-2 text-sm leading-6 text-foreground">
-                      {snapshot.session?.providerSelectionReason ??
-                        snapshot.lastProviderSelection?.reason ??
-                        "No provider decision has been recorded for this page yet."}
+                      {latestRouteDecision}
                     </p>
                   </div>
                 </CardContent>
@@ -1015,6 +1023,55 @@
                             {sourceCode} -> {targetCode}
                           </Badge>
                         {/each}
+                      {/if}
+                    </div>
+                  </div>
+
+                  <div class="space-y-3 rounded-2xl border border-border/70 bg-accent/20 p-4">
+                    <div>
+                      <p class="debug-console-eyebrow">Latest route trace</p>
+                      <p class="mt-2 text-sm leading-6 text-foreground">{latestRouteDecision}</p>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      <div class="debug-metric-card">
+                        <span class="debug-summary-label">Selected provider</span>
+                        <strong>{formatProviderName(latestRouteTrace?.selectedProvider)}</strong>
+                      </div>
+                      <div class="debug-metric-card">
+                        <span class="debug-summary-label">Transport</span>
+                        <strong>{formatRuntimeLabel(latestRouteTrace?.selectedTransport ?? "unknown")}</strong>
+                      </div>
+                      <div class="debug-metric-card">
+                        <span class="debug-summary-label">Outcome</span>
+                        <strong>{formatRuntimeLabel(latestRouteTrace?.outcome ?? "unknown")}</strong>
+                      </div>
+                      <div class="debug-metric-card">
+                        <span class="debug-summary-label">DOM state</span>
+                        <strong>{formatRuntimeLabel(latestRouteTrace?.domTranslationState ?? "idle")}</strong>
+                      </div>
+                    </div>
+
+                    <div class="space-y-2">
+                      <p class="debug-console-eyebrow">Provider attempts</p>
+                      {#if routeAttempts.length === 0}
+                        <Badge variant="outline">No provider attempts recorded yet</Badge>
+                      {:else}
+                        <div class="space-y-2">
+                          {#each routeAttempts as attempt, index (`${attempt.providerId}-${attempt.stage}-${attempt.reasonCode}-${index}`)}
+                            <div class="rounded-2xl border border-border/60 bg-background/70 p-3 text-sm">
+                              <div class="flex flex-wrap items-center gap-2">
+                                <strong>{formatProviderName(attempt.providerId)}</strong>
+                                <Badge variant="outline">{formatRuntimeLabel(attempt.stage ?? "route")}</Badge>
+                                <Badge variant="outline">{formatRuntimeLabel(attempt.reasonCode ?? "unknown")}</Badge>
+                                <Badge variant="outline">
+                                  {formatRuntimeLabel(attempt.transport ?? "unknown")}
+                                </Badge>
+                              </div>
+                              <p class="mt-2 leading-6 text-muted-foreground">{attempt.reason}</p>
+                            </div>
+                          {/each}
+                        </div>
                       {/if}
                     </div>
                   </div>

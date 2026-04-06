@@ -11,7 +11,11 @@ import type {
   TranslationProviderContext,
   TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
-import type { TranslationRequest, TranslationResult } from "~/lib/translation/types";
+import type {
+  LatestRouteTrace,
+  TranslationRequest,
+  TranslationResult,
+} from "~/lib/translation/types";
 import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import type { ProviderSummary } from "~/lib/shared/provider-summary";
 import type { RuntimeLogEvent } from "~/lib/shared/logger";
@@ -292,6 +296,7 @@ export interface PageDebugPanelSnapshot {
   };
   recentLogs: RuntimeLogEvent[];
   lastProviderSelection?: MetricsSnapshot["recentProviderSelections"][number];
+  latestRouteTrace?: LatestRouteTrace;
   runtime: {
     configuredStrategy: string;
     activeStrategy: string;
