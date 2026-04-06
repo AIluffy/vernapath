@@ -33,7 +33,7 @@
 - [x] **Phase 7: AnyLang Adapter Integration** - Add `anylang` translators and batching primitives behind curated provider adapters. (completed 2026-04-05)
 - [x] **Phase 8: DOM Translation Engine Integration** - Introduce `domtranslator` as the persistent page-translation engine. (completed 2026-04-05)
 - [x] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers. (completed 2026-04-06)
-- [ ] **Phase 10: Diagnostics and Verification** - Make the new runtime explainable, testable, and ready for rollout.
+- [x] **Phase 10: Diagnostics and Verification** - Make the new runtime explainable, testable, and ready for rollout. (completed 2026-04-06)
 
 ## Phase Details
 
@@ -125,12 +125,12 @@ Plans:
 Plans:
 
 - [x] 10-01: Extend summaries, traces, metrics, and debug surfaces for dynamic providers and transports.
-- [ ] 10-02: Add milestone verification scenarios and fallback hardening for provider and DOM translation failures.
+- [x] 10-02: Add milestone verification scenarios and fallback hardening for provider and DOM translation failures.
 
 ## Current Focus
 
-- Phase 10 Wave 1 已完成，runtime/page diagnostics 现在有 `latestRouteTrace`、transport-aware attempts、restore/native/fallback trace。
-- 下一步进入 Phase 10 Wave 2，补 provider-aware release checklist、focused tests 和 milestone-close verification。
+- Milestone `v1.1 Provider Expansion` 的 5 个 phase 已全部完成。
+- 下一步更合适的是补完跨 phase UAT，然后执行 milestone completion / archive。
 
 ## Progress
 
@@ -143,4 +143,4 @@ Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10
 | 7. AnyLang Adapter Integration        | 2/2            | Complete | 2026-04-05 |
 | 8. DOM Translation Engine Integration | 2/2            | Complete | 2026-04-05 |
 | 9. Provider UX, Security, and Policy  | 2/2            | Complete | 2026-04-06 |
-| 10. Diagnostics and Verification      | 1/2            | Active   | —          |
+| 10. Diagnostics and Verification      | 2/2            | Complete | 2026-04-06 |

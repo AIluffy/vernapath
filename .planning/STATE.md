@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
 status: planning
-stopped_at: Completed Phase 10 plan 01
-last_updated: "2026-04-06T15:09:10Z"
+stopped_at: Completed Phase 10 execution
+last_updated: "2026-04-06T15:16:05Z"
 last_activity: 2026-04-06
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 10
-  completed_plans: 9
-  percent: 90
+  completed_plans: 10
+  percent: 100
 ---
 
 # Project State
@@ -26,10 +26,10 @@ See: .planning/PROJECT.md (updated 2026-04-05)
 ## Current Position
 
 Milestone: v1.1 Provider Expansion
-Phase: 10 (diagnostics-and-verification) — ACTIVE
-Plan: 1 of 2 complete
-Status: Phase 10 plan 10-01 complete — wave 2 remaining
-Last activity: 2026-04-06 -- Completed Phase 10 plan 01
+Phase: 10 (diagnostics-and-verification) — COMPLETE
+Plan: 2 of 2 complete
+Status: Phase 10 complete — milestone implementation complete
+Last activity: 2026-04-06 -- Completed Phase 10 execution
 
 Progress: [████████░░] 80%
 
@@ -98,22 +98,22 @@ Recent decisions affecting current work:
 - [v1.1/10-context] Keep release readiness human-readable while making it provider-aware and severity-shaped through blocking and warning distinctions.
 - [v1.1/10-01] Persist a bounded `latestRouteTrace` per tab session and surface it through runtime summaries, page debug payloads, and page diagnostics UI.
 - [v1.1/10-01] Reuse the same route-trace model for native success, fallback execution, and restore transitions so provider behavior stays explainable end-to-end.
+- [v1.1/10-02] Build release-readiness diagnostics from live provider summaries and route traces, with explicit blocking versus warning semantics.
+- [v1.1/10-02] Add a focused `vp run extension#test` seam for diagnostics/runtime contract coverage rather than relying only on conversational UAT.
 
 ### Pending Todos
 
-- Execute Phase 10 plan 10-02 to add provider-aware release readiness and focused automated tests.
 - Resume Phase 7 UAT and complete the remaining verification checkpoints.
 - Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
+- Run milestone closeout after finishing the remaining conversational UAT coverage.
 
 ### Blockers/Concerns
 
-- Remote providers still carry CORS, privacy, and gateway-boundary risks; Phase 10 must surface blocked transports, setup gaps, and downgrade reasons clearly.
-- Outstanding UAT remains for Phase 7 and Phase 8, so user-facing behavior still needs conversational verification before milestone closeout.
-- The extension still lacks focused automated diagnostics/runtime tests until Phase 10 plan 10-02 lands.
-- Provider expansion is now traceable in diagnostics, but release-readiness severity signals and milestone-close automation still depend on Phase 10 plan 10-02.
+- Remote providers still carry CORS, privacy, and gateway-boundary risks; milestone closeout should include the remaining user-facing UAT before ship/archive.
+- Outstanding UAT remains for Phase 7 and Phase 8, so conversational verification is still the last open milestone-close task.
 
 ## Session Continuity
 
-Last session: 2026-04-06T15:09:10Z
-Stopped at: Completed Phase 10 plan 01
+Last session: 2026-04-06T15:16:05Z
+Stopped at: Completed Phase 10 execution
 Resume file: None
