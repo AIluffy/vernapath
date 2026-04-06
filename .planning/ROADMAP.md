@@ -124,13 +124,13 @@ Plans:
 
 Plans:
 
-- [ ] 10-01: Extend summaries, traces, metrics, and debug surfaces for dynamic providers and transports.
+- [x] 10-01: Extend summaries, traces, metrics, and debug surfaces for dynamic providers and transports.
 - [ ] 10-02: Add milestone verification scenarios and fallback hardening for provider and DOM translation failures.
 
 ## Current Focus
 
-- Phase 9 已完成，provider settings、远程 provider 风险提示和 transport-aware guardrails 已经落到 dashboard 与 routing runtime。
-- 下一步进入 Phase 10，补 observability、verification 场景和 release-ready diagnostics。
+- Phase 10 Wave 1 已完成，runtime/page diagnostics 现在有 `latestRouteTrace`、transport-aware attempts、restore/native/fallback trace。
+- 下一步进入 Phase 10 Wave 2，补 provider-aware release checklist、focused tests 和 milestone-close verification。
 
 ## Progress
 
@@ -143,4 +143,4 @@ Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10
 | 7. AnyLang Adapter Integration        | 2/2            | Complete | 2026-04-05 |
 | 8. DOM Translation Engine Integration | 2/2            | Complete | 2026-04-05 |
 | 9. Provider UX, Security, and Policy  | 2/2            | Complete | 2026-04-06 |
-| 10. Diagnostics and Verification      | 0/2            | Pending  | —          |
+| 10. Diagnostics and Verification      | 1/2            | Active   | —          |
