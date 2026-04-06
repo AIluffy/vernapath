@@ -12,6 +12,7 @@
     "zip": "vp exec wxt zip",
     "zip:firefox": "vp exec wxt zip -b firefox",
     "check": "vp exec svelte-check --tsconfig ./tsconfig.json",
+    "test": "vp test",
     "smoke": "vp run check && vp run build",
     "postinstall": "vp exec wxt prepare"
   },

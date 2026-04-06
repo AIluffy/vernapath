@@ -1,89 +1,185 @@
+import type { StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type { ProviderSummary } from "~/lib/shared/provider-summary";
+import type { LatestRouteTrace } from "~/lib/translation/types";
+
+export type ReleaseChecklistSeverity = "blocking" | "warning";
+export type ReleaseChecklistStatus = "ready" | "needs-review" | "blocked";
+
 export interface ReleaseChecklistItem {
   id: string;
   title: string;
   description: string;
+  severity: ReleaseChecklistSeverity;
+  status: ReleaseChecklistStatus;
+  detail: string;
 }
 
-export const RELEASE_CHECKLIST: ReleaseChecklistItem[] = [
-  {
-    id: "native-first-wins",
-    title: "原生切换优先于翻译 fallback",
-    description:
-      "确认存在可信原生语言切换时，扩展直接走 native path，而不是先试 WebLLM 或其他 fallback provider。",
-  },
-  {
-    id: "native-switch-verifiable",
-    title: "原生切换结果可验证",
-    description: "确认切换后至少有 URL、lang 属性或文本信号中的一项能证明切换成功。",
-  },
-  {
-    id: "unsupported-webllm-truth",
-    title: "Unsupported 环境不会假装 WebLLM ready",
-    description:
-      "确认缺少 WebGPU 或浏览器能力时，WebLLM 显示 unsupported / unavailable，而不是占位 ready。",
-  },
-  {
-    id: "webllm-init-progress",
-    title: "WebLLM 初始化过程可见且可达 ready",
-    description:
-      "确认初始化会显示真实 progress，并从 download-required / initializing 进入 ready 或 error。",
-  },
-  {
-    id: "webllm-warmup-truth",
-    title: "WebLLM 预热显示真实 warming-up 状态",
-    description: "确认 warmup 时进入 warming-up，完成后回到 ready，而不是通过假 ready 快捷恢复。",
-  },
-  {
-    id: "webllm-recovery-state",
-    title: "WebLLM 失败或 host 丢失后会回到可恢复的非 ready 状态",
-    description:
-      "确认初始化失败、unload、retry 或 host 丢失后不会保持 stale ready，并且用户可以重新初始化恢复。",
-  },
-  {
-    id: "host-rebuild-truth",
-    title: "Host rebuild 不会直接恢复成 ready",
-    description:
-      "确认 offscreen/background 重建后，只有真实 host check 成功才会回到 ready，不能只靠存储快照恢复。",
-  },
-  {
-    id: "cache-host-diagnostics",
-    title: "Cache 与 host 状态在摘要中可解释",
-    description:
-      "确认摘要能说明当前是 cold start、cache reuse 还是 host rebuild，并显示最近一次 host check。",
-  },
-  {
-    id: "structured-detection-safe",
-    title: "结构化检测仍是产品任务而不是 chat 流",
-    description:
-      "确认 LLM detection 继续走正常扩展流程，弱或损坏输出会安全回退，不出现 chat UI 或原始解析错误。",
-  },
-  {
-    id: "translation-routing-policy",
-    title: "翻译路由遵守 mode 与 policy",
-    description: "确认 lite 模式不会误选 WebLLM，enhanced 模式下的选择理由清晰且可解释。",
-  },
-  {
-    id: "translation-fast-fallback-trace",
-    title: "Primary failure 与 fast fallback trace 可追踪",
-    description:
-      "确认初选 provider 失败后会降级到下一个有效 provider，并保留 primary failure 与 fallback 接管原因。",
-  },
-  {
-    id: "diagnostics-visible",
-    title: "诊断面可查看 provider、runtime、cache、browser 能力",
-    description:
-      "确认 options / sidepanel 能看到 provider selection reason、WebLLM host/runtime note、cache summary、browser/GPU 约束信息。",
-  },
-  {
-    id: "surface-consistency",
-    title: "popup / options / sidepanel 消费同一套 runtime summary",
-    description:
-      "确认三个入口的 provider 状态和关键摘要字段一致，不存在一个入口 ready、另一个入口 degraded 的假象。",
-  },
-  {
-    id: "build-ready",
-    title: "构建产物可正常打包并保留已知非阻塞告警",
-    description:
-      "确认 `vp run extension#check` 与 `vp run extension#build` 通过，并记录 WebLLM `url` externalization 与大 chunk 告警为非阻塞风险。",
-  },
-];
+export interface ReleaseChecklistInput {
+  nativeSupported: boolean;
+  providers: ProviderSummary[];
+  latestRouteTrace?: LatestRouteTrace;
+  fallbackTranslationState?: "idle" | "translated" | "restoring";
+}
+
+function getEnabledRemoteProviders(providers: ProviderSummary[]): ProviderSummary[] {
+  return providers.filter(
+    (provider) => provider.kind === "provider" && provider.isRemote && provider.isEnabled,
+  );
+}
+
+function getRemoteSetupBlockedProviders(providers: ProviderSummary[]): ProviderSummary[] {
+  return getEnabledRemoteProviders(providers).filter(
+    (provider) =>
+      provider.state === "error" ||
+      provider.state === "download-required" ||
+      provider.state === "unsupported" ||
+      provider.detail.toLowerCase().includes("setup") ||
+      provider.detail.toLowerCase().includes("base url") ||
+      provider.detail.toLowerCase().includes("gateway"),
+  );
+}
+
+function getBlockedTransportAttempts(
+  trace: LatestRouteTrace | undefined,
+): LatestRouteTrace["attempts"] {
+  return (
+    trace?.attempts.filter(
+      (attempt) =>
+        attempt.reasonCode === "blocked-by-transport" ||
+        attempt.reasonCode === "blocked-by-policy" ||
+        attempt.reasonCode === "setup-required",
+    ) ?? []
+  );
+}
+
+export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChecklistItem[] {
+  const remoteSetupBlockedProviders = getRemoteSetupBlockedProviders(input.providers);
+  const blockedTransportAttempts = getBlockedTransportAttempts(input.latestRouteTrace);
+  const nativeFallbackNeedsReview =
+    input.nativeSupported &&
+    input.latestRouteTrace?.selectedProvider !== "native-site-switch" &&
+    !input.latestRouteTrace?.fallbackTriggered;
+
+  return [
+    {
+      id: "native-first-routing",
+      title: "Native-first routing remains trustworthy",
+      description:
+        "Confirm native switching still wins when the site exposes a reliable native path and fallback only takes over when native switching is unavailable or fails.",
+      severity: "blocking",
+      status: nativeFallbackNeedsReview ? "needs-review" : "ready",
+      detail: nativeFallbackNeedsReview
+        ? "A native-capable page is not currently showing a native-success route trace; manually confirm whether fallback was expected."
+        : "Current routing data does not show a native-first regression.",
+    },
+    {
+      id: "route-trace-visible",
+      title: "Provider and transport traces are visible",
+      description:
+        "Confirm diagnostics surfaces expose provider attempts, skip reasons, selected transport, cache/batch behavior, and fallback or restore outcomes.",
+      severity: "blocking",
+      status:
+        input.latestRouteTrace &&
+        (input.latestRouteTrace.attempts.length > 0 ||
+          input.latestRouteTrace.selectedProvider === "native-site-switch")
+          ? "ready"
+          : "blocked",
+      detail: input.latestRouteTrace
+        ? `Latest trace outcome: ${input.latestRouteTrace.outcome}.`
+        : "No latestRouteTrace snapshot is available for the current tab.",
+    },
+    {
+      id: "remote-gateway-setup",
+      title: "Remote-provider setup is explicit before ship",
+      description:
+        "Gateway/base URL requirements, privacy impact, and setup-required provider states must remain visible before remote providers are considered release-ready.",
+      severity: "blocking",
+      status: remoteSetupBlockedProviders.length > 0 ? "blocked" : "ready",
+      detail:
+        remoteSetupBlockedProviders.length > 0
+          ? `Setup still required for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}.`
+          : "No enabled remote provider is currently blocked by missing setup.",
+    },
+    {
+      id: "transport-downgrade-visible",
+      title: "Blocked transports and downgrades are explainable",
+      description:
+        "Transport blocking, policy blocking, and fast fallback/downgrade paths must remain visible in diagnostics and route traces.",
+      severity: "warning",
+      status:
+        blockedTransportAttempts.length > 0 || input.latestRouteTrace?.fallbackTriggered
+          ? "needs-review"
+          : "ready",
+      detail:
+        blockedTransportAttempts.length > 0
+          ? `Blocked attempts recorded for: ${blockedTransportAttempts.map((attempt) => attempt.providerId).join(", ")}.`
+          : input.latestRouteTrace?.fallbackTriggered
+            ? "A fast fallback or downgrade was recorded; confirm the explanation is acceptable."
+            : "No blocked transport or downgrade event is currently visible.",
+    },
+    {
+      id: "restore-original-safety",
+      title: "Restore-original flow is not left mid-transition",
+      description:
+        "The page must not be left in a stale restoring state when switching away from fallback translation or restoring original content.",
+      severity: "blocking",
+      status: input.fallbackTranslationState === "restoring" ? "blocked" : "ready",
+      detail:
+        input.fallbackTranslationState === "restoring"
+          ? "The current tab is still marked as restoring; confirm restore completed cleanly before ship."
+          : "No stale restore-in-progress state is visible for the current tab.",
+    },
+    {
+      id: "dynamic-dom-coverage",
+      title: "Dynamic DOM and restore scenarios are manually covered",
+      description:
+        "Milestone-close verification still needs explicit manual coverage for dynamic DOM translation, restore-original behavior, local-first ordering, and blocked remote-provider posture.",
+      severity: "warning",
+      status: "needs-review",
+      detail:
+        "Manual milestone-close verification should still cover dynamic DOM updates, restore-original, ChatGPT gateway posture, local-first ordering, and provider-variant cache isolation.",
+    },
+    {
+      id: "build-ready",
+      title: "Build and focused verification remain green",
+      description:
+        "Check, test, and build should pass, with large chunk and browser externalization warnings tracked as non-blocking unless they regress behavior.",
+      severity: "warning",
+      status: "needs-review",
+      detail:
+        "Run `vp run extension#check`, `vp run extension#test`, and `vp run extension#build` before final ship review.",
+    },
+  ];
+}
+
+export interface VerificationHighlightsInput {
+  latestRouteTrace?: LatestRouteTrace;
+  providers: ProviderSummary[];
+  fallbackTranslationState?: "idle" | "translated" | "restoring";
+  webllmRuntimeState: StoredWebLlmRuntimeState | null;
+}
+
+export function buildVerificationHighlights(input: VerificationHighlightsInput): string[] {
+  const remoteSetupBlockedProviders = getRemoteSetupBlockedProviders(input.providers);
+  const blockedTransportAttempts = getBlockedTransportAttempts(input.latestRouteTrace);
+
+  return [
+    input.latestRouteTrace
+      ? `Latest provider trace: ${input.latestRouteTrace.selectedProvider ?? "none"} via ${input.latestRouteTrace.selectedTransport ?? "unknown"} (${input.latestRouteTrace.outcome}).`
+      : "Latest provider trace is not available yet for the current tab.",
+    blockedTransportAttempts.length > 0
+      ? `Blocked transport/setup attempts recorded for: ${blockedTransportAttempts.map((attempt) => attempt.providerId).join(", ")}.`
+      : "No blocked transport attempt is visible in the latest route trace.",
+    remoteSetupBlockedProviders.length > 0
+      ? `Remote provider setup still needs attention for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}.`
+      : "No enabled remote provider is currently blocked by missing setup.",
+    input.fallbackTranslationState === "restoring"
+      ? "Restore-original is still in progress for the current tab; verify the page returns to a clean idle state."
+      : "Restore-original is not currently stuck in a restoring state.",
+    input.webllmRuntimeState?.state === "unsupported"
+      ? "WebLLM is unsupported in this environment; verify the UI stays truthful and fallback routing remains explainable."
+      : input.webllmRuntimeState?.state === "error"
+        ? "WebLLM is degraded; verify retry and downgrade traces remain truthful."
+        : "Manual verification should still cover local-first ordering, dynamic DOM updates, restore-original, and gateway-backed remote-provider posture.",
+  ];
+}

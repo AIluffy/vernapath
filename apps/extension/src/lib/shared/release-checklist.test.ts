@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vite-plus/test";
+import { buildReleaseChecklist, buildVerificationHighlights } from "./release-checklist";
+import type { ProviderSummary } from "./provider-summary";
+import type { LatestRouteTrace } from "../translation/types";
+
+function createProviderSummary(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
+  return {
+    id: "chatgpt",
+    kind: "provider",
+    role: "fallback",
+    name: "ChatGPT",
+    state: "error",
+    description: "Gateway-backed remote provider.",
+    detail: "A configured gateway/base URL is required.",
+    actionLabel: "Configure",
+    supported: true,
+    pairSupported: true,
+    pairSupportReason: "Current pair is supported.",
+    canInitialize: false,
+    canWarmup: false,
+    canRetry: false,
+    level: 2,
+    isEnabled: true,
+    isRemote: true,
+    fallbackEligible: true,
+    selectedAsPreferred: false,
+    priorityIndex: 3,
+    transport: "http-api",
+    supportedTransports: ["http-api"],
+    recommendedTransport: "http-api",
+    setupRequirements: [],
+    badges: ["Remote", "Gateway Recommended"],
+    safetyNotes: ["Page text may leave your device."],
+    configuration: {
+      enabled: true,
+      transport: "http-api",
+      baseUrl: "",
+      model: "gpt-4.1-mini",
+      canConfigureTransport: true,
+      canConfigureBaseUrl: true,
+      canConfigureModel: true,
+    },
+    ...overrides,
+  };
+}
+
+function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrace {
+  return {
+    requestedTargetLanguage: "zh-CN",
+    selectedProvider: "libretranslate",
+    selectedTransport: "browser-direct",
+    selectionReason: "Selected LibreTranslate because the curated adapter is ready.",
+    attempts: [
+      {
+        providerId: "chatgpt",
+        transport: "http-api",
+        state: "setup-required",
+        available: false,
+        pairSupported: true,
+        reasonCode: "setup-required",
+        stage: "route",
+        reason: "ChatGPT is blocked until a gateway/base URL is configured.",
+      },
+    ],
+    fallbackTriggered: false,
+    outcome: "translation-success",
+    domTranslationState: "translated",
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+describe("release checklist builders", () => {
+  it("marks enabled remote setup gaps as blocking", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: true,
+      providers: [createProviderSummary()],
+      latestRouteTrace: createTrace(),
+      fallbackTranslationState: "idle",
+    });
+
+    const gatewayItem = checklist.find((item) => item.id === "remote-gateway-setup");
+    expect(gatewayItem?.severity).toBe("blocking");
+    expect(gatewayItem?.status).toBe("blocked");
+  });
+
+  it("marks restore-in-progress as blocking", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [createProviderSummary({ state: "disabled", isEnabled: false })],
+      latestRouteTrace: createTrace(),
+      fallbackTranslationState: "restoring",
+    });
+
+    const restoreItem = checklist.find((item) => item.id === "restore-original-safety");
+    expect(restoreItem?.status).toBe("blocked");
+  });
+
+  it("highlights blocked transport/setup attempts and remote setup gaps", () => {
+    const highlights = buildVerificationHighlights({
+      latestRouteTrace: createTrace(),
+      providers: [createProviderSummary()],
+      fallbackTranslationState: "idle",
+      webllmRuntimeState: null,
+    });
+
+    expect(highlights.some((line) => line.includes("Blocked transport/setup attempts"))).toBe(true);
+    expect(
+      highlights.some((line) => line.includes("Remote provider setup still needs attention")),
+    ).toBe(true);
+  });
+});
