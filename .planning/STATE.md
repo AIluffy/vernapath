@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
 status: planning
-stopped_at: Captured Phase 10 context
-last_updated: "2026-04-06T14:25:04Z"
+stopped_at: Planned Phase 10
+last_updated: "2026-04-06T14:34:09Z"
 last_activity: 2026-04-06
 progress:
   total_phases: 5
@@ -27,9 +27,9 @@ See: .planning/PROJECT.md (updated 2026-04-05)
 
 Milestone: v1.1 Provider Expansion
 Phase: 10 (diagnostics-and-verification) — ACTIVE
-Plan: 0 of 2
-Status: Phase 10 context captured — ready to plan
-Last activity: 2026-04-06 -- Captured Phase 10 context
+Plan: 2 of 2 planned
+Status: Phase 10 planned — ready to execute
+Last activity: 2026-04-06 -- Planned Phase 10
 
 Progress: [████████░░] 80%
 
@@ -99,18 +99,20 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
+- Execute Phase 10 plan 10-01 to add latest-route traces and richer diagnostics surfaces.
+- Execute Phase 10 plan 10-02 to add provider-aware release readiness and focused automated tests.
 - Resume Phase 7 UAT and complete the remaining verification checkpoints.
 - Verify Phase 8 behavior through UAT, especially restore-original and dynamic DOM update flows.
-- Plan and execute Phase 10 diagnostics, observability, and verification work.
 
 ### Blockers/Concerns
 
 - Remote providers still carry CORS, privacy, and gateway-boundary risks; Phase 10 must surface blocked transports, setup gaps, and downgrade reasons clearly.
 - Outstanding UAT remains for Phase 7 and Phase 8, so user-facing behavior still needs conversational verification before milestone closeout.
-- Provider expansion is now configurable, but richer trace detail and release-readiness diagnostics are still missing until Phase 10 lands.
+- The extension still lacks focused automated diagnostics/runtime tests until Phase 10 plan 10-02 lands.
+- Provider expansion is now configurable, but richer trace detail and release-readiness diagnostics are still missing until Phase 10 execution lands.
 
 ## Session Continuity
 
-Last session: 2026-04-06T14:25:04Z
-Stopped at: Captured Phase 10 context
+Last session: 2026-04-06T14:34:09Z
+Stopped at: Planned Phase 10
 Resume file: None
