@@ -28,12 +28,14 @@ import {
   type TranslationProviderState as SharedTranslationProviderState,
   type TranslationProviderStatus as SharedTranslationProviderStatus,
   type TranslationTaskKind as SharedTranslationTaskKind,
+  type TranslationTransport as SharedTranslationTransport,
 } from "../../../../../../packages/translation-runtime/src/index.js";
 
 export type ProviderState = SharedTranslationProviderState;
 
 export type TranslationProviderId = SharedTranslationProviderId;
 export type TranslationTaskKind = SharedTranslationTaskKind;
+export type TranslationTransport = SharedTranslationTransport;
 export type TranslationRouteAttemptStage = "route" | "fallback";
 export type TranslationRouteAttemptReasonCode =
   | "disabled"

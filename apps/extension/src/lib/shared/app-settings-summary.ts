@@ -41,11 +41,15 @@ import {
   setOllamaBaseUrl,
   setOllamaHealthCheckIntervalMinutes,
   setPerformanceTracingEnabled,
+  setProviderBaseUrl,
+  setProviderEnabled,
+  setProviderModel,
   setPreferredFallbackProvider,
   setPreferredOllamaModel,
   setPreferOfflineFallback,
   setPreferOllama,
   setProviderPriorityOrder,
+  setProviderTransport,
   setQualityStrategy,
   setRecipeCacheEnabled,
   setRecipeCacheTtlHours,
@@ -67,10 +71,12 @@ import {
   type StartupMode,
   type ThemePreference,
 } from "~/lib/storage/settings";
-import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import { setLightweightMode } from "~/lib/storage/state";
 import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
+import {
+  normalizeRegisteredTranslationProviderId,
+  type TranslationProviderId,
+} from "~/lib/translation/providers/base";
 export { COMMON_LANGUAGE_OPTIONS } from "~/lib/language/common-language-options";
 
 export interface LanguageOption {
@@ -474,6 +480,75 @@ export async function saveProviderPriority(
   });
 }
 
+export async function saveProviderPriorityOrder(
+  providerPriorityOrder: TranslationProviderId[],
+): Promise<AppSettingsSummary> {
+  return saveProviderPriority(providerPriorityOrder);
+}
+
+export async function moveProviderPriority(
+  providerId: TranslationProviderId,
+  direction: "up" | "down",
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const settings = await getSettings();
+    const providerPriorityOrder = [...settings.providerPriorityOrder];
+    const currentIndex = providerPriorityOrder.indexOf(providerId);
+    if (currentIndex === -1) {
+      return;
+    }
+
+    const nextIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+    if (nextIndex < 0 || nextIndex >= providerPriorityOrder.length) {
+      return;
+    }
+
+    const [movedProviderId] = providerPriorityOrder.splice(currentIndex, 1);
+    providerPriorityOrder.splice(nextIndex, 0, movedProviderId);
+    await setProviderPriorityOrder(providerPriorityOrder);
+  });
+}
+
+export async function saveProviderEnabled(
+  providerId: TranslationProviderId,
+  enabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setProviderEnabled(providerId, enabled);
+  });
+}
+
+export async function saveProviderTransport(
+  providerId: TranslationProviderId,
+  transport: RuntimeSummary["providers"][number]["transport"],
+): Promise<AppSettingsSummary> {
+  if (!transport) {
+    return getAppSettingsSummary();
+  }
+
+  return refreshAfter(async () => {
+    await setProviderTransport(providerId, transport);
+  });
+}
+
+export async function saveProviderBaseUrl(
+  providerId: TranslationProviderId,
+  baseUrl: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setProviderBaseUrl(providerId, baseUrl);
+  });
+}
+
+export async function saveProviderModel(
+  providerId: TranslationProviderId,
+  model: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setProviderModel(providerId, model);
+  });
+}
+
 export async function savePreferOffline(
   preferOfflineFallback: boolean,
 ): Promise<AppSettingsSummary> {
@@ -762,14 +837,8 @@ export async function setPreferredFallbackToProvider(
 export function parseProviderPriorityOrderInput(value: string): TranslationProviderId[] {
   return value
     .split(",")
-    .map((part) => part.trim())
-    .filter(
-      (value): value is TranslationProviderId =>
-        value === "ollama" ||
-        value === "wasm-nmt" ||
-        value === "webllm" ||
-        (MOCK_TRANSLATION_ENABLED && value === "mock"),
-    );
+    .map((part) => normalizeRegisteredTranslationProviderId(part.trim()))
+    .filter((providerId): providerId is TranslationProviderId => Boolean(providerId));
 }
 
 export function getStartBehaviorLabel(startupMode: StartupMode): string {

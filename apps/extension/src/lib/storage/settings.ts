@@ -1,11 +1,13 @@
 import appConfig from "~/app.config";
 import { normalizeDebugActionIds, type DebugActionId } from "~/lib/debug/actions";
-import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
+import { filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
 import {
+  getRegisteredTranslationProviders,
   listRegisteredTranslationProviderIds,
   normalizeRegisteredTranslationProviderId,
+  type TranslationTransport,
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
 
@@ -21,6 +23,18 @@ export type DetectionStrictness = "relaxed" | "balanced" | "strict";
 export type LocaleNormalizationStrategy = "smart" | "exact" | "base-locale";
 export type QualityStrategy = "speed" | "balanced" | "quality";
 export type ThemePreference = "system" | "light" | "dark";
+
+export interface ProviderSettingsEntry {
+  enabled?: boolean;
+  transport?: TranslationTransport;
+  baseUrl?: string;
+  model?: string;
+}
+
+export type ProviderSettingsMap = Partial<Record<TranslationProviderId, ProviderSettingsEntry>>;
+
+const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 
 function normalizeTranslationProviderId(
   providerId: string | undefined,
@@ -67,6 +81,7 @@ export interface ExtensionSettings {
   wasmNmtAutoInitialize: boolean;
   preferOfflineFallback: boolean;
   providerPriorityOrder: TranslationProviderId[];
+  providerSettings: ProviderSettingsMap;
   detectionStrictness: DetectionStrictness;
   localeNormalizationStrategy: LocaleNormalizationStrategy;
   llmRecipeAssistEnabled: boolean;
@@ -87,6 +102,177 @@ export interface ExtensionSettings {
   maxCacheEntries: number;
 }
 
+function dedupeProviderIds(providerIds: readonly TranslationProviderId[]): TranslationProviderId[] {
+  return providerIds.filter(
+    (providerId, index, collection) => collection.indexOf(providerId) === index,
+  );
+}
+
+function normalizeTransportSelection(
+  providerId: TranslationProviderId,
+  transport: TranslationTransport | undefined,
+): TranslationTransport | undefined {
+  const provider = getRegisteredTranslationProviders().find(
+    (candidate) => candidate.id === providerId,
+  );
+  if (!provider) {
+    return undefined;
+  }
+
+  const supportedTransports = provider.meta.supportedTransports ?? [provider.meta.transport];
+  if (transport && supportedTransports.includes(transport)) {
+    return transport;
+  }
+
+  if (
+    provider.meta.recommendedTransport &&
+    supportedTransports.includes(provider.meta.recommendedTransport)
+  ) {
+    return provider.meta.recommendedTransport;
+  }
+
+  return supportedTransports[0] ?? provider.meta.transport;
+}
+
+function createDefaultProviderSettingsMap(): ProviderSettingsMap {
+  const defaults: ProviderSettingsMap = {};
+
+  for (const provider of getRegisteredTranslationProviders()) {
+    defaults[provider.id] = {
+      enabled: provider.meta.capabilities?.defaultEnabled !== false,
+      transport: normalizeTransportSelection(provider.id, provider.meta.transport),
+    };
+
+    if (provider.id === "ollama") {
+      defaults[provider.id] = {
+        enabled: true,
+        transport: "http-api",
+        baseUrl: DEFAULT_OLLAMA_BASE_URL,
+        model: "",
+      };
+      continue;
+    }
+
+    if (provider.id === "webllm") {
+      defaults[provider.id] = {
+        enabled: true,
+        transport: "browser-direct",
+        model: DEFAULT_WEBLLM_MODEL,
+      };
+      continue;
+    }
+
+    if (provider.id === "wasm-nmt") {
+      defaults[provider.id] = {
+        enabled: true,
+        transport: "local-runtime",
+      };
+    }
+  }
+
+  return defaults;
+}
+
+const DEFAULT_PROVIDER_SETTINGS = createDefaultProviderSettingsMap();
+
+function normalizeProviderString(value: string | undefined): string | undefined {
+  const normalizedValue = value?.trim();
+  return normalizedValue ? normalizedValue : undefined;
+}
+
+function normalizeProviderSettings(
+  storedProviderSettings: ProviderSettingsMap | undefined,
+  settings: Partial<ExtensionSettings>,
+): ProviderSettingsMap {
+  const normalized: ProviderSettingsMap = {};
+
+  for (const providerId of filterRuntimeProviderIds(listRegisteredTranslationProviderIds())) {
+    const defaults = DEFAULT_PROVIDER_SETTINGS[providerId] ?? {};
+    const stored = storedProviderSettings?.[providerId] ?? {};
+    const enabledFallback = defaults.enabled ?? true;
+    const resolved: ProviderSettingsEntry = {
+      enabled:
+        typeof stored.enabled === "boolean"
+          ? stored.enabled
+          : providerId === "webllm"
+            ? (settings.webllmEnabled ?? enabledFallback)
+            : providerId === "wasm-nmt"
+              ? (settings.wasmNmtEnabled ?? enabledFallback)
+              : enabledFallback,
+      transport: normalizeTransportSelection(providerId, stored.transport ?? defaults.transport),
+      baseUrl: normalizeProviderString(stored.baseUrl),
+      model: normalizeProviderString(stored.model),
+    };
+
+    if (providerId === "ollama") {
+      resolved.enabled = typeof stored.enabled === "boolean" ? stored.enabled : true;
+      resolved.transport = "http-api";
+      resolved.baseUrl =
+        normalizeProviderString(stored.baseUrl) ??
+        normalizeProviderString(settings.ollamaBaseUrl) ??
+        DEFAULT_OLLAMA_BASE_URL;
+      resolved.model =
+        normalizeProviderString(stored.model) ??
+        normalizeProviderString(settings.preferredOllamaModel) ??
+        "";
+    }
+
+    if (providerId === "webllm") {
+      resolved.transport = "browser-direct";
+      resolved.model =
+        normalizeProviderString(stored.model) ??
+        normalizeProviderString(settings.preferredWebllmModel) ??
+        DEFAULT_WEBLLM_MODEL;
+    }
+
+    if (providerId === "wasm-nmt") {
+      resolved.transport = "local-runtime";
+    }
+
+    normalized[providerId] = resolved;
+  }
+
+  return normalized;
+}
+
+function getEnabledProviderIds(providerSettings: ProviderSettingsMap): TranslationProviderId[] {
+  return filterRuntimeProviderIds(listRegisteredTranslationProviderIds()).filter(
+    (providerId) => providerSettings[providerId]?.enabled !== false,
+  );
+}
+
+function normalizeProviderPriorityOrder(
+  order: TranslationProviderId[] | undefined,
+  providerSettings: ProviderSettingsMap,
+): TranslationProviderId[] {
+  const enabledProviderIds = getEnabledProviderIds(providerSettings);
+  const requestedOrder = dedupeProviderIds(
+    order
+      ?.map((providerId) => normalizeTranslationProviderId(providerId))
+      .filter((providerId): providerId is TranslationProviderId => Boolean(providerId)) ?? [],
+  );
+  const defaultOrder = filterRuntimeProviderIds(listRegisteredTranslationProviderIds());
+  const normalizedOrder = dedupeProviderIds([...requestedOrder, ...defaultOrder]).filter(
+    (providerId) => enabledProviderIds.includes(providerId),
+  );
+
+  return normalizedOrder.length > 0
+    ? normalizedOrder
+    : defaultOrder.filter((providerId) => enabledProviderIds.includes(providerId));
+}
+
+function normalizePreferredFallbackProvider(
+  preferredFallbackProvider: string | undefined,
+  providerPriorityOrder: TranslationProviderId[],
+): TranslationProviderId {
+  const normalizedProviderId = normalizeTranslationProviderId(preferredFallbackProvider);
+  if (normalizedProviderId && providerPriorityOrder.includes(normalizedProviderId)) {
+    return normalizedProviderId;
+  }
+
+  return providerPriorityOrder[0] ?? DEFAULT_SETTINGS.defaultFallbackProvider;
+}
+
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   themePreference: "system",
   sourceLanguage: appConfig.defaultSourceLanguage,
@@ -102,18 +288,19 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   defaultFallbackProvider: "ollama",
   preferredFallbackProvider: "ollama",
   preferOllama: true,
-  ollamaBaseUrl: "http://127.0.0.1:11434",
+  ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
   preferredOllamaModel: "",
   ollamaAutoDetect: true,
   enableSiteRecipeCache: true,
   webllmEnabled: true,
   webllmAutoWarmup: false,
-  preferredWebllmModel: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+  preferredWebllmModel: DEFAULT_WEBLLM_MODEL,
   startupMode: "auto",
   wasmNmtEnabled: true,
   wasmNmtAutoInitialize: true,
   preferOfflineFallback: false,
   providerPriorityOrder: filterRuntimeProviderIds(listRegisteredTranslationProviderIds()),
+  providerSettings: DEFAULT_PROVIDER_SETTINGS,
   detectionStrictness: "balanced",
   localeNormalizationStrategy: "smart",
   llmRecipeAssistEnabled: true,
@@ -134,11 +321,12 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   maxCacheEntries: 200,
 };
 
-export async function getSettings(): Promise<ExtensionSettings> {
-  const stored = await storageLocalGet<ExtensionSettings>(STORAGE_KEYS.settings);
+function normalizeSettings(
+  storedSettings: Partial<ExtensionSettings> | undefined,
+): ExtensionSettings {
   const merged = {
     ...DEFAULT_SETTINGS,
-    ...(stored[STORAGE_KEYS.settings] as Partial<ExtensionSettings> | undefined),
+    ...storedSettings,
   };
 
   if (typeof merged.enableSiteRecipeCache === "boolean") {
@@ -148,45 +336,65 @@ export async function getSettings(): Promise<ExtensionSettings> {
   merged.themePreference = normalizeThemePreference(merged.themePreference);
   merged.debugEnabledActions = normalizeDebugActionIds(merged.debugEnabledActions);
 
-  merged.defaultFallbackProvider =
-    normalizeTranslationProviderId(merged.defaultFallbackProvider) ??
-    DEFAULT_SETTINGS.defaultFallbackProvider;
-  if (!isRuntimeProviderEnabled(merged.defaultFallbackProvider)) {
-    merged.defaultFallbackProvider = DEFAULT_SETTINGS.defaultFallbackProvider;
-  }
-  merged.preferredFallbackProvider =
-    normalizeTranslationProviderId(merged.preferredFallbackProvider) ??
-    merged.defaultFallbackProvider;
-  if (!isRuntimeProviderEnabled(merged.preferredFallbackProvider)) {
-    merged.preferredFallbackProvider = merged.defaultFallbackProvider;
-  }
-  merged.providerPriorityOrder = (
-    merged.providerPriorityOrder
-      ?.map((providerId) => normalizeTranslationProviderId(providerId))
-      .filter((providerId): providerId is TranslationProviderId => Boolean(providerId)) ?? []
-  ).filter((providerId, index, collection) => collection.indexOf(providerId) === index);
-  merged.providerPriorityOrder = filterRuntimeProviderIds(merged.providerPriorityOrder);
+  merged.providerSettings = normalizeProviderSettings(storedSettings?.providerSettings, merged);
+  merged.ollamaBaseUrl = merged.providerSettings.ollama?.baseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl;
+  merged.preferredOllamaModel = merged.providerSettings.ollama?.model ?? "";
+  merged.webllmEnabled = merged.providerSettings.webllm?.enabled ?? DEFAULT_SETTINGS.webllmEnabled;
+  merged.preferredWebllmModel =
+    merged.providerSettings.webllm?.model ?? DEFAULT_SETTINGS.preferredWebllmModel;
+  merged.wasmNmtEnabled =
+    merged.providerSettings["wasm-nmt"]?.enabled ?? DEFAULT_SETTINGS.wasmNmtEnabled;
 
-  if (merged.providerPriorityOrder.length === 0) {
-    merged.providerPriorityOrder = [...DEFAULT_SETTINGS.providerPriorityOrder];
-  }
+  merged.providerPriorityOrder = normalizeProviderPriorityOrder(
+    storedSettings?.providerPriorityOrder ?? merged.providerPriorityOrder,
+    merged.providerSettings,
+  );
+  merged.defaultFallbackProvider = normalizePreferredFallbackProvider(
+    storedSettings?.defaultFallbackProvider ?? merged.defaultFallbackProvider,
+    merged.providerPriorityOrder,
+  );
+  merged.preferredFallbackProvider = normalizePreferredFallbackProvider(
+    storedSettings?.preferredFallbackProvider ?? merged.preferredFallbackProvider,
+    merged.providerPriorityOrder,
+  );
 
   return merged as ExtensionSettings;
+}
+
+export async function getSettings(): Promise<ExtensionSettings> {
+  const stored = await storageLocalGet<ExtensionSettings>(STORAGE_KEYS.settings);
+  return normalizeSettings(stored[STORAGE_KEYS.settings] as Partial<ExtensionSettings> | undefined);
 }
 
 export async function updateSettings(
   patch: Partial<ExtensionSettings>,
 ): Promise<ExtensionSettings> {
-  const nextSettings = {
+  const nextSettings = normalizeSettings({
     ...(await getSettings()),
     ...patch,
-  };
+  });
 
   await storageLocalSet({
     [STORAGE_KEYS.settings]: nextSettings,
   });
 
   return nextSettings;
+}
+
+export function getProviderSettingsEntry(
+  settings: ExtensionSettings,
+  providerId: TranslationProviderId,
+): ProviderSettingsEntry {
+  return {
+    ...DEFAULT_PROVIDER_SETTINGS[providerId],
+    ...settings.providerSettings[providerId],
+  };
+}
+
+export function getEnabledProviderPriorityOrder(
+  settings: ExtensionSettings,
+): TranslationProviderId[] {
+  return normalizeProviderPriorityOrder(settings.providerPriorityOrder, settings.providerSettings);
 }
 
 export async function setDefaultTargetLanguage(
@@ -298,13 +506,33 @@ export async function setPreferOllama(preferOllama: boolean): Promise<ExtensionS
 }
 
 export async function setOllamaBaseUrl(ollamaBaseUrl: string): Promise<ExtensionSettings> {
-  return updateSettings({ ollamaBaseUrl });
+  const settings = await getSettings();
+  return updateSettings({
+    ollamaBaseUrl,
+    providerSettings: {
+      ...settings.providerSettings,
+      ollama: {
+        ...getProviderSettingsEntry(settings, "ollama"),
+        baseUrl: normalizeProviderString(ollamaBaseUrl) ?? DEFAULT_OLLAMA_BASE_URL,
+      },
+    },
+  });
 }
 
 export async function setPreferredOllamaModel(
   preferredOllamaModel: string,
 ): Promise<ExtensionSettings> {
-  return updateSettings({ preferredOllamaModel });
+  const settings = await getSettings();
+  return updateSettings({
+    preferredOllamaModel,
+    providerSettings: {
+      ...settings.providerSettings,
+      ollama: {
+        ...getProviderSettingsEntry(settings, "ollama"),
+        model: normalizeProviderString(preferredOllamaModel) ?? "",
+      },
+    },
+  });
 }
 
 export async function setOllamaAutoDetect(ollamaAutoDetect: boolean): Promise<ExtensionSettings> {
@@ -312,7 +540,17 @@ export async function setOllamaAutoDetect(ollamaAutoDetect: boolean): Promise<Ex
 }
 
 export async function setWebllmEnabled(webllmEnabled: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ webllmEnabled });
+  const settings = await getSettings();
+  return updateSettings({
+    webllmEnabled,
+    providerSettings: {
+      ...settings.providerSettings,
+      webllm: {
+        ...getProviderSettingsEntry(settings, "webllm"),
+        enabled: webllmEnabled,
+      },
+    },
+  });
 }
 
 export async function setWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<ExtensionSettings> {
@@ -322,7 +560,17 @@ export async function setWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<Ex
 export async function setPreferredWebllmModel(
   preferredWebllmModel: string,
 ): Promise<ExtensionSettings> {
-  return updateSettings({ preferredWebllmModel });
+  const settings = await getSettings();
+  return updateSettings({
+    preferredWebllmModel,
+    providerSettings: {
+      ...settings.providerSettings,
+      webllm: {
+        ...getProviderSettingsEntry(settings, "webllm"),
+        model: normalizeProviderString(preferredWebllmModel) ?? DEFAULT_WEBLLM_MODEL,
+      },
+    },
+  });
 }
 
 export async function setStartupMode(startupMode: StartupMode): Promise<ExtensionSettings> {
@@ -330,7 +578,17 @@ export async function setStartupMode(startupMode: StartupMode): Promise<Extensio
 }
 
 export async function setWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ wasmNmtEnabled });
+  const settings = await getSettings();
+  return updateSettings({
+    wasmNmtEnabled,
+    providerSettings: {
+      ...settings.providerSettings,
+      "wasm-nmt": {
+        ...getProviderSettingsEntry(settings, "wasm-nmt"),
+        enabled: wasmNmtEnabled,
+      },
+    },
+  });
 }
 
 export async function setWasmNmtAutoInitialize(
@@ -349,6 +607,100 @@ export async function setProviderPriorityOrder(
   providerPriorityOrder: TranslationProviderId[],
 ): Promise<ExtensionSettings> {
   return updateSettings({ providerPriorityOrder });
+}
+
+export async function setProviderEnabled(
+  providerId: TranslationProviderId,
+  enabled: boolean,
+): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  const nextProviderSettings: ProviderSettingsMap = {
+    ...settings.providerSettings,
+    [providerId]: {
+      ...getProviderSettingsEntry(settings, providerId),
+      enabled,
+    },
+  };
+  const nextPriorityOrder = enabled
+    ? dedupeProviderIds([...settings.providerPriorityOrder, providerId])
+    : settings.providerPriorityOrder.filter((candidate) => candidate !== providerId);
+
+  const patch: Partial<ExtensionSettings> = {
+    providerSettings: nextProviderSettings,
+    providerPriorityOrder: nextPriorityOrder,
+  };
+
+  if (providerId === "webllm") {
+    patch.webllmEnabled = enabled;
+  } else if (providerId === "wasm-nmt") {
+    patch.wasmNmtEnabled = enabled;
+  }
+
+  return updateSettings(patch);
+}
+
+export async function setProviderTransport(
+  providerId: TranslationProviderId,
+  transport: TranslationTransport,
+): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  return updateSettings({
+    providerSettings: {
+      ...settings.providerSettings,
+      [providerId]: {
+        ...getProviderSettingsEntry(settings, providerId),
+        transport: normalizeTransportSelection(providerId, transport),
+      },
+    },
+  });
+}
+
+export async function setProviderBaseUrl(
+  providerId: TranslationProviderId,
+  baseUrl: string,
+): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  const normalizedBaseUrl = normalizeProviderString(baseUrl);
+  const patch: Partial<ExtensionSettings> = {
+    providerSettings: {
+      ...settings.providerSettings,
+      [providerId]: {
+        ...getProviderSettingsEntry(settings, providerId),
+        baseUrl: normalizedBaseUrl,
+      },
+    },
+  };
+
+  if (providerId === "ollama") {
+    patch.ollamaBaseUrl = normalizedBaseUrl ?? DEFAULT_OLLAMA_BASE_URL;
+  }
+
+  return updateSettings(patch);
+}
+
+export async function setProviderModel(
+  providerId: TranslationProviderId,
+  model: string,
+): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  const normalizedModel = normalizeProviderString(model);
+  const patch: Partial<ExtensionSettings> = {
+    providerSettings: {
+      ...settings.providerSettings,
+      [providerId]: {
+        ...getProviderSettingsEntry(settings, providerId),
+        model: normalizedModel,
+      },
+    },
+  };
+
+  if (providerId === "ollama") {
+    patch.preferredOllamaModel = normalizedModel ?? "";
+  } else if (providerId === "webllm") {
+    patch.preferredWebllmModel = normalizedModel ?? DEFAULT_WEBLLM_MODEL;
+  }
+
+  return updateSettings(patch);
 }
 
 export async function setDetectionStrictness(

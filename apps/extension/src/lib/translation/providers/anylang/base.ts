@@ -104,6 +104,10 @@ export function resolveAnylangTransport(
   meta: TranslationProviderMeta,
   context?: TranslationProviderContext,
 ): TranslationTransport {
+  if (context?.transport && meta.supportedTransports?.includes(context.transport)) {
+    return context.transport;
+  }
+
   if (
     getTranslationProviderBooleanCapability(
       meta,

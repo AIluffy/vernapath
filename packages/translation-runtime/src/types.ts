@@ -53,6 +53,7 @@ export interface TranslationProviderMeta {
 }
 
 export interface TranslationProviderContext {
+  transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
   enabled?: boolean;

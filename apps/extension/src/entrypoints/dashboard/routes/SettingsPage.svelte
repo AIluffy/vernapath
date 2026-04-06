@@ -18,8 +18,8 @@
     getAppSettingsSummary,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
+    moveProviderPriority,
     openCurrentPageLauncherHint,
-    parseProviderPriorityOrderInput,
     refreshOllamaModels,
     resetAllSettingsAction,
     resetCapabilityCacheAction,
@@ -46,15 +46,15 @@
     saveMinConfidenceValue,
     saveNativeFirstEnabled,
     saveOllamaAutoDetectValue,
-    saveOllamaBaseUrlAndPort,
+    saveProviderBaseUrl,
+    saveProviderEnabled,
+    saveProviderModel,
+    saveProviderTransport,
     saveOllamaHealthCheckIntervalValue,
     savePerformanceTracingEnabledValue,
     savePreferredFallback,
-    savePreferredOllamaModelValue,
-    savePreferredWebllmModelValue,
     savePreferOffline,
     savePreferOllamaValue,
-    saveProviderPriority,
     saveQualityStrategyValue,
     saveRecipeCacheEnabledValue,
     saveRecipeCacheTtlValue,
@@ -158,14 +158,6 @@
     { code: "auto", label: "Auto detect" },
     ...COMMON_LANGUAGE_OPTIONS,
   ];
-  const fallbackProviderOptions = [
-    { value: "ollama", label: "Ollama", keywords: ["local server"] },
-    { value: "wasm-nmt", label: "WASM NMT", keywords: ["offline", "browser"] },
-    { value: "webllm", label: "WebLLM", keywords: ["webgpu", "browser"] },
-    ...(MOCK_TRANSLATION_ENABLED
-      ? [{ value: "mock", label: "Mock", keywords: ["test"] }]
-      : []),
-  ];
 
   const sectionIcons = {
     general: SlidersHorizontal,
@@ -180,11 +172,6 @@
   let busyAction = $state("");
   let notice = $state("");
   let activeSection = $state<SettingsSectionId>("general");
-  let providerPriorityDraft = $state("");
-  let ollamaBaseUrl = $state("");
-  let ollamaPort = $state("");
-  let ollamaModelDraft = $state("");
-  let webllmModelDraft = $state("");
 
   const sectionItems = $derived(
     SETTINGS_SECTIONS.map((section) => ({
@@ -205,19 +192,25 @@
   const readinessLabel = $derived(
     summary ? `${summary.onboarding.completion}% environment ready` : undefined,
   );
-
-  function syncDrafts(nextSummary: AppSettingsSummary) {
-    providerPriorityDraft = nextSummary.settings.providerPriorityOrder.join(", ");
-    ollamaBaseUrl = nextSummary.ollama.baseUrl;
-    ollamaPort = nextSummary.ollama.port;
-    ollamaModelDraft = nextSummary.settings.preferredOllamaModel || nextSummary.ollama.selectedModel;
-    webllmModelDraft = nextSummary.settings.preferredWebllmModel;
-  }
+  const systemProviders = $derived(
+    summary?.providers.filter((provider) => provider.kind === "system") ?? [],
+  );
+  const managedProviders = $derived(
+    summary?.providers.filter((provider) => provider.kind === "provider") ?? [],
+  );
+  const enabledFallbackProviders = $derived(
+    managedProviders.filter((provider) => provider.isEnabled && provider.fallbackEligible),
+  );
+  const preferredFallbackOptions = $derived(
+    enabledFallbackProviders.map((provider) => ({
+      value: provider.id as TranslationProviderId,
+      label: provider.name,
+      keywords: [provider.role, ...provider.badges],
+    })),
+  );
 
   async function loadSummary() {
-    const nextSummary = await getAppSettingsSummary();
-    summary = nextSummary;
-    syncDrafts(nextSummary);
+    summary = await getAppSettingsSummary();
   }
 
   async function runAction(
@@ -231,7 +224,6 @@
     try {
       const nextSummary = await action();
       summary = nextSummary;
-      syncDrafts(nextSummary);
       notice = successMessage ?? `${label} updated.`;
     } catch (error) {
       notice = error instanceof Error ? error.message : "Something went wrong.";
@@ -241,22 +233,7 @@
   }
 
   function providerRole(providerId: AppSettingsSummary["providers"][number]["id"]): string {
-    if (providerId === "native-site-switch") {
-      return "Primary site-native route";
-    }
-    if (providerId === "browser-built-in-translation") {
-      return "Capability summary only";
-    }
-    if (providerId === "ollama") {
-      return "Preferred local server fallback";
-    }
-    if (providerId === "webllm") {
-      return "In-browser enhancement";
-    }
-    if (providerId === "wasm-nmt") {
-      return "Offline baseline fallback";
-    }
-    return "Deterministic last-resort fallback";
+    return summary?.providers.find((provider) => provider.id === providerId)?.role ?? "Fallback provider";
   }
 
   function providerAvailability(provider: AppSettingsSummary["providers"][number]): string {
@@ -289,18 +266,6 @@
     return "accent";
   }
 
-  function visibleProviders(providers: AppSettingsSummary["providers"]) {
-    return providers.filter(
-      (provider) =>
-        provider.id === "native-site-switch" ||
-        provider.id === "browser-built-in-translation" ||
-        provider.id === "ollama" ||
-        provider.id === "webllm" ||
-        provider.id === "wasm-nmt" ||
-        (MOCK_TRANSLATION_ENABLED && provider.id === "mock"),
-    );
-  }
-
   async function handleOpenCurrentPageLauncherHint() {
     busyAction = "Launcher hint";
     notice = "";
@@ -308,7 +273,6 @@
     try {
       const result = await openCurrentPageLauncherHint();
       summary = result.summary;
-      syncDrafts(result.summary);
       notice = result.message;
     } catch (error) {
       notice = error instanceof Error ? error.message : "Unable to open page launcher hint.";
@@ -491,12 +455,12 @@
     {:else if activeSection === "providers"}
       <div class="settings-group">
         <SettingsSectionHeader
-          title="Provider Status"
-          description="Inspect provider readiness in a compact operations view and trigger provider-specific actions without leaving settings."
+          title="Route Status"
+          description="Keep native and browser capability cards visible while provider setup stays centralized below."
         />
 
         <div class="settings-status-grid">
-          {#each visibleProviders(summary.providers) as provider (provider.id)}
+          {#each systemProviders as provider (provider.id)}
             <article class="settings-status-panel">
               <div class="settings-status-header">
                 <div class="min-w-0">
@@ -560,7 +524,183 @@
                   >
                     Apply Lite preset
                   </button>
-                {:else if provider.id === "ollama"}
+                {/if}
+              </div>
+            </article>
+          {/each}
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <SettingsSectionHeader
+          title="Providers"
+          description="Configure registered fallback providers with common controls for enablement, transport, endpoint, model, and setup guidance."
+        />
+
+        <div class="settings-status-grid">
+          {#each managedProviders as provider (provider.id)}
+            <article class="settings-status-panel">
+              <div class="settings-status-header">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="settings-status-title">{provider.name}</p>
+                    <span class="settings-status-role">{provider.role}</span>
+                    {#each provider.badges as badge (badge)}
+                      <span class="settings-status-role">{badge}</span>
+                    {/each}
+                  </div>
+                  <p class="settings-status-copy">{provider.description}</p>
+                </div>
+
+                <StatusBadge
+                  label={provider.state.replace(/-/g, " ")}
+                  tone={providerBadgeTone(provider)}
+                />
+              </div>
+
+              <div class="settings-status-kv">
+                <div class="settings-status-kv-row">
+                  <span>Availability</span>
+                  <strong>{providerAvailability(provider)}</strong>
+                </div>
+                <div class="settings-status-kv-row">
+                  <span>Action</span>
+                  <strong>{provider.actionLabel}</strong>
+                </div>
+                {#if provider.transport}
+                  <div class="settings-status-kv-row">
+                    <span>Transport</span>
+                    <strong>{provider.transport}</strong>
+                  </div>
+                {/if}
+              </div>
+
+              <p class="settings-status-detail">{provider.detail}</p>
+
+              <div class="settings-list">
+                <SettingRow label="Enabled" hint="Remote providers remain opt-in by default.">
+                  <div class="settings-toggle-cell">
+                    <ToggleSwitch
+                      checked={provider.isEnabled ?? false}
+                      onToggle={(value) =>
+                        runAction(
+                          `${provider.name} enabled`,
+                          () => saveProviderEnabled(provider.id as TranslationProviderId, value),
+                          `${provider.name} enabled state updated.`,
+                        )}
+                    />
+                  </div>
+                </SettingRow>
+
+                {#if provider.configuration.canConfigureTransport}
+                  <SettingRow
+                    label="Transport"
+                    hint={`Supported: ${provider.supportedTransports.join(", ")}.${provider.recommendedTransport ? ` Recommended: ${provider.recommendedTransport}.` : ""}`}
+                  >
+                    <select
+                      class="settings-input"
+                      value={provider.configuration.transport}
+                      onchange={(event) =>
+                        runAction(
+                          `${provider.name} transport`,
+                          () =>
+                            saveProviderTransport(
+                              provider.id as TranslationProviderId,
+                              (event.currentTarget as HTMLSelectElement).value as typeof provider.transport,
+                            ),
+                          `${provider.name} transport updated.`,
+                        )}
+                    >
+                      {#each provider.supportedTransports as transport (transport)}
+                        <option value={transport}>{transport}</option>
+                      {/each}
+                    </select>
+                  </SettingRow>
+                {/if}
+
+                {#if provider.configuration.canConfigureBaseUrl}
+                  <SettingRow
+                    label="Base URL"
+                    hint="Used for local endpoints or remote gateways when this provider needs them."
+                  >
+                    <input
+                      class="settings-input"
+                      value={provider.configuration.baseUrl ?? ""}
+                      placeholder={provider.id === "ollama" ? "http://127.0.0.1:11434" : "https://gateway.example.com"}
+                      onchange={(event) =>
+                        runAction(
+                          `${provider.name} base URL`,
+                          () =>
+                            saveProviderBaseUrl(
+                              provider.id as TranslationProviderId,
+                              (event.currentTarget as HTMLInputElement).value,
+                            ),
+                          `${provider.name} base URL updated.`,
+                        )}
+                    />
+                  </SettingRow>
+                {/if}
+
+                {#if provider.configuration.canConfigureModel}
+                  <SettingRow
+                    label="Model"
+                    hint="Curated providers expose model choice only when runtime behavior depends on it."
+                  >
+                    <div>
+                      <input
+                        class="settings-input"
+                        value={provider.configuration.model ??
+                          (provider.id === "ollama" ? summary.ollama.selectedModel : "")}
+                        list={provider.id === "ollama" ? "ollama-model-options" : undefined}
+                        onchange={(event) =>
+                          runAction(
+                            `${provider.name} model`,
+                            () =>
+                              saveProviderModel(
+                                provider.id as TranslationProviderId,
+                                (event.currentTarget as HTMLInputElement).value,
+                              ),
+                            `${provider.name} model updated.`,
+                          )}
+                      />
+                      {#if provider.id === "ollama"}
+                        <datalist id="ollama-model-options">
+                          {#each summary.ollama.modelOptions as model (model)}
+                            <option value={model}></option>
+                          {/each}
+                        </datalist>
+                      {/if}
+                    </div>
+                  </SettingRow>
+                {/if}
+              </div>
+
+              {#if provider.setupRequirements.length > 0}
+                <div class="settings-summary-panel">
+                  <p class="settings-summary-title">Setup requirements</p>
+                  <div class="settings-summary-lines">
+                    {#each provider.setupRequirements as requirement (requirement.id)}
+                      <p class="settings-summary-line">
+                        <strong>{requirement.label}:</strong> {requirement.description}
+                      </p>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if provider.safetyNotes.length > 0}
+                <div class="settings-summary-panel">
+                  <p class="settings-summary-title">Safety and policy</p>
+                  <div class="settings-summary-lines">
+                    {#each provider.safetyNotes as note (note)}
+                      <p class="settings-summary-line">{note}</p>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              <div class="settings-status-actions">
+                {#if provider.id === "ollama"}
                   <button
                     class="settings-action-button"
                     type="button"
@@ -584,18 +724,6 @@
                       )}
                   >
                     Refresh models
-                  </button>
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "Preferred fallback",
-                        () => savePreferredFallback("ollama"),
-                        "Ollama set as preferred fallback.",
-                      )}
-                  >
-                    Set preferred fallback
                   </button>
                 {:else if provider.id === "webllm"}
                   <button
@@ -673,86 +801,24 @@
                     Set preferred fallback
                   </button>
                 {/if}
+
+                {#if provider.isEnabled && !provider.selectedAsPreferred}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() =>
+                      runAction(
+                        "Preferred fallback",
+                        () => savePreferredFallback(provider.id as TranslationProviderId),
+                        `${provider.name} set as preferred fallback.`,
+                      )}
+                  >
+                    Set preferred fallback
+                  </button>
+                {/if}
               </div>
             </article>
           {/each}
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <SettingsSectionHeader
-          title="Provider Defaults"
-          description="Persist endpoint and model preferences used by managed fallback providers."
-        />
-
-        <div class="settings-list">
-          <SettingRow label="Ollama base URL" hint="Host part of the stored Ollama endpoint.">
-            <input class="settings-input" bind:value={ollamaBaseUrl} />
-          </SettingRow>
-
-          <SettingRow label="Ollama port" hint="Port used when building the stored endpoint URL.">
-            <input class="settings-input" bind:value={ollamaPort} />
-          </SettingRow>
-
-          <SettingRow
-            label="Preferred Ollama model"
-            hint="Saved as the preferred local server model when available."
-          >
-            <div>
-              <input
-                class="settings-input"
-                bind:value={ollamaModelDraft}
-                list="ollama-model-options"
-                onchange={() =>
-                  runAction(
-                    "Preferred Ollama model",
-                    () => savePreferredOllamaModelValue(ollamaModelDraft.trim()),
-                    "Preferred Ollama model updated.",
-                  )}
-              />
-              <datalist id="ollama-model-options">
-                {#each summary.ollama.modelOptions as model (model)}
-                  <option value={model}></option>
-                {/each}
-              </datalist>
-            </div>
-          </SettingRow>
-
-          <SettingRow
-            label="Preferred WebLLM model"
-            hint="Controls the default in-browser enhancement model."
-          >
-            <input
-              class="settings-input"
-              bind:value={webllmModelDraft}
-              onchange={() =>
-                runAction(
-                  "Preferred WebLLM model",
-                  () => savePreferredWebllmModelValue(webllmModelDraft.trim()),
-                  "Preferred WebLLM model updated.",
-                )}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label="Persist endpoint"
-            hint="Save the current Ollama host and port fields back into storage."
-          >
-            <div class="settings-control-stack">
-              <button
-                class="settings-action-button"
-                type="button"
-                onclick={() =>
-                  runAction(
-                    "Ollama endpoint",
-                    () => saveOllamaBaseUrlAndPort(ollamaBaseUrl, ollamaPort),
-                    "Ollama endpoint saved.",
-                  )}
-              >
-                Save Ollama endpoint
-              </button>
-            </div>
-          </SettingRow>
         </div>
       </div>
 
@@ -949,17 +1015,17 @@
       <div class="settings-group">
         <SettingsSectionHeader
           title="Routing Order"
-          description="Choose the preferred fallback provider, quality tradeoff, and deterministic provider priority order."
+          description="Choose the preferred fallback provider, quality tradeoff, and deterministic provider priority order for enabled fallback providers."
         />
 
         <div class="settings-list">
           <SettingRow
             label="Preferred fallback provider"
-            hint="The first managed fallback provider to prefer when available."
+            hint="Native switching stays outside this list. Pick from enabled fallback providers only."
           >
             <SearchableSelect
               value={summary.settings.preferredFallbackProvider}
-              options={fallbackProviderOptions}
+              options={preferredFallbackOptions}
               placeholder="Choose a fallback provider"
               searchPlaceholder="Search providers"
               triggerClass="w-full"
@@ -993,18 +1059,59 @@
 
           <SettingRow
             label="Provider priority order"
-            hint="Comma-separated priority order. Example: ollama, wasm-nmt, webllm"
+            hint="Move enabled fallback providers up or down. Native switching is intentionally excluded."
           >
-            <input
-              class="settings-input"
-              bind:value={providerPriorityDraft}
-              onchange={() =>
-                runAction(
-                  "Provider priority",
-                  () => saveProviderPriority(parseProviderPriorityOrderInput(providerPriorityDraft)),
-                  "Provider priority order updated.",
-                )}
-            />
+            <div class="settings-control-stack">
+              {#each enabledFallbackProviders as provider, index (provider.id)}
+                <div class="settings-status-kv-row">
+                  <span>
+                    {index + 1}. {provider.name}
+                    {#if provider.selectedAsPreferred}
+                      <span class="settings-status-role">Preferred</span>
+                    {/if}
+                  </span>
+                  <div class="settings-status-actions">
+                    <button
+                      class="settings-action-button"
+                      type="button"
+                      disabled={index === 0}
+                      onclick={() =>
+                        runAction(
+                          "Provider priority",
+                          () => moveProviderPriority(provider.id as TranslationProviderId, "up"),
+                          `${provider.name} moved up.`,
+                        )}
+                    >
+                      Move up
+                    </button>
+                    <button
+                      class="settings-action-button"
+                      type="button"
+                      disabled={index === enabledFallbackProviders.length - 1}
+                      onclick={() =>
+                        runAction(
+                          "Provider priority",
+                          () => moveProviderPriority(provider.id as TranslationProviderId, "down"),
+                          `${provider.name} moved down.`,
+                        )}
+                    >
+                      Move down
+                    </button>
+                  </div>
+                </div>
+              {/each}
+
+              {#if enabledFallbackProviders.length === 0}
+                <p class="settings-summary-line">
+                  No enabled fallback providers are available. Enable a provider in the Providers
+                  section first.
+                </p>
+              {/if}
+
+              <p class="settings-summary-line">
+                Stored order: {summary.settings.providerPriorityOrder.join(", ")}
+              </p>
+            </div>
           </SettingRow>
 
           <SettingRow

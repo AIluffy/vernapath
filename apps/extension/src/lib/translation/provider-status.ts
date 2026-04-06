@@ -1,7 +1,8 @@
 import { isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
-import type { ExtensionSettings } from "~/lib/storage/settings";
+import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/storage/settings";
 import {
   getTranslationProviderById,
+  getTranslationProviderTransport,
   translateBatchWithRegisteredTranslationProvider,
   translateWithRegisteredTranslationProvider,
   type TranslationProviderContext,
@@ -19,15 +20,12 @@ export function getTranslationProviderEnabled(
     return false;
   }
 
-  if (providerId === "webllm") {
-    return settings.webllmEnabled;
-  }
-
-  if (providerId === "wasm-nmt") {
-    return settings.wasmNmtEnabled;
-  }
-
   const provider = getTranslationProviderById(providerId);
+  const providerSettings = getProviderSettingsEntry(settings, providerId);
+  if (typeof providerSettings.enabled === "boolean") {
+    return providerSettings.enabled;
+  }
+
   if (provider?.meta.capabilities?.defaultEnabled === false) {
     return false;
   }
@@ -43,6 +41,7 @@ export function buildTranslationProviderContext(
     overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced");
 
   return {
+    transport: overrides.transport,
     baseUrl: overrides.baseUrl,
     model: overrides.model,
     enabled: overrides.enabled,
@@ -58,12 +57,54 @@ export function buildTranslationProviderContext(
   };
 }
 
+export function buildProviderScopedTranslationProviderContext(
+  settings: ExtensionSettings,
+  providerId: TranslationProviderId,
+  overrides: Partial<TranslationProviderContext> = {},
+): TranslationProviderContext {
+  const providerSettings = getProviderSettingsEntry(settings, providerId);
+
+  return buildTranslationProviderContext(settings, {
+    ...overrides,
+    transport: overrides.transport ?? providerSettings.transport,
+    baseUrl: overrides.baseUrl ?? providerSettings.baseUrl,
+    model: overrides.model ?? providerSettings.model,
+    enabled: overrides.enabled ?? providerSettings.enabled,
+  });
+}
+
 function resolveProviderEnabled(
   providerId: TranslationProviderId,
   settings: ExtensionSettings,
   context: TranslationProviderContext,
 ): boolean {
   return context.enabled ?? getTranslationProviderEnabled(providerId, settings);
+}
+
+function createDisabledTranslationProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): TranslationProviderStatus {
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing translation provider ${providerId}`);
+  }
+
+  return {
+    id: provider.id,
+    kind: provider.kind,
+    label: provider.meta.label,
+    description: provider.meta.description,
+    transport: getTranslationProviderTransport(providerId, context) ?? provider.meta.transport,
+    state: "disabled",
+    available: false,
+    detail: `${provider.meta.label} is disabled in settings.`,
+    checkedAt: new Date().toISOString(),
+    supportedLanguagePairs: provider.meta.supportedLanguagePairs,
+    setupRequirements: provider.meta.setupRequirements,
+    capabilities: provider.meta.capabilities,
+  };
 }
 
 export async function getManagedTranslationProviderStatus(
@@ -76,6 +117,10 @@ export async function getManagedTranslationProviderStatus(
   if (!provider) {
     throw new Error(`Missing AI provider ${providerId}`);
   }
+  if (!enabled) {
+    return createDisabledTranslationProviderStatus(providerId, settings, context);
+  }
+
   let status = await provider.getStatus({
     ...context,
     enabled,
@@ -131,6 +176,9 @@ export async function getPassiveTranslationProviderStatus(
   const provider = getTranslationProviderById(providerId);
   if (!provider) {
     throw new Error(`Missing translation provider ${providerId}`);
+  }
+  if (!enabled) {
+    return createDisabledTranslationProviderStatus(providerId, settings, context);
   }
 
   return provider.getStatus({

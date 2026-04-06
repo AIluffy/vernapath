@@ -3,31 +3,34 @@ import type { PermissionStatusSummary } from "~/lib/browser/permissions";
 import type { BrowserTargetCapabilities } from "~/lib/browser/target";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import { getStoredWebLlmRuntimeState } from "~/lib/storage/state";
-import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
-import type { ExtensionSettings } from "~/lib/storage/settings";
+import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/storage/settings";
+import { getProviderSettingsEntry } from "~/lib/storage/settings";
 import {
+  getRegisteredTranslationProviders,
+  type ExtensionTranslationProvider,
   type ProviderState,
   type TranslationLanguagePair,
-  type TranslationProviderContext,
+  type TranslationProviderId,
   type TranslationProviderStatus,
+  type TranslationTransport,
 } from "~/lib/translation/providers/base";
 import {
+  buildProviderScopedTranslationProviderContext,
   buildTranslationProviderContext,
   getManagedTranslationProviderStatus,
   getTranslationProviderEnabled,
 } from "~/lib/translation/provider-status";
+import type { TranslationProviderSetupRequirement } from "../../../../../packages/translation-runtime/src/index.js";
 
 export type ProviderId =
   | "native-site-switch"
   | "browser-built-in-translation"
-  | "mock"
-  | "ollama"
-  | "wasm-nmt"
-  | "lmstudio"
-  | "webllm";
+  | TranslationProviderId;
 
 export interface ProviderSummary {
   id: ProviderId;
+  kind: "system" | "provider";
+  role: string;
   name: string;
   state: ProviderState;
   description: string;
@@ -40,12 +43,27 @@ export interface ProviderSummary {
   canWarmup?: boolean;
   canRetry?: boolean;
   level: 1 | 2 | 3;
+  isEnabled?: boolean;
+  isRemote?: boolean;
+  fallbackEligible?: boolean;
+  selectedAsPreferred?: boolean;
+  priorityIndex?: number;
+  transport?: TranslationTransport;
+  supportedTransports: TranslationTransport[];
+  recommendedTransport?: TranslationTransport;
+  setupRequirements: TranslationProviderSetupRequirement[];
+  badges: string[];
+  safetyNotes: string[];
+  configuration: {
+    enabled?: boolean;
+    transport?: TranslationTransport;
+    baseUrl?: string;
+    model?: string;
+    canConfigureTransport: boolean;
+    canConfigureBaseUrl: boolean;
+    canConfigureModel: boolean;
+  };
 }
-
-type ManagedProviderId = "mock" | "ollama" | "wasm-nmt" | "webllm";
-const MANAGED_PROVIDER_IDS: readonly ManagedProviderId[] = MOCK_TRANSLATION_ENABLED
-  ? ["mock", "ollama", "wasm-nmt", "webllm"]
-  : ["ollama", "wasm-nmt", "webllm"];
 
 interface ProviderPairSupport {
   pairSupported: boolean;
@@ -56,11 +74,11 @@ interface ProviderStatusSnapshot {
   nativeSupported: boolean;
   sourceLanguage: string | undefined;
   targetLanguage: string;
-  isOnline: boolean;
   browserTarget: BrowserTargetCapabilities;
   permissionSummary: PermissionStatusSummary;
   nativeStatus: TranslationProviderStatus;
-  managedStatuses: Map<ManagedProviderId, TranslationProviderStatus>;
+  registeredProviders: ExtensionTranslationProvider[];
+  providerStatuses: Map<TranslationProviderId, TranslationProviderStatus>;
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
 }
 
@@ -114,46 +132,13 @@ function getPairSupport(
   };
 }
 
-async function collectManagedProviderStatuses(
-  settings: ExtensionSettings,
-  providerContext: TranslationProviderContext,
-): Promise<Map<ManagedProviderId, TranslationProviderStatus>> {
-  const providerStatuses = await Promise.all(
-    MANAGED_PROVIDER_IDS.map(async (providerId) => {
-      const context = {
-        ...providerContext,
-        enabled: getTranslationProviderEnabled(providerId, settings),
-      };
-
-      return [
-        providerId,
-        await getManagedTranslationProviderStatus(providerId, settings, context),
-      ] as const;
-    }),
-  );
-
-  return new Map(providerStatuses);
-}
-
-function getManagedProviderStatus(
-  snapshot: ProviderStatusSnapshot,
-  providerId: ManagedProviderId,
-): TranslationProviderStatus {
-  const status = snapshot.managedStatuses.get(providerId);
-  if (!status) {
-    throw new Error(`Missing provider status for ${providerId}`);
-  }
-
-  return status;
-}
-
 function createNativeStatus(nativeSupported: boolean): TranslationProviderStatus {
   return {
     id: "mock",
     kind: "mock",
-    transport: "local-runtime",
     label: "Native Site Switch",
     description: "",
+    transport: "local-runtime",
     state: nativeSupported ? "ready" : "unsupported",
     available: nativeSupported,
     detail: "",
@@ -173,24 +158,49 @@ async function collectProviderStatusSnapshot(
   );
   const sourceLanguage = capability?.pageLang;
   const targetLanguage = settings.defaultTargetLanguage;
-  const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
-  const providerContext = buildTranslationProviderContext(settings, {
+  const baseProviderContext = buildTranslationProviderContext(settings, {
     sourceLanguage,
     targetLanguage,
     currentMode,
   });
+  const registeredProviders = getRegisteredTranslationProviders();
+  const providerStatuses = await Promise.all(
+    registeredProviders.map(async (provider) => {
+      const context = buildProviderScopedTranslationProviderContext(settings, provider.id, {
+        ...baseProviderContext,
+        enabled: getTranslationProviderEnabled(provider.id, settings),
+      });
+
+      return [
+        provider.id,
+        await getManagedTranslationProviderStatus(provider.id, settings, context),
+      ] as const;
+    }),
+  );
 
   return {
     nativeSupported,
     sourceLanguage,
     targetLanguage,
-    isOnline,
     browserTarget,
     permissionSummary,
     nativeStatus: createNativeStatus(nativeSupported),
-    managedStatuses: await collectManagedProviderStatuses(settings, providerContext),
+    registeredProviders,
+    providerStatuses: new Map(providerStatuses),
     webllmRuntimeState: await getStoredWebLlmRuntimeState(),
   };
+}
+
+function getProviderStatus(
+  snapshot: ProviderStatusSnapshot,
+  providerId: TranslationProviderId,
+): TranslationProviderStatus {
+  const status = snapshot.providerStatuses.get(providerId);
+  if (!status) {
+    throw new Error(`Missing provider status for ${providerId}`);
+  }
+
+  return status;
 }
 
 function getWebLlmActionLabel(
@@ -328,6 +338,156 @@ function getWebLlmDetail(
     .join(" ");
 }
 
+function getProviderRole(provider: ExtensionTranslationProvider): string {
+  if (provider.id === "ollama") {
+    return "Local server fallback";
+  }
+
+  if (provider.id === "webllm") {
+    return "Browser runtime fallback";
+  }
+
+  if (provider.id === "wasm-nmt") {
+    return "Offline baseline fallback";
+  }
+
+  if (provider.kind === "remote-service") {
+    return "Remote fallback adapter";
+  }
+
+  if (provider.id === "mock") {
+    return "Deterministic test fallback";
+  }
+
+  return "Fallback provider";
+}
+
+function getProviderLevel(provider: ExtensionTranslationProvider): 1 | 2 | 3 {
+  if (provider.id === "mock") {
+    return 1;
+  }
+
+  if (provider.id === "webllm" || provider.kind === "remote-service") {
+    return 3;
+  }
+
+  return 2;
+}
+
+function getProviderBadges(
+  provider: ExtensionTranslationProvider,
+  status: TranslationProviderStatus,
+): string[] {
+  const badges: string[] = [];
+
+  if (provider.kind === "remote-service") {
+    badges.push("Remote");
+  } else {
+    badges.push("Local");
+  }
+
+  if (provider.meta.capabilities?.experimental === true) {
+    badges.push("Experimental");
+  }
+
+  if (
+    provider.meta.recommendedTransport &&
+    provider.meta.recommendedTransport !== provider.meta.transport
+  ) {
+    badges.push("Gateway Recommended");
+  }
+
+  if (status.transport === "browser-direct") {
+    badges.push("Browser-direct");
+  }
+
+  return badges;
+}
+
+function getProviderSafetyNotes(
+  provider: ExtensionTranslationProvider,
+  status: TranslationProviderStatus,
+): string[] {
+  const notes: string[] = [];
+
+  if (provider.kind === "remote-service") {
+    notes.push("Page text may leave your device.");
+  }
+
+  if (
+    provider.meta.supportedTransports?.includes("browser-direct") ||
+    status.transport === "browser-direct"
+  ) {
+    notes.push("Browser-direct may fail due to CORS/CSP.");
+  }
+
+  if (provider.meta.recommendedTransport) {
+    notes.push(`Recommended transport: ${provider.meta.recommendedTransport}.`);
+  }
+
+  return notes.filter((note, index, collection) => collection.indexOf(note) === index);
+}
+
+function canConfigureBaseUrl(provider: ExtensionTranslationProvider): boolean {
+  return provider.id === "ollama" || provider.kind === "remote-service";
+}
+
+function canConfigureModel(provider: ExtensionTranslationProvider): boolean {
+  return provider.id === "ollama" || provider.id === "webllm" || provider.id === "chatgpt";
+}
+
+function createProviderConfiguration(
+  provider: ExtensionTranslationProvider,
+  settingsEntry: ProviderSettingsEntry,
+  status: TranslationProviderStatus,
+): ProviderSummary["configuration"] {
+  return {
+    enabled: settingsEntry.enabled,
+    transport: settingsEntry.transport ?? status.transport,
+    baseUrl: settingsEntry.baseUrl,
+    model: settingsEntry.model,
+    canConfigureTransport: (provider.meta.supportedTransports?.length ?? 0) > 1,
+    canConfigureBaseUrl: canConfigureBaseUrl(provider),
+    canConfigureModel: canConfigureModel(provider),
+  };
+}
+
+function getProviderActionLabel(
+  provider: ExtensionTranslationProvider,
+  status: TranslationProviderStatus,
+  settings: ExtensionSettings,
+): string {
+  if (provider.id === "webllm") {
+    return getWebLlmActionLabel(null, settings);
+  }
+
+  if (settings.preferredFallbackProvider === provider.id) {
+    return "Preferred fallback";
+  }
+
+  if (!getTranslationProviderEnabled(provider.id, settings)) {
+    return "Disabled";
+  }
+
+  if (provider.id === "ollama") {
+    return settings.preferOllama ? "Preferred local fallback" : "Local fallback";
+  }
+
+  if (provider.id === "wasm-nmt") {
+    return settings.preferOfflineFallback ? "Preferred offline fallback" : "Offline baseline";
+  }
+
+  if (provider.kind === "remote-service") {
+    return "Opt-in remote fallback";
+  }
+
+  if (provider.id === "mock") {
+    return "Deterministic fallback";
+  }
+
+  return status.available ? "Available fallback" : "Unavailable";
+}
+
 function createNativeSiteSummary(
   snapshot: ProviderStatusSnapshot,
   settings: ExtensionSettings,
@@ -341,6 +501,8 @@ function createNativeSiteSummary(
 
   return {
     id: "native-site-switch",
+    kind: "system",
+    role: "Primary site-native route",
     name: "Native Site Switch",
     state: snapshot.nativeSupported ? (settings.nativeFirst ? "ready" : "checking") : "unsupported",
     description: "Use the website's own language switcher whenever possible.",
@@ -354,35 +516,15 @@ function createNativeSiteSummary(
     pairSupported: pairSupport.pairSupported,
     pairSupportReason: pairSupport.pairSupportReason,
     level: 1,
-  };
-}
-
-function createMockSummary(
-  snapshot: ProviderStatusSnapshot,
-  settings: ExtensionSettings,
-): ProviderSummary {
-  const status = getManagedProviderStatus(snapshot, "mock");
-  const pairSupport = getPairSupport(
-    "mock",
-    status,
-    snapshot.sourceLanguage,
-    snapshot.targetLanguage,
-  );
-
-  return {
-    id: "mock",
-    name: status.label,
-    state: status.state,
-    description:
-      status.description ??
-      "Simple local fallback that rewrites visible text so fallback behavior stays inspectable.",
-    detail: status.detail ?? "Always available as the deterministic last fallback provider.",
-    actionLabel:
-      settings.preferredFallbackProvider === "mock" ? "Selected fallback" : "Always available",
-    supported: true,
-    pairSupported: pairSupport.pairSupported,
-    pairSupportReason: pairSupport.pairSupportReason,
-    level: 1,
+    supportedTransports: [],
+    setupRequirements: [],
+    badges: ["Native First"],
+    safetyNotes: [],
+    configuration: {
+      canConfigureTransport: false,
+      canConfigureBaseUrl: false,
+      canConfigureModel: false,
+    },
   };
 }
 
@@ -393,6 +535,8 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
 
   return {
     id: "browser-built-in-translation",
+    kind: "system",
+    role: "Capability summary only",
     name: "Browser Built-in Translation",
     state,
     description:
@@ -417,121 +561,83 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
           "The browser runtime exists, but current page injection is blocked.")
       : "This browser does not expose the built-in AI capability used by the extension summary.",
     level: 1,
+    supportedTransports: [],
+    setupRequirements: [],
+    badges: ["Capability"],
+    safetyNotes: [],
+    configuration: {
+      canConfigureTransport: false,
+      canConfigureBaseUrl: false,
+      canConfigureModel: false,
+    },
   };
 }
 
-function createOllamaSummary(
+function createRegisteredProviderSummary(
   snapshot: ProviderStatusSnapshot,
   settings: ExtensionSettings,
+  provider: ExtensionTranslationProvider,
 ): ProviderSummary {
-  const status = getManagedProviderStatus(snapshot, "ollama");
+  const status = getProviderStatus(snapshot, provider.id);
   const pairSupport = getPairSupport(
-    "ollama",
+    provider.id,
     status,
     snapshot.sourceLanguage,
     snapshot.targetLanguage,
   );
+  const settingsEntry = getProviderSettingsEntry(settings, provider.id);
+  const configuration = createProviderConfiguration(provider, settingsEntry, status);
+  const supportedTransports = provider.meta.supportedTransports ?? [provider.meta.transport];
 
   return {
-    id: "ollama",
+    id: provider.id,
+    kind: "provider",
+    role: getProviderRole(provider),
     name: status.label,
     state: status.state,
-    description:
-      status.description ??
-      "Local server provider used when a compatible Ollama endpoint is reachable.",
-    detail: status.detail ?? `No reachable Ollama service detected at ${settings.ollamaBaseUrl}.`,
+    description: status.description ?? provider.meta.description,
+    detail:
+      provider.id === "webllm"
+        ? getWebLlmDetail(status, snapshot.webllmRuntimeState)
+        : (status.detail ?? provider.meta.description),
     actionLabel:
-      settings.preferredFallbackProvider === "ollama" || settings.preferOllama
-        ? "Preferred when ready"
-        : "Optional local fallback",
-    supported: Boolean(status.available),
-    pairSupported: pairSupport.pairSupported,
-    pairSupportReason: pairSupport.pairSupportReason,
-    level: 2,
-  };
-}
-
-function createWasmNmtSummary(
-  snapshot: ProviderStatusSnapshot,
-  settings: ExtensionSettings,
-): ProviderSummary {
-  const status = getManagedProviderStatus(snapshot, "wasm-nmt");
-  const pairSupport = getPairSupport(
-    "wasm-nmt",
-    status,
-    snapshot.sourceLanguage,
-    snapshot.targetLanguage,
-  );
-
-  return {
-    id: "wasm-nmt",
-    name: status.label,
-    state: status.state,
-    description:
-      status.description ??
-      "Lightweight offline translation baseline for deterministic browser-side fallback.",
-    detail: status.detail ?? "WASM NMT baseline is not ready yet.",
-    actionLabel:
-      settings.preferredFallbackProvider === "wasm-nmt" || settings.preferOfflineFallback
-        ? "Preferred offline fallback"
-        : "Offline baseline",
-    supported: status.state !== "unsupported",
-    pairSupported: pairSupport.pairSupported,
-    pairSupportReason: pairSupport.pairSupportReason,
-    canInitialize:
-      settings.wasmNmtEnabled && status.state !== "ready" && status.state !== "unsupported",
-    canRetry: settings.wasmNmtEnabled && status.state === "error",
-    level: 2,
-  };
-}
-
-function createLmStudioSummary(snapshot: ProviderStatusSnapshot): ProviderSummary {
-  return {
-    id: "lmstudio",
-    name: "LM Studio",
-    state: snapshot.isOnline ? "not-installed" : "offline",
-    description: "Desktop model host placeholder reserved for a future local provider integration.",
-    detail: snapshot.isOnline
-      ? "Not connected in this phase; the card remains as an architectural placeholder."
-      : "Offline environment detected; no local LM Studio checks were attempted.",
-    actionLabel: "Future support",
-    supported: false,
-    pairSupported: false,
-    pairSupportReason: "LM Studio is not integrated in this phase.",
-    level: 2,
-  };
-}
-
-function createWebLlmSummary(
-  snapshot: ProviderStatusSnapshot,
-  settings: ExtensionSettings,
-): ProviderSummary {
-  const status = getManagedProviderStatus(snapshot, "webllm");
-  const runtimeState = snapshot.webllmRuntimeState;
-  const pairSupport = getPairSupport(
-    "webllm",
-    status,
-    snapshot.sourceLanguage,
-    snapshot.targetLanguage,
-  );
-
-  return {
-    id: "webllm",
-    name: status.label,
-    state: status.state,
-    description:
-      status.description ??
-      "Browser-side enhanced provider with initialization and warmup lifecycle management.",
-    detail: getWebLlmDetail(status, runtimeState),
-    actionLabel: getWebLlmActionLabel(runtimeState, settings),
+      provider.id === "webllm"
+        ? getWebLlmActionLabel(snapshot.webllmRuntimeState, settings)
+        : getProviderActionLabel(provider, status, settings),
     supported: status.state !== "unsupported" && status.state !== "not-installed",
     pairSupported: pairSupport.pairSupported,
     pairSupportReason: pairSupport.pairSupportReason,
     canInitialize:
-      settings.webllmEnabled && (status.state === "download-required" || status.state === "error"),
-    canWarmup: settings.webllmEnabled && status.state === "ready" && !runtimeState?.warmedUpAt,
-    canRetry: settings.webllmEnabled && status.state === "error",
-    level: 3,
+      provider.id === "wasm-nmt"
+        ? settings.wasmNmtEnabled && status.state !== "ready" && status.state !== "unsupported"
+        : provider.id === "webllm"
+          ? settings.webllmEnabled &&
+            (status.state === "download-required" || status.state === "error")
+          : false,
+    canWarmup:
+      provider.id === "webllm" &&
+      settings.webllmEnabled &&
+      status.state === "ready" &&
+      !snapshot.webllmRuntimeState?.warmedUpAt,
+    canRetry:
+      provider.id === "webllm"
+        ? settings.webllmEnabled && status.state === "error"
+        : provider.id === "wasm-nmt"
+          ? settings.wasmNmtEnabled && status.state === "error"
+          : false,
+    level: getProviderLevel(provider),
+    isEnabled: getTranslationProviderEnabled(provider.id, settings),
+    isRemote: provider.kind === "remote-service",
+    fallbackEligible: getTranslationProviderEnabled(provider.id, settings),
+    selectedAsPreferred: settings.preferredFallbackProvider === provider.id,
+    priorityIndex: settings.providerPriorityOrder.indexOf(provider.id),
+    transport: configuration.transport ?? status.transport,
+    supportedTransports,
+    recommendedTransport: provider.meta.recommendedTransport,
+    setupRequirements: status.setupRequirements ?? provider.meta.setupRequirements ?? [],
+    badges: getProviderBadges(provider, status),
+    safetyNotes: getProviderSafetyNotes(provider, status),
+    configuration,
   };
 }
 
@@ -542,11 +648,9 @@ function createProviderSummaries(
   return [
     createNativeSiteSummary(snapshot, settings),
     createBrowserBuiltInTranslationSummary(snapshot),
-    ...(MOCK_TRANSLATION_ENABLED ? [createMockSummary(snapshot, settings)] : []),
-    createOllamaSummary(snapshot, settings),
-    createWasmNmtSummary(snapshot, settings),
-    createLmStudioSummary(snapshot),
-    createWebLlmSummary(snapshot, settings),
+    ...snapshot.registeredProviders.map((provider) =>
+      createRegisteredProviderSummary(snapshot, settings, provider),
+    ),
   ];
 }
 

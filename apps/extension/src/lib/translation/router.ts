@@ -10,10 +10,15 @@ import {
   type TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
-import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
+import {
+  getEnabledProviderPriorityOrder,
+  getSettings,
+  type ExtensionSettings,
+} from "~/lib/storage/settings";
 import { getExtensionState } from "~/lib/storage/state";
 import { recordProviderSelection } from "~/lib/shared/metrics";
 import {
+  buildProviderScopedTranslationProviderContext,
   buildTranslationProviderContext,
   getManagedTranslationProviderStatus,
   getPassiveTranslationProviderStatus,
@@ -48,6 +53,7 @@ export interface TranslationRouteDecision {
 interface ProviderCandidateEvaluation {
   providerId: TranslationProviderId;
   enabled: boolean;
+  context: TranslationProviderContext;
   status: TranslationProviderStatus;
   pairSupport: ProviderPairSupportResult;
   policyAllowed: boolean;
@@ -97,22 +103,38 @@ async function resolveCurrentMode(settings: ExtensionSettings): Promise<"lite" |
   return "enhanced";
 }
 
+function hasExplicitRemotePriority(priority: readonly TranslationProviderId[]): boolean {
+  const firstRemoteIndex = priority.findIndex((providerId) => {
+    const provider = getTranslationProviderById(providerId);
+    return provider?.kind === "remote-service";
+  });
+  if (firstRemoteIndex === -1) {
+    return false;
+  }
+
+  return priority.slice(firstRemoteIndex + 1).some((providerId) => {
+    const provider = getTranslationProviderById(providerId);
+    return provider ? provider.kind !== "remote-service" : false;
+  });
+}
+
 export async function buildProviderPriority(
   settings: ExtensionSettings,
   currentMode: "lite" | "enhanced",
 ): Promise<TranslationProviderId[]> {
   let priority = dedupeProviderIds([
-    ...settings.providerPriorityOrder,
+    ...getEnabledProviderPriorityOrder(settings),
     ...DEFAULT_PROVIDER_PRIORITY,
   ]);
+  const preserveRemotePriority = hasExplicitRemotePriority(priority);
 
   priority = moveToFront(priority, settings.preferredFallbackProvider);
 
-  if (settings.preferOllama) {
+  if (settings.preferOllama && !preserveRemotePriority) {
     priority = moveToFront(priority, "ollama");
   }
 
-  if (settings.preferOfflineFallback) {
+  if (settings.preferOfflineFallback && !preserveRemotePriority) {
     priority = moveToFront(priority, "wasm-nmt");
     if (isRuntimeProviderEnabled("mock")) {
       priority = moveBefore(priority, "mock", "webllm");
@@ -252,19 +274,20 @@ async function evaluateProviderCandidate(
   providerContext: TranslationProviderContext,
 ): Promise<ProviderCandidateEvaluation> {
   const enabled = getTranslationProviderEnabled(providerId, settings);
-  const evaluationContext = {
+  const evaluationContext = buildProviderScopedTranslationProviderContext(settings, providerId, {
     ...providerContext,
     enabled,
-  };
+  });
   const [status, pairSupport] = await Promise.all([
     getManagedTranslationProviderStatus(providerId, settings, evaluationContext),
     getPairSupport(providerId, input.sourceLanguage, input.targetLanguage, evaluationContext),
   ]);
-  const policy = evaluateProviderPolicy(providerId, providerContext);
+  const policy = evaluateProviderPolicy(providerId, evaluationContext);
 
   return {
     providerId,
     enabled,
+    context: evaluationContext,
     status,
     pairSupport,
     policyAllowed: policy.allowed,
@@ -333,10 +356,7 @@ export async function resolveTranslationProviderRoute(
       recordProviderSelection(providerId, reason);
       return {
         providerId,
-        providerContext: {
-          ...providerContext,
-          enabled: evaluation.enabled,
-        },
+        providerContext: evaluation.context,
         attempts,
         reason,
       };
