@@ -12,22 +12,18 @@
 
 ## Current State
 
-- **Shipped version:** `v1.0 WebLLM Upgrade` on 2026-03-29
-- **Delivery shape:** `v1.1` implementation 与 real-page DOM closeout 已完成，覆盖 provider runtime、curated `anylang` adapters、persistent DOM translation engine、dynamic provider settings、route trace diagnostics，以及 milestone-close verification evidence
+- **Shipped version:** `v1.1 Provider Expansion` on 2026-04-08
+- **Delivery shape:** `v1.1` 已交付 provider runtime、curated `anylang` adapters、persistent DOM translation engine、dynamic provider settings、route trace diagnostics，以及完整的 milestone-close verification evidence
 - **User-facing result:** 扩展继续保持 `Native First`，但 fallback 已经具备可插拔 provider runtime、远程 provider 安全姿态、scheduler-backed batching、variant-aware cache identity 和可恢复 DOM translation session
-- **Current architecture limits:** 远程 provider 的安全边界仍主要依赖显式 opt-in 和未来 Web API / gateway；当前剩余工作主要是 milestone audit / archive，而不是实现缺口
+- **Current architecture limits:** 远程 provider 的安全边界仍主要依赖显式 opt-in 和未来 Web API / gateway；尚未真正落地服务端 `http-api` gateway
 - **Known non-blocking risks:** `@mlc-ai/web-llm` 的 `url` browser externalization 告警、offscreen chunk 体积偏大，以及 remote provider 仍受 CORS / gateway / privacy posture 约束
 
-## Current Milestone: v1.1 Provider Expansion
+## Next Milestone Goals
 
-**Goal:** 在保持 `Native First` 的同时，把 fallback translation runtime 升级成可插拔 provider 架构，并为更多翻译服务、更多 LLM translator 与后续 Web API transport 建立统一边界。
-
-**Target features:**
-
-- 统一 translation provider contract、registry、status/capability 模型与 transport 模式
-- 接入 `anylang` 作为 translator adapter layer，扩展经典翻译服务与 ChatGPT / Gemini 这类 LLM translator
-- 接入 `domtranslator` 作为 persistent DOM translation engine，支持 restore、动态 DOM、lazy translation 与节点过滤
-- 扩展 settings / diagnostics / verification，使 provider order、transport、credentials、fallback reason 都保持可解释
+- 落地真正的 `http-api` gateway，把高价值远程 provider 的密钥边界从扩展本地移到服务端。
+- 增加 provider usage、latency、quota 或成本观测能力，为 premium provider 运维做准备。
+- 评估 glossary / translation memory 与更细粒度的站点翻译策略。
+- 决定是否把 v1.1 遗留的 Nyquist validation debt 当作专项清理，还是保留为历史技术债。
 
 ## Requirements
 
@@ -46,7 +42,9 @@
 
 ### Active
 
-- [ ] Re-run milestone audit and archive `v1.1` now that the final real-page DOM flows are closed.
+- [ ] Define the next milestone scope and fresh requirements.
+- [ ] Build the actual Web API / gateway layer for remote providers.
+- [ ] Decide whether Nyquist validation cleanup belongs in the next milestone.
 
 ### Out of Scope
 
@@ -77,14 +75,14 @@
 
 ## Key Decisions
 
-| Decision                                                                              | Rationale                                                                                               | Outcome   |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
-| 保留现有扩展产品定位，不新增 chat 模式                                                | 用户需求是增强翻译 fallback 和 provider 能力，而不是转向聊天产品                                        | ✓ Good    |
-| 保持 `Native First`，所有 provider 扩展都只走 fallback                                | 这是产品身份和质量边界，不能被更多 provider 稀释                                                        | ✓ Good    |
-| 使用 `anylang` 作为 translator adapter layer，而不是直接替换 app routing              | 可以复用 translator / scheduler / fetcher primitives，同时保留现有 policy、diagnostics 和 runtime state | ✓ Good    |
-| 使用 `domtranslator` 作为内容脚本 DOM translation engine，而不是直接接管产品状态机    | 可以获得持久翻译、restore、mutation tracking 能力，同时保留现有 session / provider / routing control    | ✓ Good    |
-| 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | ✓ Good    |
-| 高风险 remote provider 以 curated rollout 方式引入                                    | 先接少量 representative providers，比一次性铺满全部 provider 更可控                                     | — Pending |
+| Decision                                                                              | Rationale                                                                                               | Outcome |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
+| 保留现有扩展产品定位，不新增 chat 模式                                                | 用户需求是增强翻译 fallback 和 provider 能力，而不是转向聊天产品                                        | ✓ Good  |
+| 保持 `Native First`，所有 provider 扩展都只走 fallback                                | 这是产品身份和质量边界，不能被更多 provider 稀释                                                        | ✓ Good  |
+| 使用 `anylang` 作为 translator adapter layer，而不是直接替换 app routing              | 可以复用 translator / scheduler / fetcher primitives，同时保留现有 policy、diagnostics 和 runtime state | ✓ Good  |
+| 使用 `domtranslator` 作为内容脚本 DOM translation engine，而不是直接接管产品状态机    | 可以获得持久翻译、restore、mutation tracking 能力，同时保留现有 session / provider / routing control    | ✓ Good  |
+| 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | ✓ Good  |
+| 高风险 remote provider 以 curated rollout 方式引入                                    | 先接少量 representative providers，比一次性铺满全部 provider 更可控                                     | ✓ Good  |
 
 ## Evolution
 
@@ -107,4 +105,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-_Last updated: 2026-04-08 after Phase 12 closeout evidence_
+_Last updated: 2026-04-08 after v1.1 milestone completion_

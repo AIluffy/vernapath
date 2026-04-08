@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Provider Expansion
-status: planning
-stopped_at: Completed Phase 12 execution
-last_updated: "2026-04-08T14:18:30Z"
-last_activity: 2026-04-08 -- Phase 12 execution completed
+status: completed
+stopped_at: Completed v1.1 milestone archive
+last_updated: "2026-04-08T14:41:54.977Z"
+last_activity: 2026-04-08
 progress:
   total_phases: 7
   completed_phases: 7
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-08)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Milestone audit and archive for `v1.1`
+**Current focus:** Planning the next milestone
 
 ## Current Position
 
-Milestone: v1.1 Provider Expansion
-Phase: 12 (real-page-dom-flow-closeout) — COMPLETE
-Plan: 1 of 1 complete
-Status: Phase 12 complete — milestone ready for re-audit
-Last activity: 2026-04-08 -- Phase 12 execution completed
+Milestone: v1.1 Provider Expansion — ARCHIVED
+Phase: None active
+Plan: None active
+Status: v1.1 complete — ready to start the next milestone
+Last activity: 2026-04-08 -- v1.1 archived
 
 Progress: [██████████] 100%
 
@@ -103,15 +103,16 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Re-run milestone audit, then complete and archive milestone `v1.1`.
+- Start the next milestone with fresh requirements and roadmap scope.
+- Decide whether to backfill the remaining Nyquist validation debt or leave it as historical tech debt.
 
 ### Blockers/Concerns
 
 - Remote providers still carry CORS, privacy, and gateway-boundary risks; future milestones should keep explicit real-page verification in scope.
-- No known implementation gaps remain in `v1.1`; the remaining step is milestone audit and archive.
+- No known implementation gaps remain in `v1.1`; the milestone is archived and only future-scope decisions remain.
 
 ## Session Continuity
 
-Last session: 2026-04-08T14:18:30Z
-Stopped at: Completed Phase 12 execution
+Last session: 2026-04-08T14:41:54.977Z
+Stopped at: Completed v1.1 milestone archive
 Resume file: None
