@@ -34,7 +34,7 @@
 - [x] **Phase 8: DOM Translation Engine Integration** - Introduce `domtranslator` as the persistent page-translation engine. (completed 2026-04-05)
 - [x] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers. (completed 2026-04-06)
 - [x] **Phase 10: Diagnostics and Verification** - Make the new runtime explainable, testable, and ready for rollout. (completed 2026-04-06)
-- [ ] **Phase 11: Phase 7 Verification Backfill** - Backfill standard verification artifacts for curated `anylang` integration so milestone audit can consume Phase 7 normally. (gap closure)
+- [x] **Phase 11: Phase 7 Verification Backfill** - Backfill standard verification artifacts for curated `anylang` integration so milestone audit can consume Phase 7 normally. (gap closure) (completed 2026-04-08)
 - [ ] **Phase 12: Real-Page DOM Flow Closeout** - Close the remaining real-page dynamic DOM and restore-original verification flows for milestone sign-off. (gap closure)
 
 ## Phase Details
@@ -159,8 +159,8 @@ Plans:
 
 ## Current Focus
 
-- `v1.1 Provider Expansion` implementation 已完成，但 milestone audit 识别出 gap closure work。
-- 下一步是先规划并执行 Phase 11 和 Phase 12，然后重新运行 milestone audit。
+- `v1.1 Provider Expansion` implementation 已完成，Phase 11 已补齐 Phase 7 verification chain。
+- 下一步是规划并执行 Phase 12，然后重新运行 milestone audit。
 
 ## Progress
 
@@ -174,5 +174,5 @@ Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 12
 | 8. DOM Translation Engine Integration | 2/2            | Complete | 2026-04-05 |
 | 9. Provider UX, Security, and Policy  | 2/2            | Complete | 2026-04-06 |
 | 10. Diagnostics and Verification      | 2/2            | Complete | 2026-04-06 |
-| 11. Phase 7 Verification Backfill     | 0/0            | Planned  | -          |
+| 11. Phase 7 Verification Backfill     | 1/1            | Complete | 2026-04-08 |
 | 12. Real-Page DOM Flow Closeout       | 0/0            | Planned  | -          |

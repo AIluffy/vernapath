@@ -13,10 +13,10 @@
 ## Current State
 
 - **Shipped version:** `v1.0 WebLLM Upgrade` on 2026-03-29
-- **Delivery shape:** 官方 WebLLM engine foundation、offscreen-owned runtime、structured detection integration、guarded translation routing、diagnostics and hardening 全部落地并通过阶段 UAT
-- **User-facing result:** 扩展继续保持 `Native First`，但已经具备真实可恢复的 WebLLM 增强能力，可用于结构化推断和受控翻译 fallback
-- **Current architecture limits:** translation provider IDs 仍然硬编码在 `apps/extension/src/lib/translation/providers/base.ts`、`apps/extension/src/lib/storage/settings.ts`、`apps/extension/src/lib/messaging/protocol.ts` 和 `apps/extension/src/lib/shared/runtime-summary.ts`；页面 fallback 仍然主要依赖 `apps/extension/src/lib/translation/pipeline.ts` 中的手工文本节点采集与回填
-- **Known non-blocking risks:** `@mlc-ai/web-llm` 的 `url` browser externalization 告警、offscreen chunk 体积偏大，以及当前 provider model 不利于平滑接入远程 translator / API gateway
+- **Delivery shape:** `v1.1` implementation 已完成 provider runtime、curated `anylang` adapters、persistent DOM translation engine、dynamic provider settings、route trace diagnostics，以及 Phase 7 verification backfill；剩余工作只在真实页面 DOM flow closeout
+- **User-facing result:** 扩展继续保持 `Native First`，但 fallback 已经具备可插拔 provider runtime、远程 provider 安全姿态、scheduler-backed batching、variant-aware cache identity 和可恢复 DOM translation session
+- **Current architecture limits:** milestone closeout 还缺真实页面上的 dynamic DOM updates 和 restore-original 验证；远程 provider 的安全边界仍主要依赖显式 opt-in 和未来 Web API / gateway
+- **Known non-blocking risks:** `@mlc-ai/web-llm` 的 `url` browser externalization 告警、offscreen chunk 体积偏大，以及 remote provider 仍受 CORS / gateway / privacy posture 约束
 
 ## Current Milestone: v1.1 Provider Expansion
 
@@ -42,13 +42,11 @@
 - ✓ `llm-detection` 已使用结构化 WebLLM 输出并保持保守 fallback，不引入 chat UI。
 - ✓ Translation router 已把 WebLLM 接回受控 fallback，并保留 policy / downgrade trace。
 - ✓ Diagnostics / release checklist 已能解释 unsupported、degraded、host rebuild、routing 和 fallback 场景。
+- ✓ `anylang` adapters 已接入统一 runtime，支持 curated classic / LLM translators、transport-aware gating、scheduler-backed batching 和 provider-variant cache identity — verified in Phase 11.
 
 ### Active
 
-- [ ] Replace the hard-coded translation provider model with a pluggable runtime and transport-aware registry.
-- [ ] Integrate `anylang` adapters so fallback can reach more classic translation services and LLM-backed translators like ChatGPT / Gemini without rewriting the page pipeline.
-- [ ] Integrate `domtranslator` as a persistent DOM translation engine with restore, mutation tracking, lazy translation, and node filtering.
-- [ ] Expand settings, diagnostics, and security policy so provider order, transport, credentials, and skip reasons remain explicit.
+- [ ] Integrate `domtranslator` as a persistent DOM translation engine with restore, mutation tracking, lazy translation, and node filtering on real pages all the way through milestone-close verification.
 
 ### Out of Scope
 
@@ -83,9 +81,9 @@
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
 | 保留现有扩展产品定位，不新增 chat 模式                                                | 用户需求是增强翻译 fallback 和 provider 能力，而不是转向聊天产品                                        | ✓ Good    |
 | 保持 `Native First`，所有 provider 扩展都只走 fallback                                | 这是产品身份和质量边界，不能被更多 provider 稀释                                                        | — Pending |
-| 使用 `anylang` 作为 translator adapter layer，而不是直接替换 app routing              | 可以复用 translator / scheduler / fetcher primitives，同时保留现有 policy、diagnostics 和 runtime state | — Pending |
+| 使用 `anylang` 作为 translator adapter layer，而不是直接替换 app routing              | 可以复用 translator / scheduler / fetcher primitives，同时保留现有 policy、diagnostics 和 runtime state | ✓ Good    |
 | 使用 `domtranslator` 作为内容脚本 DOM translation engine，而不是直接接管产品状态机    | 可以获得持久翻译、restore、mutation tracking 能力，同时保留现有 session / provider / routing control    | — Pending |
-| 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | — Pending |
+| 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | ✓ Good    |
 | 高风险 remote provider 以 curated rollout 方式引入                                    | 先接少量 representative providers，比一次性铺满全部 provider 更可控                                     | — Pending |
 
 ## Evolution
@@ -109,4 +107,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-_Last updated: 2026-04-05 after starting v1.1 milestone_
+_Last updated: 2026-04-08 after Phase 11 completion_
