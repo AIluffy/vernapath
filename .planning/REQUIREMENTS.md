@@ -13,9 +13,9 @@
 
 ### Transport and AnyLang Integration
 
-- [ ] **TRN-01**: 扩展可以把 `anylang` translator 作为 provider adapter 挂到统一 runtime 下，而不需要重写页面 translation pipeline。
-- [ ] **TRN-02**: runtime 可以区分并编排 `local-runtime`、`browser-direct` 和 `http-api` 三类 transport，并在 transport 不可用或不安全时给出明确 skip reason。
-- [ ] **TRN-03**: 大批量 DOM translation 请求会经过 batching/scheduling/cache，而不是为每个文本节点发起独立 provider 请求。
+- [x] **TRN-01**: 扩展可以把 `anylang` translator 作为 provider adapter 挂到统一 runtime 下，而不需要重写页面 translation pipeline。
+- [x] **TRN-02**: runtime 可以区分并编排 `local-runtime`、`browser-direct` 和 `http-api` 三类 transport，并在 transport 不可用或不安全时给出明确 skip reason。
+- [x] **TRN-03**: 大批量 DOM translation 请求会经过 batching/scheduling/cache，而不是为每个文本节点发起独立 provider 请求。
 
 ### DOM Translation Engine
 
@@ -57,9 +57,9 @@
 | PRV-01      | Phase 6  | Complete |
 | PRV-02      | Phase 6  | Complete |
 | PRV-03      | Phase 6  | Complete |
-| TRN-01      | Phase 11 | Pending  |
-| TRN-02      | Phase 11 | Pending  |
-| TRN-03      | Phase 11 | Pending  |
+| TRN-01      | Phase 11 | Complete |
+| TRN-02      | Phase 11 | Complete |
+| TRN-03      | Phase 11 | Complete |
 | DOM-01      | Phase 8  | Complete |
 | DOM-02      | Phase 8  | Complete |
 | DOM-03      | Phase 8  | Complete |
@@ -71,12 +71,12 @@
 **Coverage:**
 
 - v1.1 requirements: 13 total
-- Checked off: 9
-- Pending gap closure: 4
+- Checked off: 12
+- Pending gap closure: 1
 - Mapped to phases: 13
 - Unmapped: 0 ✓
 
 ---
 
 _Requirements defined: 2026-04-05_
-_Last updated: 2026-04-06 after milestone gap closure planning_
+_Last updated: 2026-04-08 after Phase 11 verification backfill_
