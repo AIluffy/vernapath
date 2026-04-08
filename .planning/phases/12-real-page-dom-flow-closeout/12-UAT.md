@@ -17,7 +17,6 @@ updated: 2026-04-08T14:11:30Z
 ### 1. Dynamic DOM updates on a real page
 
 expected: On a real page that appends visible text after initial load, fallback DOM translation keeps observing the page and translates newly added content incrementally, without needing a full-page rerun and without obvious duplicate translation.
-result: pending
 result: pass
 notes:
 
@@ -28,7 +27,6 @@ notes:
 ### 2. Restore-original flow on a real page
 
 expected: After fallback DOM translation has already modified a real page, switching back to original content or letting a native-success path retake ownership restores the page cleanly, with no stale translated ownership, duplicated text, or partially restored nodes.
-result: pending
 result: pass
 notes:
 

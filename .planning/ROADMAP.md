@@ -35,7 +35,7 @@
 - [x] **Phase 9: Provider UX, Security, and Policy** - Expand settings, setup guidance, and routing policy for dynamic providers. (completed 2026-04-06)
 - [x] **Phase 10: Diagnostics and Verification** - Make the new runtime explainable, testable, and ready for rollout. (completed 2026-04-06)
 - [x] **Phase 11: Phase 7 Verification Backfill** - Backfill standard verification artifacts for curated `anylang` integration so milestone audit can consume Phase 7 normally. (gap closure) (completed 2026-04-08)
-- [ ] **Phase 12: Real-Page DOM Flow Closeout** - Close the remaining real-page dynamic DOM and restore-original verification flows for milestone sign-off. (gap closure)
+- [x] **Phase 12: Real-Page DOM Flow Closeout** - Close the remaining real-page dynamic DOM and restore-original verification flows for milestone sign-off. (gap closure) (completed 2026-04-08)
 
 ## Phase Details
 
@@ -155,12 +155,12 @@ Plans:
 1. Dynamic DOM updates on a real page are explicitly verified and recorded in milestone-close verification artifacts.
 2. Restore-original flow on a real page is explicitly verified and recorded in milestone-close verification artifacts.
 3. Milestone audit no longer lists residual manual verification for these DOM flows.
-   **Plans**: not planned yet
+   **Plans**: 1 plan
 
 ## Current Focus
 
-- `v1.1 Provider Expansion` implementation 已完成，Phase 11 已补齐 Phase 7 verification chain。
-- 下一步是规划并执行 Phase 12，然后重新运行 milestone audit。
+- `v1.1 Provider Expansion` implementation 和 real-page DOM closeout 已完成。
+- 下一步是重新运行 milestone audit；如果结果干净，就归档 `v1.1`。
 
 ## Progress
 
@@ -175,4 +175,4 @@ Phases execute in numeric order: 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 12
 | 9. Provider UX, Security, and Policy  | 2/2            | Complete | 2026-04-06 |
 | 10. Diagnostics and Verification      | 2/2            | Complete | 2026-04-06 |
 | 11. Phase 7 Verification Backfill     | 1/1            | Complete | 2026-04-08 |
-| 12. Real-Page DOM Flow Closeout       | 0/0            | Planned  | -          |
+| 12. Real-Page DOM Flow Closeout       | 1/1            | Complete | 2026-04-08 |
