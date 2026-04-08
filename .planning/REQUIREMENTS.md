@@ -31,7 +31,7 @@
 ### Observability and Verification
 
 - [x] **OBS-01**: runtime/debug surfaces 可以解释每次 fallback 使用了哪个 provider、哪个 transport、为什么被选择、为什么被跳过、以及是否发生 fallback/downgrade。
-- [ ] **OBS-02**: 验证覆盖 native-first success、provider failure、dynamic DOM updates、restore original、transport downgrade 和 blocked remote-provider 场景。
+- [x] **OBS-02**: 验证覆盖 native-first success、provider failure、dynamic DOM updates、restore original、transport downgrade 和 blocked remote-provider 场景。
 
 ## v2 Requirements
 
@@ -66,17 +66,17 @@
 | CFG-01      | Phase 9  | Complete |
 | CFG-02      | Phase 9  | Complete |
 | OBS-01      | Phase 10 | Complete |
-| OBS-02      | Phase 12 | Pending  |
+| OBS-02      | Phase 12 | Complete |
 
 **Coverage:**
 
 - v1.1 requirements: 13 total
-- Checked off: 12
-- Pending gap closure: 1
+- Checked off: 13
+- Pending gap closure: 0
 - Mapped to phases: 13
 - Unmapped: 0 ✓
 
 ---
 
 _Requirements defined: 2026-04-05_
-_Last updated: 2026-04-08 after Phase 11 verification backfill_
+_Last updated: 2026-04-08 after Phase 12 real-page DOM flow closeout_

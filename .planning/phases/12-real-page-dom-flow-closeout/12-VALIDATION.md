@@ -1,9 +1,9 @@
 ---
 phase: 12
 slug: real-page-dom-flow-closeout
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: passed
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-04-08
 ---
 
@@ -38,10 +38,10 @@ created: 2026-04-08
 
 ## Per-Task Verification Map
 
-| Task ID  | Plan | Wave | Requirement | Test Type                               | Automated Command                                                           | File Exists | Status     |
-| -------- | ---- | ---- | ----------- | --------------------------------------- | --------------------------------------------------------------------------- | ----------- | ---------- |
-| 12-01-01 | 01   | 1    | OBS-02      | baseline regression + UAT artifact prep | `vp run extension#check`, `vp run extension#test`, `vp run extension#build` | ✅          | ✅ green   |
-| 12-01-02 | 01   | 1    | OBS-02      | real-page UAT closeout + traceability   | `vp run extension#check`, `vp run extension#test`, `vp run extension#build` | ✅          | ⬜ pending |
+| Task ID  | Plan | Wave | Requirement | Test Type                               | Automated Command                                                           | File Exists | Status   |
+| -------- | ---- | ---- | ----------- | --------------------------------------- | --------------------------------------------------------------------------- | ----------- | -------- |
+| 12-01-01 | 01   | 1    | OBS-02      | baseline regression + UAT artifact prep | `vp run extension#check`, `vp run extension#test`, `vp run extension#build` | ✅          | ✅ green |
+| 12-01-02 | 01   | 1    | OBS-02      | real-page UAT closeout + traceability   | `vp run extension#check`, `vp run extension#test`, `vp run extension#build` | ✅          | ✅ green |
 
 _Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky_
 
@@ -71,6 +71,6 @@ _Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky_
 - [x] `12-UAT.md` records both milestone-close DOM flows explicitly
 - [x] No watch-mode or long-running commands
 - [x] Feedback latency < 180s for automated runs
-- [ ] `nyquist_compliant: true` set in frontmatter after execution
+- [x] `nyquist_compliant: true` set in frontmatter after execution
 
-**Approval:** pending
+**Approval:** approved 2026-04-08

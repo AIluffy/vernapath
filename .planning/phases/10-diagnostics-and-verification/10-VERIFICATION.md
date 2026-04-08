@@ -50,27 +50,27 @@ score: 3/3 must-haves verified
 - `vp run extension#test` ✓
 - `vp run extension#build` ✓
 
-## Residual Manual Verification
+## Milestone-Close UAT Evidence
 
-The code and focused tests are complete, but milestone-close UAT should still explicitly cover:
+The code and focused tests are complete, and the milestone-close human verification now has explicit evidence:
 
-- local-first provider ordering
-- ChatGPT gateway posture
-- scheduler-backed batch translation
-- provider-variant cache isolation
-- dynamic DOM updates on a real page
-- restore-original flow on a real page
+- local-first provider ordering — closed in `07-UAT.md`
+- ChatGPT gateway posture — closed in `07-UAT.md`
+- scheduler-backed batch translation — closed in `07-UAT.md`
+- provider-variant cache isolation — closed in `07-UAT.md`
+- dynamic DOM updates on a real page — closed in `12-UAT.md`
+- restore-original flow on a real page — closed in `12-UAT.md`
 
 ## Gaps Summary
 
-**No code gaps found.** Remaining work is milestone-close conversational UAT, not implementation gaps.
+**No gaps found.** Focused automation plus milestone-close UAT now cover the intended release-readiness scenarios.
 
 ## Verification Metadata
 
 **Verification approach:** Goal-backward (derived from phase goal)  
 **Must-haves source:** `10-01-PLAN.md` and `10-02-PLAN.md` frontmatter  
 **Automated checks:** 3 passed, 0 failed  
-**Human checks required:** 1 milestone-close verification pass  
+**Human checks required:** 0 open checks after Phase 7 and Phase 12 UAT  
 **Total verification time:** 7 min
 
 ---
