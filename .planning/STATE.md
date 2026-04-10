@@ -1,37 +1,37 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.1
-milestone_name: Provider Expansion
-status: completed
-stopped_at: Completed v1.1 milestone archive
-last_updated: "2026-04-08T14:41:54.977Z"
-last_activity: 2026-04-08
+milestone: v1.2
+milestone_name: AI SDK LLM Unification
+status: planning
+stopped_at: ""
+last_updated: "2026-04-10T00:00:00.000Z"
+last_activity: 2026-04-10
 progress:
-  total_phases: 7
-  completed_phases: 7
-  total_plans: 12
-  completed_plans: 12
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-04-08)
+See: .planning/PROJECT.md (updated 2026-04-10)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Planning the next milestone
+**Current focus:** Defining requirements for v1.2
 
 ## Current Position
 
-Milestone: v1.1 Provider Expansion — ARCHIVED
-Phase: None active
-Plan: None active
-Status: v1.1 complete — ready to start the next milestone
-Last activity: 2026-04-08 -- v1.1 archived
+Milestone: v1.2 AI SDK LLM Unification
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-10 -- Milestone v1.2 started
 
-Progress: [██████████] 100%
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -103,8 +103,9 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Start the next milestone with fresh requirements and roadmap scope.
-- Decide whether to backfill the remaining Nyquist validation debt or leave it as historical tech debt.
+- Define milestone v1.2 requirements and roadmap around AI SDK provider unification.
+- Decide how the unified AI SDK provider contract should bridge both app runtime calls and `anylang` translator calls.
+- Decide whether Nyquist validation cleanup remains deferred or should be folded into a later milestone.
 
 ### Blockers/Concerns
 
@@ -113,6 +114,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-08T14:41:54.977Z
-Stopped at: Completed v1.1 milestone archive
+Last session: 2026-04-10T00:00:00.000Z
+Stopped at:
 Resume file: None
