@@ -61,30 +61,30 @@
 
 ## Traceability
 
-| Requirement | Phase | Status  |
-| ----------- | ----- | ------- |
-| AISDK-01    | TBD   | Pending |
-| AISDK-02    | TBD   | Pending |
-| AISDK-03    | TBD   | Pending |
-| AISDK-04    | TBD   | Pending |
-| TRANS-01    | TBD   | Pending |
-| TRANS-02    | TBD   | Pending |
-| TRANS-03    | TBD   | Pending |
-| ANYL-01     | TBD   | Pending |
-| ANYL-02     | TBD   | Pending |
-| CONF-01     | TBD   | Pending |
-| CONF-02     | TBD   | Pending |
-| CONF-03     | TBD   | Pending |
-| COMP-01     | TBD   | Pending |
-| COMP-02     | TBD   | Pending |
+| Requirement | Phase    | Status  |
+| ----------- | -------- | ------- |
+| AISDK-01    | Phase 14 | Pending |
+| AISDK-02    | Phase 14 | Pending |
+| AISDK-03    | Phase 15 | Pending |
+| AISDK-04    | Phase 15 | Pending |
+| TRANS-01    | Phase 13 | Pending |
+| TRANS-02    | Phase 13 | Pending |
+| TRANS-03    | Phase 16 | Pending |
+| ANYL-01     | Phase 16 | Pending |
+| ANYL-02     | Phase 16 | Pending |
+| CONF-01     | Phase 15 | Pending |
+| CONF-02     | Phase 17 | Pending |
+| CONF-03     | Phase 13 | Pending |
+| COMP-01     | Phase 14 | Pending |
+| COMP-02     | Phase 17 | Pending |
 
 **Coverage:**
 
 - v1.2 requirements: 14 total
-- Mapped to phases: 0
-- Unmapped: 14 ⚠️
+- Mapped to phases: 14
+- Unmapped: 0
 
 ---
 
 _Requirements defined: 2026-04-10_
-_Last updated: 2026-04-10 after starting milestone v1.2 requirements_
+_Last updated: 2026-04-10 after creating milestone v1.2 roadmap_

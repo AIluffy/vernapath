@@ -7,9 +7,9 @@ stopped_at: ""
 last_updated: "2026-04-10T00:00:00.000Z"
 last_activity: 2026-04-10
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
-  total_plans: 0
+  total_plans: 10
   completed_plans: 0
   percent: 0
 ---
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-10)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Defining requirements for v1.2
+**Current focus:** Ready to discuss Phase 13
 
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-04-10 -- Milestone v1.2 started
+Phase: 13
+Plan: Not started
+Status: Roadmap created — ready to discuss Phase 13
+Last activity: 2026-04-10 -- Created roadmap for milestone v1.2
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -103,7 +103,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Define milestone v1.2 requirements and roadmap around AI SDK provider unification.
+- Discuss and plan Phase 13 around the unified AI SDK provider contract and runtime ownership boundaries.
 - Decide how the unified AI SDK provider contract should bridge both app runtime calls and `anylang` translator calls.
 - Decide whether Nyquist validation cleanup remains deferred or should be folded into a later milestone.
 
