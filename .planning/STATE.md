@@ -9,9 +9,9 @@ last_activity: 2026-04-11
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 6
+  total_plans: 10
   completed_plans: 6
-  percent: 40
+  percent: 60
 ---
 
 # Project State
@@ -21,23 +21,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-11)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 15 — gateway-and-lm-studio-provider-expansion
+**Current focus:** Phase 16 — anylang-bridge-and-routing-migration
 
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
-Phase: 15 (gateway-and-lm-studio-provider-expansion) — EXECUTING
+Phase: 15 (gateway-and-lm-studio-provider-expansion) — COMPLETE
 Plan: 2 of 2
-Status: Phase complete — ready for verification
+Status: Phase complete — ready for Phase 16 planning/execution
 Last activity: 2026-04-11
 
-Progress: [████░░░░░░] 40%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 15
+- Total plans completed: 16
 - Average duration: 10 min
 - Total execution time: 1.9 hours
 
@@ -110,8 +110,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Discuss, plan, and execute Phase 15 to add AI Gateway and LM Studio providers without weakening the current local-first routing posture.
-- Defer the `anylang` bridge rewrite to Phase 16 after the contract and provider migrations are stable.
+- Discuss, plan, and execute Phase 16 to bridge `anylang`, routing, batching, and cache identity onto the unified translation contract.
 
 ### Blockers/Concerns
 
