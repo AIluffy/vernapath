@@ -134,7 +134,8 @@ Plans:
 
 - `v1.2 AI SDK LLM Unification` is in progress.
 - Phase 13 completed on 2026-04-11 with both plans verified.
-- Next step is to begin Phase 14 provider migration work.
+- Phase 14 planning artifacts are now ready with two execution plans and validation coverage.
+- Next step is to execute Phase 14 provider migration work.
 
 ## Progress
 
@@ -144,7 +145,7 @@ Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 | Phase                                        | Plans Complete | Status    | Completed  |
 | -------------------------------------------- | -------------- | --------- | ---------- |
 | 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
-| 14. Local and Browser Provider Migration     | 0/2            | Pending   | —          |
+| 14. Local and Browser Provider Migration     | 0/2            | Planned   | —          |
 | 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending   | —          |
 | 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending   | —          |
 | 17. Diagnostics and Verification Closeout    | 0/2            | Pending   | —          |
