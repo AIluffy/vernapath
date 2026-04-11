@@ -91,6 +91,9 @@ export interface AiGenerateInput {
   prompt?: string;
   messages?: AiMessage[];
   model?: string;
+  baseUrl?: string;
+  transport?: TranslationTransport;
+  currentHost?: TranslationExecutionHost;
   generation?: AiGenerationTaskConfig;
   structured?: boolean;
   schema?: unknown;
@@ -109,6 +112,16 @@ export interface AiTranslateInput {
   targetLang: string;
   text: string;
   model?: string;
+  baseUrl?: string;
+  transport?: TranslationTransport;
+  currentHost?: TranslationExecutionHost;
+}
+
+export interface AiProviderExecutionContext {
+  model?: string;
+  baseUrl?: string;
+  transport?: TranslationTransport;
+  currentHost?: TranslationExecutionHost;
 }
 
 export interface AiTranslateResult {
@@ -149,12 +162,12 @@ export interface AiTranslationBatchDispatchResult {
   execution: TranslationExecutionProviderRef;
 }
 
-export interface AiProviderTaskRequest {
+export interface AiProviderTaskInput extends AiProviderExecutionContext {
   task: "provider.get-status" | "provider.initialize" | "provider.warmup";
+}
+
+export interface AiProviderTaskRequest extends AiProviderTaskInput {
   providerId: AiProviderId;
-  model?: string;
-  baseUrl?: string;
-  transport?: TranslationTransport;
 }
 
 export interface AiProviderTaskResult {
@@ -170,9 +183,10 @@ export interface AiDispatcherOptions {
 export interface AiProvider {
   id: AiProviderId;
   isAvailable(): Promise<boolean>;
-  getStatus(): Promise<AiProviderState>;
-  ensureReady?(): Promise<void>;
-  unload?(): Promise<void>;
+  getStatus(input?: AiProviderExecutionContext): Promise<AiProviderState>;
+  ensureReady?(input?: AiProviderExecutionContext): Promise<void>;
+  unload?(input?: AiProviderExecutionContext): Promise<void>;
+  runTask?(input: AiProviderTaskInput): Promise<AiProviderState>;
   generate(input: AiGenerateInput): Promise<AiGenerateResult>;
   translate(input: AiTranslateInput): Promise<AiTranslateResult>;
 }

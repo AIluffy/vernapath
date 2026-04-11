@@ -10,6 +10,7 @@ import type {
   AiGenerateInput,
   AiGenerateResult,
   AiProvider,
+  AiProviderExecutionContext,
   AiProviderState,
   AiTranslateInput,
   AiTranslateResult,
@@ -165,25 +166,26 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
   };
 }
 
-async function getResolvedConfig(): Promise<{ baseUrl: string; modelId: string }> {
+async function getResolvedConfig(
+  overrides: AiProviderExecutionContext = {},
+): Promise<{ baseUrl: string; modelId: string }> {
   const settings = await getSettings();
   return {
-    baseUrl: normalizeBaseUrl(settings.ollamaBaseUrl, DEFAULT_OLLAMA_BASE_URL),
-    modelId: settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL,
+    baseUrl: normalizeBaseUrl(overrides.baseUrl ?? settings.ollamaBaseUrl, DEFAULT_OLLAMA_BASE_URL),
+    modelId: overrides.model ?? (settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL),
   };
 }
 
-async function createStatus(): Promise<AiProviderState> {
-  const { baseUrl } = await getResolvedConfig();
+async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiProviderState> {
+  const { baseUrl, modelId } = await getResolvedConfig(input);
   const inspection = await inspectOllamaEndpoint(baseUrl);
-  const modelId = inspection.detectedModel;
 
   const state: AiProviderState = {
     id: "ollama",
     status: inspection.available ? "ready" : "offline",
     available: inspection.available,
     message: inspection.message,
-    modelId,
+    modelId: inspection.detectedModel ?? modelId,
     updatedAt: Date.now(),
   };
 
@@ -216,18 +218,18 @@ export const ollamaAiProvider: AiProvider = {
     const status = await createStatus();
     return status.available;
   },
-  async getStatus() {
-    return createStatus();
+  async getStatus(input) {
+    return createStatus(input);
   },
-  async ensureReady() {
-    const status = await createStatus();
+  async ensureReady(input) {
+    const status = await createStatus(input);
     if (!status.available) {
       throw new Error(status.message ?? "Ollama is not ready.");
     }
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
-    const { baseUrl, modelId } = await getResolvedConfig();
-    await this.ensureReady?.();
+    const { baseUrl, modelId } = await getResolvedConfig(input);
+    await this.ensureReady?.(input);
 
     const result = await generateViaAiSdk(input, modelId, baseUrl);
     if (!result.text) {
@@ -252,6 +254,9 @@ export const ollamaAiProvider: AiProvider = {
         .filter(Boolean)
         .join("\n"),
       model: input.model,
+      baseUrl: input.baseUrl,
+      transport: input.transport,
+      currentHost: input.currentHost,
     });
 
     return {

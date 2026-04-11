@@ -1,14 +1,6 @@
 import { isAiProviderId } from "~/lib/ai/capabilities";
 import { dispatchAiProviderTask, dispatchAiTranslateBatch } from "~/lib/ai/dispatcher";
-import {
-  generateWithWebLlmHost,
-  getWebLlmHostState,
-  initializeWebLlmHost,
-  retryWebLlmHost,
-  unloadWebLlmHost,
-  warmupWebLlmHost,
-} from "~/lib/ai/runtime/webllm-offscreen-host";
-import type { StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import { runWebLlmOffscreenTask } from "~/lib/ai/providers/webllm";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -78,56 +70,7 @@ async function runWebLlmTask(
     }
   >
 > {
-  if (payload.task === "webllm.get-state") {
-    return {
-      task: payload.task,
-      state: await getWebLlmHostState(payload.model),
-    } as const;
-  }
-
-  if (payload.task === "webllm.initialize") {
-    return {
-      task: payload.task,
-      state: await initializeWebLlmHost(payload.model),
-    } as const;
-  }
-
-  if (payload.task === "webllm.warmup") {
-    return {
-      task: payload.task,
-      state: await warmupWebLlmHost(payload.model),
-    } as const;
-  }
-
-  if (payload.task === "webllm.retry") {
-    return {
-      task: payload.task,
-      state: await retryWebLlmHost(payload.model),
-    } as const;
-  }
-
-  if (payload.task === "webllm.unload") {
-    return {
-      task: payload.task,
-      state: await unloadWebLlmHost(payload.model),
-    } as const;
-  }
-
-  if (payload.task !== "webllm.generate") {
-    throw new Error(`Unsupported WebLLM offscreen task: ${payload.task}`);
-  }
-
-  const generated = await generateWithWebLlmHost(payload.input, payload.model);
-  return {
-    task: payload.task,
-    state: generated.state,
-    result: {
-      text: generated.text,
-      providerId: "webllm",
-      model: generated.model,
-      raw: generated.raw,
-    },
-  } as const;
+  return runWebLlmOffscreenTask(payload);
 }
 
 export function registerOffscreenHandlers(): void {

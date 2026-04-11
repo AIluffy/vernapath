@@ -38,6 +38,27 @@ describe("route-trace helpers", () => {
     expect(trace?.domTranslationState).toBe("idle");
   });
 
+  it("preserves webllm provider identity during restore success", () => {
+    const trace = createRestoreResultTrace(
+      {
+        requestedTargetLanguage: "ja",
+        selectedProvider: "webllm",
+        selectedTransport: "browser-direct",
+        selectionReason: "Selected WebLLM because it is ready in the offscreen runtime.",
+        attempts: [],
+        outcome: "translation-success",
+        domTranslationState: "translated",
+        updatedAt: new Date().toISOString(),
+      },
+      true,
+    );
+
+    expect(trace?.outcome).toBe("restore-success");
+    expect(trace?.selectedProvider).toBe("webllm");
+    expect(trace?.selectedTransport).toBe("browser-direct");
+    expect(trace?.domTranslationState).toBe("idle");
+  });
+
   it("summarizes route traces into readable text", () => {
     const summary = summarizeLatestRouteTrace({
       requestedTargetLanguage: "fr",

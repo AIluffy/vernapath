@@ -5,10 +5,6 @@ import { dispatchAiTranslate, dispatchAiTranslateBatch } from "./dispatcher";
 const mocks = vi.hoisted(() => ({
   getAiProviderById: vi.fn(),
   getSettings: vi.fn(),
-  generateWithWebLlmHost: vi.fn(),
-  getWebLlmHostState: vi.fn(),
-  initializeWebLlmHost: vi.fn(),
-  warmupWebLlmHost: vi.fn(),
 }));
 
 vi.mock("~/lib/ai/registry", () => ({
@@ -19,38 +15,27 @@ vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
 }));
 
-vi.mock("~/lib/ai/runtime/webllm-offscreen-host", () => ({
-  generateWithWebLlmHost: mocks.generateWithWebLlmHost,
-  getWebLlmHostState: mocks.getWebLlmHostState,
-  initializeWebLlmHost: mocks.initializeWebLlmHost,
-  warmupWebLlmHost: mocks.warmupWebLlmHost,
-}));
-
-vi.mock("~/lib/ai/runtime/webllm-runtime", () => ({
-  getWebLlmRuntimeMessage: vi.fn(() => "WebLLM ready."),
-}));
-
-function createProvider(): AiProvider {
+function createProvider(providerId: "ollama" | "webllm" = "ollama"): AiProvider {
   return {
-    id: "ollama",
+    id: providerId,
     isAvailable: vi.fn(async () => true),
     getStatus: vi.fn(async () => ({
-      id: "ollama" as const,
+      id: providerId,
       status: "ready" as const,
       available: true,
       message: "ready",
-      modelId: "llama3.2:3b",
+      modelId: providerId === "webllm" ? "Llama-3.2-1B-Instruct-q4f16_1-MLC" : "llama3.2:3b",
       updatedAt: Date.now(),
     })),
     ensureReady: vi.fn(async () => undefined),
     generate: vi.fn(async () => ({
       text: "generated",
-      providerId: "ollama" as const,
-      model: "llama3.2:3b",
+      providerId,
+      model: providerId === "webllm" ? "Llama-3.2-1B-Instruct-q4f16_1-MLC" : "llama3.2:3b",
     })),
     translate: vi.fn(async (input) => ({
       text: `[${input.targetLang}] ${input.text}`,
-      providerId: "ollama" as const,
+      providerId,
       model: input.model,
     })),
   };
@@ -109,19 +94,8 @@ describe("ai dispatcher", () => {
   });
 
   it("dispatches webllm translation through the offscreen host contract", async () => {
-    mocks.generateWithWebLlmHost.mockResolvedValue({
-      model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-      text: "[ja] hello",
-      raw: { ok: true },
-      state: {
-        state: "ready",
-        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-        supported: true,
-        host: "offscreen",
-        transport: "official-engine",
-        updatedAt: new Date().toISOString(),
-      },
-    });
+    const provider = createProvider("webllm");
+    mocks.getAiProviderById.mockReturnValue(provider);
 
     const result = await dispatchAiTranslate({
       providerId: "webllm",
@@ -132,11 +106,22 @@ describe("ai dispatcher", () => {
       transport: "browser-direct",
     });
 
-    expect(mocks.generateWithWebLlmHost).toHaveBeenCalledTimes(1);
     expect(result.text).toBe("[ja] hello");
     expect(result.execution.providerId).toBe("webllm");
     expect(result.execution.transport).toBe("browser-direct");
     expect(result.execution.host).toBe("offscreen");
     expect(result.execution.model).toBe("Llama-3.2-1B-Instruct-q4f16_1-MLC");
+    expect(provider.ensureReady).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentHost: "offscreen",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+      }),
+    );
+    expect(provider.translate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentHost: "offscreen",
+        targetLang: "ja",
+      }),
+    );
   });
 });

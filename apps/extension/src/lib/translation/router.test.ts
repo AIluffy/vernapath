@@ -417,6 +417,115 @@ describe("translation router", () => {
     expect(inspection.attempts[0]?.transport).toBe("browser-direct");
   });
 
+  it("selects wasm-nmt when ollama is unavailable and webllm is blocked-by-policy", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        kind: "local-server",
+        label: "Ollama",
+        transport: "http-api",
+        state: "offline",
+        available: false,
+        detail: "Local Ollama endpoint is unavailable.",
+      }),
+    );
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+    routeTestState.statuses.set(
+      "wasm-nmt",
+      createStatus({
+        id: "wasm-nmt",
+        kind: "wasm-runtime",
+        label: "WASM NMT",
+        transport: "local-runtime",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
+        }),
+        currentMode: "enhanced",
+        allowBrowserRuntimeTranslation: false,
+        allowedProviderIds: ["ollama", "webllm", "wasm-nmt"],
+      },
+    );
+
+    expect(inspection.decision?.providerId).toBe("wasm-nmt");
+    expect(inspection.attempts[0]?.providerId).toBe("ollama");
+    expect(inspection.attempts[0]?.reasonCode).toBe("not-ready");
+    expect(inspection.attempts[1]?.providerId).toBe("webllm");
+    expect(inspection.attempts[1]?.reasonCode).toBe("blocked-by-policy");
+  });
+
+  it("selects wasm-nmt when ollama is disabled in lite mode", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        kind: "local-server",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+    routeTestState.statuses.set(
+      "wasm-nmt",
+      createStatus({
+        id: "wasm-nmt",
+        kind: "wasm-runtime",
+        label: "WASM NMT",
+        transport: "local-runtime",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "de",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
+          providerSettings: {
+            ollama: { enabled: false, transport: "http-api" },
+            webllm: { enabled: true, transport: "browser-direct" },
+            "wasm-nmt": { enabled: true, transport: "local-runtime" },
+          },
+        }),
+        currentMode: "lite",
+        allowedProviderIds: ["ollama", "webllm", "wasm-nmt"],
+      },
+    );
+
+    expect(inspection.decision?.providerId).toBe("wasm-nmt");
+    expect(inspection.attempts[0]?.providerId).toBe("ollama");
+    expect(inspection.attempts[0]?.reasonCode).toBe("disabled");
+    expect(inspection.attempts[1]?.providerId).toBe("wasm-nmt");
+    expect(inspection.attempts[1]?.reasonCode).toBe("selected");
+  });
+
   it("reports blocked-by-transport for browser-direct remote providers", async () => {
     routeTestState.statuses.set(
       "libretranslate",
