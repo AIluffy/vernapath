@@ -33,7 +33,7 @@
 - Decimal phases (13.1, 13.2): Urgent insertions (marked with INSERTED)
 
 - [x] **Phase 13: Unified AI SDK Contract Foundation** - Define the single LLM-facing contract, provider abstraction, and policy-preserving runtime seam.
-- [ ] **Phase 14: Local and Browser Provider Migration** - Move Ollama and WebLLM onto AI SDK providers without regressing local or browser fallback behavior.
+- [x] **Phase 14: Local and Browser Provider Migration** - Move Ollama and WebLLM onto AI SDK providers without regressing local or browser fallback behavior. (completed 2026-04-11)
 - [ ] **Phase 15: Gateway and LM Studio Provider Expansion** - Add AI Gateway and LM Studio as first-class providers within existing settings and routing flows.
 - [ ] **Phase 16: AnyLang Bridge and Routing Migration** - Rewire `anylang` and the fallback pipeline to call the unified translation contract rather than provider-specific LLM paths.
 - [ ] **Phase 17: Diagnostics and Verification Closeout** - Make the AI SDK-backed runtime fully explainable and verified in the existing surfaces.
@@ -73,8 +73,8 @@ Plans:
 
 Plans:
 
-- [ ] 14-01: Introduce AI SDK-backed Ollama and Browser AI WebLLM providers behind the unified contract.
-- [ ] 14-02: Migrate existing runtime call sites, state snapshots, and compatibility checks off the custom Ollama and WebLLM implementations.
+- [x] 14-01: Introduce AI SDK-backed Ollama and Browser AI WebLLM providers behind the unified contract.
+- [x] 14-02: Migrate existing runtime call sites, state snapshots, and compatibility checks off the custom Ollama and WebLLM implementations.
 
 ### Phase 15: Gateway and LM Studio Provider Expansion
 
@@ -134,8 +134,8 @@ Plans:
 
 - `v1.2 AI SDK LLM Unification` is in progress.
 - Phase 13 completed on 2026-04-11 with both plans verified.
-- Phase 14 planning artifacts are now ready with two execution plans and validation coverage.
-- Next step is to execute Phase 14 provider migration work.
+- Phase 14 completed on 2026-04-11 with both plans executed, automated checks passing, and human verification approved.
+- Next step is to discuss, plan, or execute Phase 15 provider expansion work.
 
 ## Progress
 
@@ -145,7 +145,7 @@ Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 | Phase                                        | Plans Complete | Status    | Completed  |
 | -------------------------------------------- | -------------- | --------- | ---------- |
 | 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
-| 14. Local and Browser Provider Migration     | 0/2            | Planned   | —          |
+| 14. Local and Browser Provider Migration     | 2/2            | Completed | 2026-04-11 |
 | 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending   | —          |
 | 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending   | —          |
 | 17. Diagnostics and Verification Closeout    | 0/2            | Pending   | —          |
