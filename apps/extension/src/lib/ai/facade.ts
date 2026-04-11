@@ -1,4 +1,5 @@
 import { DEFAULT_AI_PROVIDER_PRIORITY } from "~/lib/ai/capabilities";
+import { dispatchAiTranslate } from "~/lib/ai/dispatcher";
 import {
   getAiProviderStates,
   getBestAvailableAiProvider,
@@ -66,9 +67,21 @@ function createAiFacade(): AiFacade {
       );
     },
     async translate(input) {
-      return runWithProviderFallback(DEFAULT_AI_PROVIDER_PRIORITY, (provider) =>
-        provider.translate(input),
-      );
+      return runWithProviderFallback(DEFAULT_AI_PROVIDER_PRIORITY, async (provider) => {
+        const result = await dispatchAiTranslate({
+          providerId: provider.id,
+          sourceLang: input.sourceLang,
+          targetLang: input.targetLang,
+          text: input.text,
+          model: input.model,
+        });
+
+        return {
+          text: result.text,
+          providerId: result.providerId,
+          model: result.model,
+        };
+      });
     },
     async getProviderStates() {
       return getAiProviderStates();

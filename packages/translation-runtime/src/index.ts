@@ -1,5 +1,10 @@
 export type {
+  TranslationBatchExecutionRequest,
   TranslationBatchRequest,
+  TranslationExecutionHost,
+  TranslationExecutionProviderRef,
+  TranslationExecutionRequest,
+  TranslationExecutionResult,
   TranslationLanguagePair,
   TranslationPairSupportResult,
   TranslationProvider,

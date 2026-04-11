@@ -1,3 +1,9 @@
+import type {
+  TranslationExecutionHost,
+  TranslationExecutionProviderRef,
+  TranslationTransport,
+} from "../../../../../packages/translation-runtime/src/index.js";
+
 export type AiProviderId = "ollama" | "webllm" | "mock";
 
 export type AiProviderStatus =
@@ -109,6 +115,56 @@ export interface AiTranslateResult {
   text: string;
   providerId: AiProviderId;
   model?: string;
+}
+
+export interface AiTranslationDispatchRequest {
+  providerId: AiProviderId;
+  sourceLang?: string;
+  targetLang: string;
+  text: string;
+  model?: string;
+  baseUrl?: string;
+  transport?: TranslationTransport;
+}
+
+export interface AiTranslationBatchDispatchRequest {
+  providerId: AiProviderId;
+  sourceLang?: string;
+  targetLang: string;
+  texts: string[];
+  model?: string;
+  baseUrl?: string;
+  transport?: TranslationTransport;
+}
+
+export interface AiTranslationDispatchResult extends AiTranslateResult {
+  execution: TranslationExecutionProviderRef;
+  raw?: unknown;
+}
+
+export interface AiTranslationBatchDispatchResult {
+  providerId: AiProviderId;
+  model?: string;
+  texts: string[];
+  execution: TranslationExecutionProviderRef;
+}
+
+export interface AiProviderTaskRequest {
+  task: "provider.get-status" | "provider.initialize" | "provider.warmup";
+  providerId: AiProviderId;
+  model?: string;
+  baseUrl?: string;
+  transport?: TranslationTransport;
+}
+
+export interface AiProviderTaskResult {
+  providerId: AiProviderId;
+  state: AiProviderState;
+  execution: TranslationExecutionProviderRef;
+}
+
+export interface AiDispatcherOptions {
+  currentHost?: TranslationExecutionHost;
 }
 
 export interface AiProvider {

@@ -67,6 +67,35 @@ export interface TranslationProviderContext {
   timeoutMs?: number;
 }
 
+export type TranslationExecutionHost = "background" | "offscreen";
+
+export interface TranslationExecutionProviderRef {
+  providerId: TranslationProviderId;
+  transport: TranslationTransport;
+  host: TranslationExecutionHost;
+  model?: string;
+  baseUrl?: string;
+}
+
+export interface TranslationExecutionRequest {
+  provider: TranslationExecutionProviderRef;
+  sourceLanguage?: string;
+  targetLanguage: string;
+  text: string;
+}
+
+export interface TranslationBatchExecutionRequest {
+  provider: TranslationExecutionProviderRef;
+  sourceLanguage?: string;
+  targetLanguage: string;
+  texts: string[];
+}
+
+export interface TranslationExecutionResult {
+  provider: TranslationExecutionProviderRef;
+  text: string;
+}
+
 export interface TranslationTextRequest {
   sourceLanguage?: string;
   targetLanguage: string;
