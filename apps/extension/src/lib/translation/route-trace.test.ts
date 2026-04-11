@@ -34,6 +34,7 @@ describe("route-trace helpers", () => {
     );
 
     expect(trace?.outcome).toBe("restore-success");
+    expect(trace?.selectedProvider).toBe("ollama");
     expect(trace?.domTranslationState).toBe("idle");
   });
 

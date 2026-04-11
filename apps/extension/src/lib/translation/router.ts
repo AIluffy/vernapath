@@ -1,3 +1,5 @@
+import { matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
+import type { SiteLanguageCapability } from "~/lib/language/types";
 import {
   getTranslationProviderById,
   getTranslationProviderSelectionLabel,
@@ -6,7 +8,6 @@ import {
   type TranslationProviderContext,
   type TranslationProviderId,
   type TranslationRouteAttemptReasonCode,
-  type TranslationRouteAttemptStage,
   type TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
@@ -42,15 +43,26 @@ export interface TranslationRouteDecision {
   reason: string;
 }
 
+export interface TranslationRouteInspection {
+  attempts: ProviderAttemptTrace[];
+  decision?: TranslationRouteDecision;
+}
+
 interface ProviderCandidateEvaluation {
   providerId: TranslationProviderId;
   enabled: boolean;
   context: TranslationProviderContext;
   status: TranslationProviderStatus;
   pairSupport: ProviderPairSupportResult;
+  resolvedTransport: TranslationProviderStatus["transport"];
   policyAllowed: boolean;
   policyReasonCode?: TranslationRouteAttemptReasonCode;
   policyReason?: string;
+}
+
+export interface NativeFirstRouteDecision {
+  providerId: "native-site-switch";
+  reason: string;
 }
 
 const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = filterRuntimeProviderIds(
@@ -140,6 +152,36 @@ export async function buildProviderPriority(
   return dedupeProviderIds(priority);
 }
 
+export function resolveNativeFirstRoute(
+  capability: SiteLanguageCapability | null | undefined,
+  targetLanguage: string,
+  settings: Pick<ExtensionSettings, "nativeFirst">,
+): NativeFirstRouteDecision | null {
+  if (!settings.nativeFirst || !capability) {
+    return null;
+  }
+
+  const matchedLanguage = matchLocaleLoose(
+    targetLanguage,
+    capability.supportedLanguages.map((option) => option.code),
+  );
+  if (!matchedLanguage) {
+    return null;
+  }
+
+  const matchedOption = capability.supportedLanguages.find(
+    (option) => option.code === matchedLanguage && option.available,
+  );
+  if (!matchedOption) {
+    return null;
+  }
+
+  return {
+    providerId: "native-site-switch",
+    reason: `Selected native-site-switch because the current page advertises ${matchedOption.code} as an available language target.`,
+  };
+}
+
 async function getPairSupport(
   providerId: TranslationProviderId,
   sourceLanguage: string | undefined,
@@ -218,6 +260,7 @@ function evaluateProviderPolicy(
   context: TranslationProviderContext,
 ): {
   allowed: boolean;
+  transport: TranslationProviderStatus["transport"];
   reasonCode?: TranslationRouteAttemptReasonCode;
   reason?: string;
 } {
@@ -225,6 +268,7 @@ function evaluateProviderPolicy(
     if (context.currentMode === "lite") {
       return {
         allowed: false,
+        transport: "browser-direct",
         reasonCode: "blocked-by-mode",
         reason: "WebLLM translation is blocked in lite mode.",
       };
@@ -233,6 +277,7 @@ function evaluateProviderPolicy(
     if (context.allowBrowserRuntimeTranslation === false) {
       return {
         allowed: false,
+        transport: "browser-direct",
         reasonCode: "blocked-by-policy",
         reason: "WebLLM translation is blocked by the current translation task policy.",
       };
@@ -241,7 +286,10 @@ function evaluateProviderPolicy(
 
   const provider = getTranslationProviderById(providerId);
   if (!provider) {
-    return { allowed: true };
+    return {
+      allowed: true,
+      transport: context.transport ?? "local-runtime",
+    };
   }
 
   const transportPolicy = resolveAnylangTransportPolicy({
@@ -251,12 +299,16 @@ function evaluateProviderPolicy(
   if (!transportPolicy.allowed) {
     return {
       allowed: false,
+      transport: transportPolicy.transport,
       reasonCode: transportPolicy.reasonCode,
       reason: transportPolicy.reason,
     };
   }
 
-  return { allowed: true };
+  return {
+    allowed: true,
+    transport: transportPolicy.transport,
+  };
 }
 
 async function evaluateProviderCandidate(
@@ -275,23 +327,28 @@ async function evaluateProviderCandidate(
     getPairSupport(providerId, input.sourceLanguage, input.targetLanguage, evaluationContext),
   ]);
   const policy = evaluateProviderPolicy(providerId, evaluationContext);
+  const resolvedContext = {
+    ...evaluationContext,
+    transport: policy.transport,
+  };
 
   return {
     providerId,
     enabled,
-    context: evaluationContext,
+    context: resolvedContext,
     status,
     pairSupport,
+    resolvedTransport: policy.transport,
     policyAllowed: policy.allowed,
     policyReasonCode: policy.reasonCode,
     policyReason: policy.reason,
   };
 }
 
-export async function resolveTranslationProviderRoute(
+export async function inspectTranslationProviderRoute(
   input: TranslationRequest,
   context?: TranslationRouterContext,
-): Promise<TranslationRouteDecision> {
+): Promise<TranslationRouteInspection> {
   const settings = context?.settings ?? (await getSettings());
   const currentMode = context?.currentMode ?? (await resolveCurrentMode(settings));
   const providerContext = buildTranslationProviderContext(settings, {
@@ -322,7 +379,7 @@ export async function resolveTranslationProviderRoute(
 
     attempts.push({
       providerId,
-      transport: evaluation.context.transport ?? evaluation.status.transport,
+      transport: evaluation.resolvedTransport,
       state: evaluation.status.state,
       available: evaluation.status.available,
       pairSupported: evaluation.pairSupport.supported,
@@ -348,12 +405,29 @@ export async function resolveTranslationProviderRoute(
       const reason = getSelectionReason(providerId);
       recordProviderSelection(providerId, reason);
       return {
-        providerId,
-        providerContext: evaluation.context,
         attempts,
-        reason,
+        decision: {
+          providerId,
+          providerContext: evaluation.context,
+          attempts,
+          reason,
+        },
       };
     }
+  }
+
+  return {
+    attempts,
+  };
+}
+
+export async function resolveTranslationProviderRoute(
+  input: TranslationRequest,
+  context?: TranslationRouterContext,
+): Promise<TranslationRouteDecision> {
+  const inspection = await inspectTranslationProviderRoute(input, context);
+  if (inspection.decision) {
+    return inspection.decision;
   }
 
   throw new Error(

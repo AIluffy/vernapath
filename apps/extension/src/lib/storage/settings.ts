@@ -180,6 +180,18 @@ function normalizeProviderString(value: string | undefined): string | undefined 
   return normalizedValue ? normalizedValue : undefined;
 }
 
+function syncLegacyProviderAliases(settings: ExtensionSettings): void {
+  settings.ollamaBaseUrl =
+    settings.providerSettings.ollama?.baseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl;
+  settings.preferredOllamaModel = settings.providerSettings.ollama?.model ?? "";
+  settings.webllmEnabled =
+    settings.providerSettings.webllm?.enabled ?? DEFAULT_SETTINGS.webllmEnabled;
+  settings.preferredWebllmModel =
+    settings.providerSettings.webllm?.model ?? DEFAULT_SETTINGS.preferredWebllmModel;
+  settings.wasmNmtEnabled =
+    settings.providerSettings["wasm-nmt"]?.enabled ?? DEFAULT_SETTINGS.wasmNmtEnabled;
+}
+
 function normalizeProviderSettings(
   storedProviderSettings: ProviderSettingsMap | undefined,
   settings: Partial<ExtensionSettings>,
@@ -337,13 +349,7 @@ function normalizeSettings(
   merged.debugEnabledActions = normalizeDebugActionIds(merged.debugEnabledActions);
 
   merged.providerSettings = normalizeProviderSettings(storedSettings?.providerSettings, merged);
-  merged.ollamaBaseUrl = merged.providerSettings.ollama?.baseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl;
-  merged.preferredOllamaModel = merged.providerSettings.ollama?.model ?? "";
-  merged.webllmEnabled = merged.providerSettings.webllm?.enabled ?? DEFAULT_SETTINGS.webllmEnabled;
-  merged.preferredWebllmModel =
-    merged.providerSettings.webllm?.model ?? DEFAULT_SETTINGS.preferredWebllmModel;
-  merged.wasmNmtEnabled =
-    merged.providerSettings["wasm-nmt"]?.enabled ?? DEFAULT_SETTINGS.wasmNmtEnabled;
+  syncLegacyProviderAliases(merged as ExtensionSettings);
 
   merged.providerPriorityOrder = normalizeProviderPriorityOrder(
     storedSettings?.providerPriorityOrder ?? merged.providerPriorityOrder,

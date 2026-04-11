@@ -1,0 +1,494 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+interface TestTranslationProviderStatus {
+  id: string;
+  kind: string;
+  label: string;
+  description: string;
+  transport: string;
+  state: string;
+  available: boolean;
+  detail: string;
+  checkedAt: string;
+}
+
+const providerState = vi.hoisted(() => ({
+  providers: {
+    ollama: {
+      id: "ollama",
+      kind: "local-server",
+      meta: {
+        label: "Ollama",
+        description: "Local server provider.",
+        transport: "http-api",
+        capabilities: {},
+      },
+    },
+    "wasm-nmt": {
+      id: "wasm-nmt",
+      kind: "wasm-runtime",
+      meta: {
+        label: "WASM NMT",
+        description: "Offline provider.",
+        transport: "local-runtime",
+        capabilities: {},
+      },
+    },
+    webllm: {
+      id: "webllm",
+      kind: "browser-runtime",
+      meta: {
+        label: "WebLLM",
+        description: "Browser runtime provider.",
+        transport: "browser-direct",
+        capabilities: {},
+      },
+    },
+    libretranslate: {
+      id: "libretranslate",
+      kind: "remote-service",
+      meta: {
+        label: "LibreTranslate",
+        description: "Remote provider.",
+        transport: "browser-direct",
+        supportedTransports: ["browser-direct", "http-api"],
+        capabilities: {
+          providerFamily: "anylang",
+        },
+      },
+    },
+    chatgpt: {
+      id: "chatgpt",
+      kind: "remote-service",
+      meta: {
+        label: "ChatGPT",
+        description: "Gateway-backed provider.",
+        transport: "http-api",
+        supportedTransports: ["http-api"],
+        capabilities: {
+          providerFamily: "anylang",
+          requiresConfiguredBaseUrl: true,
+        },
+      },
+    },
+  },
+}));
+
+const routeTestState = vi.hoisted(() => {
+  const statuses = new Map<string, TestTranslationProviderStatus>();
+
+  return {
+    statuses,
+    getManagedTranslationProviderStatus: vi.fn(
+      async (providerId: string, _settings: unknown, context: { transport?: string } = {}) => {
+        const status = statuses.get(providerId);
+        if (!status) {
+          throw new Error(`Missing mock status for ${providerId}`);
+        }
+
+        return {
+          ...status,
+          transport: context.transport ?? status.transport,
+        };
+      },
+    ),
+  };
+});
+
+const BASE_PROVIDER_SETTINGS: Record<string, Record<string, unknown>> = {
+  ollama: { enabled: true, transport: "http-api", baseUrl: "http://127.0.0.1:11434" },
+  "wasm-nmt": { enabled: true, transport: "local-runtime" },
+  webllm: { enabled: true, transport: "browser-direct" },
+  libretranslate: { enabled: false, transport: "browser-direct" },
+  chatgpt: { enabled: false, transport: "http-api" },
+};
+
+function createSettings(
+  overrides: Partial<{
+    nativeFirst: boolean;
+    startupMode: "auto" | "lite" | "enhanced";
+    preferOllama: boolean;
+    preferOfflineFallback: boolean;
+    preferredFallbackProvider: string;
+    providerPriorityOrder: string[];
+    providerSettings: Record<string, Record<string, unknown>>;
+  }> = {},
+): any {
+  const providerSettings: Record<string, Record<string, unknown>> = {
+    ...BASE_PROVIDER_SETTINGS,
+    ...overrides.providerSettings,
+  };
+
+  return {
+    nativeFirst: true,
+    startupMode: "auto",
+    preferOllama: true,
+    preferOfflineFallback: false,
+    preferredFallbackProvider: "ollama",
+    providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "libretranslate", "chatgpt"],
+    themePreference: "system",
+    sourceLanguage: "auto",
+    defaultTargetLanguage: "zh-CN",
+    defaultMode: "balanced",
+    autoSwitchToDefaultLanguage: true,
+    defaultPageBehavior: "unavailable-only",
+    showFloatingSwitcher: true,
+    disabledRecipeHosts: [],
+    debug: false,
+    debugEnabledActions: [],
+    defaultFallbackProvider: "ollama",
+    ollamaBaseUrl: "http://127.0.0.1:11434",
+    preferredOllamaModel: "",
+    ollamaAutoDetect: true,
+    enableSiteRecipeCache: true,
+    webllmEnabled: true,
+    webllmAutoWarmup: false,
+    preferredWebllmModel: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    wasmNmtEnabled: true,
+    wasmNmtAutoInitialize: true,
+    detectionStrictness: "balanced",
+    localeNormalizationStrategy: "smart",
+    llmRecipeAssistEnabled: true,
+    recipeCacheEnabled: true,
+    recipeCacheTtlHours: 168,
+    minConfidenceForSkippingLlm: 0.74,
+    autoVerify: false,
+    autoFallback: true,
+    qualityStrategy: "balanced",
+    maxRetry: 2,
+    allowRecipeAutoPromote: true,
+    diagnosticsEnabled: true,
+    performanceTracingEnabled: true,
+    cacheEnabled: true,
+    translationCacheEnabled: true,
+    ollamaHealthCheckIntervalMinutes: 5,
+    maxRecentLogs: 20,
+    maxCacheEntries: 200,
+    ...overrides,
+    providerSettings,
+  };
+}
+
+function createStatus(
+  overrides: Partial<TestTranslationProviderStatus>,
+): TestTranslationProviderStatus {
+  return {
+    id: "ollama",
+    kind: "local-server",
+    label: "Provider",
+    description: "",
+    transport: "local-runtime",
+    state: "ready",
+    available: true,
+    detail: "Provider is ready.",
+    checkedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+vi.mock("~/lib/language/normalization/locale-matcher", () => ({
+  matchLocaleLoose: vi.fn((targetLanguage: string, candidates: string[]) => {
+    const normalizedTarget = targetLanguage.toLowerCase();
+    return (
+      candidates.find((candidate) => candidate.toLowerCase() === normalizedTarget) ??
+      candidates.find((candidate) => candidate.toLowerCase().split("-")[0] === normalizedTarget)
+    );
+  }),
+}));
+
+vi.mock("~/lib/translation/providers/base", () => ({
+  getTranslationProviderById: vi.fn(
+    (providerId: keyof typeof providerState.providers) =>
+      providerState.providers[providerId] ?? null,
+  ),
+  getTranslationProviderSelectionLabel: vi.fn(
+    (providerId: keyof typeof providerState.providers) =>
+      providerState.providers[providerId]?.meta.label,
+  ),
+  listRegisteredTranslationProviderIds: vi.fn(() => Object.keys(providerState.providers)),
+}));
+
+vi.mock("~/lib/runtime/feature-flags", () => ({
+  filterRuntimeProviderIds: vi.fn((providerIds: string[]) => providerIds),
+  isRuntimeProviderEnabled: vi.fn((providerId: string) => providerId in providerState.providers),
+}));
+
+vi.mock("~/lib/storage/settings", () => ({
+  getEnabledProviderPriorityOrder: vi.fn((settings: ReturnType<typeof createSettings>) =>
+    settings.providerPriorityOrder.filter(
+      (providerId: string) => settings.providerSettings[providerId]?.enabled !== false,
+    ),
+  ),
+  getSettings: vi.fn(async () => createSettings()),
+}));
+
+vi.mock("~/lib/storage/state", () => ({
+  getExtensionState: vi.fn(async () => ({
+    lightweightMode: false,
+  })),
+}));
+
+vi.mock("~/lib/shared/metrics", () => ({
+  recordProviderSelection: vi.fn(),
+}));
+
+vi.mock("~/lib/translation/provider-status", () => ({
+  buildTranslationProviderContext: vi.fn(
+    (settings: ReturnType<typeof createSettings>, overrides: Record<string, unknown> = {}) => ({
+      transport: overrides.transport,
+      baseUrl: overrides.baseUrl,
+      model: overrides.model,
+      enabled: overrides.enabled,
+      autoWarmup: overrides.autoWarmup ?? false,
+      eagerLifecycle: overrides.eagerLifecycle ?? true,
+      translationTask: overrides.translationTask ?? "page-fallback",
+      allowBrowserRuntimeTranslation:
+        overrides.allowBrowserRuntimeTranslation ??
+        (overrides.currentMode ?? "enhanced") === "enhanced",
+      sourceLanguage: overrides.sourceLanguage,
+      targetLanguage: overrides.targetLanguage,
+      currentMode: overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced"),
+      timeoutMs: overrides.timeoutMs,
+    }),
+  ),
+  buildProviderScopedTranslationProviderContext: vi.fn(
+    (
+      settings: ReturnType<typeof createSettings>,
+      providerId: string,
+      overrides: Record<string, unknown> = {},
+    ) => ({
+      transport: overrides.transport ?? settings.providerSettings[providerId]?.transport,
+      baseUrl: overrides.baseUrl ?? settings.providerSettings[providerId]?.baseUrl,
+      model: overrides.model ?? settings.providerSettings[providerId]?.model,
+      enabled: overrides.enabled ?? settings.providerSettings[providerId]?.enabled,
+      autoWarmup: overrides.autoWarmup ?? false,
+      eagerLifecycle: overrides.eagerLifecycle ?? true,
+      translationTask: overrides.translationTask ?? "page-fallback",
+      allowBrowserRuntimeTranslation:
+        overrides.allowBrowserRuntimeTranslation ??
+        (overrides.currentMode ?? "enhanced") === "enhanced",
+      sourceLanguage: overrides.sourceLanguage,
+      targetLanguage: overrides.targetLanguage,
+      currentMode: overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced"),
+      timeoutMs: overrides.timeoutMs,
+    }),
+  ),
+  getManagedTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
+  getPassiveTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
+  getTranslationProviderEnabled: vi.fn(
+    (providerId: string, settings: ReturnType<typeof createSettings>) =>
+      settings.providerSettings[providerId]?.enabled !== false,
+  ),
+}));
+
+vi.mock("~/lib/translation/providers/anylang/transport-policy", () => ({
+  resolveAnylangTransportPolicy: vi.fn(
+    ({
+      meta,
+      context,
+    }: {
+      meta: {
+        label: string;
+        transport: string;
+        supportedTransports?: string[];
+        capabilities?: Record<string, unknown>;
+      };
+      context: { baseUrl?: string; allowBrowserRuntimeTranslation?: boolean; transport?: string };
+    }) => {
+      const transport =
+        context.transport && meta.supportedTransports?.includes(context.transport)
+          ? context.transport
+          : meta.transport === "browser-direct" && context.baseUrl
+            ? "http-api"
+            : meta.transport;
+
+      if (meta.capabilities?.requiresConfiguredBaseUrl && !context.baseUrl) {
+        return {
+          allowed: false,
+          transport,
+          reasonCode: "setup-required",
+          reason: `${meta.label} requires configured http-api base URL.`,
+        };
+      }
+
+      if (transport === "browser-direct" && context.allowBrowserRuntimeTranslation === false) {
+        return {
+          allowed: false,
+          transport,
+          reasonCode: "blocked-by-transport",
+          reason: `${meta.label} browser-direct transport is not allowed for this request.`,
+        };
+      }
+
+      return {
+        allowed: true,
+        transport,
+      };
+    },
+  ),
+}));
+
+import { inspectTranslationProviderRoute, resolveNativeFirstRoute } from "./router";
+
+describe("translation router", () => {
+  beforeEach(() => {
+    routeTestState.statuses.clear();
+    vi.clearAllMocks();
+  });
+
+  it("preserves native-site-switch when Native First is available", () => {
+    const decision = resolveNativeFirstRoute(
+      {
+        pageLang: "en",
+        supportedLanguages: [
+          { code: "en", label: "English", source: "site", available: true, active: true },
+          { code: "zh-CN", label: "Chinese", source: "site", available: true },
+        ],
+        switchMode: "dom-click",
+        confidence: 0.92,
+      },
+      "zh-CN",
+      { nativeFirst: true },
+    );
+
+    expect(decision?.providerId).toBe("native-site-switch");
+    expect(decision?.reason).toContain("native-site-switch");
+  });
+
+  it("reports blocked-by-mode when webllm is evaluated in lite mode", async () => {
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["webllm"],
+        }),
+        currentMode: "lite",
+        allowedProviderIds: ["webllm"],
+      },
+    );
+
+    expect(inspection.decision).toBeUndefined();
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]?.providerId).toBe("webllm");
+    expect(inspection.attempts[0]?.reasonCode).toBe("blocked-by-mode");
+  });
+
+  it("reports blocked-by-policy when browser runtime translation is disabled", async () => {
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["webllm"],
+        }),
+        currentMode: "enhanced",
+        allowBrowserRuntimeTranslation: false,
+        allowedProviderIds: ["webllm"],
+      },
+    );
+
+    expect(inspection.decision).toBeUndefined();
+    expect(inspection.attempts[0]?.reasonCode).toBe("blocked-by-policy");
+    expect(inspection.attempts[0]?.transport).toBe("browser-direct");
+  });
+
+  it("reports blocked-by-transport for browser-direct remote providers", async () => {
+    routeTestState.statuses.set(
+      "libretranslate",
+      createStatus({
+        id: "libretranslate",
+        kind: "remote-service",
+        label: "LibreTranslate",
+        transport: "browser-direct",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["libretranslate"],
+          providerSettings: {
+            libretranslate: {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        }),
+        currentMode: "enhanced",
+        allowBrowserRuntimeTranslation: false,
+        allowedProviderIds: ["libretranslate"],
+      },
+    );
+
+    expect(inspection.decision).toBeUndefined();
+    expect(inspection.attempts[0]?.providerId).toBe("libretranslate");
+    expect(inspection.attempts[0]?.reasonCode).toBe("blocked-by-transport");
+    expect(inspection.attempts[0]?.transport).toBe("browser-direct");
+  });
+
+  it("reports setup-required for remote providers that need a configured base url", async () => {
+    routeTestState.statuses.set(
+      "chatgpt",
+      createStatus({
+        id: "chatgpt",
+        kind: "remote-service",
+        label: "ChatGPT",
+        transport: "http-api",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["chatgpt"],
+          providerSettings: {
+            chatgpt: {
+              enabled: true,
+              transport: "http-api",
+            },
+          },
+        }),
+        currentMode: "enhanced",
+        allowedProviderIds: ["chatgpt"],
+      },
+    );
+
+    expect(inspection.decision).toBeUndefined();
+    expect(inspection.attempts[0]?.providerId).toBe("chatgpt");
+    expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
+    expect(inspection.attempts[0]?.transport).toBe("http-api");
+  });
+});

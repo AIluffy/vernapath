@@ -1,8 +1,15 @@
+import {
+  dispatchAiProviderTask,
+  dispatchAiTranslate,
+  dispatchAiTranslateBatch,
+} from "~/lib/ai/dispatcher";
 import { isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/storage/settings";
 import {
   getTranslationProviderById,
   getTranslationProviderTransport,
+  isManagedAiTranslationProviderId,
+  toTranslationProviderStatusFromAiState,
   translateBatchWithRegisteredTranslationProvider,
   translateWithRegisteredTranslationProvider,
   type TranslationProviderContext,
@@ -121,6 +128,55 @@ export async function getManagedTranslationProviderStatus(
     return createDisabledTranslationProviderStatus(providerId, settings, context);
   }
 
+  if (isManagedAiTranslationProviderId(providerId)) {
+    const taskInput = {
+      providerId,
+      model: context.model,
+      baseUrl: context.baseUrl,
+      transport: context.transport,
+    } as const;
+
+    let status = toTranslationProviderStatusFromAiState(
+      (
+        await dispatchAiProviderTask({
+          task: "provider.get-status",
+          ...taskInput,
+        })
+      ).state,
+    );
+
+    if (
+      providerId === "webllm" &&
+      context.eagerLifecycle !== false &&
+      settings.webllmAutoWarmup &&
+      context.currentMode === "enhanced"
+    ) {
+      if (status.state === "download-required" || status.state === "error") {
+        status = toTranslationProviderStatusFromAiState(
+          (
+            await dispatchAiProviderTask({
+              task: "provider.initialize",
+              ...taskInput,
+            })
+          ).state,
+        );
+      }
+
+      if (status.state === "ready") {
+        status = toTranslationProviderStatusFromAiState(
+          (
+            await dispatchAiProviderTask({
+              task: "provider.warmup",
+              ...taskInput,
+            })
+          ).state,
+        );
+      }
+    }
+
+    return status;
+  }
+
   let status = await provider.getStatus({
     ...context,
     enabled,
@@ -181,6 +237,18 @@ export async function getPassiveTranslationProviderStatus(
     return createDisabledTranslationProviderStatus(providerId, settings, context);
   }
 
+  if (isManagedAiTranslationProviderId(providerId)) {
+    const result = await dispatchAiProviderTask({
+      task: "provider.get-status",
+      providerId,
+      model: context.model,
+      baseUrl: context.baseUrl,
+      transport: context.transport,
+    });
+
+    return toTranslationProviderStatusFromAiState(result.state);
+  }
+
   return provider.getStatus({
     ...context,
     enabled,
@@ -203,6 +271,18 @@ export async function runManagedTranslationProviderTask(
     enabled: resolveProviderEnabled(providerId, settings, context),
   };
 
+  if (isManagedAiTranslationProviderId(providerId)) {
+    const result = await dispatchAiProviderTask({
+      task,
+      providerId,
+      model: resolvedContext.model,
+      baseUrl: resolvedContext.baseUrl,
+      transport: resolvedContext.transport,
+    });
+
+    return toTranslationProviderStatusFromAiState(result.state);
+  }
+
   if (task === "provider.get-status") {
     return provider.getStatus(resolvedContext);
   }
@@ -219,6 +299,20 @@ export async function translateWithManagedTranslationProvider(
   request: TranslationTextRequest,
   context?: TranslationProviderContext,
 ): Promise<string> {
+  if (isManagedAiTranslationProviderId(providerId)) {
+    const result = await dispatchAiTranslate({
+      providerId,
+      sourceLang: request.sourceLanguage,
+      targetLang: request.targetLanguage,
+      text: request.text,
+      model: context?.model,
+      baseUrl: context?.baseUrl,
+      transport: context?.transport,
+    });
+
+    return result.text;
+  }
+
   return translateWithRegisteredTranslationProvider(providerId, request, context);
 }
 
@@ -227,5 +321,19 @@ export async function translateBatchWithManagedTranslationProvider(
   request: TranslationBatchRequest,
   context?: TranslationProviderContext,
 ): Promise<string[]> {
+  if (isManagedAiTranslationProviderId(providerId)) {
+    const result = await dispatchAiTranslateBatch({
+      providerId,
+      sourceLang: request.sourceLanguage,
+      targetLang: request.targetLanguage,
+      texts: request.texts,
+      model: context?.model,
+      baseUrl: context?.baseUrl,
+      transport: context?.transport,
+    });
+
+    return result.texts;
+  }
+
   return translateBatchWithRegisteredTranslationProvider(providerId, request, context);
 }

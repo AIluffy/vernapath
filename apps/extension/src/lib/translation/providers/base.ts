@@ -1,5 +1,8 @@
-import { getAiProviderById } from "~/lib/ai/registry";
-import { warmupWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
+import {
+  dispatchAiProviderTask,
+  dispatchAiTranslate,
+  dispatchAiTranslateBatch,
+} from "~/lib/ai/dispatcher";
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
 import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import { chatgptTranslationProvider } from "~/lib/translation/providers/anylang/chatgpt";
@@ -179,38 +182,38 @@ function createAiTranslationProvider(providerId: AiProviderId): ExtensionTransla
     id: providerId,
     kind: entry.kind,
     meta: entry.meta,
-    async getStatus() {
-      const provider = getAiProviderById(providerId);
-      if (!provider) {
-        return createTranslationProviderStatus(entry.meta, entry.kind, {
-          state: "unavailable",
-          available: false,
-          detail: `Missing AI provider ${providerId}.`,
-        });
-      }
+    async getStatus(context) {
+      const result = await dispatchAiProviderTask({
+        task: "provider.get-status",
+        providerId,
+        model: context?.model,
+        baseUrl: context?.baseUrl,
+        transport: context?.transport,
+      });
 
-      return toTranslationProviderStatusFromAiState(await provider.getStatus());
+      return toTranslationProviderStatusFromAiState(result.state);
     },
-    async initialize() {
-      const provider = getAiProviderById(providerId);
-      if (!provider) {
-        throw new Error(`Missing AI provider ${providerId}`);
-      }
+    async initialize(context) {
+      const result = await dispatchAiProviderTask({
+        task: "provider.initialize",
+        providerId,
+        model: context?.model,
+        baseUrl: context?.baseUrl,
+        transport: context?.transport,
+      });
 
-      await provider.ensureReady?.();
-      return this.getStatus();
+      return toTranslationProviderStatusFromAiState(result.state);
     },
     async warmup(context) {
-      const provider = getAiProviderById(providerId);
-      if (!provider) {
-        throw new Error(`Missing AI provider ${providerId}`);
-      }
+      const result = await dispatchAiProviderTask({
+        task: "provider.warmup",
+        providerId,
+        model: context?.model,
+        baseUrl: context?.baseUrl,
+        transport: context?.transport,
+      });
 
-      await provider.ensureReady?.();
-      if (providerId === "webllm") {
-        await warmupWebLlmRuntime(context?.model);
-      }
-      return this.getStatus();
+      return toTranslationProviderStatusFromAiState(result.state);
     },
     async supportsPair(): Promise<ProviderPairSupportResult> {
       return {
@@ -221,32 +224,31 @@ function createAiTranslationProvider(providerId: AiProviderId): ExtensionTransla
             : `${entry.meta.label} is treated as broadly capable when the provider is ready.`,
       };
     },
-    async translate(request) {
-      const provider = getAiProviderById(providerId);
-      if (!provider?.translate) {
-        throw new Error(`Missing translation implementation for ${providerId}`);
-      }
-
-      const result = await provider.translate({
+    async translate(request, context) {
+      const result = await dispatchAiTranslate({
+        providerId,
         sourceLang: request.sourceLanguage,
         targetLang: request.targetLanguage,
         text: request.text,
+        model: context?.model,
+        baseUrl: context?.baseUrl,
+        transport: context?.transport,
       });
+
       return result.text;
     },
     async translateBatch(request, context) {
-      return Promise.all(
-        request.texts.map((text) =>
-          this.translate(
-            {
-              sourceLanguage: request.sourceLanguage,
-              targetLanguage: request.targetLanguage,
-              text,
-            },
-            context,
-          ),
-        ),
-      );
+      const result = await dispatchAiTranslateBatch({
+        providerId,
+        sourceLang: request.sourceLanguage,
+        targetLang: request.targetLanguage,
+        texts: request.texts,
+        model: context?.model,
+        baseUrl: context?.baseUrl,
+        transport: context?.transport,
+      });
+
+      return result.texts;
     },
   };
 }
