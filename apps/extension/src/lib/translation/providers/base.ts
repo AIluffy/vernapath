@@ -81,14 +81,12 @@ export interface ExtensionTranslationProvider extends SharedTranslationProvider 
   ): Promise<TranslationProviderStatus> | TranslationProviderStatus;
 }
 
-const AI_TRANSLATION_PROVIDER_META: Partial<
-  Record<
-    AiProviderId,
-    {
-      kind: TranslationProviderKind;
-      meta: TranslationProviderMeta;
-    }
-  >
+const AI_TRANSLATION_PROVIDER_META: Record<
+  AiProviderId,
+  {
+    kind: TranslationProviderKind;
+    meta: TranslationProviderMeta;
+  }
 > = {
   mock: {
     kind: "mock",
@@ -140,6 +138,56 @@ const AI_TRANSLATION_PROVIDER_META: Partial<
       ],
       capabilities: {
         browserRuntime: true,
+      },
+    }),
+  },
+  lmstudio: {
+    kind: "local-server",
+    meta: createTranslationProviderMeta({
+      id: "lmstudio",
+      label: "LM Studio",
+      description: "Local OpenAI-compatible server provider configured through a manual endpoint and model.",
+      transport: "http-api",
+      setupRequirements: [
+        {
+          id: "lmstudio-endpoint",
+          label: "LM Studio endpoint",
+          description: "Enable the local LM Studio server and confirm the endpoint value.",
+        },
+        {
+          id: "lmstudio-model",
+          label: "LM Studio model",
+          description: "Enter the local model id that LM Studio should run for fallback translation.",
+        },
+      ],
+      capabilities: {
+        localServer: true,
+        defaultEnabled: false,
+      },
+    }),
+  },
+  gateway: {
+    kind: "remote-service",
+    meta: createTranslationProviderMeta({
+      id: "gateway",
+      label: "AI Gateway",
+      description: "Remote AI gateway provider for explicitly configured hosted models over http-api transport.",
+      transport: "http-api",
+      recommendedTransport: "http-api",
+      setupRequirements: [
+        {
+          id: "gateway-base-url",
+          label: "Gateway base URL",
+          description: "Provide the compatible gateway base URL that will receive remote model requests.",
+        },
+        {
+          id: "gateway-model",
+          label: "Gateway model",
+          description: "Enter the hosted gateway model id to use for fallback translation.",
+        },
+      ],
+      capabilities: {
+        defaultEnabled: false,
       },
     }),
   },
@@ -270,6 +318,8 @@ const registeredTranslationProviders: ExtensionTranslationProvider[] = [
   createAiTranslationProvider("webllm"),
   withTranslationProviderKind(libretranslateTranslationProvider, "remote-service"),
   withTranslationProviderKind(chatgptTranslationProvider, "remote-service"),
+  createAiTranslationProvider("lmstudio"),
+  createAiTranslationProvider("gateway"),
   ...(MOCK_TRANSLATION_ENABLED ? [createAiTranslationProvider("mock")] : []),
 ];
 
@@ -283,6 +333,8 @@ export function isManagedAiTranslationProviderId(
   return (
     providerId === "ollama" ||
     providerId === "webllm" ||
+    providerId === "gateway" ||
+    providerId === "lmstudio" ||
     (MOCK_TRANSLATION_ENABLED && providerId === "mock")
   );
 }
@@ -425,12 +477,21 @@ export function getTranslationProviderVariant(
   ];
 
   const baseUrl = normalizeProviderVariantSegment(context?.baseUrl);
-  if (baseUrl && isAnylangProviderMeta(provider.meta)) {
+  if (
+    baseUrl &&
+    (isAnylangProviderMeta(provider.meta) || providerId === "gateway" || providerId === "lmstudio")
+  ) {
     segments.push(`base=${baseUrl}`);
   }
 
   const model = normalizeProviderVariantSegment(context?.model);
-  if (model && (providerId === "chatgpt" || providerId === "webllm")) {
+  if (
+    model &&
+    (providerId === "chatgpt" ||
+      providerId === "webllm" ||
+      providerId === "gateway" ||
+      providerId === "lmstudio")
+  ) {
     segments.push(`model=${model}`);
   }
 

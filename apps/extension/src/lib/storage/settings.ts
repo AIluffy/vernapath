@@ -34,7 +34,12 @@ export interface ProviderSettingsEntry {
 export type ProviderSettingsMap = Partial<Record<TranslationProviderId, ProviderSettingsEntry>>;
 
 const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
+const MANAGED_PROVIDER_SETTINGS_DEFAULTS = {
+  gateway: { enabled: false, transport: "http-api", baseUrl: "", model: "" },
+  lmstudio: { enabled: false, transport: "http-api", baseUrl: "http://localhost:1234/v1", model: "" },
+} as const;
 
 function normalizeTranslationProviderId(
   providerId: string | undefined,
@@ -167,6 +172,16 @@ function createDefaultProviderSettingsMap(): ProviderSettingsMap {
         enabled: true,
         transport: "local-runtime",
       };
+      continue;
+    }
+
+    if (provider.id === "gateway") {
+      defaults[provider.id] = { ...MANAGED_PROVIDER_SETTINGS_DEFAULTS.gateway };
+      continue;
+    }
+
+    if (provider.id === "lmstudio") {
+      defaults[provider.id] = { ...MANAGED_PROVIDER_SETTINGS_DEFAULTS.lmstudio };
     }
   }
 
@@ -239,6 +254,21 @@ function normalizeProviderSettings(
 
     if (providerId === "wasm-nmt") {
       resolved.transport = "local-runtime";
+    }
+
+    if (providerId === "gateway") {
+      resolved.enabled = typeof stored.enabled === "boolean" ? stored.enabled : false;
+      resolved.transport = "http-api";
+      resolved.baseUrl = normalizeProviderString(stored.baseUrl) ?? "";
+      resolved.model = normalizeProviderString(stored.model) ?? "";
+    }
+
+    if (providerId === "lmstudio") {
+      resolved.enabled = typeof stored.enabled === "boolean" ? stored.enabled : false;
+      resolved.transport = "http-api";
+      resolved.baseUrl =
+        normalizeProviderString(stored.baseUrl) ?? DEFAULT_LM_STUDIO_BASE_URL;
+      resolved.model = normalizeProviderString(stored.model) ?? "";
     }
 
     normalized[providerId] = resolved;
