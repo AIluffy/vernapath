@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
 status: executing
-stopped_at: Phase 14 complete; Phase 15 is next
-last_updated: "2026-04-11T08:26:39Z"
-last_activity: 2026-04-11 -- Completed Phase 14 implementation, verification, and approval
+stopped_at: Completed 15-01-PLAN.md
+last_updated: "2026-04-11T13:34:55.050Z"
+last_activity: 2026-04-11
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 10
-  completed_plans: 4
+  total_plans: 6
+  completed_plans: 5
   percent: 40
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-11)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 15 planning — Gateway and LM Studio Provider Expansion
+**Current focus:** Phase 15 — gateway-and-lm-studio-provider-expansion
 
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
-Phase: 15 (gateway-and-lm-studio-provider-expansion) — NEXT
-Plan: 0 of 2 executed
-Status: Phase 14 complete; Phase 15 planning or execution is next
-Last activity: 2026-04-11 -- Completed Phase 14 implementation, verification, and approval
+Phase: 15 (gateway-and-lm-studio-provider-expansion) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
+Last activity: 2026-04-11
 
 Progress: [████░░░░░░] 40%
 
@@ -70,6 +70,7 @@ _Updated after each plan completion_
 | Phase 07 P01 | 11m | 2 tasks | 11 files |
 | Phase 07 P02 | 14m | 2 tasks | 12 files |
 | Phase 08 P02 | 18m | 2 tasks | 9 files |
+| Phase 15 P01 | 13m | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,9 @@ Recent decisions affecting current work:
 - [v1.1/10-01] Reuse the same route-trace model for native success, fallback execution, and restore transitions so provider behavior stays explainable end-to-end.
 - [v1.1/10-02] Build release-readiness diagnostics from live provider summaries and route traces, with explicit blocking versus warning semantics.
 - [v1.1/10-02] Add a focused `vp run extension#test` seam for diagnostics/runtime contract coverage rather than relying only on conversational UAT.
+- [Phase 15]: Keep Gateway as one generic managed provider configured by base URL plus freeform model.
+- [Phase 15]: Use the shared providerSettings map for Gateway and LM Studio, with LM Studio prefilled to the local OpenAI-compatible endpoint and both providers disabled by default.
+- [Phase 15]: Preserve base and model variant segments for gateway and lmstudio so later routing and cache traces keep endpoint/model identity.
 
 ### Pending Todos
 
@@ -113,6 +117,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-11T06:49:14Z
+Last session: 2026-04-11T13:34:55.048Z
 Stopped at:
-Phase 14 complete; Phase 15 is next
+Completed 15-01-PLAN.md

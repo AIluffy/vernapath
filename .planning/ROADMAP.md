@@ -91,7 +91,7 @@ Plans:
 
 Plans:
 
-- [ ] 15-01: Add AI Gateway and LM Studio provider implementations plus provider-specific settings fields.
+- [x] 15-01: Add AI Gateway and LM Studio provider implementations plus provider-specific settings fields.
 - [ ] 15-02: Integrate new providers into routing, summaries, and provider ordering without weakening local-first defaults.
 
 ### Phase 16: AnyLang Bridge and Routing Migration
@@ -146,6 +146,6 @@ Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 | -------------------------------------------- | -------------- | --------- | ---------- |
 | 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
 | 14. Local and Browser Provider Migration     | 2/2            | Completed | 2026-04-11 |
-| 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending   | —          |
+| 15. Gateway and LM Studio Provider Expansion | 1/2 | In Progress|  |
 | 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending   | —          |
 | 17. Diagnostics and Verification Closeout    | 0/2            | Pending   | —          |

@@ -9,8 +9,8 @@
 
 - [x] **AISDK-01**: User can enable an AI SDK-backed Ollama provider and run fallback translation against the configured local Ollama endpoint and model.
 - [x] **AISDK-02**: User can enable an AI SDK-backed Browser AI WebLLM provider and run fallback translation inside the browser runtime while preserving the existing offscreen execution boundary.
-- [ ] **AISDK-03**: User can enable an AI Gateway provider and run fallback translation against supported cloud models through configured gateway settings.
-- [ ] **AISDK-04**: User can enable an LM Studio provider and run fallback translation against a configured local OpenAI-compatible endpoint.
+- [x] **AISDK-03**: User can enable an AI Gateway provider and run fallback translation against supported cloud models through configured gateway settings.
+- [x] **AISDK-04**: User can enable an LM Studio provider and run fallback translation against a configured local OpenAI-compatible endpoint.
 
 ### Unified Translation Contract
 
@@ -25,7 +25,7 @@
 
 ### Settings and Diagnostics
 
-- [ ] **CONF-01**: User can configure endpoint and model settings for AI Gateway and LM Studio through the existing provider settings model.
+- [x] **CONF-01**: User can configure endpoint and model settings for AI Gateway and LM Studio through the existing provider settings model.
 - [ ] **CONF-02**: User can see readiness, selected provider, and failure reasons for AI SDK-backed providers in the existing dashboard and diagnostics surfaces.
 - [ ] **CONF-03**: Existing `Native First`, remote opt-in, and transport policy guardrails continue to apply after the migration.
 
@@ -65,14 +65,14 @@
 | ----------- | -------- | --------- |
 | AISDK-01    | Phase 14 | Completed |
 | AISDK-02    | Phase 14 | Completed |
-| AISDK-03    | Phase 15 | Pending   |
-| AISDK-04    | Phase 15 | Pending   |
+| AISDK-03    | Phase 15 | Complete |
+| AISDK-04    | Phase 15 | Complete |
 | TRANS-01    | Phase 13 | Pending   |
 | TRANS-02    | Phase 13 | Pending   |
 | TRANS-03    | Phase 16 | Pending   |
 | ANYL-01     | Phase 16 | Pending   |
 | ANYL-02     | Phase 16 | Pending   |
-| CONF-01     | Phase 15 | Pending   |
+| CONF-01     | Phase 15 | Complete |
 | CONF-02     | Phase 17 | Pending   |
 | CONF-03     | Phase 13 | Pending   |
 | COMP-01     | Phase 14 | Completed |
