@@ -71,6 +71,33 @@ const providerState = vi.hoisted(() => ({
         },
       },
     },
+    lmstudio: {
+      id: "lmstudio",
+      kind: "local-server",
+      meta: {
+        label: "LM Studio",
+        description: "Local OpenAI-compatible provider.",
+        transport: "http-api",
+        supportedTransports: ["http-api"],
+        capabilities: {
+          localServer: true,
+          defaultEnabled: false,
+        },
+      },
+    },
+    gateway: {
+      id: "gateway",
+      kind: "remote-service",
+      meta: {
+        label: "AI Gateway",
+        description: "Remote gateway provider.",
+        transport: "http-api",
+        supportedTransports: ["http-api"],
+        capabilities: {
+          defaultEnabled: false,
+        },
+      },
+    },
   },
 }));
 
@@ -101,6 +128,13 @@ const BASE_PROVIDER_SETTINGS: Record<string, Record<string, unknown>> = {
   webllm: { enabled: true, transport: "browser-direct" },
   libretranslate: { enabled: false, transport: "browser-direct" },
   chatgpt: { enabled: false, transport: "http-api" },
+  lmstudio: {
+    enabled: false,
+    transport: "http-api",
+    baseUrl: "http://localhost:1234/v1",
+    model: "",
+  },
+  gateway: { enabled: false, transport: "http-api", baseUrl: "", model: "" },
 };
 
 function createSettings(
@@ -328,7 +362,11 @@ vi.mock("~/lib/translation/providers/anylang/transport-policy", () => ({
   ),
 }));
 
-import { inspectTranslationProviderRoute, resolveNativeFirstRoute } from "./router";
+import {
+  buildProviderPriority,
+  inspectTranslationProviderRoute,
+  resolveNativeFirstRoute,
+} from "./router";
 
 describe("translation router", () => {
   beforeEach(() => {
@@ -599,5 +637,198 @@ describe("translation router", () => {
     expect(inspection.attempts[0]?.providerId).toBe("chatgpt");
     expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
     expect(inspection.attempts[0]?.transport).toBe("http-api");
+  });
+
+  it("reports setup-required for gateway when base url or model is missing", async () => {
+    routeTestState.statuses.set(
+      "gateway",
+      createStatus({
+        id: "gateway",
+        kind: "remote-service",
+        label: "AI Gateway",
+        transport: "http-api",
+        state: "offline",
+        available: false,
+        detail: "Configure a gateway base URL and model before enabling remote fallback.",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["gateway"],
+          providerSettings: {
+            gateway: {
+              enabled: true,
+              transport: "http-api",
+              baseUrl: "",
+              model: "",
+            },
+          },
+        }),
+        currentMode: "enhanced",
+        allowedProviderIds: ["gateway"],
+      },
+    );
+
+    expect(inspection.decision).toBeUndefined();
+    expect(inspection.attempts[0]?.providerId).toBe("gateway");
+    expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
+    expect(inspection.attempts[0]?.reason).toContain("Configure a gateway base URL and model");
+  });
+
+  it("reports setup-required for lmstudio when endpoint or model is missing", async () => {
+    routeTestState.statuses.set(
+      "lmstudio",
+      createStatus({
+        id: "lmstudio",
+        kind: "local-server",
+        label: "LM Studio",
+        transport: "http-api",
+        state: "offline",
+        available: false,
+        detail: "Set the LM Studio endpoint and model before using the local server fallback.",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          providerPriorityOrder: ["lmstudio"],
+          providerSettings: {
+            lmstudio: {
+              enabled: true,
+              transport: "http-api",
+              baseUrl: "",
+              model: "",
+            },
+          },
+        }),
+        currentMode: "enhanced",
+        allowedProviderIds: ["lmstudio"],
+      },
+    );
+
+    expect(inspection.decision).toBeUndefined();
+    expect(inspection.attempts[0]?.providerId).toBe("lmstudio");
+    expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
+    expect(inspection.attempts[0]?.reason).toContain("LM Studio endpoint and model");
+  });
+
+  it("explains when gateway is selected through explicit provider priority", async () => {
+    routeTestState.statuses.set(
+      "gateway",
+      createStatus({
+        id: "gateway",
+        kind: "remote-service",
+        label: "AI Gateway",
+        transport: "http-api",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          preferredFallbackProvider: "gateway",
+          providerPriorityOrder: ["gateway", "ollama", "wasm-nmt", "webllm"],
+          providerSettings: {
+            gateway: {
+              enabled: true,
+              transport: "http-api",
+              baseUrl: "https://gateway.example.com",
+              model: "gpt-4.1-mini",
+            },
+          },
+        }),
+        currentMode: "enhanced",
+        allowedProviderIds: ["gateway"],
+      },
+    );
+
+    expect(inspection.decision?.providerId).toBe("gateway");
+    expect(inspection.decision?.reason).toContain("AI Gateway");
+    expect(inspection.decision?.reason).toContain("ranked highest");
+  });
+
+  it("explains when lmstudio is selected from the default local-first fallback order", async () => {
+    routeTestState.statuses.set(
+      "lmstudio",
+      createStatus({
+        id: "lmstudio",
+        kind: "local-server",
+        label: "LM Studio",
+        transport: "http-api",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          preferredFallbackProvider: "ollama",
+          providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "lmstudio"],
+          providerSettings: {
+            ollama: { enabled: false, transport: "http-api" },
+            "wasm-nmt": { enabled: false, transport: "local-runtime" },
+            webllm: { enabled: false, transport: "browser-direct" },
+            lmstudio: {
+              enabled: true,
+              transport: "http-api",
+              baseUrl: "http://localhost:1234/v1",
+              model: "qwen2.5-7b-instruct",
+            },
+          },
+        }),
+        currentMode: "enhanced",
+        allowedProviderIds: ["ollama", "wasm-nmt", "webllm", "lmstudio"],
+      },
+    );
+
+    expect(inspection.decision?.providerId).toBe("lmstudio");
+    expect(inspection.decision?.reason).toContain("LM Studio");
+    expect(inspection.decision?.reason).toContain("local-first fallback order");
+  });
+
+  it("keeps gateway and lmstudio behind the existing defaults until users reorder them", async () => {
+    const priority = await buildProviderPriority(
+      createSettings({
+        providerPriorityOrder: ["ollama", "wasm-nmt", "webllm"],
+        providerSettings: {
+          ollama: { enabled: true, transport: "http-api" },
+          "wasm-nmt": { enabled: true, transport: "local-runtime" },
+          webllm: { enabled: true, transport: "browser-direct" },
+          lmstudio: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://localhost:1234/v1",
+            model: "llama-3.1-8b",
+          },
+          gateway: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "https://gateway.example.com",
+            model: "gpt-4.1-mini",
+          },
+        },
+      }),
+      "enhanced",
+    );
+
+    expect(priority).toEqual(["ollama", "wasm-nmt", "webllm", "lmstudio", "gateway"]);
   });
 });
