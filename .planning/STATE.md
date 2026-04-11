@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
-status: Roadmap created — ready to discuss Phase 13
-stopped_at: Phase 13 context gathered
-last_updated: "2026-04-10T14:05:19.928Z"
-last_activity: 2026-04-10 -- Created roadmap for milestone v1.2
+status: Phase 13 planned — ready to execute
+stopped_at: Phase 13 plans verified
+last_updated: "2026-04-11T02:36:15Z"
+last_activity: 2026-04-11 -- Planned Phase 13 with research, validation, and 2 execution plans
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 0
+  total_plans: 10
   completed_plans: 0
   percent: 0
 ---
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-10)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Ready to discuss Phase 13
+**Current focus:** Ready to execute Phase 13
 
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
 Phase: 13
-Plan: Not started
-Status: Roadmap created — ready to discuss Phase 13
-Last activity: 2026-04-10 -- Created roadmap for milestone v1.2
+Plan: 2 plans ready
+Status: Phase 13 planned — ready to execute
+Last activity: 2026-04-11 -- Planned Phase 13 with research, validation, and 2 execution plans
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -103,9 +103,9 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Discuss and plan Phase 13 around the unified AI SDK provider contract and runtime ownership boundaries.
-- Decide how the unified AI SDK provider contract should bridge both app runtime calls and `anylang` translator calls.
-- Decide whether Nyquist validation cleanup remains deferred or should be folded into a later milestone.
+- Execute Phase 13 Plan 01 to land the unified translation execution contract, dispatcher boundary, and dispatcher regression tests.
+- Execute Phase 13 Plan 02 to rewire registry/settings/routing onto the contract and add Native First plus transport-policy regression tests.
+- Defer the `anylang` bridge rewrite to Phase 16 after the contract and provider migrations are stable.
 
 ### Blockers/Concerns
 
@@ -116,4 +116,4 @@ Recent decisions affecting current work:
 
 Last session: 2026-04-10T14:05:19.926Z
 Stopped at:
-Phase 13 context gathered
+Phase 13 plans verified
