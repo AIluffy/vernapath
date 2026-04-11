@@ -226,7 +226,12 @@
       summary = nextSummary;
       notice = successMessage ?? `${label} updated.`;
     } catch (error) {
-      notice = error instanceof Error ? error.message : "Something went wrong.";
+      notice =
+        activeSection === "providers"
+          ? "Provider settings could not be saved. Check the base URL, model, and transport, then try again. Leave the provider disabled until setup is complete."
+          : error instanceof Error
+            ? error.message
+            : "Something went wrong.";
     } finally {
       busyAction = "";
     }
@@ -264,6 +269,46 @@
     }
 
     return "accent";
+  }
+
+  function providerBaseUrlHint(provider: AppSettingsSummary["providers"][number]): string {
+    if (provider.id === "gateway") {
+      return "Remote fallback stays opt-in. Add the gateway/base URL before enabling this provider.";
+    }
+
+    if (provider.id === "lmstudio") {
+      return "Prefilled for a local OpenAI-compatible server. Clear or override it only if your LM Studio endpoint differs.";
+    }
+
+    return "Used for local endpoints or remote gateways when this provider needs them.";
+  }
+
+  function providerBaseUrlPlaceholder(provider: AppSettingsSummary["providers"][number]): string {
+    if (provider.id === "ollama") {
+      return "http://127.0.0.1:11434";
+    }
+
+    if (provider.id === "lmstudio") {
+      return "http://localhost:1234/v1";
+    }
+
+    if (provider.id === "gateway") {
+      return "https://gateway.example.com";
+    }
+
+    return "https://gateway.example.com";
+  }
+
+  function providerModelHint(provider: AppSettingsSummary["providers"][number]): string {
+    if (provider.id === "gateway") {
+      return "Required for configured remote fallback routing through the selected gateway.";
+    }
+
+    if (provider.id === "lmstudio") {
+      return "Enter the LM Studio model id manually. Discovery and refresh tooling are intentionally not part of this phase.";
+    }
+
+    return "Curated providers expose model choice only when runtime behavior depends on it.";
   }
 
   async function handleOpenCurrentPageLauncherHint() {
@@ -534,7 +579,7 @@
       <div class="settings-group">
         <SettingsSectionHeader
           title="Providers"
-          description="Configure registered fallback providers with common controls for enablement, transport, endpoint, model, and setup guidance."
+          description="Configure registered fallback providers with common controls for enablement, transport, endpoint, model, and setup guidance while keeping Gateway and LM Studio opt-in and local-first by default."
         />
 
         <div class="settings-status-grid">
@@ -578,7 +623,10 @@
               <p class="settings-status-detail">{provider.detail}</p>
 
               <div class="settings-list">
-                <SettingRow label="Enabled" hint="Remote providers remain opt-in by default.">
+                <SettingRow
+                  label="Enable provider"
+                  hint="Remote providers remain opt-in by default."
+                >
                   <div class="settings-toggle-cell">
                     <ToggleSwitch
                       checked={provider.isEnabled ?? false}
@@ -621,12 +669,12 @@
                 {#if provider.configuration.canConfigureBaseUrl}
                   <SettingRow
                     label="Base URL"
-                    hint="Used for local endpoints or remote gateways when this provider needs them."
+                    hint={providerBaseUrlHint(provider)}
                   >
                     <input
                       class="settings-input"
                       value={provider.configuration.baseUrl ?? ""}
-                      placeholder={provider.id === "ollama" ? "http://127.0.0.1:11434" : "https://gateway.example.com"}
+                      placeholder={providerBaseUrlPlaceholder(provider)}
                       onchange={(event) =>
                         runAction(
                           `${provider.name} base URL`,
@@ -644,7 +692,7 @@
                 {#if provider.configuration.canConfigureModel}
                   <SettingRow
                     label="Model"
-                    hint="Curated providers expose model choice only when runtime behavior depends on it."
+                    hint={providerModelHint(provider)}
                   >
                     <div>
                       <input
@@ -1017,6 +1065,17 @@
           title="Routing Order"
           description="Choose the preferred fallback provider, quality tradeoff, and deterministic provider priority order for enabled fallback providers."
         />
+
+        {#if enabledFallbackProviders.length === 0}
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">No fallback providers enabled</p>
+            <div class="settings-summary-lines">
+              <p class="settings-summary-line">
+                Enable Gateway or LM Studio in Providers before choosing priority or a preferred fallback. Local-first ordering stays intact until you opt in.
+              </p>
+            </div>
+          </div>
+        {/if}
 
         <div class="settings-list">
           <SettingRow

@@ -343,12 +343,20 @@ function getProviderRole(provider: ExtensionTranslationProvider): string {
     return "Local server fallback";
   }
 
+  if (provider.id === "lmstudio") {
+    return "Local OpenAI-compatible fallback";
+  }
+
   if (provider.id === "webllm") {
     return "Browser runtime fallback";
   }
 
   if (provider.id === "wasm-nmt") {
     return "Offline baseline fallback";
+  }
+
+  if (provider.id === "gateway") {
+    return "Remote gateway fallback";
   }
 
   if (provider.kind === "remote-service") {
@@ -425,15 +433,73 @@ function getProviderSafetyNotes(
     notes.push(`Recommended transport: ${provider.meta.recommendedTransport}.`);
   }
 
+  if (provider.id === "gateway") {
+    notes.push("Add a gateway/base URL before enabling remote routing.");
+  }
+
   return notes.filter((note, index, collection) => collection.indexOf(note) === index);
 }
 
 function canConfigureBaseUrl(provider: ExtensionTranslationProvider): boolean {
-  return provider.id === "ollama" || provider.kind === "remote-service";
+  return provider.id === "ollama" || provider.id === "lmstudio" || provider.kind === "remote-service";
 }
 
 function canConfigureModel(provider: ExtensionTranslationProvider): boolean {
-  return provider.id === "ollama" || provider.id === "webllm" || provider.id === "chatgpt";
+  return (
+    provider.id === "ollama" ||
+    provider.id === "webllm" ||
+    provider.id === "chatgpt" ||
+    provider.id === "gateway" ||
+    provider.id === "lmstudio"
+  );
+}
+
+function hasConfiguredProviderValue(value: string | undefined): boolean {
+  return Boolean(value?.trim());
+}
+
+function isProviderConfigured(
+  providerId: TranslationProviderId,
+  settingsEntry: ProviderSettingsEntry,
+): boolean {
+  if (providerId === "gateway" || providerId === "lmstudio") {
+    return (
+      hasConfiguredProviderValue(settingsEntry.baseUrl) &&
+      hasConfiguredProviderValue(settingsEntry.model)
+    );
+  }
+
+  return true;
+}
+
+function getProviderDetail(
+  provider: ExtensionTranslationProvider,
+  status: TranslationProviderStatus,
+  settingsEntry: ProviderSettingsEntry,
+): string {
+  if (provider.id === "gateway") {
+    if (!isProviderConfigured(provider.id, settingsEntry)) {
+      return "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.";
+    }
+
+    if (settingsEntry.enabled === false) {
+      return "Configured remote fallback. It stays out of routing until you enable it.";
+    }
+  }
+
+  if (provider.id === "lmstudio") {
+    if (!isProviderConfigured(provider.id, settingsEntry)) {
+      return "Local OpenAI-compatible fallback. Confirm the local LM Studio endpoint and model before enabling this provider.";
+    }
+
+    if (settingsEntry.enabled === false) {
+      return "Configured local fallback. It stays out of routing until you enable it.";
+    }
+  }
+
+  return provider.id === "webllm"
+    ? getWebLlmDetail(status, null)
+    : (status.detail ?? provider.meta.description);
 }
 
 function createProviderConfiguration(
@@ -466,7 +532,7 @@ function getProviderActionLabel(
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
-    return "Disabled";
+    return "Enable provider";
   }
 
   if (provider.id === "ollama") {
@@ -599,7 +665,7 @@ function createRegisteredProviderSummary(
     detail:
       provider.id === "webllm"
         ? getWebLlmDetail(status, snapshot.webllmRuntimeState)
-        : (status.detail ?? provider.meta.description),
+        : getProviderDetail(provider, status, settingsEntry),
     actionLabel:
       provider.id === "webllm"
         ? getWebLlmActionLabel(snapshot.webllmRuntimeState, settings)

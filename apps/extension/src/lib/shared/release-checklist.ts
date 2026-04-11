@@ -39,6 +39,29 @@ function getRemoteSetupBlockedProviders(providers: ProviderSummary[]): ProviderS
   );
 }
 
+function getEnabledLocalServerProviders(providers: ProviderSummary[]): ProviderSummary[] {
+  return providers.filter(
+    (provider) =>
+      provider.kind === "provider" &&
+      provider.isEnabled &&
+      !provider.isRemote &&
+      (provider.role.includes("Local") || provider.name === "Ollama" || provider.name === "LM Studio"),
+  );
+}
+
+function getLocalServerProvidersNeedingReview(providers: ProviderSummary[]): ProviderSummary[] {
+  return getEnabledLocalServerProviders(providers).filter(
+    (provider) =>
+      provider.state !== "ready" ||
+      provider.detail.toLowerCase().includes("endpoint") ||
+      provider.detail.toLowerCase().includes("model"),
+  );
+}
+
+function getReadyLocalServerProviders(providers: ProviderSummary[]): ProviderSummary[] {
+  return getEnabledLocalServerProviders(providers).filter((provider) => provider.state === "ready");
+}
+
 function getBlockedTransportAttempts(
   trace: LatestRouteTrace | undefined,
 ): LatestRouteTrace["attempts"] {
@@ -54,6 +77,8 @@ function getBlockedTransportAttempts(
 
 export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChecklistItem[] {
   const remoteSetupBlockedProviders = getRemoteSetupBlockedProviders(input.providers);
+  const localServerProvidersNeedingReview = getLocalServerProvidersNeedingReview(input.providers);
+  const readyLocalServerProviders = getReadyLocalServerProviders(input.providers);
   const blockedTransportAttempts = getBlockedTransportAttempts(input.latestRouteTrace);
   const nativeFallbackNeedsReview =
     input.nativeSupported &&
@@ -97,8 +122,22 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
       status: remoteSetupBlockedProviders.length > 0 ? "blocked" : "ready",
       detail:
         remoteSetupBlockedProviders.length > 0
-          ? `Setup still required for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}.`
+          ? `Setup still required for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}. Keep gateway/base URL, privacy posture, and model guidance visible before ship.`
           : "No enabled remote provider is currently blocked by missing setup.",
+    },
+    {
+      id: "local-server-readiness",
+      title: "Local-server fallback readiness is visible",
+      description:
+        "Local server providers such as Ollama and LM Studio must clearly show endpoint and model readiness before ship.",
+      severity: "blocking",
+      status: localServerProvidersNeedingReview.length > 0 ? "blocked" : "ready",
+      detail:
+        localServerProvidersNeedingReview.length > 0
+          ? `Local server setup still needs review for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}.`
+          : readyLocalServerProviders.length > 0
+            ? `Ready local-server providers: ${readyLocalServerProviders.map((provider) => provider.name).join(", ")}.`
+            : "No enabled local-server fallback provider is currently active.",
     },
     {
       id: "transport-downgrade-visible",
@@ -161,6 +200,8 @@ export interface VerificationHighlightsInput {
 
 export function buildVerificationHighlights(input: VerificationHighlightsInput): string[] {
   const remoteSetupBlockedProviders = getRemoteSetupBlockedProviders(input.providers);
+  const localServerProvidersNeedingReview = getLocalServerProvidersNeedingReview(input.providers);
+  const readyLocalServerProviders = getReadyLocalServerProviders(input.providers);
   const blockedTransportAttempts = getBlockedTransportAttempts(input.latestRouteTrace);
 
   return [
@@ -173,6 +214,11 @@ export function buildVerificationHighlights(input: VerificationHighlightsInput):
     remoteSetupBlockedProviders.length > 0
       ? `Remote provider setup still needs attention for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}.`
       : "No enabled remote provider is currently blocked by missing setup.",
+    localServerProvidersNeedingReview.length > 0
+      ? `Local-server setup still needs attention for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}.`
+      : readyLocalServerProviders.length > 0
+        ? `Ready local-server providers: ${readyLocalServerProviders.map((provider) => provider.name).join(", ")}.`
+        : "No enabled local-server fallback provider is currently active.",
     input.fallbackTranslationState === "restoring"
       ? "Restore-original is still in progress for the current tab; verify the page returns to a clean idle state."
       : "Restore-original is not currently stuck in a restoring state.",
