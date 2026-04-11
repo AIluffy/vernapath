@@ -1,3 +1,5 @@
+import { generateText } from "ai";
+import { createOllama } from "ollama-ai-provider-v2";
 import {
   normalizeBaseUrl,
   probeHttpEndpoint,
@@ -22,14 +24,6 @@ interface OllamaModelListResponse {
   models?: Array<{ name?: string; id?: string; model?: string }>;
 }
 
-interface OllamaGenerateResponse {
-  response?: string;
-}
-
-interface OllamaChatResponse {
-  choices?: Array<{ message?: { content?: string } }>;
-}
-
 interface ResolvedOllamaEndpoint {
   available: boolean;
   baseUrl: string;
@@ -44,29 +38,7 @@ export interface OllamaEndpointInspection {
   message: string;
 }
 
-function serializeMessages(input: AiGenerateInput): string {
-  return [
-    input.system,
-    ...(input.messages?.map((message) => `${message.role.toUpperCase()}: ${message.content}`) ??
-      []),
-    input.prompt,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-function getGenerationOptions(input: AiGenerateInput) {
-  const generation = input.generation;
-  const wantsJsonObject =
-    generation?.responseFormat?.type === "json_object" || Boolean(input.structured);
-
-  return {
-    temperature: generation?.temperature,
-    max_tokens: generation?.maxTokens,
-    stop: generation?.stop,
-    response_format: wantsJsonObject ? { type: "json_object" } : undefined,
-  };
-}
+const OLLAMA_API_PATH_SUFFIX = "/api";
 
 async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint> {
   for (const path of ["/api/tags", "/v1/models", "/models"] as const) {
@@ -126,6 +98,46 @@ async function getFirstModelId(baseUrl: string): Promise<string | undefined> {
   return (await listOllamaModels(baseUrl))[0];
 }
 
+function normalizeOllamaProviderBaseUrl(baseUrl: string): string {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL).replace(/\/+$/, "");
+  return normalizedBaseUrl.endsWith(OLLAMA_API_PATH_SUFFIX)
+    ? normalizedBaseUrl
+    : `${normalizedBaseUrl}${OLLAMA_API_PATH_SUFFIX}`;
+}
+
+function createOllamaModel(rootBaseUrl: string, modelId: string) {
+  const provider = createOllama({
+    baseURL: normalizeOllamaProviderBaseUrl(rootBaseUrl),
+    compatibility: "strict",
+  });
+
+  return provider.chat(modelId);
+}
+
+function createOllamaMessages(input: AiGenerateInput) {
+  return [
+    ...(input.messages ?? []),
+    ...(input.prompt ? [{ role: "user" as const, content: input.prompt }] : []),
+  ];
+}
+
+function createSystemPrompt(input: AiGenerateInput): string | undefined {
+  const responseFormat = input.generation?.responseFormat;
+  const jsonInstruction =
+    responseFormat?.type === "json_object" || input.structured
+      ? [
+          "Return a valid JSON object only.",
+          responseFormat?.type === "json_object" && responseFormat.schemaName
+            ? `Schema name: ${responseFormat.schemaName}.`
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : undefined;
+
+  return [input.system, jsonInstruction].filter(Boolean).join("\n\n") || undefined;
+}
+
 export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndpointInspection> {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
   const endpoint = await resolveEndpoint(normalizedBaseUrl);
@@ -179,60 +191,23 @@ async function createStatus(): Promise<AiProviderState> {
   return state;
 }
 
-async function generateViaApi(input: AiGenerateInput, modelId: string, baseUrl: string) {
-  const generation = getGenerationOptions(input);
-  const response = await readJsonWithTimeout<OllamaGenerateResponse>(
-    `${baseUrl}/api/generate`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: input.model ?? modelId,
-        stream: Boolean(input.stream),
-        prompt: serializeMessages(input),
-        options: {
-          temperature: generation.temperature,
-          num_predict: generation.max_tokens,
-          stop: generation.stop,
-        },
-        format: generation.response_format?.type,
-      }),
-    },
-    DEFAULT_TIMEOUT_MS * 2,
-  );
+async function generateViaAiSdk(input: AiGenerateInput, modelId: string, baseUrl: string) {
+  const requestedModel = input.model ?? modelId;
+  const result = await generateText({
+    model: createOllamaModel(baseUrl, requestedModel),
+    system: createSystemPrompt(input),
+    messages: createOllamaMessages(input),
+    temperature: input.generation?.temperature,
+    topP: input.generation?.topP,
+    maxOutputTokens: input.generation?.maxTokens,
+    stopSequences: input.generation?.stop,
+  });
 
-  return response?.response?.trim() ?? null;
-}
-
-async function generateViaOpenAiCompat(input: AiGenerateInput, modelId: string, baseUrl: string) {
-  const generation = getGenerationOptions(input);
-  const response = await readJsonWithTimeout<OllamaChatResponse>(
-    `${baseUrl}/v1/chat/completions`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: input.model ?? modelId,
-        stream: Boolean(input.stream),
-        temperature: generation.temperature,
-        max_tokens: generation.max_tokens,
-        stop: generation.stop,
-        response_format: generation.response_format,
-        messages: [
-          ...(input.system ? [{ role: "system", content: input.system }] : []),
-          ...(input.messages ?? []),
-          ...(input.prompt ? [{ role: "user", content: input.prompt }] : []),
-        ],
-      }),
-    },
-    DEFAULT_TIMEOUT_MS * 2,
-  );
-
-  return response?.choices?.[0]?.message?.content?.trim() ?? null;
+  return {
+    text: result.text.trim(),
+    model: result.response.modelId ?? requestedModel,
+    raw: result.response,
+  };
 }
 
 export const ollamaAiProvider: AiProvider = {
@@ -254,18 +229,16 @@ export const ollamaAiProvider: AiProvider = {
     const { baseUrl, modelId } = await getResolvedConfig();
     await this.ensureReady?.();
 
-    const text =
-      (await generateViaOpenAiCompat(input, modelId, baseUrl)) ??
-      (await generateViaApi(input, modelId, baseUrl));
-
-    if (!text) {
+    const result = await generateViaAiSdk(input, modelId, baseUrl);
+    if (!result.text) {
       throw new Error("Ollama request failed to return content.");
     }
 
     return {
-      text,
+      text: result.text,
       providerId: "ollama",
-      model: input.model ?? modelId,
+      model: result.model,
+      raw: result.raw,
     };
   },
   async translate(input: AiTranslateInput): Promise<AiTranslateResult> {

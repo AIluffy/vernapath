@@ -1,14 +1,16 @@
 import { supportsWebGpu } from "~/lib/browser/target";
 import {
-  createWebLlmEngineAdapter,
-  toWebLlmInitProgress,
-  type WebLlmEngineAdapter,
-  type WebLlmEngineChatCompletion,
-  type WebLlmEngineChatCompletionRequest,
-} from "~/lib/ai/runtime/webllm-engine";
+  captureBrowserAiWebLlmDiagnostics,
+  createBrowserAiWebLlmModel,
+  generateBrowserAiWebLlmText,
+  initializeBrowserAiWebLlmModel,
+  isBrowserAiWebLlmModelReady,
+  unloadBrowserAiWebLlmModel,
+  type BrowserAiWebLlmModel,
+  type WebLLMProgress,
+} from "~/lib/ai/runtime/browser-ai-webllm";
 import type {
   AiGenerateInput,
-  AiMessage,
   WebLlmRuntimeLoadSource,
   StoredWebLlmRuntimeState,
 } from "~/lib/ai/types";
@@ -21,12 +23,12 @@ const HOST_SESSION_ID = createHostSessionId();
 export interface WebLlmHostGenerateResult {
   model: string;
   text: string;
-  raw: WebLlmEngineChatCompletion;
+  raw: unknown;
   state: StoredWebLlmRuntimeState;
 }
 
 let runtimeState = createDefaultRuntimeState(DEFAULT_WEBLLM_MODEL);
-let runtimeEngine: WebLlmEngineAdapter | null = null;
+let runtimeModel: BrowserAiWebLlmModel | null = null;
 let initializationTask: Promise<StoredWebLlmRuntimeState> | null = null;
 let warmupTask: Promise<StoredWebLlmRuntimeState> | null = null;
 
@@ -89,71 +91,28 @@ function getRecoveredLoadSource(
 }
 
 async function captureDiagnostics(): Promise<StoredWebLlmRuntimeState["diagnostics"]> {
-  if (!runtimeEngine) {
-    return runtimeState.diagnostics;
-  }
-
-  return runtimeEngine.getDiagnostics();
+  return (await captureBrowserAiWebLlmDiagnostics(runtimeModel)) ?? runtimeState.diagnostics;
 }
 
-function createRuntimeMessages(input: AiGenerateInput): AiMessage[] {
-  return [
-    ...(input.system ? [{ role: "system" as const, content: input.system }] : []),
-    ...(input.messages ?? []),
-    ...(input.prompt ? [{ role: "user" as const, content: input.prompt }] : []),
-  ];
-}
-
-function createChatCompletionRequest(input: AiGenerateInput): WebLlmEngineChatCompletionRequest {
-  const generation = input.generation;
-  const wantsJsonObject =
-    generation?.responseFormat?.type === "json_object" || Boolean(input.structured);
-  const maxTokens =
-    generation?.maxTokens ??
-    (generation?.kind === "structured-detection"
-      ? 320
-      : generation?.kind === "translation"
-        ? 256
-        : 256);
-  const temperature =
-    generation?.temperature ??
-    (wantsJsonObject || generation?.kind === "translation" ? 0 : undefined);
-  const request: WebLlmEngineChatCompletionRequest = {
-    messages: createRuntimeMessages(input),
-    max_tokens: maxTokens,
-    temperature,
-    top_p: generation?.topP,
-    stop: generation?.stop,
-  };
-
-  if (wantsJsonObject) {
-    request.response_format = {
-      type: "json_object",
-    };
-  }
-
-  return request;
-}
-
-function ensureRuntimeEngine(): WebLlmEngineAdapter {
-  if (!runtimeEngine) {
-    runtimeEngine = createWebLlmEngineAdapter();
-  }
-
-  runtimeEngine.setInitProgressCallback((report) => {
-    const progress = toWebLlmInitProgress(report);
-
-    void persistRuntimeState({
-      state: "initializing",
-      transport: "none",
-      progress: progress.progress,
-      progressLabel: progress.text?.trim() || "Initializing WebLLM model...",
-      progressElapsedMs: progress.timeElapsed,
-      lastError: undefined,
-    });
+function applyInitProgress(progress: WebLLMProgress): void {
+  void persistRuntimeState({
+    state: "initializing",
+    transport: "none",
+    progress: progress.progress,
+    progressLabel: progress.text?.trim() || "Initializing WebLLM model...",
+    progressElapsedMs: progress.timeElapsed,
+    lastError: undefined,
   });
+}
 
-  return runtimeEngine;
+function ensureRuntimeModel(modelId: string): BrowserAiWebLlmModel {
+  if (!runtimeModel || runtimeModel.modelId !== modelId) {
+    runtimeModel = createBrowserAiWebLlmModel(modelId, {
+      initProgressCallback: applyInitProgress,
+    });
+  }
+
+  return runtimeModel;
 }
 
 async function syncRuntimeState(
@@ -171,7 +130,7 @@ async function syncRuntimeState(
   };
 
   if (!supported) {
-    runtimeEngine = null;
+    runtimeModel = null;
     return persistRuntimeState({
       state: "unsupported",
       transport: "none",
@@ -189,8 +148,7 @@ async function syncRuntimeState(
     });
   }
 
-  const loadedModel = runtimeEngine?.getLoadedModel();
-  if (loadedModel === preferredModel) {
+  if (runtimeModel?.modelId === preferredModel && isBrowserAiWebLlmModelReady(runtimeModel)) {
     return persistRuntimeState({
       state: runtimeState.state === "error" ? "error" : "ready",
       transport: "official-engine",
@@ -212,7 +170,7 @@ async function syncRuntimeState(
     });
   }
 
-  runtimeEngine = null;
+  runtimeModel = null;
   return persistRuntimeState({
     state: "download-required",
     model: preferredModel,
@@ -229,12 +187,9 @@ async function resetRuntimeAfterFailure(
   message: string,
   patch: Partial<StoredWebLlmRuntimeState> = {},
 ): Promise<StoredWebLlmRuntimeState> {
-  const engine = runtimeEngine;
-  runtimeEngine = null;
-
-  if (engine) {
-    await engine.unload().catch(() => undefined);
-  }
+  const model = runtimeModel;
+  runtimeModel = null;
+  await unloadBrowserAiWebLlmModel(model);
 
   return persistRuntimeState({
     state: "error",
@@ -269,7 +224,11 @@ export async function initializeWebLlmHost(
     return currentState;
   }
 
-  if (runtimeEngine?.getLoadedModel() === preferredModel && currentState.state === "ready") {
+  if (
+    runtimeModel?.modelId === preferredModel &&
+    isBrowserAiWebLlmModelReady(runtimeModel) &&
+    currentState.state === "ready"
+  ) {
     return currentState;
   }
 
@@ -278,10 +237,14 @@ export async function initializeWebLlmHost(
   }
 
   initializationTask = (async () => {
-    const engine = ensureRuntimeEngine();
-    const loadedModel = engine.getLoadedModel();
-    const shouldReload = Boolean(loadedModel);
     const loadStartedAt = Date.now();
+
+    if (runtimeModel && runtimeModel.modelId !== preferredModel) {
+      await unloadBrowserAiWebLlmModel(runtimeModel);
+      runtimeModel = null;
+    }
+
+    const model = ensureRuntimeModel(preferredModel);
 
     await persistRuntimeState({
       state: "initializing",
@@ -298,11 +261,7 @@ export async function initializeWebLlmHost(
     });
 
     try {
-      if (shouldReload) {
-        await engine.reloadModel(preferredModel);
-      } else {
-        await engine.loadModel(preferredModel);
-      }
+      await initializeBrowserAiWebLlmModel(model);
 
       return await persistRuntimeState({
         state: "ready",
@@ -341,8 +300,9 @@ export async function warmupWebLlmHost(
 
   if (
     initializedState.state !== "ready" ||
-    !runtimeEngine ||
-    runtimeEngine.getLoadedModel() !== preferredModel
+    !runtimeModel ||
+    runtimeModel.modelId !== preferredModel ||
+    !isBrowserAiWebLlmModelReady(runtimeModel)
   ) {
     return initializedState;
   }
@@ -361,11 +321,17 @@ export async function warmupWebLlmHost(
     });
 
     try {
-      await runtimeEngine!.createChatCompletion({
-        messages: [{ role: "user", content: WARMUP_PROMPT }],
-        max_tokens: 4,
-        temperature: 0,
-      });
+      await generateBrowserAiWebLlmText(
+        {
+          prompt: WARMUP_PROMPT,
+          generation: {
+            kind: "general",
+            maxTokens: 4,
+            temperature: 0,
+          },
+        },
+        runtimeModel!,
+      );
 
       return await persistRuntimeState({
         state: "ready",
@@ -401,10 +367,8 @@ export async function unloadWebLlmHost(
   initializationTask = null;
   warmupTask = null;
 
-  if (runtimeEngine) {
-    await runtimeEngine.unload().catch(() => undefined);
-    runtimeEngine = null;
-  }
+  await unloadBrowserAiWebLlmModel(runtimeModel);
+  runtimeModel = null;
 
   const supported = supportsWebGpu();
   return persistRuntimeState({
@@ -427,13 +391,14 @@ export async function generateWithWebLlmHost(
 
   if (
     state.state !== "ready" ||
-    !runtimeEngine ||
-    runtimeEngine.getLoadedModel() !== preferredModel
+    !runtimeModel ||
+    runtimeModel.modelId !== preferredModel ||
+    !isBrowserAiWebLlmModelReady(runtimeModel)
   ) {
     throw new Error(state.lastError ?? `WebLLM runtime is not ready for model ${preferredModel}.`);
   }
 
-  const raw = await runtimeEngine.createChatCompletion(createChatCompletionRequest(input));
+  const generated = await generateBrowserAiWebLlmText(input, runtimeModel);
   const nextState = await persistRuntimeState({
     state: "ready",
     model: preferredModel,
@@ -442,9 +407,9 @@ export async function generateWithWebLlmHost(
   });
 
   return {
-    model: preferredModel,
-    text: raw.choices?.[0]?.message?.content?.trim() ?? "",
-    raw,
+    model: generated.model,
+    text: generated.text,
+    raw: generated.raw,
     state: nextState,
   };
 }

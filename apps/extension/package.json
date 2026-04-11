@@ -17,10 +17,12 @@
     "postinstall": "vp exec wxt prepare"
   },
   "dependencies": {
+    "@browser-ai/web-llm": "catalog:",
     "@internationalized/date": "catalog:",
     "@lucide/svelte": "catalog:",
     "@mlc-ai/web-llm": "catalog:",
     "@tanstack/table-core": "catalog:",
+    "ai": "catalog:",
     "anylang": "catalog:",
     "bits-ui": "catalog:",
     "domtranslator": "catalog:",
@@ -28,6 +30,7 @@
     "formsnap": "catalog:",
     "layerchart": "catalog:",
     "mode-watcher": "catalog:",
+    "ollama-ai-provider-v2": "catalog:",
     "paneforge": "catalog:",
     "svelte-sonner": "catalog:",
     "sveltekit-superforms": "catalog:",
