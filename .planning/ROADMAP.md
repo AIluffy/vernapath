@@ -55,7 +55,7 @@
 
 Plans:
 
-- [ ] 13-01: Define the unified AI SDK provider contract, request and response shape, and runtime ownership boundaries.
+- [x] 13-01: Define the unified AI SDK provider contract, request and response shape, and runtime ownership boundaries.
 - [ ] 13-02: Refactor registry, settings, and policy entry points to depend on the unified contract instead of provider-specific LLM hooks.
 
 ### Phase 14: Local and Browser Provider Migration
@@ -141,10 +141,10 @@ Plans:
 **Execution Order:**
 Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 
-| Phase                                        | Plans Complete | Status  | Completed |
-| -------------------------------------------- | -------------- | ------- | --------- |
-| 13. Unified AI SDK Contract Foundation       | 0/2            | Planned | —         |
-| 14. Local and Browser Provider Migration     | 0/2            | Pending | —         |
-| 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending | —         |
-| 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending | —         |
-| 17. Diagnostics and Verification Closeout    | 0/2            | Pending | —         |
+| Phase                                        | Plans Complete | Status      | Completed |
+| -------------------------------------------- | -------------- | ----------- | --------- |
+| 13. Unified AI SDK Contract Foundation       | 1/2            | In Progress | —         |
+| 14. Local and Browser Provider Migration     | 0/2            | Pending     | —         |
+| 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending     | —         |
+| 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending     | —         |
+| 17. Diagnostics and Verification Closeout    | 0/2            | Pending     | —         |
