@@ -190,6 +190,21 @@ export const THEME_OPTIONS: ThemeOption[] = [
   { value: "dark", label: "Dark" },
 ];
 
+function dedupeProviderIds(
+  providerPriorityOrder: readonly TranslationProviderId[],
+): TranslationProviderId[] {
+  return providerPriorityOrder.filter(
+    (providerId, index, collection) => collection.indexOf(providerId) === index,
+  );
+}
+
+function appendUnmentionedProviders(
+  providerPriorityOrder: readonly TranslationProviderId[],
+  existingOrder: readonly TranslationProviderId[],
+): TranslationProviderId[] {
+  return dedupeProviderIds([...providerPriorityOrder, ...existingOrder]);
+}
+
 function parseOllamaBaseUrl(baseUrl: string): { baseUrl: string; port: string } {
   try {
     const url = new URL(baseUrl);
@@ -353,6 +368,7 @@ export async function saveThemePreferenceValue(
 
 export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
+    const settings = await getSettings();
     await setDefaultMode(defaultMode);
 
     if (defaultMode === "lite") {
@@ -361,7 +377,10 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         preferredFallbackProvider: "wasm-nmt",
         defaultFallbackProvider: "wasm-nmt",
         preferOllama: false,
-        providerPriorityOrder: ["wasm-nmt", "ollama", "webllm"],
+        providerPriorityOrder: appendUnmentionedProviders(
+          ["wasm-nmt", "ollama", "webllm"],
+          settings.providerPriorityOrder,
+        ),
       });
       await setLightweightMode(true);
     } else if (defaultMode === "balanced") {
@@ -370,7 +389,10 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         preferredFallbackProvider: "ollama",
         defaultFallbackProvider: "ollama",
         preferOllama: true,
-        providerPriorityOrder: ["ollama", "wasm-nmt", "webllm"],
+        providerPriorityOrder: appendUnmentionedProviders(
+          ["ollama", "wasm-nmt", "webllm"],
+          settings.providerPriorityOrder,
+        ),
       });
       await setLightweightMode(false);
     } else {
@@ -379,7 +401,10 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         preferredFallbackProvider: "ollama",
         defaultFallbackProvider: "ollama",
         preferOllama: true,
-        providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
+        providerPriorityOrder: appendUnmentionedProviders(
+          ["ollama", "webllm", "wasm-nmt"],
+          settings.providerPriorityOrder,
+        ),
       });
       await setLightweightMode(false);
     }
@@ -476,7 +501,10 @@ export async function saveProviderPriority(
   providerPriorityOrder: TranslationProviderId[],
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setProviderPriorityOrder(providerPriorityOrder);
+    const settings = await getSettings();
+    await setProviderPriorityOrder(
+      appendUnmentionedProviders(providerPriorityOrder, settings.providerPriorityOrder),
+    );
   });
 }
 

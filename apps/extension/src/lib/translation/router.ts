@@ -212,6 +212,7 @@ async function getPairSupport(
 function getAttemptReason(
   evaluation: ProviderCandidateEvaluation,
   currentMode: "lite" | "enhanced",
+  setupRequiredReason?: string,
 ): string {
   if (!evaluation.enabled) {
     return `${evaluation.status.label} is disabled in settings.`;
@@ -219,6 +220,10 @@ function getAttemptReason(
 
   if (!evaluation.policyAllowed) {
     return evaluation.policyReason ?? `${evaluation.status.label} is blocked by routing policy.`;
+  }
+
+  if (setupRequiredReason) {
+    return setupRequiredReason;
   }
 
   if (!evaluation.status.available) {
@@ -232,9 +237,45 @@ function getAttemptReason(
   return `${evaluation.status.label} is selected for ${currentMode} mode.`;
 }
 
-function getSelectionReason(providerId: TranslationProviderId): string {
+function hasConfiguredProviderValue(value: string | undefined): boolean {
+  return Boolean(value?.trim());
+}
+
+function getSetupRequiredReason(
+  evaluation: Pick<ProviderCandidateEvaluation, "providerId" | "enabled" | "context" | "status">,
+): string | undefined {
+  if (!evaluation.enabled) {
+    return undefined;
+  }
+
+  const baseUrlConfigured = hasConfiguredProviderValue(evaluation.context.baseUrl);
+  const modelConfigured = hasConfiguredProviderValue(evaluation.context.model);
+
+  if (
+    (evaluation.providerId === "gateway" || evaluation.providerId === "lmstudio") &&
+    (!baseUrlConfigured || !modelConfigured)
+  ) {
+    return (
+      evaluation.status.detail ||
+      (evaluation.providerId === "gateway"
+        ? "Configure a gateway base URL and model before enabling remote fallback."
+        : "Set the LM Studio endpoint and model before using the local server fallback.")
+    );
+  }
+
+  return undefined;
+}
+
+function getSelectionReason(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  priority: readonly TranslationProviderId[],
+): string {
   const provider = getTranslationProviderById(providerId);
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
+  const rankedHighest = priority[0] === providerId;
+  const explicitlyPreferred =
+    settings.preferredFallbackProvider === providerId || settings.providerPriorityOrder[0] === providerId;
 
   if (providerId === "wasm-nmt") {
     return "Selected WASM NMT because an offline deterministic fallback is available.";
@@ -246,6 +287,18 @@ function getSelectionReason(providerId: TranslationProviderId): string {
 
   if (providerId === "webllm") {
     return "Selected WebLLM because it is ready and allowed by the current startup mode and translation policy.";
+  }
+
+  if (providerId === "gateway") {
+    return rankedHighest && explicitlyPreferred
+      ? `Selected ${label} because it is ready and ranked highest in your configured fallback priority.`
+      : `Selected ${label} because earlier providers were skipped and it is the first ready provider remaining in your fallback priority.`;
+  }
+
+  if (providerId === "lmstudio") {
+    return rankedHighest && explicitlyPreferred
+      ? `Selected ${label} because it is ready and ranked highest in your configured fallback priority.`
+      : `Selected ${label} because it is the first ready provider remaining in the local-first fallback order.`;
   }
 
   if (provider && provider.meta.capabilities?.providerFamily === "anylang") {
@@ -376,6 +429,7 @@ export async function inspectTranslationProviderRoute(
       settings,
       providerContext,
     );
+    const setupRequiredReason = getSetupRequiredReason(evaluation);
 
     attempts.push({
       providerId,
@@ -387,22 +441,25 @@ export async function inspectTranslationProviderRoute(
         ? "disabled"
         : !evaluation.policyAllowed
           ? (evaluation.policyReasonCode ?? "blocked-by-policy")
+          : setupRequiredReason
+            ? "setup-required"
           : !evaluation.status.available
             ? "not-ready"
             : !evaluation.pairSupport.supported
               ? "pair-unsupported"
               : "selected",
       stage: "route",
-      reason: getAttemptReason(evaluation, currentMode),
+      reason: getAttemptReason(evaluation, currentMode, setupRequiredReason),
     });
 
     if (
       evaluation.enabled &&
       evaluation.policyAllowed &&
+      !setupRequiredReason &&
       evaluation.status.available &&
       evaluation.pairSupport.supported
     ) {
-      const reason = getSelectionReason(providerId);
+      const reason = getSelectionReason(providerId, settings, priority);
       recordProviderSelection(providerId, reason);
       return {
         attempts,

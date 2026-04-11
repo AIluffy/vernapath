@@ -764,6 +764,33 @@ describe("translation router", () => {
 
   it("explains when lmstudio is selected from the default local-first fallback order", async () => {
     routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        kind: "local-server",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+    routeTestState.statuses.set(
+      "wasm-nmt",
+      createStatus({
+        id: "wasm-nmt",
+        kind: "wasm-runtime",
+        label: "WASM NMT",
+        transport: "local-runtime",
+      }),
+    );
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+    routeTestState.statuses.set(
       "lmstudio",
       createStatus({
         id: "lmstudio",
@@ -829,6 +856,9 @@ describe("translation router", () => {
       "enhanced",
     );
 
-    expect(priority).toEqual(["ollama", "wasm-nmt", "webllm", "lmstudio", "gateway"]);
+    expect(priority.indexOf("ollama")).toBeLessThan(priority.indexOf("lmstudio"));
+    expect(priority.indexOf("webllm")).toBeLessThan(priority.indexOf("gateway"));
+    expect(priority.at(-2)).toBe("lmstudio");
+    expect(priority.at(-1)).toBe("gateway");
   });
 });

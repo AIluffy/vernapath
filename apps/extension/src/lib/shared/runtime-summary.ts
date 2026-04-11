@@ -357,6 +357,16 @@ function getCounter(metrics: MetricsSnapshot, counterName: string): number {
   return metrics.counters[counterName] ?? 0;
 }
 
+function isReadyFallbackProvider(provider: ProviderSummary): boolean {
+  return (
+    provider.id !== "native-site-switch" &&
+    provider.id !== "browser-built-in-translation" &&
+    provider.kind === "provider" &&
+    provider.fallbackEligible !== false &&
+    provider.state === "ready"
+  );
+}
+
 async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<RuntimeSummary> {
   await action();
   return getRuntimeSummary();
@@ -467,11 +477,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     browserTarget,
     permissionSummary,
   );
-  const enhancedProviderReady = providers.some(
-    (provider) =>
-      (provider.id === "ollama" || provider.id === "wasm-nmt" || provider.id === "webllm") &&
-      provider.state === "ready",
-  );
+  const enhancedProviderReady = providers.some((provider) => isReadyFallbackProvider(provider));
   const currentMode = requestedMode === "enhanced" && enhancedProviderReady ? "enhanced" : "lite";
   const [capabilityCache, recipeCache, translationCache, logs] = await Promise.all([
     getCapabilityCacheSnapshot(),
@@ -491,11 +497,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     ),
     lightweightMode: extensionState.lightweightMode,
     fallbackAvailable: providers.some(
-      (provider) =>
-        provider.id !== "native-site-switch" &&
-        provider.id !== "browser-built-in-translation" &&
-        provider.id !== "lmstudio" &&
-        provider.state === "ready",
+      (provider) => isReadyFallbackProvider(provider),
     ),
     defaultTargetLanguage: settings.defaultTargetLanguage,
     nativeFirst: settings.nativeFirst,
