@@ -13,9 +13,9 @@
 ## Current State
 
 - **Shipped version:** `v1.1 Provider Expansion` on 2026-04-08
-- **Delivery shape:** `v1.1` 已交付 provider runtime、curated `anylang` adapters、persistent DOM translation engine、dynamic provider settings、route trace diagnostics，以及完整的 milestone-close verification evidence
-- **User-facing result:** 扩展继续保持 `Native First`，但 fallback 已经具备可插拔 provider runtime、远程 provider 安全姿态、scheduler-backed batching、variant-aware cache identity 和可恢复 DOM translation session
-- **Current architecture limits:** 当前 LLM provider 接入仍是项目自写实现与 `anylang` translator 适配并存，尚未统一到单一 SDK/provider abstraction；`gateway`、LM Studio、AI SDK-based browser/local providers 仍未落地
+- **Delivery shape:** `v1.2` 正在推进中，Phase 13-14 已经把统一 AI SDK contract、Ollama provider 和 Browser AI WebLLM provider 落到现有 fallback runtime 中
+- **User-facing result:** 扩展继续保持 `Native First`，fallback 现在已经通过统一 contract 驱动 AI SDK-backed `ollama` 与 browser-side WebLLM，同时保留既有 diagnostics、offscreen lifecycle、`wasm-nmt` fallback 和 route trace 可解释性
+- **Current architecture limits:** `gateway`、LM Studio、以及 `anylang` 对统一 translation contract 的桥接仍未完成；远程 provider 的 transport / secret / privacy posture 仍需要后续 phase 收口
 - **Known non-blocking risks:** `@mlc-ai/web-llm` 的 `url` browser externalization 告警、offscreen chunk 体积偏大，以及 remote provider 仍受 CORS / gateway / privacy posture 约束
 
 ## Current Milestone: v1.2 AI SDK LLM Unification
@@ -44,11 +44,13 @@
 - ✓ Translation router 已把 WebLLM 接回受控 fallback，并保留 policy / downgrade trace。
 - ✓ Diagnostics / release checklist 已能解释 unsupported、degraded、host rebuild、routing 和 fallback 场景。
 - ✓ `anylang` adapters 已接入统一 runtime，支持 curated classic / LLM translators、transport-aware gating、scheduler-backed batching 和 provider-variant cache identity — verified in Phase 11.
+- ✓ `AISDK-01`: `ollama` 已迁移到 AI SDK `ollama-ai-provider-v2`，并保留根 URL 与模型选择语义 — validated in Phase 14.
+- ✓ `AISDK-02`: browser-side WebLLM 已迁移到 Browser AI adapter，并继续由 offscreen host 持有 lifecycle、progress 和 diagnostics — validated in Phase 14.
+- ✓ `COMP-01`: 引入 AI SDK-backed `ollama` / `webllm` 后，`Native First` 与 `wasm-nmt` fallback continuity 仍保持成立 — validated in Phase 14.
 
 ### Active
 
 - [ ] Unify all LLM-facing provider integrations behind AI SDK-backed providers and one project-owned contract.
-- [ ] Replace the current custom `ollama` and `webllm` implementations with AI SDK-based `ollama-ai-provider-v2` and Browser AI WebLLM integrations.
 - [ ] Add AI Gateway and LM Studio as first-class providers that can participate in fallback routing under existing Native First policy.
 - [ ] Expose one unified translation interface that both the app runtime and `anylang` adapters can call for text or batch translation.
 - [ ] Preserve existing fallback diagnostics, provider settings, offscreen execution boundaries, and route trace visibility during the migration.
@@ -91,8 +93,8 @@
 | 使用 `domtranslator` 作为内容脚本 DOM translation engine，而不是直接接管产品状态机     | 可以获得持久翻译、restore、mutation tracking 能力，同时保留现有 session / provider / routing control    | ✓ Good    |
 | 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider  | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | ✓ Good    |
 | 高风险 remote provider 以 curated rollout 方式引入                                     | 先接少量 representative providers，比一次性铺满全部 provider 更可控                                     | ✓ Good    |
-| 统一用 AI SDK 作为 LLM-facing provider integration layer                               | 把本地、浏览器端、gateway 和 OpenAI-compatible provider 收敛到一致能力面，减少项目自写协议分叉          | — Pending |
-| `ollama` 改为 AI SDK `ollama-ai-provider-v2`，`webllm` 改为 Browser AI WebLLM provider | 复用官方 provider 维护的协议和 runtime 细节，减少本地 LLM provider 自实现负担                           | — Pending |
+| 统一用 AI SDK 作为 LLM-facing provider integration layer                               | 把本地、浏览器端、gateway 和 OpenAI-compatible provider 收敛到一致能力面，减少项目自写协议分叉          | ✓ Good    |
+| `ollama` 改为 AI SDK `ollama-ai-provider-v2`，`webllm` 改为 Browser AI WebLLM provider | 复用官方 provider 维护的协议和 runtime 细节，减少本地 LLM provider 自实现负担                           | ✓ Good    |
 | 新增 AI Gateway 和 LM Studio，并通过统一 contract 暴露给 runtime 与 `anylang`          | 同时覆盖云端聚合 provider 与本地 OpenAI-compatible provider，保留后续扩展空间                           | — Pending |
 
 ## Evolution
@@ -116,4 +118,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-_Last updated: 2026-04-10 after starting milestone v1.2 AI SDK LLM Unification_
+_Last updated: 2026-04-11 after completing Phase 14 local and browser provider migration_
