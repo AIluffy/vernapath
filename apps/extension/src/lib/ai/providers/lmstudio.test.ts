@@ -10,18 +10,15 @@ vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
 }));
 
-vi.mock("~/lib/ai/runtime/healthcheck", async () => {
-  const actual = await vi.importActual<typeof import("~/lib/ai/runtime/healthcheck")>(
-    "~/lib/ai/runtime/healthcheck",
-  );
-
+vi.mock("../runtime/healthcheck", () => {
   return {
-    ...actual,
+    normalizeBaseUrl: (baseUrl?: string, fallback = "http://127.0.0.1:11434") =>
+      (baseUrl || fallback).replace(/\/+$/, ""),
     probeHttpEndpoint: mocks.probeHttpEndpoint,
   };
 });
 
-vi.mock("~/lib/ai/runtime/model-state", () => ({
+vi.mock("../runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
 }));
 

@@ -3,6 +3,8 @@ import {
   DEFAULT_AI_PROVIDER_PRIORITY,
   getConfiguredAiProviderOrder,
 } from "~/lib/ai/capabilities";
+import { gatewayAiProvider } from "~/lib/ai/providers/gateway";
+import { lmStudioAiProvider } from "~/lib/ai/providers/lmstudio";
 import { mockAiProvider } from "~/lib/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/ai/providers/ollama";
 import { webLlmAiProvider } from "~/lib/ai/providers/webllm";
@@ -61,6 +63,8 @@ export async function getBestAvailableAiProvider(
 
 registerAiProvider(ollamaAiProvider);
 registerAiProvider(webLlmAiProvider);
+registerAiProvider(gatewayAiProvider);
+registerAiProvider(lmStudioAiProvider);
 if (MOCK_TRANSLATION_ENABLED) {
   registerAiProvider(mockAiProvider);
 }

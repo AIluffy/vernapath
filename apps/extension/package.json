@@ -17,6 +17,7 @@
     "postinstall": "vp exec wxt prepare"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "catalog:",
     "@browser-ai/web-llm": "catalog:",
     "@internationalized/date": "catalog:",
     "@lucide/svelte": "catalog:",

@@ -9,7 +9,7 @@ vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
 }));
 
-vi.mock("~/lib/ai/runtime/model-state", () => ({
+vi.mock("../runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
 }));
 

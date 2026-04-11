@@ -4,7 +4,7 @@ import type {
   TranslationTransport,
 } from "../../../../../packages/translation-runtime/src/index.js";
 
-export type AiProviderId = "ollama" | "webllm" | "mock";
+export type AiProviderId = "ollama" | "webllm" | "gateway" | "lmstudio" | "mock";
 
 export type AiProviderStatus =
   | "ready"
@@ -13,6 +13,7 @@ export type AiProviderStatus =
   | "initializing"
   | "warming-up"
   | "offline"
+  | "unavailable"
   | "unsupported"
   | "error";
 

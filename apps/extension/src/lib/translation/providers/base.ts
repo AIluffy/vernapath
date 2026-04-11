@@ -81,7 +81,15 @@ export interface ExtensionTranslationProvider extends SharedTranslationProvider 
   ): Promise<TranslationProviderStatus> | TranslationProviderStatus;
 }
 
-const AI_TRANSLATION_PROVIDER_META = {
+const AI_TRANSLATION_PROVIDER_META: Partial<
+  Record<
+    AiProviderId,
+    {
+      kind: TranslationProviderKind;
+      meta: TranslationProviderMeta;
+    }
+  >
+> = {
   mock: {
     kind: "mock",
     meta: createTranslationProviderMeta({
@@ -135,13 +143,16 @@ const AI_TRANSLATION_PROVIDER_META = {
       },
     }),
   },
-} satisfies Record<
-  AiProviderId,
-  {
-    kind: TranslationProviderKind;
-    meta: TranslationProviderMeta;
+};
+
+function getAiTranslationProviderMeta(providerId: AiProviderId) {
+  const entry = AI_TRANSLATION_PROVIDER_META[providerId];
+  if (!entry) {
+    throw new Error(`Missing translation metadata for AI provider ${providerId}`);
   }
->;
+
+  return entry;
+}
 
 function createTranslationProviderStatus(
   meta: TranslationProviderMeta,
@@ -176,7 +187,7 @@ function withTranslationProviderKind(
 }
 
 function createAiTranslationProvider(providerId: AiProviderId): ExtensionTranslationProvider {
-  const entry = AI_TRANSLATION_PROVIDER_META[providerId];
+  const entry = getAiTranslationProviderMeta(providerId);
 
   return {
     id: providerId,
@@ -279,7 +290,7 @@ export function isManagedAiTranslationProviderId(
 export function toTranslationProviderStatusFromAiState(
   state: AiProviderState,
 ): TranslationProviderStatus {
-  const entry = AI_TRANSLATION_PROVIDER_META[state.id];
+  const entry = getAiTranslationProviderMeta(state.id);
 
   return createTranslationProviderStatus(entry.meta, entry.kind, {
     state: state.status,

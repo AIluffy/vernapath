@@ -20,18 +20,28 @@ import type {
 
 const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
 const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
+const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 
 const AI_PROVIDER_TRANSPORT: Record<AiProviderId, TranslationTransport> = {
   ollama: "http-api",
   webllm: "browser-direct",
+  gateway: "http-api",
+  lmstudio: "http-api",
   mock: "local-runtime",
 };
 
 const AI_PROVIDER_HOST: Record<AiProviderId, TranslationExecutionHost> = {
   ollama: "background",
   webllm: "offscreen",
+  gateway: "background",
+  lmstudio: "background",
   mock: "background",
 };
+
+function normalizeConfiguredValue(value?: string): string | undefined {
+  const normalizedValue = value?.trim();
+  return normalizedValue ? normalizedValue : undefined;
+}
 
 async function resolveExecutionProviderRef(
   providerId: AiProviderId,
@@ -43,21 +53,27 @@ async function resolveExecutionProviderRef(
   options: AiDispatcherOptions = {},
 ): Promise<TranslationExecutionProviderRef> {
   const settings = await getSettings();
+  const providerSettings = settings.providerSettings?.[providerId];
+
+  const modelFromSettings =
+    providerId === "ollama"
+      ? settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL
+      : providerId === "webllm"
+        ? settings.preferredWebllmModel
+        : normalizeConfiguredValue(providerSettings?.model);
+  const baseUrlFromSettings =
+    providerId === "ollama"
+      ? settings.ollamaBaseUrl || DEFAULT_OLLAMA_BASE_URL
+      : providerId === "lmstudio"
+        ? normalizeConfiguredValue(providerSettings?.baseUrl) ?? DEFAULT_LM_STUDIO_BASE_URL
+        : normalizeConfiguredValue(providerSettings?.baseUrl);
 
   return {
     providerId,
     transport: input.transport ?? AI_PROVIDER_TRANSPORT[providerId],
     host: options.currentHost ?? AI_PROVIDER_HOST[providerId],
-    model:
-      input.model ??
-      (providerId === "ollama"
-        ? settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL
-        : providerId === "webllm"
-          ? settings.preferredWebllmModel
-          : undefined),
-    baseUrl:
-      input.baseUrl ??
-      (providerId === "ollama" ? settings.ollamaBaseUrl || DEFAULT_OLLAMA_BASE_URL : undefined),
+    model: normalizeConfiguredValue(input.model) ?? modelFromSettings,
+    baseUrl: normalizeConfiguredValue(input.baseUrl) ?? baseUrlFromSettings,
   };
 }
 
