@@ -1,4 +1,5 @@
 import { isAiProviderId } from "~/lib/ai/capabilities";
+import { dispatchAiProviderTask, dispatchAiTranslateBatch } from "~/lib/ai/dispatcher";
 import {
   generateWithWebLlmHost,
   getWebLlmHostState,
@@ -7,8 +8,7 @@ import {
   unloadWebLlmHost,
   warmupWebLlmHost,
 } from "~/lib/ai/runtime/webllm-offscreen-host";
-import { getWebLlmRuntimeMessage } from "~/lib/ai/runtime/webllm-runtime";
-import type { AiProviderState, StoredWebLlmRuntimeState } from "~/lib/ai/types";
+import type { StoredWebLlmRuntimeState } from "~/lib/ai/types";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -25,37 +25,21 @@ import {
 import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
 
 const logger = createLogger("offscreen-handlers");
-const WEBLLM_TRANSLATION_GENERATION_CONFIG = {
-  kind: "translation",
-  temperature: 0,
-  maxTokens: 256,
-} as const;
-
-function toWebLlmAiProviderState(state: StoredWebLlmRuntimeState): AiProviderState {
-  return {
-    id: "webllm",
-    status: state.state,
-    available: state.state === "ready",
-    message: getWebLlmRuntimeMessage(state),
-    modelId: state.model,
-    updatedAt: Date.now(),
-  };
-}
-
 async function runProviderTask(
   task: "provider.get-status" | "provider.initialize" | "provider.warmup",
   providerId: string,
 ) {
-  if (providerId === "webllm") {
-    const settings = await getSettings();
-    const model = settings.preferredWebllmModel;
-    const state =
-      task === "provider.get-status"
-        ? await getWebLlmHostState(model)
-        : task === "provider.initialize"
-          ? await initializeWebLlmHost(model)
-          : await warmupWebLlmHost(model);
-    return toTranslationProviderStatusFromAiState(toWebLlmAiProviderState(state));
+  if (isAiProviderId(providerId)) {
+    const result = await dispatchAiProviderTask(
+      {
+        task,
+        providerId,
+      },
+      {
+        currentHost: "offscreen",
+      },
+    );
+    return toTranslationProviderStatusFromAiState(result.state);
   }
 
   const settings = await getSettings();
@@ -146,36 +130,6 @@ async function runWebLlmTask(
   } as const;
 }
 
-async function translateTextWithWebLlm(
-  text: string,
-  payload: {
-    sourceLanguage?: string;
-    targetLanguage: string;
-  },
-): Promise<string> {
-  const settings = await getSettings();
-  const generated = await generateWithWebLlmHost(
-    {
-      system: "Translate the provided text and return only the translated result.",
-      prompt: [
-        `Target language: ${payload.targetLanguage}`,
-        payload.sourceLanguage ? `Source language: ${payload.sourceLanguage}` : undefined,
-        text,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      generation: WEBLLM_TRANSLATION_GENERATION_CONFIG,
-    },
-    settings.preferredWebllmModel,
-  );
-
-  if (!generated.text.trim()) {
-    throw new Error("WebLLM returned an empty translation result.");
-  }
-
-  return generated.text;
-}
-
 export function registerOffscreenHandlers(): void {
   browser.runtime.onMessage.addListener(
     (message: ExtensionMessage, _sender, sendResponse: (response: ExtensionResponse) => void) => {
@@ -225,29 +179,36 @@ export function registerOffscreenHandlers(): void {
           if (message.payload.task === "translation.batch") {
             const payload = message.payload;
             const settings = await getSettings();
-            const translatedTexts =
-              payload.providerId === "webllm"
-                ? await Promise.all(
-                    payload.texts.map((text) =>
-                      translateTextWithWebLlm(text, {
-                        sourceLanguage: payload.sourceLanguage,
-                        targetLanguage: payload.targetLanguage,
-                      }),
-                    ),
-                  )
-                : await translateBatchWithManagedTranslationProvider(
-                    payload.providerId,
+            const translatedTexts = isAiProviderId(payload.providerId)
+              ? (
+                  await dispatchAiTranslateBatch(
                     {
-                      sourceLanguage: payload.sourceLanguage,
-                      targetLanguage: payload.targetLanguage,
+                      providerId: payload.providerId,
+                      sourceLang: payload.sourceLanguage,
+                      targetLang: payload.targetLanguage,
                       texts: payload.texts,
+                      model: payload.providerContext?.model,
+                      baseUrl: payload.providerContext?.baseUrl,
+                      transport: payload.providerContext?.transport,
                     },
-                    buildTranslationProviderContext(settings, {
-                      ...payload.providerContext,
-                      sourceLanguage: payload.sourceLanguage,
-                      targetLanguage: payload.targetLanguage,
-                    }),
-                  );
+                    {
+                      currentHost: "offscreen",
+                    },
+                  )
+                ).texts
+              : await translateBatchWithManagedTranslationProvider(
+                  payload.providerId,
+                  {
+                    sourceLanguage: payload.sourceLanguage,
+                    targetLanguage: payload.targetLanguage,
+                    texts: payload.texts,
+                  },
+                  buildTranslationProviderContext(settings, {
+                    ...payload.providerContext,
+                    sourceLanguage: payload.sourceLanguage,
+                    targetLanguage: payload.targetLanguage,
+                  }),
+                );
 
             sendResponse({
               ok: true,

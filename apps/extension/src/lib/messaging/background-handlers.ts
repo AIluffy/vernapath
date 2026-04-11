@@ -1,5 +1,7 @@
 import { isDashboardPageUrl, openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
 import { runOffscreenTask } from "~/lib/browser/offscreen";
+import { isAiProviderId } from "~/lib/ai/capabilities";
+import { dispatchAiProviderTask } from "~/lib/ai/dispatcher";
 import {
   clearPageDebugPanelCaches,
   getPageDebugPanelSnapshot,
@@ -27,6 +29,7 @@ import {
   createRestoreStartedTrace,
   getTranslationResultSelectionReason,
 } from "~/lib/translation/route-trace";
+import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
 
 const logger = createLogger("background-handlers");
 
@@ -155,7 +158,33 @@ export function registerBackgroundHandlers(): void {
       }
 
       if (message.type === "offscreen.task") {
-        void runOffscreenTask(message.payload)
+        void (async () => {
+          if (
+            (message.payload.task === "provider.get-status" ||
+              message.payload.task === "provider.initialize" ||
+              message.payload.task === "provider.warmup") &&
+            isAiProviderId(message.payload.providerId) &&
+            message.payload.providerId !== "webllm"
+          ) {
+            const result = await dispatchAiProviderTask(
+              {
+                task: message.payload.task,
+                providerId: message.payload.providerId,
+              },
+              {
+                currentHost: "background",
+              },
+            );
+
+            return {
+              task: message.payload.task,
+              providerId: message.payload.providerId,
+              status: toTranslationProviderStatusFromAiState(result.state),
+            } as const;
+          }
+
+          return runOffscreenTask(message.payload);
+        })()
           .then((data) => {
             void recordRuntimeSuccess("offscreen");
             sendResponse({
