@@ -109,4 +109,77 @@ describe("release checklist builders", () => {
       highlights.some((line) => line.includes("Remote provider setup still needs attention")),
     ).toBe(true);
   });
+
+  it("names AI Gateway and gateway/base URL guidance in the remote setup checklist", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [
+        createProviderSummary({
+          id: "gateway",
+          name: "AI Gateway",
+          role: "Remote gateway fallback",
+          description: "Remote gateway provider.",
+          detail:
+            "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.",
+        }),
+      ],
+      latestRouteTrace: createTrace({
+        attempts: [
+          {
+            providerId: "gateway",
+            transport: "http-api",
+            state: "setup-required",
+            available: false,
+            pairSupported: true,
+            reasonCode: "setup-required",
+            stage: "route",
+            reason:
+              "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.",
+          },
+        ],
+      }),
+      fallbackTranslationState: "idle",
+    });
+
+    const gatewayItem = checklist.find((item) => item.id === "remote-gateway-setup");
+    expect(gatewayItem?.detail).toContain("AI Gateway");
+    expect(gatewayItem?.detail).toContain("gateway/base URL");
+  });
+
+  it("tracks LM Studio setup or readiness in the release checklist", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [
+        createProviderSummary({
+          id: "lmstudio",
+          name: "LM Studio",
+          role: "Local OpenAI-compatible fallback",
+          isRemote: false,
+          description: "Local OpenAI-compatible provider.",
+          detail:
+            "Local OpenAI-compatible fallback. Confirm the local LM Studio endpoint and model before enabling this provider.",
+        }),
+      ],
+      latestRouteTrace: createTrace({
+        attempts: [
+          {
+            providerId: "lmstudio",
+            transport: "http-api",
+            state: "setup-required",
+            available: false,
+            pairSupported: true,
+            reasonCode: "setup-required",
+            stage: "route",
+            reason:
+              "Local OpenAI-compatible fallback. Confirm the local LM Studio endpoint and model before enabling this provider.",
+          },
+        ],
+      }),
+      fallbackTranslationState: "idle",
+    });
+
+    const localItem = checklist.find((item) => item.id === "local-server-readiness");
+    expect(localItem?.status).toBe("blocked");
+    expect(localItem?.detail).toContain("LM Studio");
+  });
 });
