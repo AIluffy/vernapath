@@ -32,7 +32,7 @@
 - Integer phases (13, 14, 15): Planned milestone work
 - Decimal phases (13.1, 13.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 13: Unified AI SDK Contract Foundation** - Define the single LLM-facing contract, provider abstraction, and policy-preserving runtime seam.
+- [x] **Phase 13: Unified AI SDK Contract Foundation** - Define the single LLM-facing contract, provider abstraction, and policy-preserving runtime seam.
 - [ ] **Phase 14: Local and Browser Provider Migration** - Move Ollama and WebLLM onto AI SDK providers without regressing local or browser fallback behavior.
 - [ ] **Phase 15: Gateway and LM Studio Provider Expansion** - Add AI Gateway and LM Studio as first-class providers within existing settings and routing flows.
 - [ ] **Phase 16: AnyLang Bridge and Routing Migration** - Rewire `anylang` and the fallback pipeline to call the unified translation contract rather than provider-specific LLM paths.
@@ -56,7 +56,7 @@
 Plans:
 
 - [x] 13-01: Define the unified AI SDK provider contract, request and response shape, and runtime ownership boundaries.
-- [ ] 13-02: Refactor registry, settings, and policy entry points to depend on the unified contract instead of provider-specific LLM hooks.
+- [x] 13-02: Refactor registry, settings, and policy entry points to depend on the unified contract instead of provider-specific LLM hooks.
 
 ### Phase 14: Local and Browser Provider Migration
 
@@ -132,19 +132,19 @@ Plans:
 
 ## Current Focus
 
-- `v1.2 AI SDK LLM Unification` is initialized.
-- Phase 13 planning artifacts are ready.
-- Next step is to execute Phase 13.
+- `v1.2 AI SDK LLM Unification` is in progress.
+- Phase 13 completed on 2026-04-11 with both plans verified.
+- Next step is to begin Phase 14 provider migration work.
 
 ## Progress
 
 **Execution Order:**
 Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 
-| Phase                                        | Plans Complete | Status      | Completed |
-| -------------------------------------------- | -------------- | ----------- | --------- |
-| 13. Unified AI SDK Contract Foundation       | 1/2            | In Progress | —         |
-| 14. Local and Browser Provider Migration     | 0/2            | Pending     | —         |
-| 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending     | —         |
-| 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending     | —         |
-| 17. Diagnostics and Verification Closeout    | 0/2            | Pending     | —         |
+| Phase                                        | Plans Complete | Status    | Completed  |
+| -------------------------------------------- | -------------- | --------- | ---------- |
+| 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
+| 14. Local and Browser Provider Migration     | 0/2            | Pending   | —          |
+| 15. Gateway and LM Studio Provider Expansion | 0/2            | Pending   | —          |
+| 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending   | —          |
+| 17. Diagnostics and Verification Closeout    | 0/2            | Pending   | —          |

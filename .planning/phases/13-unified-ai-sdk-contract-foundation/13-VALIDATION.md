@@ -1,9 +1,9 @@
 ---
 phase: 13
 slug: unified-ai-sdk-contract-foundation
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-04-10
 ---
 
@@ -37,12 +37,12 @@ created: 2026-04-10
 
 ## Per-Task Verification Map
 
-| Task ID  | Plan | Wave | Requirement        | Test Type                             | Automated Command                                 | File Exists | Status     |
-| -------- | ---- | ---- | ------------------ | ------------------------------------- | ------------------------------------------------- | ----------- | ---------- |
-| 13-01-01 | 01   | 1    | TRANS-01, TRANS-02 | contract/type + dispatcher regression | `vp run extension#check && vp run extension#test` | ✅          | ⬜ pending |
-| 13-01-02 | 01   | 1    | TRANS-01, TRANS-02 | messaging/dispatcher integration      | `vp run extension#test`                           | ✅          | ⬜ pending |
-| 13-02-01 | 02   | 2    | TRANS-01, CONF-03  | registry/settings/policy              | `vp run extension#check`                          | ✅          | ⬜ pending |
-| 13-02-02 | 02   | 2    | TRANS-02, CONF-03  | routing/restore/policy regression     | `vp run extension#test && vp run extension#build` | ✅          | ⬜ pending |
+| Task ID  | Plan | Wave | Requirement        | Test Type                             | Automated Command                                 | File Exists | Status   |
+| -------- | ---- | ---- | ------------------ | ------------------------------------- | ------------------------------------------------- | ----------- | -------- |
+| 13-01-01 | 01   | 1    | TRANS-01, TRANS-02 | contract/type + dispatcher regression | `vp run extension#check && vp run extension#test` | ✅          | ✅ green |
+| 13-01-02 | 01   | 1    | TRANS-01, TRANS-02 | messaging/dispatcher integration      | `vp run extension#test`                           | ✅          | ✅ green |
+| 13-02-01 | 02   | 2    | TRANS-01, CONF-03  | registry/settings/policy              | `vp run extension#check`                          | ✅          | ✅ green |
+| 13-02-02 | 02   | 2    | TRANS-02, CONF-03  | routing/restore/policy regression     | `vp run extension#test && vp run extension#build` | ✅          | ✅ green |
 
 _Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky_
 
@@ -50,9 +50,9 @@ _Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky_
 
 ## Wave 0 Requirements
 
-- [ ] Existing `check`, `test`, and `build` flows remain the validation baseline; no new framework install is required in this phase.
-- [ ] `vp run extension#check`, `vp run extension#test`, and `vp run extension#build` pass after the unified dispatcher and contract seams land.
-- [ ] `apps/extension/src/lib/translation/router.test.ts` or equivalent regression coverage asserts `native-site-switch`, `blocked-by-policy`, `blocked-by-transport`, `setup-required`, and the lite-mode block after the contract refactor.
+- [x] Existing `check`, `test`, and `build` flows remain the validation baseline; no new framework install is required in this phase.
+- [x] `vp run extension#check`, `vp run extension#test`, and `vp run extension#build` pass after the unified dispatcher and contract seams land.
+- [x] `apps/extension/src/lib/translation/router.test.ts` or equivalent regression coverage asserts `native-site-switch`, `blocked-by-policy`, `blocked-by-transport`, `setup-required`, and the lite-mode block after the contract refactor.
 
 ---
 
@@ -67,11 +67,11 @@ _Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky_
 
 ## Validation Sign-Off
 
-- [ ] All tasks have automated verify or wave-level verification coverage
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers the route-trace or policy regression assertion required by Phase 13
-- [ ] No watch-mode or long-running commands
-- [ ] Feedback latency < 180s for automated runs
-- [ ] `nyquist_compliant: true` set in frontmatter after execution
+- [x] All tasks have automated verify or wave-level verification coverage
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers the route-trace or policy regression assertion required by Phase 13
+- [x] No watch-mode or long-running commands
+- [x] Feedback latency < 180s for automated runs
+- [x] `nyquist_compliant: true` set in frontmatter after execution
 
-**Approval:** pending
+**Approval:** approved 2026-04-11
