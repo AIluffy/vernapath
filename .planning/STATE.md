@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
-status: executing
-stopped_at: Completed 15-01-PLAN.md
-last_updated: "2026-04-11T13:34:55.050Z"
+status: verifying
+stopped_at: Completed 15-02-PLAN.md
+last_updated: "2026-04-11T14:01:28.214Z"
 last_activity: 2026-04-11
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 40
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-04-11)
 Milestone: v1.2 AI SDK LLM Unification
 Phase: 15 (gateway-and-lm-studio-provider-expansion) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-04-11
 
 Progress: [████░░░░░░] 40%
@@ -71,6 +71,7 @@ _Updated after each plan completion_
 | Phase 07 P02 | 14m | 2 tasks | 12 files |
 | Phase 08 P02 | 18m | 2 tasks | 9 files |
 | Phase 15 P01 | 13m | 2 tasks | 16 files |
+| Phase 15 P02 | 13m 19s | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -104,6 +105,8 @@ Recent decisions affecting current work:
 - [Phase 15]: Keep Gateway as one generic managed provider configured by base URL plus freeform model.
 - [Phase 15]: Use the shared providerSettings map for Gateway and LM Studio, with LM Studio prefilled to the local OpenAI-compatible endpoint and both providers disabled by default.
 - [Phase 15]: Preserve base and model variant segments for gateway and lmstudio so later routing and cache traces keep endpoint/model identity.
+- [Phase 15]: Gateway and LM Studio reuse the existing provider-card controls and summary metadata instead of getting bespoke setup actions.
+- [Phase 15]: Preset and priority helpers append unmentioned providers from the existing order so new providers stay local-first until explicitly reordered.
 
 ### Pending Todos
 
@@ -117,6 +120,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-11T13:34:55.048Z
+Last session: 2026-04-11T14:01:28.211Z
 Stopped at:
-Completed 15-01-PLAN.md
+Completed 15-02-PLAN.md
