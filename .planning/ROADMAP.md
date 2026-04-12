@@ -136,7 +136,8 @@ Plans:
 - Phase 13 completed on 2026-04-11 with both plans verified.
 - Phase 14 completed on 2026-04-11 with both plans executed, automated checks passing, and human verification approved.
 - Phase 15 completed on 2026-04-11 with both plans executed, verified, and committed.
-- Next step is to discuss, plan, or execute Phase 16 `anylang` bridge and routing migration work.
+- Phase 16 completed on 2026-04-12 with both plans executed, verified, and committed.
+- Next step is to execute Phase 17 `diagnostics and verification closeout` using plans `17-01` and `17-02`.
 
 ## Progress
 
