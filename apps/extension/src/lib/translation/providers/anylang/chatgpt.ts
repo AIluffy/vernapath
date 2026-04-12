@@ -1,7 +1,6 @@
-import type { LLMFetcher } from "anylang/esm/translators/LLMTranslators";
-import { ChatGPTLLMTranslator } from "anylang/esm/translators/LLMTranslators/ChatGPTLLMTranslator";
-import { LLMTranslator } from "anylang/esm/translators/LLMTranslators/LLMTranslator";
+import type { TranslatorInstanceMembers } from "anylang/esm/translators/Translator";
 import type { TranslationPairSupportResult } from "../../../../../../../packages/translation-runtime/src/index.js";
+import { dispatchAiTranslate, dispatchAiTranslateBatch } from "~/lib/ai/dispatcher";
 import {
   createAnylangTranslationProvider,
   TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED,
@@ -9,95 +8,80 @@ import {
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL,
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT,
 } from "./base";
-import { createAnylangSchedulerBatchExecutor } from "./scheduler";
 
 const CHATGPT_PROVIDER_ID = "chatgpt";
-const CHATGPT_SUPPORTED_LANGUAGES = new Set(ChatGPTLLMTranslator.getSupportedLanguages());
 const DEFAULT_CHATGPT_MODEL = "gpt-4o-mini";
-
-interface GatewayResponseShape {
-  text?: unknown;
-  output_text?: unknown;
-  choices?: Array<{
-    message?: {
-      content?: unknown;
-    };
-  }>;
-}
-
-class ChatGptGatewayFetcher implements LLMFetcher {
-  constructor(
-    private readonly baseUrl: string,
-    private readonly model: string,
-  ) {}
-
-  getLengthLimit(): number {
-    return 5000;
-  }
-
-  getRequestsTimeout(): number {
-    return 500;
-  }
-
-  async fetch(prompt: string): Promise<string> {
-    const response = await fetch(new URL("/chat/completions", this.baseUrl).toString(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        messages: [{ role: "user", content: prompt }],
-        provider: CHATGPT_PROVIDER_ID,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `ChatGPT gateway request failed with ${response.status} ${response.statusText}`,
-      );
-    }
-
-    const data = (await response.json()) as GatewayResponseShape;
-    if (typeof data.text === "string") {
-      return data.text;
-    }
-
-    if (typeof data.output_text === "string") {
-      return data.output_text;
-    }
-
-    const content = data.choices?.[0]?.message?.content;
-    if (typeof content === "string") {
-      return content;
-    }
-
-    throw new Error("ChatGPT gateway returned an unexpected response payload.");
-  }
-}
 
 function resolveChatGptModel(model?: string): string {
   return model?.trim() || DEFAULT_CHATGPT_MODEL;
 }
 
-function createChatGptProviderVariant(baseUrl: string, model?: string): string {
-  return [
-    "http-api",
-    `base=${baseUrl.replace(/\/+$/, "")}`,
-    `model=${resolveChatGptModel(model)}`,
-  ].join("|");
+function resolveChatGptTransport(context?: { transport?: string }): "http-api" {
+  return context?.transport === "http-api" ? context.transport : "http-api";
+}
+
+function createChatGptExecutionContext(context?: {
+  baseUrl?: string;
+  model?: string;
+  transport?: "http-api";
+}) {
+  const baseUrl = context?.baseUrl;
+  if (!baseUrl?.trim()) {
+    throw new Error("ChatGPT requires a configured gateway base URL.");
+  }
+
+  return {
+    baseUrl,
+    model: context?.model ?? DEFAULT_CHATGPT_MODEL,
+    transport: resolveChatGptTransport(context),
+  };
+}
+
+function createChatGptBridgeTranslator(
+  context?: {
+    baseUrl?: string;
+    model?: string;
+    transport?: "http-api";
+  },
+): TranslatorInstanceMembers {
+  const executionContext = createChatGptExecutionContext(context);
+
+  return {
+    async translate(text, sourceLanguage, targetLanguage) {
+      const result = await dispatchAiTranslate({
+        providerId: CHATGPT_PROVIDER_ID,
+        sourceLang: sourceLanguage,
+        targetLang: targetLanguage,
+        text,
+        baseUrl: executionContext.baseUrl,
+        model: executionContext.model,
+        transport: executionContext.transport,
+      });
+
+      return result.text;
+    },
+    async translateBatch(texts, sourceLanguage, targetLanguage) {
+      const result = await dispatchAiTranslateBatch({
+        providerId: CHATGPT_PROVIDER_ID,
+        sourceLang: sourceLanguage,
+        targetLang: targetLanguage,
+        texts,
+        baseUrl: executionContext.baseUrl,
+        model: executionContext.model,
+        transport: executionContext.transport,
+      });
+
+      return result.texts;
+    },
+  } as TranslatorInstanceMembers;
 }
 
 function resolveChatGptPairSupport(
   sourceLanguage: string | undefined,
   targetLanguage: string,
 ): TranslationPairSupportResult {
-  const normalizedSourceLanguage = sourceLanguage?.trim();
-  const sourceSupported =
-    !normalizedSourceLanguage ||
-    normalizedSourceLanguage === "auto" ||
-    CHATGPT_SUPPORTED_LANGUAGES.has(normalizedSourceLanguage);
-  const targetSupported = CHATGPT_SUPPORTED_LANGUAGES.has(targetLanguage);
+  const targetSupported = Boolean(targetLanguage.trim());
+  const sourceSupported = true;
 
   if (sourceSupported && targetSupported) {
     return {
@@ -143,14 +127,7 @@ export const chatgptTranslationProvider = createAnylangTranslationProvider({
     [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT]: true,
   },
   createTranslator(context) {
-    const baseUrl = context?.baseUrl?.trim();
-    if (!baseUrl) {
-      throw new Error("ChatGPT requires a configured gateway base URL.");
-    }
-
-    return new LLMTranslator(
-      new ChatGptGatewayFetcher(baseUrl.replace(/\/+$/, ""), resolveChatGptModel(context?.model)),
-    );
+    return createChatGptBridgeTranslator(context);
   },
   getStatusDetail(context) {
     const model = resolveChatGptModel(context?.model);
@@ -159,10 +136,4 @@ export const chatgptTranslationProvider = createAnylangTranslationProvider({
       : "ChatGPT requires a configured gateway base URL before it can execute.";
   },
   supportsPair: resolveChatGptPairSupport,
-  translateBatch: createAnylangSchedulerBatchExecutor({
-    createProviderVariant(_request, context) {
-      const baseUrl = context?.baseUrl?.trim();
-      return createChatGptProviderVariant(baseUrl || "missing-base-url", context?.model);
-    },
-  }),
 });
