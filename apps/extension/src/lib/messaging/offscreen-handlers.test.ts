@@ -2,12 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const mocks = vi.hoisted(() => {
   let capturedListener:
-    | ((message: { type: string; payload: unknown }, sender: unknown, sendResponse: unknown) => boolean)
+    | ((
+        message: { type: string; payload: unknown },
+        sender: unknown,
+        sendResponse: unknown,
+      ) => boolean)
     | undefined;
 
   return {
     dispatchAiTranslateBatch: vi.fn(),
     dispatchAiProviderTask: vi.fn(),
+    buildTranslationProviderContext: vi.fn((_settings: unknown, context: unknown) => context),
+    translateBatchWithManagedTranslationProvider: vi.fn(),
     getListener: () => capturedListener,
     browser: {
       runtime: {
@@ -55,9 +61,9 @@ vi.mock("~/lib/storage/settings", () => ({
 }));
 
 vi.mock("~/lib/translation/provider-status", () => ({
-  buildTranslationProviderContext: vi.fn((_settings: unknown, context: unknown) => context),
+  buildTranslationProviderContext: mocks.buildTranslationProviderContext,
   runManagedTranslationProviderTask: vi.fn(),
-  translateBatchWithManagedTranslationProvider: vi.fn(),
+  translateBatchWithManagedTranslationProvider: mocks.translateBatchWithManagedTranslationProvider,
   toTranslationProviderStatusFromAiState: vi.fn((state: { status: string }) => ({
     id: "chatgpt",
     kind: "remote-service",
@@ -88,6 +94,10 @@ describe("registerOffscreenHandlers", () => {
     mocks.dispatchAiTranslateBatch.mockResolvedValue({
       texts: ["bonjour", "monde"],
     });
+    mocks.translateBatchWithManagedTranslationProvider.mockResolvedValue([
+      "bonjour local",
+      "monde local",
+    ]);
   });
 
   afterEach(() => {
@@ -157,6 +167,67 @@ describe("registerOffscreenHandlers", () => {
         task: "translation.batch",
         providerId: "chatgpt",
         translatedTexts: ["bonjour", "monde"],
+      },
+    });
+  });
+
+  it("preserves providerContext for managed offscreen batch execution", async () => {
+    registerOffscreenHandlers();
+
+    const listener = mocks.getListener();
+    expect(listener).toBeTypeOf("function");
+
+    const sendResponse = vi.fn();
+    listener?.(
+      {
+        type: "offscreen.task.local",
+        payload: {
+          task: "translation.batch",
+          providerId: "wasm-nmt",
+          sourceLanguage: "en",
+          targetLanguage: "fr",
+          texts: ["Hello", "world"],
+          providerContext: {
+            transport: "local-runtime",
+          },
+        },
+      },
+      {},
+      sendResponse,
+    );
+
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalled();
+    });
+
+    expect(mocks.buildTranslationProviderContext).toHaveBeenCalledWith(
+      { providerSettings: {} },
+      {
+        transport: "local-runtime",
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+    );
+    expect(mocks.translateBatchWithManagedTranslationProvider).toHaveBeenCalledWith(
+      "wasm-nmt",
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+        texts: ["Hello", "world"],
+      },
+      {
+        transport: "local-runtime",
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+    );
+    expect(sendResponse).toHaveBeenCalledWith({
+      ok: true,
+      type: "offscreen.task.local",
+      data: {
+        task: "translation.batch",
+        providerId: "wasm-nmt",
+        translatedTexts: ["bonjour local", "monde local"],
       },
     });
   });

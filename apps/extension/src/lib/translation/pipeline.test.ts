@@ -64,7 +64,8 @@ const mocks = vi.hoisted(() => {
               pairSupported: true,
               reasonCode: "failed",
               stage: "fallback",
-              reason: "Selected ChatGPT because it is ready. Primary translation failed: upstream unavailable.",
+              reason:
+                "Selected ChatGPT because it is ready. Primary translation failed: upstream unavailable.",
             },
             {
               providerId: "lmstudio",
@@ -74,10 +75,12 @@ const mocks = vi.hoisted(() => {
               pairSupported: true,
               reasonCode: "selected",
               stage: "fallback",
-              reason: "Selected LM Studio because it is the first ready provider remaining in the local-first fallback order.",
+              reason:
+                "Selected LM Studio because it is the first ready provider remaining in the local-first fallback order.",
             },
           ],
-          reason: "Selected LM Studio because it is the first ready provider remaining in the local-first fallback order.",
+          reason:
+            "Selected LM Studio because it is the first ready provider remaining in the local-first fallback order.",
         };
       }
 
@@ -93,10 +96,12 @@ const mocks = vi.hoisted(() => {
             pairSupported: true,
             reasonCode: "selected",
             stage: "route",
-            reason: "Selected ChatGPT because the curated adapter is ready and allowed by the current transport policy.",
+            reason:
+              "Selected ChatGPT because the curated adapter is ready and allowed by the current transport policy.",
           },
         ],
-        reason: "Selected ChatGPT because the curated adapter is ready and allowed by the current transport policy.",
+        reason:
+          "Selected ChatGPT because the curated adapter is ready and allowed by the current transport policy.",
       };
     },
   );
@@ -171,6 +176,7 @@ const mocks = vi.hoisted(() => {
     translateBatchWithManagedTranslationProvider,
     getCachedTranslationResult,
     setCachedTranslationResult,
+    requestOffscreenTask: vi.fn(),
     createDomTranslatorEngine,
     primaryRouteContext,
     fallbackRouteContext,
@@ -199,13 +205,16 @@ vi.mock("~/lib/translation/providers/base", () => ({
     return {
       ...provider,
       translate: vi.fn(async (request: { text: string }) => `${request.text} translated`),
-      translateBatch: undefined,
+      translateBatch: vi.fn(async (request: { texts: string[] }) =>
+        request.texts.map((text) => `${text} translated by ${providerId}`),
+      ),
     };
   }),
   getTranslationProviderVariant: vi.fn(
     (providerId: keyof typeof mocks.providers, context?: TranslationProviderContext) => {
-      const transport = context?.transport ?? mocks.providers[providerId]?.meta.transport ?? "http-api";
-      const segments = [transport];
+      const transport =
+        context?.transport ?? mocks.providers[providerId]?.meta.transport ?? "http-api";
+      const segments: string[] = [transport];
 
       if (context?.baseUrl && (providerId === "chatgpt" || providerId === "lmstudio")) {
         segments.push(`base=${context.baseUrl.replace(/\/+$/, "")}`);
@@ -227,7 +236,7 @@ vi.mock("~/lib/translation/cache", () => ({
 }));
 
 vi.mock("~/lib/messaging/rpc", () => ({
-  requestOffscreenTask: vi.fn(),
+  requestOffscreenTask: mocks.requestOffscreenTask,
 }));
 
 vi.mock("~/lib/translation/dom/domtranslator-engine", () => ({
@@ -236,8 +245,7 @@ vi.mock("~/lib/translation/dom/domtranslator-engine", () => ({
 
 vi.mock("~/lib/translation/provider-status", () => ({
   translateWithManagedTranslationProvider: mocks.translateWithManagedTranslationProvider,
-  translateBatchWithManagedTranslationProvider:
-    mocks.translateBatchWithManagedTranslationProvider,
+  translateBatchWithManagedTranslationProvider: mocks.translateBatchWithManagedTranslationProvider,
 }));
 
 vi.mock("~/lib/shared/logger", () => ({
@@ -450,5 +458,94 @@ describe("runTranslationPipeline", () => {
       "http-api|base=http://localhost:1234/v1|model=qwen2.5-7b-instruct",
     );
     expect(result.latestRouteTrace?.fallbackTriggered).toBe(true);
+    expect(result.latestRouteTrace?.primaryFailureReason).toBe("upstream unavailable");
+    expect(result.attemptedProviders).toEqual([
+      expect.objectContaining({
+        providerId: "chatgpt",
+        reasonCode: "failed",
+        stage: "fallback",
+      }),
+      expect.objectContaining({
+        providerId: "chatgpt",
+        reasonCode: "failed",
+        stage: "fallback",
+      }),
+      expect.objectContaining({
+        providerId: "lmstudio",
+        reasonCode: "fallback-selected",
+        stage: "fallback",
+      }),
+    ]);
+  });
+
+  it("preserves providerContext and offscreen execution truth for AI batch routing", async () => {
+    mocks.requestOffscreenTask.mockResolvedValueOnce({
+      task: "translation.batch",
+      providerId: "chatgpt",
+      translatedTexts: ["bonjour", "monde"],
+    });
+    mocks.createDomTranslatorEngine.mockReturnValueOnce({
+      translate: async ({
+        root,
+        persistent,
+        resolveTranslations,
+      }: {
+        root: Element;
+        persistent?: boolean;
+        resolveTranslations: (texts: string[]) => Promise<Map<string, string>>;
+      }) => {
+        const translations = await resolveTranslations(["Hello", "world"]);
+        return {
+          translatedNodes: 2,
+          mutations: [
+            {
+              originalText: "Hello",
+              translatedText: translations.get("Hello") ?? "Hello",
+            },
+            {
+              originalText: "world",
+              translatedText: translations.get("world") ?? "world",
+            },
+          ],
+          session: {
+            root,
+            persistent: Boolean(persistent),
+            observe: vi.fn(),
+            restore: vi.fn(async () => {}),
+          },
+        };
+      },
+      restore: vi.fn(async () => {}),
+    });
+
+    const result = await runTranslationPipeline(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      createDocumentRef(),
+    );
+
+    expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
+      task: "translation.batch",
+      providerId: "chatgpt",
+      sourceLanguage: "en",
+      targetLanguage: "fr",
+      texts: ["Hello", "world"],
+      providerContext: {
+        transport: "http-api",
+        baseUrl: "https://gateway.example/v1/",
+        model: "gpt-4o-mini",
+      },
+    });
+    expect(result.usedOffscreen).toBe(true);
+    expect(result.latestRouteTrace).toEqual(
+      expect.objectContaining({
+        selectedProvider: "chatgpt",
+        selectedProviderVariant: "http-api|base=https://gateway.example/v1|model=gpt-4o-mini",
+        usedOffscreen: true,
+        usedBatch: true,
+      }),
+    );
   });
 });
