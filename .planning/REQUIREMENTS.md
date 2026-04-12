@@ -32,7 +32,7 @@
 ### Compatibility and Verification
 
 - [x] **COMP-01**: Existing non-LLM fallback paths such as `wasm-nmt` continue to work without regression while AI SDK-backed providers are introduced.
-- [ ] **COMP-02**: Existing translation fallback, restore, and offscreen execution flows continue to pass verification with AI SDK-backed providers enabled.
+- [x] **COMP-02**: Existing translation fallback, restore, and offscreen execution flows continue to pass verification with AI SDK-backed providers enabled.
 
 ## Future Requirements
 
@@ -76,7 +76,7 @@
 | CONF-02     | Phase 17 | Complete  |
 | CONF-03     | Phase 13 | Pending   |
 | COMP-01     | Phase 14 | Completed |
-| COMP-02     | Phase 17 | Pending   |
+| COMP-02     | Phase 17 | Complete  |
 
 **Coverage:**
 

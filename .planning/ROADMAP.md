@@ -36,7 +36,7 @@
 - [x] **Phase 14: Local and Browser Provider Migration** - Move Ollama and WebLLM onto AI SDK providers without regressing local or browser fallback behavior. (completed 2026-04-11)
 - [x] **Phase 15: Gateway and LM Studio Provider Expansion** - Add AI Gateway and LM Studio as first-class providers within existing settings and routing flows. (completed 2026-04-11)
 - [x] **Phase 16: AnyLang Bridge and Routing Migration** - Rewire `anylang` and the fallback pipeline to call the unified translation contract rather than provider-specific LLM paths. (completed 2026-04-12)
-- [ ] **Phase 17: Diagnostics and Verification Closeout** - Make the AI SDK-backed runtime fully explainable and verified in the existing surfaces.
+- [x] **Phase 17: Diagnostics and Verification Closeout** - Make the AI SDK-backed runtime fully explainable and verified in the existing surfaces. (completed 2026-04-12)
 
 ## Phase Details
 
@@ -128,7 +128,7 @@ Plans:
 Plans:
 
 - [x] 17-01: Extend diagnostics, provider summaries, and route-trace surfaces for the new AI SDK-backed provider set.
-- [ ] 17-02: Add milestone verification coverage for fallback, restore, offscreen, and provider-selection behavior after migration.
+- [x] 17-02: Add milestone verification coverage for fallback, restore, offscreen, and provider-selection behavior after migration.
 
 ## Current Focus
 
@@ -144,10 +144,10 @@ Plans:
 **Execution Order:**
 Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 
-| Phase                                        | Plans Complete | Status      | Completed  |
-| -------------------------------------------- | -------------- | ----------- | ---------- |
-| 13. Unified AI SDK Contract Foundation       | 2/2            | Completed   | 2026-04-11 |
-| 14. Local and Browser Provider Migration     | 2/2            | Completed   | 2026-04-11 |
-| 15. Gateway and LM Studio Provider Expansion | 2/2            | Complete    | 2026-04-12 |
-| 16. AnyLang Bridge and Routing Migration     | 2/2            | Complete    | 2026-04-12 |
-| 17. Diagnostics and Verification Closeout    | 1/2            | In Progress |            |
+| Phase                                        | Plans Complete | Status    | Completed  |
+| -------------------------------------------- | -------------- | --------- | ---------- |
+| 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
+| 14. Local and Browser Provider Migration     | 2/2            | Completed | 2026-04-11 |
+| 15. Gateway and LM Studio Provider Expansion | 2/2            | Complete  | 2026-04-12 |
+| 16. AnyLang Bridge and Routing Migration     | 2/2            | Complete  | 2026-04-12 |
+| 17. Diagnostics and Verification Closeout    | 2/2            | Complete  | 2026-04-12 |
