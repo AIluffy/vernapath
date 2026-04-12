@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
-status: verifying
-stopped_at: Completed 16-02-PLAN.md
-last_updated: "2026-04-12T04:42:30.856Z"
+status: executing
+stopped_at: Completed 17-01-PLAN.md
+last_updated: "2026-04-12T12:25:04.472Z"
 last_activity: 2026-04-12
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 10
+  completed_plans: 9
   percent: 60
 ---
 
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-11)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 16 — anylang-bridge-and-routing-migration
+**Current focus:** Phase 17 — diagnostics-and-verification-closeout
 
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
-Phase: 17
-Plan: Not started
-Status: Phase complete — ready for verification
+Phase: 17 (diagnostics-and-verification-closeout) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
 Last activity: 2026-04-12
 
 Progress: [██████░░░░] 60%
@@ -74,6 +74,7 @@ _Updated after each plan completion_
 | Phase 15 P02 | 13m 19s | 2 tasks | 8 files |
 | Phase 16-anylang-bridge-and-routing-migration P01 | 2min | 2 tasks | 2 files |
 | Phase 16-anylang-bridge-and-routing-migration P02 | 26min | 2 tasks | 3 files |
+| Phase 17-diagnostics-and-verification-closeout P01 | 12min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,8 @@ Recent decisions affecting current work:
 - [Phase 16-anylang-bridge-and-routing-migration]: Capture the routed provider context once per translation attempt and reuse that snapshot for cache lookups, cache writes, offscreen dispatch, and trace output.
 - [Phase 16-anylang-bridge-and-routing-migration]: Treat providerId, transport, baseUrl, and model as the cache and trace identity boundary so variant changes stay visible.
 - [Phase 16-anylang-bridge-and-routing-migration]: Keep offscreen batch dispatch pinned to the selected providerContext rather than rebuilding the context on the batch seam.
+- [Phase 17-diagnostics-and-verification-closeout]: Kept diagnostics truth in shared builders instead of re-deriving readiness or route copy inside Svelte.
+- [Phase 17-diagnostics-and-verification-closeout]: Used provider-first route explanation objects so dashboard and page debug surfaces can share selected-provider and failure-reason wording.
 
 ### Pending Todos
 
@@ -125,6 +128,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-12T04:35:08.066Z
+Last session: 2026-04-12T12:25:04.470Z
 Stopped at:
-Completed 16-02-PLAN.md
+Completed 17-01-PLAN.md

@@ -26,7 +26,7 @@
 ### Settings and Diagnostics
 
 - [x] **CONF-01**: User can configure endpoint and model settings for AI Gateway and LM Studio through the existing provider settings model.
-- [ ] **CONF-02**: User can see readiness, selected provider, and failure reasons for AI SDK-backed providers in the existing dashboard and diagnostics surfaces.
+- [x] **CONF-02**: User can see readiness, selected provider, and failure reasons for AI SDK-backed providers in the existing dashboard and diagnostics surfaces.
 - [ ] **CONF-03**: Existing `Native First`, remote opt-in, and transport policy guardrails continue to apply after the migration.
 
 ### Compatibility and Verification
@@ -65,15 +65,15 @@
 | ----------- | -------- | --------- |
 | AISDK-01    | Phase 14 | Completed |
 | AISDK-02    | Phase 14 | Completed |
-| AISDK-03    | Phase 15 | Complete |
-| AISDK-04    | Phase 15 | Complete |
+| AISDK-03    | Phase 15 | Complete  |
+| AISDK-04    | Phase 15 | Complete  |
 | TRANS-01    | Phase 13 | Pending   |
 | TRANS-02    | Phase 13 | Pending   |
-| TRANS-03    | Phase 16 | Complete |
-| ANYL-01     | Phase 16 | Complete |
-| ANYL-02     | Phase 16 | Complete |
-| CONF-01     | Phase 15 | Complete |
-| CONF-02     | Phase 17 | Pending   |
+| TRANS-03    | Phase 16 | Complete  |
+| ANYL-01     | Phase 16 | Complete  |
+| ANYL-02     | Phase 16 | Complete  |
+| CONF-01     | Phase 15 | Complete  |
+| CONF-02     | Phase 17 | Complete  |
 | CONF-03     | Phase 13 | Pending   |
 | COMP-01     | Phase 14 | Completed |
 | COMP-02     | Phase 17 | Pending   |
