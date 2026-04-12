@@ -75,7 +75,7 @@ function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrac
 }
 
 describe("release checklist builders", () => {
-  it("marks enabled remote setup gaps as blocking", () => {
+  it("marks enabled remote setup gaps as needs-review when diagnostics explain the block", () => {
     const checklist = buildReleaseChecklist({
       nativeSupported: true,
       providers: [createProviderSummary()],
@@ -84,8 +84,8 @@ describe("release checklist builders", () => {
     });
 
     const gatewayItem = checklist.find((item) => item.id === "remote-gateway-setup");
-    expect(gatewayItem?.severity).toBe("blocking");
-    expect(gatewayItem?.status).toBe("blocked");
+    expect(gatewayItem?.severity).toBe("warning");
+    expect(gatewayItem?.status).toBe("needs-review");
   });
 
   it("marks restore-in-progress as blocking", () => {
@@ -150,7 +150,7 @@ describe("release checklist builders", () => {
     expect(gatewayItem?.detail).toContain("gateway/base URL");
   });
 
-  it("tracks LM Studio setup or readiness in the release checklist", () => {
+  it("tracks LM Studio setup or readiness as a review item in the release checklist", () => {
     const checklist = buildReleaseChecklist({
       nativeSupported: false,
       providers: [
@@ -183,7 +183,162 @@ describe("release checklist builders", () => {
     });
 
     const localItem = checklist.find((item) => item.id === "local-server-readiness");
-    expect(localItem?.status).toBe("blocked");
+    expect(localItem?.status).toBe("needs-review");
     expect(localItem?.detail).toContain("LM Studio");
+  });
+
+  it("treats setup-required and blocked-by-policy remote posture as expected review states", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [
+        createProviderSummary({
+          id: "gateway",
+          name: "AI Gateway",
+          state: "unavailable",
+          detail:
+            "Remote fallback is blocked by policy until remote routing is enabled and a gateway/base URL is configured.",
+          readinessSentence:
+            "AI Gateway is blocked by policy or setup until its requirements are satisfied.",
+          nextAction: "Enable remote routing and add a gateway/base URL and model.",
+        }),
+      ],
+      latestRouteTrace: createTrace({
+        attempts: [
+          {
+            providerId: "gateway",
+            transport: "http-api",
+            state: "blocked",
+            available: false,
+            pairSupported: true,
+            reasonCode: "blocked-by-policy",
+            stage: "route",
+            reason:
+              "AI Gateway is blocked by policy until remote routing is enabled for this page.",
+          },
+        ],
+      }),
+      fallbackTranslationState: "idle",
+    });
+
+    const remoteItem = checklist.find((item) => item.id === "remote-gateway-setup");
+    const transportItem = checklist.find((item) => item.id === "transport-downgrade-visible");
+    expect(remoteItem).toEqual(
+      expect.objectContaining({
+        severity: "warning",
+        status: "needs-review",
+      }),
+    );
+    expect(transportItem).toEqual(
+      expect.objectContaining({
+        severity: "warning",
+        status: "needs-review",
+      }),
+    );
+  });
+
+  it("keeps unsupported browser-runtime posture as a review item when fallback truth stays clear", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [
+        createProviderSummary({
+          id: "webllm",
+          name: "WebLLM",
+          isRemote: false,
+          state: "unsupported",
+          providerClass: "Browser Runtime",
+          detail: "WebLLM is unsupported in this browser runtime.",
+          readinessSentence: "WebLLM is unsupported here for the current browser or page context.",
+          nextAction: "Use a supported provider for this page.",
+        }),
+      ],
+      latestRouteTrace: createTrace({
+        selectedProvider: "wasm-nmt",
+        selectedTransport: "local-runtime",
+        attempts: [
+          {
+            providerId: "webllm",
+            transport: "browser-direct",
+            state: "unsupported",
+            available: false,
+            pairSupported: true,
+            reasonCode: "not-ready",
+            stage: "route",
+            reason: "WebLLM is unsupported in this browser runtime.",
+          },
+        ],
+      }),
+      fallbackTranslationState: "idle",
+    });
+
+    const localItem = checklist.find((item) => item.id === "local-server-readiness");
+    const transportItem = checklist.find((item) => item.id === "transport-downgrade-visible");
+    expect(localItem?.status).toBe("ready");
+    expect(transportItem).toEqual(
+      expect.objectContaining({
+        severity: "warning",
+        status: "needs-review",
+      }),
+    );
+  });
+
+  it("downgrades degraded fallback to warning when another provider succeeds cleanly", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [
+        createProviderSummary({
+          id: "ollama",
+          name: "Ollama",
+          isRemote: false,
+          state: "error",
+          role: "Local Server",
+          detail: "Ollama is degraded right now, so fallback may move to another provider.",
+          readinessSentence:
+            "Ollama is degraded right now, so fallback may move to another provider.",
+          nextAction: "Review the provider error and retry.",
+        }),
+        createProviderSummary({
+          id: "wasm-nmt",
+          name: "WASM NMT",
+          isRemote: false,
+          state: "ready",
+          role: "Offline Engine",
+          detail: "Offline fallback is ready.",
+          readinessSentence: "WASM NMT is ready for fallback routing.",
+        }),
+      ],
+      latestRouteTrace: createTrace({
+        selectedProvider: "wasm-nmt",
+        selectedTransport: "local-runtime",
+        fallbackTriggered: true,
+        attempts: [
+          {
+            providerId: "ollama",
+            transport: "http-api",
+            state: "error",
+            available: false,
+            pairSupported: true,
+            reasonCode: "failed",
+            stage: "fallback",
+            reason: "Ollama failed, so routing fell back to WASM NMT.",
+          },
+        ],
+      }),
+      fallbackTranslationState: "translated",
+    });
+
+    const localItem = checklist.find((item) => item.id === "local-server-readiness");
+    const transportItem = checklist.find((item) => item.id === "transport-downgrade-visible");
+    expect(localItem).toEqual(
+      expect.objectContaining({
+        severity: "warning",
+        status: "needs-review",
+      }),
+    );
+    expect(transportItem).toEqual(
+      expect.objectContaining({
+        severity: "warning",
+        status: "needs-review",
+      }),
+    );
   });
 });
