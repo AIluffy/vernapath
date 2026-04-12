@@ -109,7 +109,7 @@ Plans:
 
 Plans:
 
-- [ ] 16-01: Build the `anylang` bridge onto the unified translation contract and preserve provider context flow.
+- [x] 16-01: Build the `anylang` bridge onto the unified translation contract and preserve provider context flow.
 - [ ] 16-02: Migrate routing, batching, and cache identity to the new call path and remove obsolete provider-specific seams.
 
 ### Phase 17: Diagnostics and Verification Closeout
@@ -148,5 +148,5 @@ Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 | 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
 | 14. Local and Browser Provider Migration     | 2/2            | Completed | 2026-04-11 |
 | 15. Gateway and LM Studio Provider Expansion | 2/2 | Complete    | 2026-04-12 |
-| 16. AnyLang Bridge and Routing Migration     | 0/2            | Pending   | —          |
+| 16. AnyLang Bridge and Routing Migration     | 1/2 | In Progress|  |
 | 17. Diagnostics and Verification Closeout    | 0/2            | Pending   | —          |

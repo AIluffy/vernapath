@@ -20,8 +20,8 @@
 
 ### Anylang Integration
 
-- [ ] **ANYL-01**: `anylang`-backed translators can call the same unified translation contract instead of maintaining provider-specific LLM request paths.
-- [ ] **ANYL-02**: `anylang` integrations preserve provider context such as model and endpoint selection when they call the unified translation contract.
+- [x] **ANYL-01**: `anylang`-backed translators can call the same unified translation contract instead of maintaining provider-specific LLM request paths.
+- [x] **ANYL-02**: `anylang` integrations preserve provider context such as model and endpoint selection when they call the unified translation contract.
 
 ### Settings and Diagnostics
 
@@ -70,8 +70,8 @@
 | TRANS-01    | Phase 13 | Pending   |
 | TRANS-02    | Phase 13 | Pending   |
 | TRANS-03    | Phase 16 | Pending   |
-| ANYL-01     | Phase 16 | Pending   |
-| ANYL-02     | Phase 16 | Pending   |
+| ANYL-01     | Phase 16 | Complete |
+| ANYL-02     | Phase 16 | Complete |
 | CONF-01     | Phase 15 | Complete |
 | CONF-02     | Phase 17 | Pending   |
 | CONF-03     | Phase 13 | Pending   |

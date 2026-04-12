@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
-status: planning
+status: executing
 stopped_at: Phase 16 context gathered
-last_updated: "2026-04-12T03:48:09.505Z"
+last_updated: "2026-04-12T04:07:28.128Z"
 last_activity: 2026-04-12
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 8
+  completed_plans: 7
   percent: 60
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-04-11)
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
-Phase: 16
-Plan: Not started
-Status: Phase complete — ready for Phase 16 planning/execution
+Phase: 16 (anylang-bridge-and-routing-migration) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
 Last activity: 2026-04-12
 
 Progress: [██████░░░░] 60%
@@ -72,6 +72,7 @@ _Updated after each plan completion_
 | Phase 08 P02 | 18m | 2 tasks | 9 files |
 | Phase 15 P01 | 13m | 2 tasks | 16 files |
 | Phase 15 P02 | 13m 19s | 2 tasks | 8 files |
+| Phase 16-anylang-bridge-and-routing-migration P01 | 2min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -107,6 +108,7 @@ Recent decisions affecting current work:
 - [Phase 15]: Preserve base and model variant segments for gateway and lmstudio so later routing and cache traces keep endpoint/model identity.
 - [Phase 15]: Gateway and LM Studio reuse the existing provider-card controls and summary metadata instead of getting bespoke setup actions.
 - [Phase 15]: Preset and priority helpers append unmentioned providers from the existing order so new providers stay local-first until explicitly reordered.
+- [Phase 16-anylang-bridge-and-routing-migration]: Treat providerId, transport, baseUrl, and model as hard-pinned call context values for both single and batch translation paths.
 
 ### Pending Todos
 
