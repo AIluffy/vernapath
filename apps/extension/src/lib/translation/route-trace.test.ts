@@ -72,8 +72,8 @@ describe("route-trace helpers", () => {
       updatedAt: new Date().toISOString(),
     });
 
-    expect(summary).toContain("libretranslate");
-    expect(summary).toContain("browser-direct");
-    expect(summary).toContain("Cache 2 hit / 1 miss");
+    expect(summary).toContain("Libretranslate");
+    expect(summary).toContain("Selected LibreTranslate because the curated adapter is ready.");
+    expect(summary).toContain("2 cache hits");
   });
 });

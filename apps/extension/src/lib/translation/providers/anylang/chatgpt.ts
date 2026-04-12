@@ -1,6 +1,7 @@
 import type { TranslatorInstanceMembers } from "anylang/esm/translators/Translator";
 import type { TranslationPairSupportResult } from "../../../../../../../packages/translation-runtime/src/index.js";
 import { dispatchAiTranslate, dispatchAiTranslateBatch } from "~/lib/ai/dispatcher";
+import type { TranslationProviderContext } from "~/lib/translation/providers/base";
 import {
   createAnylangTranslationProvider,
   TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED,
@@ -10,21 +11,18 @@ import {
 } from "./base";
 
 const CHATGPT_PROVIDER_ID = "chatgpt";
+const CHATGPT_DISPATCH_PROVIDER_ID = "gateway";
 const DEFAULT_CHATGPT_MODEL = "gpt-4o-mini";
 
 function resolveChatGptModel(model?: string): string {
   return model?.trim() || DEFAULT_CHATGPT_MODEL;
 }
 
-function resolveChatGptTransport(context?: { transport?: string }): "http-api" {
+function resolveChatGptTransport(context?: TranslationProviderContext): "http-api" {
   return context?.transport === "http-api" ? context.transport : "http-api";
 }
 
-function createChatGptExecutionContext(context?: {
-  baseUrl?: string;
-  model?: string;
-  transport?: "http-api";
-}) {
+function createChatGptExecutionContext(context?: TranslationProviderContext) {
   const baseUrl = context?.baseUrl;
   if (!baseUrl?.trim()) {
     throw new Error("ChatGPT requires a configured gateway base URL.");
@@ -38,18 +36,14 @@ function createChatGptExecutionContext(context?: {
 }
 
 function createChatGptBridgeTranslator(
-  context?: {
-    baseUrl?: string;
-    model?: string;
-    transport?: "http-api";
-  },
+  context?: TranslationProviderContext,
 ): TranslatorInstanceMembers {
   const executionContext = createChatGptExecutionContext(context);
 
   return {
     async translate(text, sourceLanguage, targetLanguage) {
       const result = await dispatchAiTranslate({
-        providerId: CHATGPT_PROVIDER_ID,
+        providerId: CHATGPT_DISPATCH_PROVIDER_ID,
         sourceLang: sourceLanguage,
         targetLang: targetLanguage,
         text,
@@ -62,7 +56,7 @@ function createChatGptBridgeTranslator(
     },
     async translateBatch(texts, sourceLanguage, targetLanguage) {
       const result = await dispatchAiTranslateBatch({
-        providerId: CHATGPT_PROVIDER_ID,
+        providerId: CHATGPT_DISPATCH_PROVIDER_ID,
         sourceLang: sourceLanguage,
         targetLang: targetLanguage,
         texts,

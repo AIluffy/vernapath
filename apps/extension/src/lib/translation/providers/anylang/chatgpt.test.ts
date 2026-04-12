@@ -39,10 +39,10 @@ describe("chatgptTranslationProvider", () => {
   it("forwards pinned provider context unchanged for single translation", async () => {
     mocks.dispatchAiTranslate.mockResolvedValue({
       text: "bonjour",
-      providerId: "chatgpt",
+      providerId: "gateway",
       model: "gpt-4o-mini",
       execution: {
-        providerId: "chatgpt",
+        providerId: "gateway",
         transport: "http-api",
         host: "background",
         model: "gpt-4o-mini",
@@ -66,7 +66,7 @@ describe("chatgptTranslationProvider", () => {
     ).resolves.toBe("bonjour");
 
     expect(mocks.dispatchAiTranslate).toHaveBeenCalledWith({
-      providerId: "chatgpt",
+      providerId: "gateway",
       sourceLang: "en",
       targetLang: "fr",
       text: "hello",
@@ -78,11 +78,11 @@ describe("chatgptTranslationProvider", () => {
 
   it("forwards pinned provider context unchanged for batch translation and preserves result order", async () => {
     mocks.dispatchAiTranslateBatch.mockResolvedValue({
-      providerId: "chatgpt",
+      providerId: "gateway",
       model: "gpt-4o-mini",
       texts: ["erste", "zweite"],
       execution: {
-        providerId: "chatgpt",
+        providerId: "gateway",
         transport: "http-api",
         host: "background",
         model: "gpt-4o-mini",
@@ -91,7 +91,7 @@ describe("chatgptTranslationProvider", () => {
     });
 
     await expect(
-      chatgptTranslationProvider.translateBatch(
+      chatgptTranslationProvider.translateBatch!(
         {
           sourceLanguage: "en",
           targetLanguage: "de",
@@ -106,7 +106,7 @@ describe("chatgptTranslationProvider", () => {
     ).resolves.toEqual(["erste", "zweite"]);
 
     expect(mocks.dispatchAiTranslateBatch).toHaveBeenCalledWith({
-      providerId: "chatgpt",
+      providerId: "gateway",
       sourceLang: "en",
       targetLang: "de",
       texts: ["one", "two"],
