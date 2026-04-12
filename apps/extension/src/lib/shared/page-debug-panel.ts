@@ -27,7 +27,10 @@ import {
   clearTranslationCacheScope,
   getTranslationCacheScopeEntryCount,
 } from "~/lib/translation/cache";
-import { summarizeLatestRouteTrace } from "~/lib/translation/route-trace";
+import {
+  buildPageRouteExplanation,
+  summarizeLatestRouteTrace,
+} from "~/lib/translation/route-trace";
 
 interface SnapshotBuildOptions {
   forceFresh?: boolean;
@@ -54,8 +57,9 @@ function buildRuntimeSummary(options: {
   capability: SiteLanguageCapability;
   settings: Awaited<ReturnType<typeof getSettings>>;
   currentMode: "lite" | "enhanced";
+  routeExplanation: ReturnType<typeof buildPageRouteExplanation>;
 }): PageDebugPanelSnapshot["runtime"] {
-  const { session, capability, settings, currentMode } = options;
+  const { session, capability, settings, currentMode, routeExplanation } = options;
   const configuredStrategy = settings.nativeFirst
     ? `Native First · ${currentMode}`
     : `Fallback First · ${currentMode}`;
@@ -68,6 +72,11 @@ function buildRuntimeSummary(options: {
       stageDetail: settings.nativeFirst
         ? "The runtime is trying the page's native language switch path before any fallback provider."
         : "The runtime is executing the translation fallback path for the current page.",
+      selectedProvider: routeExplanation.selectedProvider,
+      selectionReason: routeExplanation.selectionReason,
+      primaryFailureReason: routeExplanation.primaryFailureReason,
+      failureReason: routeExplanation.failureReason,
+      latestRoute: routeExplanation,
     };
   }
 
@@ -88,6 +97,11 @@ function buildRuntimeSummary(options: {
           : capability.switchMode && capability.switchMode !== "unknown"
             ? `The page is using ${capability.switchMode} as its native switch path.`
             : "The page completed a native language switch on the current site.",
+      selectedProvider: routeExplanation.selectedProvider,
+      selectionReason: routeExplanation.selectionReason,
+      primaryFailureReason: routeExplanation.primaryFailureReason,
+      failureReason: routeExplanation.failureReason,
+      latestRoute: routeExplanation,
     };
   }
 
@@ -105,6 +119,11 @@ function buildRuntimeSummary(options: {
         ? summarizeLatestRouteTrace(session.latestRouteTrace)
         : (session.providerSelectionReason ??
           `The runtime selected ${session.activeProvider} for the current page fallback path.`),
+      selectedProvider: routeExplanation.selectedProvider,
+      selectionReason: routeExplanation.selectionReason,
+      primaryFailureReason: routeExplanation.primaryFailureReason,
+      failureReason: routeExplanation.failureReason,
+      latestRoute: routeExplanation,
     };
   }
 
@@ -121,6 +140,11 @@ function buildRuntimeSummary(options: {
       stageDetail: capability.capabilitySource
         ? `The current site has been analyzed with ${capability.capabilitySource} detection signals.`
         : "The current site has a fresh detection snapshot, but no switch action has run yet.",
+      selectedProvider: routeExplanation.selectedProvider,
+      selectionReason: routeExplanation.selectionReason,
+      primaryFailureReason: routeExplanation.primaryFailureReason,
+      failureReason: routeExplanation.failureReason,
+      latestRoute: routeExplanation,
     };
   }
 
@@ -130,6 +154,11 @@ function buildRuntimeSummary(options: {
     currentStage: "Awaiting detection",
     stageDetail:
       "Open refresh analysis to resolve the current site's language capability and route.",
+    selectedProvider: routeExplanation.selectedProvider,
+    selectionReason: routeExplanation.selectionReason,
+    primaryFailureReason: routeExplanation.primaryFailureReason,
+    failureReason: routeExplanation.failureReason,
+    latestRoute: routeExplanation,
   };
 }
 
@@ -186,6 +215,9 @@ async function buildSnapshot(
     browserTarget,
     permissionSummary,
   );
+  const routeExplanation = buildPageRouteExplanation(
+    session?.latestRouteTrace ?? metrics.latestRouteTrace,
+  );
 
   return {
     settings: {
@@ -227,12 +259,14 @@ async function buildSnapshot(
       url: target.url,
     }).slice(0, settings.maxRecentLogs),
     lastProviderSelection: metrics.recentProviderSelections[0],
+    routeExplanation,
     latestRouteTrace: session?.latestRouteTrace ?? metrics.latestRouteTrace,
     runtime: buildRuntimeSummary({
       session: session ?? null,
       capability,
       settings,
       currentMode,
+      routeExplanation,
     }),
   };
 }

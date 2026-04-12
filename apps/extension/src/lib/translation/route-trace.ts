@@ -1,5 +1,194 @@
 import type { LatestRouteTrace, TranslationResult } from "~/lib/translation/types";
 
+export interface RouteAttemptSummary {
+  providerId: string;
+  providerLabel: string;
+  reasonCode: string;
+  humanReadable: string;
+  supportingDetail?: string;
+}
+
+export interface RouteTraceSummary {
+  latestRoute: string;
+  mainExplanation: string;
+  selectedProvider?: string;
+  selectionReason?: string;
+  primaryFailureReason?: string;
+  failureReason?: string;
+  supportingDetail?: string;
+  attempts: RouteAttemptSummary[];
+}
+
+function toFriendlyProviderLabel(providerId: string | undefined): string | undefined {
+  if (!providerId) {
+    return undefined;
+  }
+
+  const knownLabels: Record<string, string> = {
+    "native-site-switch": "Native Site Switch",
+    "browser-built-in-translation": "Browser Built-in Translation",
+    chatgpt: "ChatGPT",
+    gateway: "AI Gateway",
+    lmstudio: "LM Studio",
+    webllm: "WebLLM",
+    "wasm-nmt": "WASM NMT",
+    ollama: "Ollama",
+  };
+
+  return (
+    knownLabels[providerId] ??
+    providerId
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+  );
+}
+
+function normalizeReasonCode(reasonCode: string | undefined): string {
+  if (!reasonCode) {
+    return "informational";
+  }
+
+  if (reasonCode === "blocked-by-policy") {
+    return "blocked-by-policy";
+  }
+
+  if (reasonCode === "blocked-by-transport") {
+    return "blocked-by-transport";
+  }
+
+  if (reasonCode === "setup-required") {
+    return "setup-required";
+  }
+
+  if (reasonCode === "selected" || reasonCode === "fallback-selected") {
+    return "selected";
+  }
+
+  if (reasonCode === "failed") {
+    return "degraded";
+  }
+
+  return reasonCode;
+}
+
+function buildAttemptSentence(providerLabel: string, reasonCode: string, reason: string): string {
+  if (reasonCode === "blocked-by-policy") {
+    return `${providerLabel} was blocked by policy, so the route skipped it.`;
+  }
+
+  if (reasonCode === "blocked-by-transport") {
+    return `${providerLabel} was blocked by transport, so the route skipped it.`;
+  }
+
+  if (reasonCode === "setup-required") {
+    return `${providerLabel} is setup required before it can join this route.`;
+  }
+
+  if (reasonCode === "unsupported") {
+    return `${providerLabel} was unsupported here, so the route skipped it.`;
+  }
+
+  if (reasonCode === "degraded") {
+    return `${providerLabel} degraded during routing, so fallback moved on.`;
+  }
+
+  if (reasonCode === "selected") {
+    return `${providerLabel} won this route.`;
+  }
+
+  return `${providerLabel}: ${reason}`;
+}
+
+function buildOperationalDetail(trace: LatestRouteTrace): string[] {
+  const detail: string[] = [];
+
+  if ((trace.cacheHits ?? 0) > 0) {
+    detail.push(`${trace.cacheHits} cache hit${trace.cacheHits === 1 ? "" : "s"}`);
+  }
+
+  if (trace.usedBatch) {
+    detail.push("batch execution");
+  }
+
+  if (trace.outcome.startsWith("restore-")) {
+    detail.push("restore flow");
+  }
+
+  return detail;
+}
+
+export function buildPageRouteExplanation(
+  trace: LatestRouteTrace | undefined | null,
+): RouteTraceSummary {
+  if (!trace) {
+    return {
+      latestRoute: "No provider decision has been recorded for this page yet.",
+      mainExplanation: "No provider decision has been recorded for this page yet.",
+      attempts: [],
+    };
+  }
+
+  const selectedProvider = toFriendlyProviderLabel(trace.selectedProvider);
+  const attempts = trace.attempts.map((attempt) => {
+    const providerLabel = toFriendlyProviderLabel(attempt.providerId) ?? attempt.providerId;
+    const reasonCode = normalizeReasonCode(attempt.reasonCode);
+    const supportingParts = [];
+
+    if (attempt.transport) {
+      supportingParts.push(`Transport ${attempt.transport}.`);
+    }
+
+    if (attempt.stage) {
+      supportingParts.push(`Stage ${attempt.stage}.`);
+    }
+
+    return {
+      providerId: attempt.providerId,
+      providerLabel,
+      reasonCode,
+      humanReadable: buildAttemptSentence(providerLabel, reasonCode, attempt.reason),
+      supportingDetail: supportingParts.join(" ") || undefined,
+    };
+  });
+  const operationalDetail = buildOperationalDetail(trace);
+  const primaryFailureReason =
+    trace.primaryFailureReason ??
+    attempts.find((attempt) => attempt.reasonCode !== "selected")?.humanReadable;
+  const supportingParts = [];
+
+  if (trace.selectedTransport) {
+    supportingParts.push(`Transport ${trace.selectedTransport}.`);
+  }
+
+  if (trace.selectedProviderVariant) {
+    supportingParts.push(`Variant ${trace.selectedProviderVariant}.`);
+  }
+
+  const mainExplanationParts = [
+    selectedProvider
+      ? `${selectedProvider} won the latest route.`
+      : "No provider won the latest route.",
+    trace.selectionReason,
+    trace.detail,
+  ].filter(Boolean);
+
+  if (operationalDetail.length > 0) {
+    mainExplanationParts.push(`Outcome included ${operationalDetail.join(", ")}.`);
+  }
+
+  return {
+    latestRoute: mainExplanationParts.join(" "),
+    mainExplanation: mainExplanationParts.join(" "),
+    selectedProvider,
+    selectionReason: trace.selectionReason,
+    primaryFailureReason,
+    failureReason: primaryFailureReason,
+    supportingDetail: supportingParts.join(" ") || undefined,
+    attempts,
+  };
+}
+
 function cloneAttempt(trace: LatestRouteTrace["attempts"][number]) {
   return { ...trace };
 }
@@ -106,19 +295,5 @@ export function getTranslationResultSelectionReason(
 }
 
 export function summarizeLatestRouteTrace(trace: LatestRouteTrace | undefined | null): string {
-  if (!trace) {
-    return "No provider decision has been recorded for this page yet.";
-  }
-
-  const providerLabel = trace.selectedProvider
-    ? trace.selectedProvider.replace(/-/g, " ")
-    : "no provider";
-  const transportDetail = trace.selectedTransport ? ` over ${trace.selectedTransport}` : "";
-  const outcomeDetail = trace.detail ? ` ${trace.detail}` : "";
-  const cacheDetail =
-    typeof trace.cacheHits === "number" || typeof trace.cacheMisses === "number"
-      ? ` Cache ${trace.cacheHits ?? 0} hit / ${trace.cacheMisses ?? 0} miss.`
-      : "";
-
-  return `${providerLabel}${transportDetail}. ${trace.selectionReason ?? "No selection reason recorded."}${outcomeDetail}${cacheDetail}`;
+  return buildPageRouteExplanation(trace).latestRoute;
 }

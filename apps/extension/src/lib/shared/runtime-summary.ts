@@ -89,6 +89,7 @@ import {
   type ReleaseChecklistItem,
 } from "~/lib/shared/release-checklist";
 import type { LatestRouteTrace } from "~/lib/translation/types";
+import { buildPageRouteExplanation, type RouteTraceSummary } from "~/lib/translation/route-trace";
 
 const logger = createLogger("runtime-summary");
 
@@ -145,7 +146,12 @@ export interface RuntimeSummary {
     capabilitySource?: SiteLanguageCapability["capabilitySource"];
     switchMode?: SiteLanguageCapability["switchMode"];
     activeProvider?: TabRuntimeSessionState["activeProvider"];
+    selectedProvider?: string;
     providerSelectionReason?: string;
+    selectionReason?: string;
+    primaryFailureReason?: string;
+    failureReason?: string;
+    latestRoute?: RouteTraceSummary;
     latestRouteTrace?: LatestRouteTrace;
     uiStatus?: TabRuntimeSessionState["uiStatus"];
   };
@@ -157,6 +163,7 @@ export interface RuntimeSummary {
   metrics: MetricsSnapshot;
   recentLogs: RuntimeLogEvent[];
   lastProviderSelection?: MetricsSnapshot["recentProviderSelections"][number];
+  latestRoute?: RouteTraceSummary;
   latestRouteTrace?: LatestRouteTrace;
   activeTabSession?: TabRuntimeSessionState | null;
   recentTabSessions: TabRuntimeSessionState[];
@@ -485,6 +492,9 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     getTranslationCacheSnapshot(),
     getRecentLogEvents(),
   ]);
+  const latestRouteTrace =
+    activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace;
+  const latestRoute = buildPageRouteExplanation(latestRouteTrace);
 
   const summary: RuntimeSummary = {
     generatedAt: new Date().toISOString(),
@@ -496,9 +506,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
       (provider) => provider.id === "native-site-switch" && provider.state !== "unsupported",
     ),
     lightweightMode: extensionState.lightweightMode,
-    fallbackAvailable: providers.some(
-      (provider) => isReadyFallbackProvider(provider),
-    ),
+    fallbackAvailable: providers.some((provider) => isReadyFallbackProvider(provider)),
     defaultTargetLanguage: settings.defaultTargetLanguage,
     nativeFirst: settings.nativeFirst,
     debug: settings.debug,
@@ -542,6 +550,11 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
       switchMode: activeTabState.capability?.switchMode,
       activeProvider: activeTabState.sessionState?.activeProvider,
       providerSelectionReason: activeTabState.sessionState?.providerSelectionReason,
+      selectedProvider: latestRoute.selectedProvider,
+      selectionReason: latestRoute.selectionReason,
+      primaryFailureReason: latestRoute.primaryFailureReason,
+      failureReason: latestRoute.failureReason,
+      latestRoute,
       latestRouteTrace: activeTabState.sessionState?.latestRouteTrace,
       uiStatus: activeTabState.sessionState?.uiStatus,
     },
@@ -565,7 +578,8 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     metrics,
     recentLogs: logs.slice(0, settings.maxRecentLogs),
     lastProviderSelection: metrics.recentProviderSelections[0],
-    latestRouteTrace: activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace,
+    latestRoute,
+    latestRouteTrace,
     activeTabSession: activeTabState.sessionState,
     recentTabSessions: recentSessions.slice(0, 6),
     releaseChecklist: buildReleaseChecklist({
@@ -573,11 +587,11 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
         (provider) => provider.id === "native-site-switch" && provider.state !== "unsupported",
       ),
       providers,
-      latestRouteTrace: activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace,
+      latestRouteTrace,
       fallbackTranslationState: activeTabState.sessionState?.fallbackTranslationState,
     }),
     verificationHighlights: buildVerificationHighlights({
-      latestRouteTrace: activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace,
+      latestRouteTrace,
       providers,
       fallbackTranslationState: activeTabState.sessionState?.fallbackTranslationState,
       webllmRuntimeState,

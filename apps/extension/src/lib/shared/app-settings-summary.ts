@@ -1,4 +1,8 @@
 import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/ai/providers/ollama";
+import {
+  buildDiagnosticsSummary,
+  type DashboardDiagnosticsSummary,
+} from "~/lib/shared/diagnostics-contract";
 import { openCurrentPageLanguageSwitcherHint } from "~/lib/shared/runtime-summary";
 import {
   getRuntimeSummary,
@@ -72,7 +76,6 @@ import {
   type ThemePreference,
 } from "~/lib/storage/settings";
 import { setLightweightMode } from "~/lib/storage/state";
-import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
 import {
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,
@@ -125,9 +128,9 @@ export interface AppSettingsSummary {
     completion: number;
   };
   diagnostics: {
-    recentErrors: RuntimeSummary["recentLogs"];
-    providerSummary: string[];
-    runtimeSummary: string[];
+    recentErrors: DashboardDiagnosticsSummary["recentErrors"];
+    providerSummary: DashboardDiagnosticsSummary["providerSummary"];
+    runtimeSummary: DashboardDiagnosticsSummary["runtimeSummary"];
     cacheStats: Array<{ key: string; value: string }>;
   };
 }
@@ -256,26 +259,21 @@ function calculateOnboardingCompletion(
 }
 
 function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnostics"] {
-  return {
-    recentErrors: summary.recentLogs.filter(
-      (event) => event.level === "warn" || event.level === "error",
-    ),
-    providerSummary: summary.providers.map(
-      (provider) => `${provider.name}: ${provider.state} - ${provider.detail}`,
-    ),
-    runtimeSummary: [
-      `Runtime mode: ${summary.runtimeMode}`,
-      `Startup behavior: ${summary.startupMode}`,
-      `Browser family: ${summary.browserTarget.family}`,
-      `Current page: ${summary.currentPageSummary.url ?? "Unavailable"}`,
-      `Permission status: ${summary.permissionSummary.blockedReason ?? "Ready"}`,
-    ],
-    cacheStats: [
-      { key: "Capability Cache", value: `${summary.cacheSummary.capability.entries} entries` },
-      { key: "Recipe Cache", value: `${summary.cacheSummary.recipe.entries} entries` },
-      { key: "Translation Cache", value: `${summary.cacheSummary.translation.entries} entries` },
-    ],
-  };
+  return buildDiagnosticsSummary({
+    recentErrors: summary.recentLogs,
+    providers: summary.providers,
+    latestRoute: summary.latestRoute,
+    runtimeMode: summary.runtimeMode,
+    startupMode: summary.startupMode,
+    browserFamily: summary.browserTarget.family,
+    currentPageUrl: summary.currentPageSummary.url,
+    permissionStatus: summary.permissionSummary.blockedReason ?? "Ready",
+    cacheStats: {
+      capabilityEntries: summary.cacheSummary.capability.entries,
+      recipeEntries: summary.cacheSummary.recipe.entries,
+      translationEntries: summary.cacheSummary.translation.entries,
+    },
+  });
 }
 
 async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSummary> {

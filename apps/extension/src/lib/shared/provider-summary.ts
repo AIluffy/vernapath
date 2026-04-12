@@ -33,8 +33,12 @@ export interface ProviderSummary {
   role: string;
   name: string;
   state: ProviderState;
+  providerClass: string;
+  readinessSentence: string;
   description: string;
   detail: string;
+  supportingDetail: string;
+  nextAction: string;
   actionLabel: string;
   supported?: boolean;
   pairSupported?: boolean;
@@ -80,6 +84,184 @@ interface ProviderStatusSnapshot {
   registeredProviders: ExtensionTranslationProvider[];
   providerStatuses: Map<TranslationProviderId, TranslationProviderStatus>;
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
+}
+
+function getProviderClassLabel(
+  providerId: ProviderId,
+  provider?: ExtensionTranslationProvider,
+): string {
+  if (providerId === "native-site-switch") {
+    return "Site Native";
+  }
+
+  if (providerId === "browser-built-in-translation") {
+    return "Browser Runtime";
+  }
+
+  if (!provider) {
+    return "Provider";
+  }
+
+  if (provider.id === "ollama") {
+    return "Local Server";
+  }
+
+  if (provider.id === "lmstudio") {
+    return "OpenAI-compatible";
+  }
+
+  if (provider.id === "webllm") {
+    return "Browser Runtime";
+  }
+
+  if (provider.id === "wasm-nmt") {
+    return "Offline Engine";
+  }
+
+  if (provider.id === "gateway") {
+    return "Gateway";
+  }
+
+  if (provider.kind === "remote-service") {
+    return "Remote Service";
+  }
+
+  return "Provider";
+}
+
+function getProviderReadinessSentence(
+  providerId: ProviderId,
+  provider: ExtensionTranslationProvider | undefined,
+  status: TranslationProviderStatus,
+  settingsEntry: ProviderSettingsEntry | undefined,
+  settings: ExtensionSettings,
+  snapshot: ProviderStatusSnapshot,
+): string {
+  if (providerId === "native-site-switch") {
+    return snapshot.nativeSupported
+      ? settings.nativeFirst
+        ? "Native Site Switch is ready for this page."
+        : "Native Site Switch is available, but native-first is currently disabled."
+      : "Native Site Switch is unsupported here because the page does not expose a reliable switch.";
+  }
+
+  if (providerId === "browser-built-in-translation") {
+    if (!snapshot.browserTarget.supportsBuiltInAi) {
+      return "Browser Built-in Translation is unsupported here because this browser does not expose the required runtime.";
+    }
+
+    return snapshot.permissionSummary.injectable
+      ? "Browser Built-in Translation is ready on this page."
+      : "Browser Built-in Translation is blocked by page policy or permissions on this page.";
+  }
+
+  if (!provider || !settingsEntry) {
+    return status.detail ?? "Provider readiness is unavailable.";
+  }
+
+  if (
+    (provider.id === "gateway" || provider.id === "lmstudio") &&
+    !isProviderConfigured(provider.id, settingsEntry)
+  ) {
+    return `${status.label} is setup required before it can join fallback routing.`;
+  }
+
+  if (!getTranslationProviderEnabled(provider.id, settings)) {
+    return `${status.label} is disabled until you opt it into fallback routing.`;
+  }
+
+  if (status.state === "unsupported") {
+    return `${status.label} is unsupported here for the current browser or page context.`;
+  }
+
+  if (status.state === "error") {
+    return `${status.label} is degraded right now, so fallback may move to another provider.`;
+  }
+
+  if (status.state === "ready") {
+    return `${status.label} is ready for fallback routing.`;
+  }
+
+  if (status.state === "checking" || status.state === "initializing") {
+    return `${status.label} is still preparing, so fallback may wait or skip it.`;
+  }
+
+  return `${status.label} is blocked by policy or setup until its requirements are satisfied.`;
+}
+
+function getProviderNextAction(
+  providerId: ProviderId,
+  provider: ExtensionTranslationProvider | undefined,
+  status: TranslationProviderStatus,
+  settingsEntry: ProviderSettingsEntry | undefined,
+  settings: ExtensionSettings,
+): string {
+  if (providerId === "native-site-switch") {
+    return status.available
+      ? "Use the page's own switcher first."
+      : "Use fallback translation on this page.";
+  }
+
+  if (providerId === "browser-built-in-translation") {
+    return status.available
+      ? "Keep page access and permissions available."
+      : "Open a supported page or use another fallback path.";
+  }
+
+  if (!provider || !settingsEntry) {
+    return "Review provider configuration.";
+  }
+
+  if (
+    (provider.id === "gateway" || provider.id === "lmstudio") &&
+    !isProviderConfigured(provider.id, settingsEntry)
+  ) {
+    return provider.id === "gateway"
+      ? "Add a gateway/base URL and model, then enable the provider."
+      : "Confirm the LM Studio endpoint and model, then enable the provider.";
+  }
+
+  if (!getTranslationProviderEnabled(provider.id, settings)) {
+    return "Enable the provider when you want it to participate in fallback routing.";
+  }
+
+  if (status.state === "error") {
+    return provider.id === "webllm"
+      ? "Retry initialization after reviewing the runtime error."
+      : "Review the provider error and retry.";
+  }
+
+  if (status.state === "unsupported") {
+    return "Use a supported provider for this page.";
+  }
+
+  return getProviderActionLabel(provider, status, settings);
+}
+
+function getProviderSupportingDetail(
+  providerId: ProviderId,
+  detail: string,
+  configuration: ProviderSummary["configuration"],
+): string {
+  const parts = [detail];
+
+  if (configuration.transport) {
+    parts.push(`Transport ${configuration.transport}.`);
+  }
+
+  if (configuration.baseUrl) {
+    parts.push(`Base URL ${configuration.baseUrl}.`);
+  }
+
+  if (configuration.model) {
+    parts.push(`Model ${configuration.model}.`);
+  }
+
+  if (providerId === "browser-built-in-translation" && !configuration.transport) {
+    parts.push("Browser runtime only.");
+  }
+
+  return parts.filter(Boolean).join(" ");
 }
 
 function doesPairMatch(
@@ -441,7 +623,9 @@ function getProviderSafetyNotes(
 }
 
 function canConfigureBaseUrl(provider: ExtensionTranslationProvider): boolean {
-  return provider.id === "ollama" || provider.id === "lmstudio" || provider.kind === "remote-service";
+  return (
+    provider.id === "ollama" || provider.id === "lmstudio" || provider.kind === "remote-service"
+  );
 }
 
 function canConfigureModel(provider: ExtensionTranslationProvider): boolean {
@@ -571,12 +755,33 @@ function createNativeSiteSummary(
     role: "Primary site-native route",
     name: "Native Site Switch",
     state: snapshot.nativeSupported ? (settings.nativeFirst ? "ready" : "checking") : "unsupported",
+    providerClass: getProviderClassLabel("native-site-switch"),
+    readinessSentence: getProviderReadinessSentence(
+      "native-site-switch",
+      undefined,
+      snapshot.nativeStatus,
+      undefined,
+      settings,
+      snapshot,
+    ),
     description: "Use the website's own language switcher whenever possible.",
     detail: snapshot.nativeSupported
       ? settings.nativeFirst
         ? "Current page exposes native language controls."
         : "Native capability is detected, but native-first is currently disabled."
       : "Current page does not expose a reliable native language switch.",
+    supportingDetail: snapshot.nativeSupported
+      ? settings.nativeFirst
+        ? "Current page exposes native language controls."
+        : "Native capability is detected, but native-first is currently disabled."
+      : "Current page does not expose a reliable native language switch.",
+    nextAction: getProviderNextAction(
+      "native-site-switch",
+      undefined,
+      snapshot.nativeStatus,
+      undefined,
+      settings,
+    ),
     actionLabel: snapshot.nativeSupported ? "Available now" : "Unavailable here",
     supported: snapshot.nativeSupported,
     pairSupported: pairSupport.pairSupported,
@@ -605,6 +810,23 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
     role: "Capability summary only",
     name: "Browser Built-in Translation",
     state,
+    providerClass: getProviderClassLabel("browser-built-in-translation"),
+    readinessSentence: getProviderReadinessSentence(
+      "browser-built-in-translation",
+      undefined,
+      {
+        ...snapshot.nativeStatus,
+        available: supportedByBrowser && permissionReady,
+        state,
+        detail: !supportedByBrowser
+          ? snapshot.browserTarget.browserNote
+          : (snapshot.permissionSummary.blockedReason ??
+            "Browser-native capabilities exist, but the current page cannot use them right now."),
+      },
+      undefined,
+      {} as ExtensionSettings,
+      snapshot,
+    ),
     description:
       "Capability summary card for browser-native translation primitives and page eligibility.",
     detail: !supportedByBrowser
@@ -613,6 +835,23 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
         ? "Browser-native AI capabilities are present and the current page is injectable."
         : (snapshot.permissionSummary.blockedReason ??
           "Browser-native capabilities exist, but the current page cannot use them right now."),
+    supportingDetail: !supportedByBrowser
+      ? snapshot.browserTarget.browserNote
+      : permissionReady
+        ? "Browser-native AI capabilities are present and the current page is injectable."
+        : (snapshot.permissionSummary.blockedReason ??
+          "Browser-native capabilities exist, but the current page cannot use them right now."),
+    nextAction: getProviderNextAction(
+      "browser-built-in-translation",
+      undefined,
+      {
+        ...snapshot.nativeStatus,
+        available: supportedByBrowser && permissionReady,
+        state,
+      },
+      undefined,
+      {} as ExtensionSettings,
+    ),
     actionLabel: supportedByBrowser
       ? permissionReady
         ? "Capability available"
@@ -654,6 +893,14 @@ function createRegisteredProviderSummary(
   const settingsEntry = getProviderSettingsEntry(settings, provider.id);
   const configuration = createProviderConfiguration(provider, settingsEntry, status);
   const supportedTransports = provider.meta.supportedTransports ?? [provider.meta.transport];
+  const detail =
+    provider.id === "webllm"
+      ? getWebLlmDetail(status, snapshot.webllmRuntimeState)
+      : getProviderDetail(provider, status, settingsEntry);
+  const actionLabel =
+    provider.id === "webllm"
+      ? getWebLlmActionLabel(snapshot.webllmRuntimeState, settings)
+      : getProviderActionLabel(provider, status, settings);
 
   return {
     id: provider.id,
@@ -661,15 +908,20 @@ function createRegisteredProviderSummary(
     role: getProviderRole(provider),
     name: status.label,
     state: status.state,
+    providerClass: getProviderClassLabel(provider.id, provider),
+    readinessSentence: getProviderReadinessSentence(
+      provider.id,
+      provider,
+      status,
+      settingsEntry,
+      settings,
+      snapshot,
+    ),
     description: status.description ?? provider.meta.description,
-    detail:
-      provider.id === "webllm"
-        ? getWebLlmDetail(status, snapshot.webllmRuntimeState)
-        : getProviderDetail(provider, status, settingsEntry),
-    actionLabel:
-      provider.id === "webllm"
-        ? getWebLlmActionLabel(snapshot.webllmRuntimeState, settings)
-        : getProviderActionLabel(provider, status, settings),
+    detail,
+    supportingDetail: getProviderSupportingDetail(provider.id, detail, configuration),
+    nextAction: getProviderNextAction(provider.id, provider, status, settingsEntry, settings),
+    actionLabel,
     supported: status.state !== "unsupported" && status.state !== "not-installed",
     pairSupported: pairSupport.pairSupported,
     pairSupportReason: pairSupport.pairSupportReason,
