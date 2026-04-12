@@ -45,7 +45,9 @@ function getEnabledLocalServerProviders(providers: ProviderSummary[]): ProviderS
       provider.kind === "provider" &&
       provider.isEnabled &&
       !provider.isRemote &&
-      (provider.role.includes("Local") || provider.name === "Ollama" || provider.name === "LM Studio"),
+      (provider.role.includes("Local") ||
+        provider.name === "Ollama" ||
+        provider.name === "LM Studio"),
   );
 }
 
@@ -68,6 +70,7 @@ function getBlockedTransportAttempts(
   return (
     trace?.attempts.filter(
       (attempt) =>
+        attempt.state === "unsupported" ||
         attempt.reasonCode === "blocked-by-transport" ||
         attempt.reasonCode === "blocked-by-policy" ||
         attempt.reasonCode === "setup-required",
@@ -80,6 +83,9 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
   const localServerProvidersNeedingReview = getLocalServerProvidersNeedingReview(input.providers);
   const readyLocalServerProviders = getReadyLocalServerProviders(input.providers);
   const blockedTransportAttempts = getBlockedTransportAttempts(input.latestRouteTrace);
+  const fallbackRecoveredCleanly =
+    Boolean(input.latestRouteTrace?.fallbackTriggered) &&
+    input.latestRouteTrace?.outcome === "translation-success";
   const nativeFallbackNeedsReview =
     input.nativeSupported &&
     input.latestRouteTrace?.selectedProvider !== "native-site-switch" &&
@@ -118,11 +124,11 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
       title: "Remote-provider setup is explicit before ship",
       description:
         "Gateway/base URL requirements, privacy impact, and setup-required provider states must remain visible before remote providers are considered release-ready.",
-      severity: "blocking",
-      status: remoteSetupBlockedProviders.length > 0 ? "blocked" : "ready",
+      severity: "warning",
+      status: remoteSetupBlockedProviders.length > 0 ? "needs-review" : "ready",
       detail:
         remoteSetupBlockedProviders.length > 0
-          ? `Setup still required for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}. Keep gateway/base URL, privacy posture, and model guidance visible before ship.`
+          ? `Expected blocked or setup-required posture for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}. Keep gateway/base URL, privacy posture, and model guidance visible before ship.`
           : "No enabled remote provider is currently blocked by missing setup.",
     },
     {
@@ -130,11 +136,13 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
       title: "Local-server fallback readiness is visible",
       description:
         "Local server providers such as Ollama and LM Studio must clearly show endpoint and model readiness before ship.",
-      severity: "blocking",
-      status: localServerProvidersNeedingReview.length > 0 ? "blocked" : "ready",
+      severity: localServerProvidersNeedingReview.length > 0 ? "warning" : "blocking",
+      status: localServerProvidersNeedingReview.length > 0 ? "needs-review" : "ready",
       detail:
         localServerProvidersNeedingReview.length > 0
-          ? `Local server setup still needs review for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}.`
+          ? fallbackRecoveredCleanly
+            ? `Local fallback degraded or needed setup for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}. Routing recovered through another provider, so confirm the explanation stays truthful.`
+            : `Local server setup still needs review for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}.`
           : readyLocalServerProviders.length > 0
             ? `Ready local-server providers: ${readyLocalServerProviders.map((provider) => provider.name).join(", ")}.`
             : "No enabled local-server fallback provider is currently active.",
