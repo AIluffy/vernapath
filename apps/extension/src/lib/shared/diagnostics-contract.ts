@@ -1,8 +1,9 @@
 import type { ProviderSummary } from "./provider-summary";
 import type { RouteTraceSummary } from "../translation/route-trace";
+import type { RuntimeLogEvent } from "./logger";
 
 export interface DashboardDiagnosticsInput {
-  recentErrors: Array<{ level: string }>;
+  recentErrors: RuntimeLogEvent[];
   providers: ProviderSummary[];
   latestRoute?: RouteTraceSummary | null;
   runtimeMode: string;

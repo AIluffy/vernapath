@@ -208,6 +208,12 @@
       keywords: [provider.role, ...provider.badges],
     })),
   );
+  const blockingChecklistItems = $derived(
+    summary?.runtime.releaseChecklist.filter((item) => item.status === "blocked") ?? [],
+  );
+  const reviewChecklistItems = $derived(
+    summary?.runtime.releaseChecklist.filter((item) => item.status === "needs-review") ?? [],
+  );
 
   async function loadSummary() {
     summary = await getAppSettingsSummary();
@@ -269,6 +275,16 @@
     }
 
     return "accent";
+  }
+
+  function diagnosticsStatusTone(
+    status: "blocked" | "needs-review" | "ready",
+  ): "neutral" | "accent" | "success" {
+    if (status === "ready") {
+      return "success";
+    }
+
+    return status === "blocked" ? "accent" : "neutral";
   }
 
   function providerBaseUrlHint(provider: AppSettingsSummary["providers"][number]): string {
@@ -1592,9 +1608,28 @@
         <div class="settings-summary-grid">
           <div class="settings-summary-panel">
             <p class="settings-summary-title">Provider summary</p>
-            <div class="settings-summary-lines">
-              {#each summary.diagnostics.providerSummary as line (line)}
-                <p class="settings-summary-line">{line}</p>
+            <p class="settings-summary-line">
+              Provider class, setup required, blocked by policy, unsupported here, and degraded states all come from the shared diagnostics contract.
+            </p>
+            <div class="mt-4 space-y-3">
+              {#each summary.diagnostics.providerSummary as provider (provider.id)}
+                <div class="rounded-2xl border border-border/70 bg-accent/20 p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-semibold text-foreground">{provider.name}</p>
+                      <p class="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                        provider class
+                      </p>
+                    </div>
+                    <StatusBadge tone={providerBadgeTone(summary.providers.find((item) => item.id === provider.id) ?? summary.providers[0])} label={provider.providerClass} />
+                  </div>
+                  <p class="mt-3 text-sm font-medium text-foreground">{provider.readinessSentence}</p>
+                  <p class="mt-2 text-sm text-muted-foreground">
+                    <span class="font-medium text-foreground">Next action:</span>
+                    <span class="ml-2">{provider.nextAction}</span>
+                  </p>
+                  <p class="mt-2 text-sm text-muted-foreground">{provider.supportingDetail}</p>
+                </div>
               {/each}
             </div>
           </div>
@@ -1602,9 +1637,47 @@
           <div class="settings-summary-panel">
             <p class="settings-summary-title">Runtime summary</p>
             <div class="settings-summary-lines">
-              {#each summary.diagnostics.runtimeSummary as line (line)}
-                <p class="settings-summary-line">{line}</p>
-              {/each}
+              <div class="settings-status-kv-row">
+                <span>Latest route</span>
+                <strong>{summary.diagnostics.runtimeSummary.latestRoute}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Selected provider</span>
+                <strong>{summary.diagnostics.runtimeSummary.selectedProvider ?? "No provider selected yet"}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Failure reason</span>
+                <strong>{summary.diagnostics.runtimeSummary.failureReason ?? "No blocking failure reason recorded"}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Runtime mode</span>
+                <strong>{summary.diagnostics.runtimeSummary.runtimeMode}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Startup behavior</span>
+                <strong>{summary.diagnostics.runtimeSummary.startupMode}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Browser family</span>
+                <strong>{summary.diagnostics.runtimeSummary.browserFamily}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Current page</span>
+                <strong>{summary.diagnostics.runtimeSummary.currentPageUrl}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Permission status</span>
+                <strong>{summary.diagnostics.runtimeSummary.permissionStatus}</strong>
+              </div>
+              {#if summary.diagnostics.runtimeSummary.selectionReason}
+                <p class="settings-summary-line">
+                  <span class="font-medium text-foreground">Selection reason:</span>
+                  <span class="ml-2">{summary.diagnostics.runtimeSummary.selectionReason}</span>
+                </p>
+              {/if}
+              {#if summary.diagnostics.runtimeSummary.supportingDetail}
+                <p class="settings-summary-line">{summary.diagnostics.runtimeSummary.supportingDetail}</p>
+              {/if}
             </div>
           </div>
 
@@ -1636,6 +1709,52 @@
                   <strong>{stat.value}</strong>
                 </div>
               {/each}
+            </div>
+          </div>
+
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">Blocking</p>
+            <p class="settings-summary-line">
+              Blocking release-readiness items stay separate from needs review so truthful expected blocks do not read like silent regressions.
+            </p>
+            <div class="mt-4 space-y-3">
+              {#if blockingChecklistItems.length === 0}
+                <p class="settings-summary-line">No blocking diagnostics are active right now.</p>
+              {:else}
+                {#each blockingChecklistItems as item (item.id)}
+                  <div class="rounded-2xl border border-border/70 bg-accent/20 p-4">
+                    <div class="flex items-center justify-between gap-3">
+                      <p class="text-sm font-semibold text-foreground">{item.title}</p>
+                      <StatusBadge tone={diagnosticsStatusTone(item.status)} label={item.severity} />
+                    </div>
+                    <p class="mt-2 text-sm text-muted-foreground">{item.description}</p>
+                    <p class="mt-2 text-sm font-medium text-foreground">{item.detail}</p>
+                  </div>
+                {/each}
+              {/if}
+            </div>
+          </div>
+
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">Needs review</p>
+            <p class="settings-summary-line">
+              Degraded routing, setup required states, and expected policy blocks land here when fallback truth remains clear.
+            </p>
+            <div class="mt-4 space-y-3">
+              {#if reviewChecklistItems.length === 0}
+                <p class="settings-summary-line">No diagnostics are waiting for review.</p>
+              {:else}
+                {#each reviewChecklistItems as item (item.id)}
+                  <div class="rounded-2xl border border-border/70 bg-accent/20 p-4">
+                    <div class="flex items-center justify-between gap-3">
+                      <p class="text-sm font-semibold text-foreground">{item.title}</p>
+                      <StatusBadge tone={diagnosticsStatusTone(item.status)} label={item.status} />
+                    </div>
+                    <p class="mt-2 text-sm text-muted-foreground">{item.description}</p>
+                    <p class="mt-2 text-sm font-medium text-foreground">{item.detail}</p>
+                  </div>
+                {/each}
+              {/if}
             </div>
           </div>
         </div>

@@ -41,7 +41,6 @@
   } from "~/lib/debug/actions";
   import { STORAGE_KEYS } from "~/lib/storage/keys";
   import { setDebugEnabledActions } from "~/lib/storage/settings";
-  import { summarizeLatestRouteTrace } from "~/lib/translation/route-trace";
   import type { TranslationResult } from "~/lib/translation/types";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
@@ -112,6 +111,7 @@
       },
       recentLogs: [],
       lastProviderSelection: undefined,
+      routeExplanation: undefined,
       runtime: {
         configuredStrategy: "Native First · enhanced",
         activeStrategy: "Detection analysis",
@@ -266,14 +266,22 @@
   const strategyLabel = $derived(snapshot.runtime.configuredStrategy);
   const stageLabel = $derived(snapshot.runtime.currentStage);
   const latestRouteTrace = $derived(snapshot.latestRouteTrace ?? snapshot.session?.latestRouteTrace);
-  const latestRouteDecision = $derived(
-    latestRouteTrace
-      ? summarizeLatestRouteTrace(latestRouteTrace)
-      : (snapshot.session?.providerSelectionReason ??
-        snapshot.lastProviderSelection?.reason ??
-        "No provider decision has been recorded for this page yet."),
+  const routeExplanation = $derived(
+    snapshot.routeExplanation ??
+      snapshot.runtime.latestRoute ?? {
+        latestRoute:
+          snapshot.session?.providerSelectionReason ??
+          snapshot.lastProviderSelection?.reason ??
+          "No provider decision has been recorded for this page yet.",
+        mainExplanation:
+          snapshot.session?.providerSelectionReason ??
+          snapshot.lastProviderSelection?.reason ??
+          "No provider decision has been recorded for this page yet.",
+        attempts: [],
+      },
   );
-  const routeAttempts = $derived(latestRouteTrace?.attempts ?? []);
+  const latestRouteDecision = $derived(routeExplanation.mainExplanation);
+  const routeAttempts = $derived(routeExplanation.attempts);
 
   function syncSnapshot(nextSnapshot: PageDebugPanelSnapshot): void {
     snapshot = nextSnapshot;
@@ -897,6 +905,11 @@
                     <p class="mt-2 text-sm leading-6 text-foreground">
                       {latestRouteDecision}
                     </p>
+                    {#if routeExplanation.selectedProvider}
+                      <p class="mt-2 text-xs text-muted-foreground">
+                        selected provider: {routeExplanation.selectedProvider}
+                      </p>
+                    {/if}
                   </div>
                 </CardContent>
               </Card>
@@ -1031,44 +1044,49 @@
                     <div>
                       <p class="debug-console-eyebrow">Latest route trace</p>
                       <p class="mt-2 text-sm leading-6 text-foreground">{latestRouteDecision}</p>
+                      {#if routeExplanation.supportingDetail}
+                        <p class="mt-2 text-xs text-muted-foreground">{routeExplanation.supportingDetail}</p>
+                      {/if}
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                       <div class="debug-metric-card">
                         <span class="debug-summary-label">Selected provider</span>
-                        <strong>{formatProviderName(latestRouteTrace?.selectedProvider)}</strong>
+                        <strong>{routeExplanation.selectedProvider ?? "No provider selected yet"}</strong>
                       </div>
                       <div class="debug-metric-card">
-                        <span class="debug-summary-label">Transport</span>
-                        <strong>{formatRuntimeLabel(latestRouteTrace?.selectedTransport ?? "unknown")}</strong>
+                        <span class="debug-summary-label">Selection reason</span>
+                        <strong>{snapshot.runtime.selectionReason ?? "No route selection reason recorded"}</strong>
+                      </div>
+                      <div class="debug-metric-card">
+                        <span class="debug-summary-label">Failure reason</span>
+                        <strong>{snapshot.runtime.failureReason ?? "No blocking failure reason recorded"}</strong>
                       </div>
                       <div class="debug-metric-card">
                         <span class="debug-summary-label">Outcome</span>
                         <strong>{formatRuntimeLabel(latestRouteTrace?.outcome ?? "unknown")}</strong>
                       </div>
-                      <div class="debug-metric-card">
-                        <span class="debug-summary-label">DOM state</span>
-                        <strong>{formatRuntimeLabel(latestRouteTrace?.domTranslationState ?? "idle")}</strong>
-                      </div>
                     </div>
 
                     <div class="space-y-2">
                       <p class="debug-console-eyebrow">Provider attempts</p>
+                      <p class="text-xs text-muted-foreground">
+                        Each attempt shows a reason code plus one sentence so blocked by policy, setup required, unsupported here, and degraded paths stay readable.
+                      </p>
                       {#if routeAttempts.length === 0}
                         <Badge variant="outline">No provider attempts recorded yet</Badge>
                       {:else}
                         <div class="space-y-2">
-                          {#each routeAttempts as attempt, index (`${attempt.providerId}-${attempt.stage}-${attempt.reasonCode}-${index}`)}
+                          {#each routeAttempts as attempt, index (`${attempt.providerId}-${attempt.reasonCode}-${index}`)}
                             <div class="rounded-2xl border border-border/60 bg-background/70 p-3 text-sm">
                               <div class="flex flex-wrap items-center gap-2">
-                                <strong>{formatProviderName(attempt.providerId)}</strong>
-                                <Badge variant="outline">{formatRuntimeLabel(attempt.stage ?? "route")}</Badge>
-                                <Badge variant="outline">{formatRuntimeLabel(attempt.reasonCode ?? "unknown")}</Badge>
-                                <Badge variant="outline">
-                                  {formatRuntimeLabel(attempt.transport ?? "unknown")}
-                                </Badge>
+                                <strong>{attempt.providerLabel}</strong>
+                                <Badge variant="outline">reason code: {attempt.reasonCode}</Badge>
                               </div>
-                              <p class="mt-2 leading-6 text-muted-foreground">{attempt.reason}</p>
+                              <p class="mt-2 leading-6 text-muted-foreground">{attempt.humanReadable}</p>
+                              {#if attempt.supportingDetail}
+                                <p class="mt-2 text-xs text-muted-foreground">{attempt.supportingDetail}</p>
+                              {/if}
                             </div>
                           {/each}
                         </div>
@@ -1092,8 +1110,16 @@
                         <div>
                           <p class="text-sm font-semibold text-foreground">{provider.name}</p>
                           <p class="mt-1 text-sm leading-6 text-muted-foreground">
-                            {provider.detail}
+                            {provider.readinessSentence}
                           </p>
+                          <p class="mt-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                            provider class: {provider.providerClass}
+                          </p>
+                          <p class="mt-2 text-sm text-muted-foreground">
+                            <span class="font-medium text-foreground">Next action:</span>
+                            <span class="ml-2">{provider.nextAction}</span>
+                          </p>
+                          <p class="mt-2 text-xs text-muted-foreground">{provider.supportingDetail}</p>
                         </div>
                         <Badge variant="outline" class="rounded-full px-2.5 py-1">
                           {provider.state}
