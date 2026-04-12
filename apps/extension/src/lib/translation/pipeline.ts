@@ -3,6 +3,7 @@ import {
   getTranslationProviderById,
   getTranslationProviderVariant,
   isAnylangTranslationProvider,
+  type TranslationProviderContext,
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
 import type {
@@ -24,6 +25,23 @@ import {
 } from "~/lib/translation/provider-status";
 
 const logger = createLogger("translation-pipeline");
+
+interface RoutedTranslationContext {
+  providerId: string;
+  providerContext: TranslationProviderContext;
+  providerVariant: string;
+}
+
+function createRoutedTranslationContext(
+  providerId: string,
+  providerContext: TranslationProviderContext,
+): RoutedTranslationContext {
+  return {
+    providerId,
+    providerContext: { ...providerContext },
+    providerVariant: getTranslationProviderVariant(providerId, providerContext),
+  };
+}
 
 function markPrimaryAttemptFailed(
   attempts: Awaited<ReturnType<typeof resolveTranslationProviderRoute>>["attempts"],
@@ -79,18 +97,17 @@ export async function runTranslationPipeline(
     allowedProviderIds: options.allowedProviderIds,
   });
   const rootElement = documentRef.body ?? documentRef.documentElement;
-  let providerId = route.providerId;
-  let providerContext = route.providerContext;
+  let routedContext = createRoutedTranslationContext(route.providerId, route.providerContext);
   let selectionReason = route.reason;
   let attemptedProviders = [...route.attempts];
   let latestRouteTrace: LatestRouteTrace = {
     requestedSourceLanguage: input.sourceLanguage,
     requestedTargetLanguage: input.targetLanguage,
-    selectedProvider: route.providerId,
+    selectedProvider: routedContext.providerId,
     selectedTransport:
-      route.providerContext.transport ??
-      getTranslationProviderById(route.providerId)?.meta.transport,
-    selectedProviderVariant: getTranslationProviderVariant(route.providerId, route.providerContext),
+      routedContext.providerContext.transport ??
+      getTranslationProviderById(routedContext.providerId)?.meta.transport,
+    selectedProviderVariant: routedContext.providerVariant,
     selectionReason: route.reason,
     attempts: attemptedProviders.map((attempt) => ({ ...attempt })),
     fallbackTriggered: false,
@@ -109,7 +126,7 @@ export async function runTranslationPipeline(
   if (!rootElement) {
     return {
       status: "failed",
-      provider: providerId,
+      provider: routedContext.providerId,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       translatedNodes: 0,
@@ -147,9 +164,9 @@ export async function runTranslationPipeline(
       return;
     }
 
-    const provider = getTranslationProviderById(providerId);
+    const provider = getTranslationProviderById(routedContext.providerId);
     if (!provider) {
-      throw new Error(`Missing translation provider ${providerId}`);
+      throw new Error(`Missing translation provider ${routedContext.providerId}`);
     }
 
     const canBatchTranslate = Boolean(provider.translateBatch) && candidateTexts.length > 1;
@@ -157,17 +174,17 @@ export async function runTranslationPipeline(
     const shouldUseOffscreenBatch =
       canBatchTranslate &&
       (provider.meta.transport === "browser-direct" ||
-        isAnylangTranslationProvider(providerId) ||
+        isAnylangTranslationProvider(routedContext.providerId) ||
         candidateTexts.length >= 8);
 
     if (shouldUseOffscreenBatch) {
       const result = await requestOffscreenTask({
         task: "translation.batch",
-        providerId,
+        providerId: routedContext.providerId,
         sourceLanguage: input.sourceLanguage,
         targetLanguage: input.targetLanguage,
         texts: candidateTexts,
-        providerContext,
+        providerContext: routedContext.providerContext,
       });
       usedOffscreen = true;
 
@@ -181,13 +198,13 @@ export async function runTranslationPipeline(
 
     if (canBatchTranslate) {
       const translatedTexts = await translateBatchWithManagedTranslationProvider(
-        providerId,
+        routedContext.providerId,
         {
           sourceLanguage: input.sourceLanguage,
           targetLanguage: input.targetLanguage,
           texts: candidateTexts,
         },
-        providerContext,
+        routedContext.providerContext,
       );
 
       candidateTexts.forEach((text, index) => {
@@ -198,13 +215,13 @@ export async function runTranslationPipeline(
 
     for (const originalText of candidateTexts) {
       const translatedText = await translateWithManagedTranslationProvider(
-        providerId,
+        routedContext.providerId,
         {
           sourceLanguage: input.sourceLanguage,
           targetLanguage: input.targetLanguage,
           text: originalText,
         },
-        providerContext,
+        routedContext.providerContext,
       );
       translationMap.set(originalText, translatedText);
     }
@@ -219,9 +236,9 @@ export async function runTranslationPipeline(
       await translateTexts(candidateTexts);
     } catch (error: unknown) {
       const failureReason = error instanceof Error ? error.message : String(error);
-      const failedProviderId = providerId;
+      const failedProviderId = routedContext.providerId;
       logger.warn("Primary translation provider failed, attempting fast fallback", {
-        providerId,
+        providerId: routedContext.providerId,
         error: failureReason,
       });
       incrementMetric("translation.provider.fast-fallback", 1);
@@ -230,12 +247,14 @@ export async function runTranslationPipeline(
         settings,
         sourceLanguage: input.sourceLanguage,
         targetLanguage: input.targetLanguage,
-        excludedProviderIds: [providerId],
+        excludedProviderIds: [routedContext.providerId],
         allowedProviderIds: options.allowedProviderIds,
       });
 
-      providerId = fallbackRoute.providerId;
-      providerContext = fallbackRoute.providerContext;
+      routedContext = createRoutedTranslationContext(
+        fallbackRoute.providerId,
+        fallbackRoute.providerContext,
+      );
       selectionReason = `${route.reason} Fast fallback engaged after ${failedProviderId} failed: ${failureReason}. ${fallbackRoute.reason}`;
       attemptedProviders = [
         ...markPrimaryAttemptFailed(route.attempts, failedProviderId, failureReason),
@@ -247,10 +266,7 @@ export async function runTranslationPipeline(
         selectedTransport:
           fallbackRoute.providerContext.transport ??
           getTranslationProviderById(fallbackRoute.providerId)?.meta.transport,
-        selectedProviderVariant: getTranslationProviderVariant(
-          fallbackRoute.providerId,
-          fallbackRoute.providerContext,
-        ),
+        selectedProviderVariant: routedContext.providerVariant,
         selectionReason,
         attempts: attemptedProviders.map((attempt) => ({ ...attempt })),
         fallbackTriggered: true,
@@ -270,8 +286,6 @@ export async function runTranslationPipeline(
       return new Map();
     }
 
-    const providerVariant = getTranslationProviderVariant(providerId, providerContext);
-
     for (const originalText of uniqueTexts) {
       if (translationMap.has(originalText)) {
         continue;
@@ -283,8 +297,8 @@ export async function runTranslationPipeline(
               window.location.href,
               originalText,
               input.targetLanguage,
-              providerId,
-              providerVariant,
+              routedContext.providerId,
+              routedContext.providerVariant,
             )
           : { hit: false, entry: null };
 
@@ -301,8 +315,6 @@ export async function runTranslationPipeline(
     await translateTextsWithFastFallback(pendingTexts);
 
     if (settings.cacheEnabled && settings.translationCacheEnabled) {
-      const activeProviderVariant = getTranslationProviderVariant(providerId, providerContext);
-
       for (const originalText of pendingTexts) {
         const translatedText = translationMap.get(originalText);
         if (!translatedText) {
@@ -313,8 +325,8 @@ export async function runTranslationPipeline(
           window.location.href,
           originalText,
           input.targetLanguage,
-          providerId,
-          activeProviderVariant,
+          routedContext.providerId,
+          routedContext.providerVariant,
           translatedText,
           settings.maxCacheEntries,
         );
@@ -351,9 +363,9 @@ export async function runTranslationPipeline(
     updatedAt: new Date().toISOString(),
   };
 
-  return {
-    status,
-    provider: providerId,
+    return {
+      status,
+      provider: routedContext.providerId,
     sourceLanguage: input.sourceLanguage,
     targetLanguage: input.targetLanguage,
     translatedNodes: domTranslationResult.translatedNodes,
