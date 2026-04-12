@@ -147,6 +147,6 @@ Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 | -------------------------------------------- | -------------- | --------- | ---------- |
 | 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
 | 14. Local and Browser Provider Migration     | 2/2            | Completed | 2026-04-11 |
-| 15. Gateway and LM Studio Provider Expansion | 2/2 | Complete    | 2026-04-12 |
-| 16. AnyLang Bridge and Routing Migration     | 2/2 | Complete   | 2026-04-12 |
+| 15. Gateway and LM Studio Provider Expansion | 2/2            | Complete  | 2026-04-12 |
+| 16. AnyLang Bridge and Routing Migration     | 2/2            | Complete  | 2026-04-12 |
 | 17. Diagnostics and Verification Closeout    | 0/2            | Pending   | —          |
