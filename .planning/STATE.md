@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
-status: executing
-stopped_at: Phase 16 context gathered
-last_updated: "2026-04-12T04:07:28.128Z"
+status: verifying
+stopped_at: Completed 16-02-PLAN.md
+last_updated: "2026-04-12T04:35:08.068Z"
 last_activity: 2026-04-12
 progress:
   total_phases: 5
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-04-11)
 Milestone: v1.2 AI SDK LLM Unification
 Phase: 16 (anylang-bridge-and-routing-migration) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-04-12
 
 Progress: [██████░░░░] 60%
@@ -73,6 +73,7 @@ _Updated after each plan completion_
 | Phase 15 P01 | 13m | 2 tasks | 16 files |
 | Phase 15 P02 | 13m 19s | 2 tasks | 8 files |
 | Phase 16-anylang-bridge-and-routing-migration P01 | 2min | 2 tasks | 2 files |
+| Phase 16-anylang-bridge-and-routing-migration P02 | 26min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,9 @@ Recent decisions affecting current work:
 - [Phase 15]: Gateway and LM Studio reuse the existing provider-card controls and summary metadata instead of getting bespoke setup actions.
 - [Phase 15]: Preset and priority helpers append unmentioned providers from the existing order so new providers stay local-first until explicitly reordered.
 - [Phase 16-anylang-bridge-and-routing-migration]: Treat providerId, transport, baseUrl, and model as hard-pinned call context values for both single and batch translation paths.
+- [Phase 16-anylang-bridge-and-routing-migration]: Capture the routed provider context once per translation attempt and reuse that snapshot for cache lookups, cache writes, offscreen dispatch, and trace output.
+- [Phase 16-anylang-bridge-and-routing-migration]: Treat providerId, transport, baseUrl, and model as the cache and trace identity boundary so variant changes stay visible.
+- [Phase 16-anylang-bridge-and-routing-migration]: Keep offscreen batch dispatch pinned to the selected providerContext rather than rebuilding the context on the batch seam.
 
 ### Pending Todos
 
@@ -121,6 +125,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-12T03:48:09.503Z
+Last session: 2026-04-12T04:35:08.066Z
 Stopped at:
-Phase 16 context gathered
+Completed 16-02-PLAN.md

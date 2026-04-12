@@ -16,7 +16,7 @@
 
 - [ ] **TRANS-01**: User-triggered fallback translation uses one project-owned translation contract regardless of whether the underlying provider is Ollama, Browser AI WebLLM, AI Gateway, or LM Studio.
 - [ ] **TRANS-02**: The unified translation contract supports both single-text and batch translation without changing page fallback and restore behavior.
-- [ ] **TRANS-03**: Provider routing, provider settings, cache identity, and selection traces remain accurate after the AI SDK migration.
+- [x] **TRANS-03**: Provider routing, provider settings, cache identity, and selection traces remain accurate after the AI SDK migration.
 
 ### Anylang Integration
 
@@ -69,7 +69,7 @@
 | AISDK-04    | Phase 15 | Complete |
 | TRANS-01    | Phase 13 | Pending   |
 | TRANS-02    | Phase 13 | Pending   |
-| TRANS-03    | Phase 16 | Pending   |
+| TRANS-03    | Phase 16 | Complete |
 | ANYL-01     | Phase 16 | Complete |
 | ANYL-02     | Phase 16 | Complete |
 | CONF-01     | Phase 15 | Complete |
