@@ -7,15 +7,15 @@
 
 ### AI SDK Providers
 
-- [x] **AISDK-01**: User can enable an AI SDK-backed Ollama provider and run fallback translation against the configured local Ollama endpoint and model.
-- [x] **AISDK-02**: User can enable an AI SDK-backed Browser AI WebLLM provider and run fallback translation inside the browser runtime while preserving the existing offscreen execution boundary.
-- [x] **AISDK-03**: User can enable an AI Gateway provider and run fallback translation against supported cloud models through configured gateway settings.
-- [x] **AISDK-04**: User can enable an LM Studio provider and run fallback translation against a configured local OpenAI-compatible endpoint.
+- [ ] **AISDK-01**: User can enable an AI SDK-backed Ollama provider and run fallback translation against the configured local Ollama endpoint and model.
+- [ ] **AISDK-02**: User can enable an AI SDK-backed Browser AI WebLLM provider and run fallback translation inside the browser runtime while preserving the existing offscreen execution boundary.
+- [ ] **AISDK-03**: User can enable an AI Gateway provider and run fallback translation against supported cloud models through configured gateway settings.
+- [ ] **AISDK-04**: User can enable an LM Studio provider and run fallback translation against a configured local OpenAI-compatible endpoint.
 
 ### Unified Translation Contract
 
-- [ ] **TRANS-01**: User-triggered fallback translation uses one project-owned translation contract regardless of whether the underlying provider is Ollama, Browser AI WebLLM, AI Gateway, or LM Studio.
-- [ ] **TRANS-02**: The unified translation contract supports both single-text and batch translation without changing page fallback and restore behavior.
+- [x] **TRANS-01**: User-triggered fallback translation uses one project-owned translation contract regardless of whether the underlying provider is Ollama, Browser AI WebLLM, AI Gateway, or LM Studio.
+- [x] **TRANS-02**: The unified translation contract supports both single-text and batch translation without changing page fallback and restore behavior.
 - [x] **TRANS-03**: Provider routing, provider settings, cache identity, and selection traces remain accurate after the AI SDK migration.
 
 ### Anylang Integration
@@ -27,7 +27,7 @@
 
 - [x] **CONF-01**: User can configure endpoint and model settings for AI Gateway and LM Studio through the existing provider settings model.
 - [x] **CONF-02**: User can see readiness, selected provider, and failure reasons for AI SDK-backed providers in the existing dashboard and diagnostics surfaces.
-- [ ] **CONF-03**: Existing `Native First`, remote opt-in, and transport policy guardrails continue to apply after the migration.
+- [x] **CONF-03**: Existing `Native First`, remote opt-in, and transport policy guardrails continue to apply after the migration.
 
 ### Compatibility and Verification
 
@@ -63,18 +63,18 @@
 
 | Requirement | Phase    | Status    |
 | ----------- | -------- | --------- |
-| AISDK-01    | Phase 14 | Completed |
-| AISDK-02    | Phase 14 | Completed |
-| AISDK-03    | Phase 15 | Complete  |
-| AISDK-04    | Phase 15 | Complete  |
-| TRANS-01    | Phase 13 | Pending   |
-| TRANS-02    | Phase 13 | Pending   |
+| AISDK-01    | Phase 19 | Pending   |
+| AISDK-02    | Phase 19 | Pending   |
+| AISDK-03    | Phase 19 | Pending   |
+| AISDK-04    | Phase 19 | Pending   |
+| TRANS-01    | Phase 18 | Complete  |
+| TRANS-02    | Phase 18 | Complete  |
 | TRANS-03    | Phase 16 | Complete  |
 | ANYL-01     | Phase 16 | Complete  |
 | ANYL-02     | Phase 16 | Complete  |
 | CONF-01     | Phase 15 | Complete  |
 | CONF-02     | Phase 17 | Complete  |
-| CONF-03     | Phase 13 | Pending   |
+| CONF-03     | Phase 18 | Complete  |
 | COMP-01     | Phase 14 | Completed |
 | COMP-02     | Phase 17 | Complete  |
 

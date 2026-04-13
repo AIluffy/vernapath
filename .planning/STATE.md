@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: AI SDK LLM Unification
-status: verifying
-stopped_at: Completed 17-02-PLAN.md
-last_updated: "2026-04-12T12:50:48.200Z"
-last_activity: 2026-04-12
+status: executing
+stopped_at: Completed 18-01-PLAN.md
+last_updated: "2026-04-13T14:10:26.843Z"
+last_activity: 2026-04-13
 progress:
-  total_phases: 5
+  total_phases: 7
   completed_phases: 5
-  total_plans: 10
-  completed_plans: 10
+  total_plans: 12
+  completed_plans: 11
   percent: 60
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-11)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 17 — diagnostics-and-verification-closeout
+**Current focus:** Phase 18 — milestone-verification-backfill
 
 ## Current Position
 
 Milestone: v1.2 AI SDK LLM Unification
-Phase: 17 (diagnostics-and-verification-closeout) — EXECUTING
+Phase: 18 (milestone-verification-backfill) — EXECUTING
 Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-04-12
+Status: Ready to execute
+Last activity: 2026-04-13
 
 Progress: [██████░░░░] 60%
 
@@ -76,6 +76,7 @@ _Updated after each plan completion_
 | Phase 16-anylang-bridge-and-routing-migration P02 | 26min | 2 tasks | 3 files |
 | Phase 17-diagnostics-and-verification-closeout P01 | 12min | 2 tasks | 12 files |
 | Phase 17-diagnostics-and-verification-closeout P02 | 22 min | 2 tasks | 10 files |
+| Phase 18-milestone-verification-backfill P01 | 18m | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,9 @@ Recent decisions affecting current work:
 - [Phase 17-diagnostics-and-verification-closeout]: Expected blocked, setup-required, and unsupported provider states remain release review items when diagnostics explain them truthfully.
 - [Phase 17-diagnostics-and-verification-closeout]: Milestone closeout uses one concise human UAT artifact referenced directly from the phase validation contract.
 - [Phase 17-diagnostics-and-verification-closeout]: The ChatGPT anylang adapter executes through the gateway dispatcher id while preserving ChatGPT-facing provider copy and pinned context.
+- [Phase 18-milestone-verification-backfill]: Converted the missing Phase 13 and Phase 15 verification evidence into direct phase-level proof rather than adding another summary-only closure artifact.
+- [Phase 18-milestone-verification-backfill]: Cited Phase 16 and Phase 17 only as supporting confirmation, so the earlier phases keep their own proof ownership.
+- [Phase 18-milestone-verification-backfill]: Kept Phase 19 visible as the live Gateway and LM Studio endpoint UAT boundary instead of absorbing it into Phase 18.
 
 ### Pending Todos
 
@@ -132,6 +136,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-04-12T12:50:48.197Z
+Last session: 2026-04-13T14:10:26.841Z
 Stopped at:
-Completed 17-02-PLAN.md
+Completed 18-01-PLAN.md

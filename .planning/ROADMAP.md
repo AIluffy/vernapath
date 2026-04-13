@@ -37,6 +37,8 @@
 - [x] **Phase 15: Gateway and LM Studio Provider Expansion** - Add AI Gateway and LM Studio as first-class providers within existing settings and routing flows. (completed 2026-04-11)
 - [x] **Phase 16: AnyLang Bridge and Routing Migration** - Rewire `anylang` and the fallback pipeline to call the unified translation contract rather than provider-specific LLM paths. (completed 2026-04-12)
 - [x] **Phase 17: Diagnostics and Verification Closeout** - Make the AI SDK-backed runtime fully explainable and verified in the existing surfaces. (completed 2026-04-12)
+- [ ] **Phase 18: Milestone Verification Backfill** - Backfill missing phase verification artifacts and reconcile requirement evidence for the unified contract and guardrail requirements.
+- [ ] **Phase 19: Live Provider UAT Closure** - Record live provider endpoint UAT for Ollama, WebLLM, Gateway, and LM Studio so milestone evidence is archive-ready.
 
 ## Phase Details
 
@@ -130,6 +132,44 @@ Plans:
 - [x] 17-01: Extend diagnostics, provider summaries, and route-trace surfaces for the new AI SDK-backed provider set.
 - [x] 17-02: Add milestone verification coverage for fallback, restore, offscreen, and provider-selection behavior after migration.
 
+### Phase 18: Milestone Verification Backfill
+
+**Goal**: Close the milestone evidence gaps left by missing phase-level verification artifacts and stale requirement tracking for the unified contract and guardrail work.
+**Depends on**: Phase 17
+**Requirements**: [TRANS-01, TRANS-02, CONF-03]
+**UI hint**: no
+**Gap Closure:** Closes gaps from audit
+**Success Criteria** (what must be TRUE):
+
+1. Phase 13 and Phase 15 have explicit verification artifacts or equivalent milestone-close evidence that proves their shipped work.
+2. Requirement evidence for the unified translation contract and guardrail requirements is explicit enough that milestone audit no longer marks them partial.
+3. `REQUIREMENTS.md` traceability and completion state match the actual verification evidence instead of stale unchecked rows.
+   **Plans**: 2 plans
+
+Plans:
+
+- [x] 18-01: Backfill verification artifacts for the unified contract and provider expansion phases.
+- [ ] 18-02: Reconcile milestone requirement evidence and requirement-state tracking with the new verification artifacts.
+
+### Phase 19: Live Provider UAT Closure
+
+**Goal**: Record archive-ready live provider verification for Ollama, Browser AI WebLLM, AI Gateway, and LM Studio.
+**Depends on**: Phase 18
+**Requirements**: [AISDK-01, AISDK-02, AISDK-03, AISDK-04]
+**UI hint**: yes
+**Gap Closure:** Closes gaps from audit
+**Success Criteria** (what must be TRUE):
+
+1. Live Ollama and Browser AI WebLLM runtime checks are recorded with explicit pass/fail evidence.
+2. Live Gateway and LM Studio translation checks are recorded with explicit pass/fail evidence.
+3. Milestone audit artifacts can point to final live-provider UAT evidence rather than open manual-verification dependencies.
+   **Plans**: 2 plans
+
+Plans:
+
+- [ ] 19-01: Create and run provider-specific human UAT for Ollama and Browser AI WebLLM.
+- [ ] 19-02: Create and run provider-specific human UAT for AI Gateway and LM Studio and link the outcomes into milestone evidence.
+
 ## Current Focus
 
 - `v1.2 AI SDK LLM Unification` is in progress.
@@ -137,17 +177,20 @@ Plans:
 - Phase 14 completed on 2026-04-11 with both plans executed, automated checks passing, and human verification approved.
 - Phase 15 completed on 2026-04-11 with both plans executed, verified, and committed.
 - Phase 16 completed on 2026-04-12 with both plans executed, verified, and committed.
-- Next step is to execute Phase 17 `diagnostics and verification closeout` using plans `17-01` and `17-02`.
+- Phase 17 completed on 2026-04-12 with both plans executed, verified, and human UAT approved.
+- Next step is to discuss, plan, or execute Phase 18 `milestone verification backfill`.
 
 ## Progress
 
 **Execution Order:**
 Phases execute in numeric order: 13 -> 14 -> 15 -> 16 -> 17
 
-| Phase                                        | Plans Complete | Status    | Completed  |
-| -------------------------------------------- | -------------- | --------- | ---------- |
-| 13. Unified AI SDK Contract Foundation       | 2/2            | Completed | 2026-04-11 |
-| 14. Local and Browser Provider Migration     | 2/2            | Completed | 2026-04-11 |
-| 15. Gateway and LM Studio Provider Expansion | 2/2            | Complete  | 2026-04-12 |
-| 16. AnyLang Bridge and Routing Migration     | 2/2            | Complete  | 2026-04-12 |
-| 17. Diagnostics and Verification Closeout    | 2/2            | Complete  | 2026-04-12 |
+| Phase                                        | Plans Complete | Status      | Completed  |
+| -------------------------------------------- | -------------- | ----------- | ---------- |
+| 13. Unified AI SDK Contract Foundation       | 2/2            | Completed   | 2026-04-11 |
+| 14. Local and Browser Provider Migration     | 2/2            | Completed   | 2026-04-11 |
+| 15. Gateway and LM Studio Provider Expansion | 2/2            | Complete    | 2026-04-12 |
+| 16. AnyLang Bridge and Routing Migration     | 2/2            | Complete    | 2026-04-12 |
+| 17. Diagnostics and Verification Closeout    | 2/2            | Complete    | 2026-04-12 |
+| 18. Milestone Verification Backfill          | 1/2            | In Progress |            |
+| 19. Live Provider UAT Closure                | 0/2            | Pending     | —          |
