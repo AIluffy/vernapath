@@ -61,22 +61,22 @@
 
 ## Traceability
 
-| Requirement | Phase    | Status    | Evidence                                                                                                                                                              |
-| ----------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AISDK-01    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary                                                                                                                                   |
-| AISDK-02    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary                                                                                                                                   |
-| AISDK-03    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary; `.planning/phases/15-gateway-and-lm-studio-provider-expansion/15-VERIFICATION.md` confirms the managed provider expansion wiring |
-| AISDK-04    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary; `.planning/phases/15-gateway-and-lm-studio-provider-expansion/15-VERIFICATION.md` confirms the managed provider expansion wiring |
-| TRANS-01    | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies the unified translation contract proof                                  |
-| TRANS-02    | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies single-text and batch contract continuity                               |
-| TRANS-03    | Phase 16 | Complete  | Phase 16 verification report confirms provider routing, settings, cache identity, and selection traces remain accurate                                                |
-| ANYL-01     | Phase 16 | Complete  | Phase 16 verification report confirms `anylang` translators use the unified translation contract                                                                      |
-| ANYL-02     | Phase 16 | Complete  | Phase 16 verification report confirms `anylang` preserves provider context when calling the contract                                                                  |
-| CONF-01     | Phase 15 | Complete  | Phase 15 verification report confirms Gateway and LM Studio settings use the existing provider model                                                                  |
-| CONF-02     | Phase 17 | Complete  | Phase 17 verification report confirms the diagnostics surfaces explain readiness and failure reasons                                                                  |
-| CONF-03     | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies Native First, remote opt-in, and transport policy guardrails            |
-| COMP-01     | Phase 14 | Completed | Phase 14 verification report confirms non-LLM fallback continuity during AI SDK provider introduction                                                                 |
-| COMP-02     | Phase 17 | Complete  | Phase 17 verification report confirms fallback, restore, and offscreen flows remain verified with AI SDK-backed providers                                             |
+| Requirement | Phase    | Status    | Evidence                                                                                                                                                                           |
+| ----------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AISDK-01    | Phase 19 | Complete  | `.planning/phases/19-live-provider-uat-closure/19-VERIFICATION.md` directly records `Pass` for Ollama live fallback UAT and reconciles the plan-scoped evidence.                   |
+| AISDK-02    | Phase 19 | Complete  | `.planning/phases/19-live-provider-uat-closure/19-VERIFICATION.md` directly records `Pass` for Browser AI WebLLM live browser-runtime UAT and reconciles the plan-scoped evidence. |
+| AISDK-03    | Phase 19 | Complete  | `.planning/phases/19-live-provider-uat-closure/19-VERIFICATION.md` directly records `Pass` for AI Gateway live fallback UAT and reconciles the plan-scoped evidence.               |
+| AISDK-04    | Phase 19 | Complete  | `.planning/phases/19-live-provider-uat-closure/19-VERIFICATION.md` directly records `Pass` for LM Studio live fallback UAT and reconciles the plan-scoped evidence.                |
+| TRANS-01    | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies the unified translation contract proof                                               |
+| TRANS-02    | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies single-text and batch contract continuity                                            |
+| TRANS-03    | Phase 16 | Complete  | Phase 16 verification report confirms provider routing, settings, cache identity, and selection traces remain accurate                                                             |
+| ANYL-01     | Phase 16 | Complete  | Phase 16 verification report confirms `anylang` translators use the unified translation contract                                                                                   |
+| ANYL-02     | Phase 16 | Complete  | Phase 16 verification report confirms `anylang` preserves provider context when calling the contract                                                                               |
+| CONF-01     | Phase 15 | Complete  | Phase 15 verification report confirms Gateway and LM Studio settings use the existing provider model                                                                               |
+| CONF-02     | Phase 17 | Complete  | Phase 17 verification report confirms the diagnostics surfaces explain readiness and failure reasons                                                                               |
+| CONF-03     | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies Native First, remote opt-in, and transport policy guardrails                         |
+| COMP-01     | Phase 14 | Completed | Phase 14 verification report confirms non-LLM fallback continuity during AI SDK provider introduction                                                                              |
+| COMP-02     | Phase 17 | Complete  | Phase 17 verification report confirms fallback, restore, and offscreen flows remain verified with AI SDK-backed providers                                                          |
 
 **Coverage:**
 
