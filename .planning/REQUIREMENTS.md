@@ -7,8 +7,8 @@
 
 ### AI SDK Providers
 
-- [ ] **AISDK-01**: User can enable an AI SDK-backed Ollama provider and run fallback translation against the configured local Ollama endpoint and model.
-- [ ] **AISDK-02**: User can enable an AI SDK-backed Browser AI WebLLM provider and run fallback translation inside the browser runtime while preserving the existing offscreen execution boundary.
+- [x] **AISDK-01**: User can enable an AI SDK-backed Ollama provider and run fallback translation against the configured local Ollama endpoint and model.
+- [x] **AISDK-02**: User can enable an AI SDK-backed Browser AI WebLLM provider and run fallback translation inside the browser runtime while preserving the existing offscreen execution boundary.
 - [x] **AISDK-03**: User can enable an AI Gateway provider and run fallback translation against supported cloud models through configured gateway settings.
 - [x] **AISDK-04**: User can enable an LM Studio provider and run fallback translation against a configured local OpenAI-compatible endpoint.
 
@@ -63,8 +63,8 @@
 
 | Requirement | Phase    | Status    | Evidence                                                                                                                                                              |
 | ----------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AISDK-01    | Phase 19 | Pending   | Phase 19 live endpoint UAT boundary                                                                                                                                   |
-| AISDK-02    | Phase 19 | Pending   | Phase 19 live endpoint UAT boundary                                                                                                                                   |
+| AISDK-01    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary                                                                                                                                   |
+| AISDK-02    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary                                                                                                                                   |
 | AISDK-03    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary; `.planning/phases/15-gateway-and-lm-studio-provider-expansion/15-VERIFICATION.md` confirms the managed provider expansion wiring |
 | AISDK-04    | Phase 19 | Complete  | Phase 19 live endpoint UAT boundary; `.planning/phases/15-gateway-and-lm-studio-provider-expansion/15-VERIFICATION.md` confirms the managed provider expansion wiring |
 | TRANS-01    | Phase 13 | Complete  | `.planning/phases/13-unified-ai-sdk-contract-foundation/13-VERIFICATION.md` directly verifies the unified translation contract proof                                  |
