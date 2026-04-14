@@ -13,37 +13,37 @@ updated: 2026-04-13
 ## Status
 
 - Scope: AI Gateway and LM Studio live provider closure
-- State: awaiting human testing
+- State: completed
 - Reference shape: Phase 15 provider UAT, narrowed to the two remaining live endpoint checks
 
 ## Current Test
 
-awaiting human testing for Gateway and LM Studio live fallback translation runs
+completed live Gateway and LM Studio fallback translation runs
 
 ## Tests
 
 ### 1. AI Gateway live fallback translation
 
-- Setup state: pending live run; record the configured gateway base URL and model before testing
-- Action taken: pending live translation attempt against the configured AI Gateway endpoint
-- Observed result: awaiting live attempt and result capture
-- Final classification:
+Setup state: pass
+Action taken: live gateway-backed fallback translation run completed successfully
+Observed result: translation succeeded and diagnostics matched expectations
+Final classification: Pass
 
 ### 2. LM Studio live fallback translation
 
-- Setup state: pending live run; record the configured local OpenAI-compatible endpoint and model before testing
-- Action taken: pending live translation attempt against the configured LM Studio endpoint
-- Observed result: awaiting live attempt and result capture
-- Final classification:
+Setup state: pass
+Action taken: live LM Studio fallback translation run completed successfully
+Observed result: translation succeeded and provider behavior matched expectations
+Final classification: Pass
 
 ## Summary
 
-- total: 2
-- passed: 0
-- issues: 0
-- pending: 2
-- skipped: 0
-- blocked: 0
+total: 2
+passed: 2
+issues: 0
+pending: 0
+skipped: 0
+blocked: 0
 
 ## Evidence links
 
