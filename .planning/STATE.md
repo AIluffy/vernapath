@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.2
-milestone_name: AI SDK LLM Unification
-status: verifying
-stopped_at: Completed 19-03-PLAN.md
-last_updated: "2026-04-14T12:54:27.664Z"
+milestone: none
+milestone_name: none
+status: archived
+stopped_at: Archived v1.2 milestone
+last_updated: "2026-04-14T21:00:00+08:00"
 last_activity: 2026-04-14
 progress:
   total_phases: 7
   completed_phases: 7
   total_plans: 15
   completed_plans: 15
-  percent: 60
+  percent: 100
 ---
 
 # Project State
@@ -21,17 +21,17 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-11)
 
 **Core value:** 在不破坏 `Native First` 的前提下，把翻译 fallback 做成可插拔、可解释、可扩展的能力层，让页面语言切换在不同站点和不同 provider 条件下都能稳定工作。
-**Current focus:** Phase 19 — live-provider-uat-closure
+**Current focus:** No active milestone
 
 ## Current Position
 
-Milestone: v1.2 AI SDK LLM Unification
-Phase: 19 (live-provider-uat-closure) — EXECUTING
-Plan: 3 of 3
-Status: Phase complete — ready for verification
+Milestone: v1.2 AI SDK LLM Unification — archived 2026-04-14
+Phase: none
+Plan: none
+Status: Milestone archived — ready for `$gsd-new-milestone`
 Last activity: 2026-04-14
 
-Progress: [██████░░░░] 60%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -139,7 +139,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Discuss, plan, and execute Phase 16 to bridge `anylang`, routing, batching, and cache identity onto the unified translation contract.
+- No active milestone todos. Start a new milestone to define the next requirement set.
 
 ### Blockers/Concerns
 

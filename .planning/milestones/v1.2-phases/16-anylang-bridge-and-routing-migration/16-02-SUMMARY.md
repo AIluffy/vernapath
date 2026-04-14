@@ -21,7 +21,12 @@ affects:
 # Tech tracking
 tech-stack:
   added: []
-  patterns: [immutable routed context snapshot, variant-aware cache identity, offscreen provider-context passthrough]
+  patterns:
+    [
+      immutable routed context snapshot,
+      variant-aware cache identity,
+      offscreen provider-context passthrough,
+    ]
 
 key-files:
   created:

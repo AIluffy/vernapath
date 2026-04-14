@@ -18,7 +18,12 @@ affects:
 # Tech tracking
 tech-stack:
   added: []
-  patterns: [dispatcher-backed compatibility bridge, pinned execution context forwarding, vitest module mocking]
+  patterns:
+    [
+      dispatcher-backed compatibility bridge,
+      pinned execution context forwarding,
+      vitest module mocking,
+    ]
 
 key-files:
   created:

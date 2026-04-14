@@ -10,10 +10,20 @@ provides:
   - Setup-aware routing for gateway and lmstudio with truthful route-attempt reasons
   - Provider-summary and settings-card coverage for gateway and lmstudio in the existing Providers UI
   - Release-checklist and runtime-summary visibility for gateway privacy posture and LM Studio local-server readiness
-affects: [phase-16-anylang-bridge-and-routing-migration, phase-17-diagnostics-and-verification-closeout, provider-ordering]
+affects:
+  [
+    phase-16-anylang-bridge-and-routing-migration,
+    phase-17-diagnostics-and-verification-closeout,
+    provider-ordering,
+  ]
 tech-stack:
   added: []
-  patterns: [provider-summary-driven readiness, append-only provider ordering, shared provider-card controls]
+  patterns:
+    [
+      provider-summary-driven readiness,
+      append-only provider ordering,
+      shared provider-card controls,
+    ]
 key-files:
   created: []
   modified:

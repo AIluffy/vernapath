@@ -71,6 +71,16 @@ re-verification: No
 
 Phase 19 live provider endpoint UAT is a separate milestone boundary and is not required to prove Phase 13. This report stays focused on the contract, routing, and guardrail evidence already shipped in Phase 13, with Phase 16 and Phase 17 cited only as downstream confirmation.
 
+### Supporting Confirmation
+
+| Phase | Role                    | Why it is support only                                                                                                                 |
+| ----- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 16    | Downstream confirmation | Confirms the unified contract remains usable in later bridge and routing work, but does not replace the phase-local proof above.       |
+| 17    | Downstream confirmation | Confirms diagnostics and verification surfaces still reflect the shared truth model, but does not replace the phase-local proof above. |
+| 19    | Deferred live UAT       | Owns the remaining live provider endpoint proof boundary and is intentionally out of scope for this report.                            |
+
+The report stops at documentary verification and does not claim live endpoint execution for Phase 13.
+
 ### Gaps Summary
 
 No phase-local gaps remain. The requirement conclusions are explicit in this report, and the later phases are only supporting evidence for the already-shipped Phase 13 seam.

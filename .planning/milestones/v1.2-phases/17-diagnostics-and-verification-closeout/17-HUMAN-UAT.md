@@ -1,3 +1,12 @@
+---
+status: passed
+phase: 17-diagnostics-and-verification-closeout
+source:
+  - 17-VERIFICATION.md
+started: 2026-04-12T12:49:15Z
+updated: 2026-04-13T00:00:00+08:00
+---
+
 # Phase 17 Human UAT
 
 Use this checklist for milestone-close verification on a real page after the automated suite passes.
@@ -22,6 +31,9 @@ Use this checklist for milestone-close verification on a real page after the aut
   `Pass` if new content stays explainable.
   `Regression` if translated ownership becomes stale or diagnostics stop matching the page.
 
+Result: `Pass`
+Notes: User reported pass.
+
 ### 2. Restore-original
 
 - Trigger fallback translation on a page with visible text.
@@ -31,6 +43,9 @@ Use this checklist for milestone-close verification on a real page after the aut
 - Classify:
   `Pass` if the page returns to a clean idle state.
   `Regression` if translated text remains or restore appears stuck.
+
+Result: `Pass`
+Notes: User reported pass.
 
 ### 3. Local-first ordering with remote providers enabled
 
@@ -43,6 +58,9 @@ Use this checklist for milestone-close verification on a real page after the aut
   `Expected blocked` if the remote provider is truthfully skipped.
   `Regression` if a blocked remote provider is shown as selected or local-first ordering becomes misleading.
 
+Result: `Pass`
+Notes: User reported pass.
+
 ### 4. Unsupported or degraded WebLLM posture
 
 - Use an environment where WebLLM is unsupported or intentionally degraded.
@@ -54,6 +72,9 @@ Use this checklist for milestone-close verification on a real page after the aut
   `Needs review` for degraded fallback that recovers cleanly.
   `Regression` if wording hides the real limitation or the fallback path becomes misleading.
 
+Result: `Pass`
+Notes: User reported pass.
+
 ### 5. Offscreen-hosted execution explanation
 
 - Trigger a path that uses offscreen-hosted batch translation.
@@ -64,3 +85,15 @@ Use this checklist for milestone-close verification on a real page after the aut
   `Pass` if provider identity and offscreen behavior are visible and consistent.
   `Needs review` if offscreen execution works but the explanation is thin.
   `Regression` if diagnostics lose provider identity or misreport the execution path.
+
+Result: `Pass`
+Notes: User reported pass.
+
+## Summary
+
+total: 5
+passed: 5
+issues: 0
+pending: 0
+skipped: 0
+blocked: 0

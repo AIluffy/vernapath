@@ -1,5 +1,29 @@
 # Milestones
 
+## v1.2 AI SDK LLM Unification (Shipped: 2026-04-14)
+
+**Phases completed:** 7 phases, 15 plans, 30 tasks
+
+**Key accomplishments:**
+
+- A project-owned translation execution contract now preserves provider metadata while routing AI-backed translation work through one background or offscreen-aware dispatcher
+- The unified dispatcher contract now owns managed AI translation execution end-to-end without changing current provider ids, Native First semantics, or route-trace policy truthfulness
+- AI SDK-backed Ollama execution plus an offscreen-owned Browser AI WebLLM adapter wired into the existing translation contract
+- Dispatcher-backed Ollama and WebLLM runtime call sites with offscreen-owned WebLLM execution and regression coverage for Native First plus wasm fallback continuity
+- AI SDK-backed Gateway and LM Studio adapters, disabled-by-default provider settings, and registry metadata wired into the existing managed-provider contract
+- Gateway and LM Studio now participate truthfully in fallback routing, provider cards, and release-readiness surfaces without weakening the existing local-first defaults
+- ChatGPT anylang translation now delegates execution through the project-owned AI dispatcher while preserving curated adapter metadata and pinned provider context.
+- Pinned fallback routing now preserves provider-variant cache identity, route-trace truthfulness, and offscreen batch context across the ChatGPT bridge migration.
+- Structured provider readiness diagnostics and provider-first route explanations wired into the existing dashboard and page debug panel
+- Truthful release classification, fallback or offscreen verification coverage, and a milestone-close operator checklist for real-page diagnostics closeout
+- Phase-local verification backfill for the unified contract and provider-expansion work, with explicit Phase 19 live-UAT boundaries preserved
+- Traceability repaired for Phase 13 and Phase 15 by pointing the milestone docs at direct verification reports, while keeping live provider endpoint UAT explicitly assigned to Phase 19.
+- Plan-scoped live UAT evidence for Ollama and Browser AI WebLLM with truthful success classifications
+- Gateway and LM Studio live fallback translations were executed and recorded as direct Pass evidence for AISDK-03 and AISDK-04.
+- Phase 19 live-provider evidence is now closed with direct Pass classifications for Ollama, Browser AI WebLLM, AI Gateway, and LM Studio.
+
+---
+
 ## v1.1 Provider Expansion (Shipped: 2026-04-08)
 
 **Phases completed:** 7 phases, 12 plans, 12 tasks

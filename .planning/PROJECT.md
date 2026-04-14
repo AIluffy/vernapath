@@ -12,23 +12,19 @@
 
 ## Current State
 
-- **Shipped version:** `v1.1 Provider Expansion` on 2026-04-08
-- **Delivery shape:** `v1.2` 正在推进中，Phase 13-14 已经把统一 AI SDK contract、Ollama provider 和 Browser AI WebLLM provider 落到现有 fallback runtime 中
-- **User-facing result:** 扩展继续保持 `Native First`，fallback 现在已经通过统一 contract 驱动 AI SDK-backed `ollama` 与 browser-side WebLLM，同时保留既有 diagnostics、offscreen lifecycle、`wasm-nmt` fallback 和 route trace 可解释性
-- **Current architecture limits:** `gateway`、LM Studio、以及 `anylang` 对统一 translation contract 的桥接仍未完成；远程 provider 的 transport / secret / privacy posture 仍需要后续 phase 收口
-- **Known non-blocking risks:** `@mlc-ai/web-llm` 的 `url` browser externalization 告警、offscreen chunk 体积偏大，以及 remote provider 仍受 CORS / gateway / privacy posture 约束
+- **Shipped version:** `v1.2 AI SDK LLM Unification` on 2026-04-14
+- **User-facing result:** 扩展继续保持 `Native First`，fallback 已统一到项目自有 translation contract 下，并通过 AI SDK-backed `ollama`、Browser AI WebLLM、AI Gateway、LM Studio 与 `anylang` bridge 协同工作。
+- **Runtime result:** 路由、cache identity、route trace、dashboard diagnostics、page debug、release checklist、restore/original flow、offscreen execution explainability 全部已经在当前 milestone 内收口并完成验证。
+- **Verification result:** v1.2 现已具备 direct phase verification、milestone audit、real-page DOM UAT、以及四个 live provider UAT 证据链，可作为已归档 shipped baseline。
+- **Current architecture limits:** 远程 provider 的长期 transport / secret / privacy posture 仍需要后续 milestone 继续演进；provider metrics、glossary / translation memory、以及更细粒度 site/content 策略仍未进入产品主线。
+- **Known non-blocking risks:** `@mlc-ai/web-llm` browser externalization 告警、offscreen chunk 体积偏大，以及未来远程 provider 的成本 / quota / privacy posture 仍需要持续治理。
 
-## Current Milestone: v1.2 AI SDK LLM Unification
+## Next Milestone Goals
 
-**Goal:** 把扩展内所有 LLM 相关接入统一到 AI SDK abstraction 下，并通过统一翻译接口衔接 `anylang` 与现有 fallback pipeline。
-
-**Target features:**
-
-- 用 AI SDK 统一接入 `ollama-ai-provider-v2`、Browser AI WebLLM、AI Gateway、LM Studio
-- 保持 `Native First`，让这些 provider 继续只作为 fallback 或 enhancer
-- 建立统一的 LLM provider contract，并输出统一翻译调用接口
-- 让 `anylang` 能通过该统一接口调用对应的 AI SDK provider，而不是继续维护分散的项目自有实现
-- 为云端 provider 建立 gateway 路径，承接 OpenAI / Anthropic / Google 等模型
+- 为 premium / remote provider 增加 usage、latency、quota 或 cost 观测能力。
+- 探索 glossary / translation memory 与更细粒度站点翻译策略。
+- 评估是否需要独立的 Web API / gateway hardening 与 server-side boundary work，而不是继续在扩展端承担凭证风险。
+- 清理或归档剩余 Nyquist validation debt，并决定是否把它纳入下一 milestone 正式范围。
 
 ## Requirements
 
@@ -46,14 +42,25 @@
 - ✓ `anylang` adapters 已接入统一 runtime，支持 curated classic / LLM translators、transport-aware gating、scheduler-backed batching 和 provider-variant cache identity — verified in Phase 11.
 - ✓ `AISDK-01`: `ollama` 已迁移到 AI SDK `ollama-ai-provider-v2`，并保留根 URL 与模型选择语义 — validated in Phase 14.
 - ✓ `AISDK-02`: browser-side WebLLM 已迁移到 Browser AI adapter，并继续由 offscreen host 持有 lifecycle、progress 和 diagnostics — validated in Phase 14.
+- ✓ `AISDK-03`: AI Gateway 已作为 managed provider 集成到现有 settings、routing、summary 与 live provider UAT 闭环中 — validated in Phase 15 and Phase 19.
+- ✓ `AISDK-04`: LM Studio 已作为本地 OpenAI-compatible provider 集成到现有 settings、routing、summary 与 live provider UAT 闭环中 — validated in Phase 15 and Phase 19.
+- ✓ `TRANS-01`: 项目自有 unified translation contract 已覆盖 Ollama、Browser AI WebLLM、AI Gateway、LM Studio，并成为运行时唯一 translation seam — validated in Phase 13 and Phase 18.
+- ✓ `TRANS-02`: unified contract 已同时覆盖 single-text 与 batch translation，同时不破坏 fallback / restore 行为 — validated in Phase 13 and Phase 18.
+- ✓ `TRANS-03`: provider routing、settings、cache identity、selection trace 在 AI SDK migration 后保持准确 — validated in Phase 16.
+- ✓ `ANYL-01`: `anylang`-backed translators 已调用统一 translation contract，而不再维护 provider-specific LLM request paths — validated in Phase 16.
+- ✓ `ANYL-02`: `anylang` bridge 已保留 model、endpoint、transport 与 provider context — validated in Phase 16.
+- ✓ `CONF-01`: AI Gateway 与 LM Studio 已通过现有 provider settings model 暴露 endpoint/model 配置 — validated in Phase 15.
+- ✓ `CONF-02`: 现有 dashboard 与 diagnostics surfaces 已解释 readiness、selected provider 与 failure reasons — validated in Phase 17.
+- ✓ `CONF-03`: `Native First`、remote opt-in、transport-policy guardrails 在 migration 后仍保持成立 — validated in Phase 13 and Phase 18.
 - ✓ `COMP-01`: 引入 AI SDK-backed `ollama` / `webllm` 后，`Native First` 与 `wasm-nmt` fallback continuity 仍保持成立 — validated in Phase 14.
+- ✓ `COMP-02`: fallback、restore、offscreen execution flows 在 AI SDK-backed providers 下持续通过验证 — validated in Phase 17.
 
 ### Active
 
-- [ ] Unify all LLM-facing provider integrations behind AI SDK-backed providers and one project-owned contract.
-- [ ] Add AI Gateway and LM Studio as first-class providers that can participate in fallback routing under existing Native First policy.
-- [ ] Expose one unified translation interface that both the app runtime and `anylang` adapters can call for text or batch translation.
-- [ ] Preserve existing fallback diagnostics, provider settings, offscreen execution boundaries, and route trace visibility during the migration.
+- [ ] Provider metrics and operational observability (`OBS-01`, `OBS-02`) for premium or remote providers.
+- [ ] Glossary / translation memory support where providers and product policy allow it.
+- [ ] Finer-grained site/content translation strategy beyond the current fallback scope.
+- [ ] Formal disposition of remaining Nyquist validation debt.
 
 ### Out of Scope
 
@@ -85,17 +92,19 @@
 
 ## Key Decisions
 
-| Decision                                                                               | Rationale                                                                                               | Outcome   |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
-| 保留现有扩展产品定位，不新增 chat 模式                                                 | 用户需求是增强翻译 fallback 和 provider 能力，而不是转向聊天产品                                        | ✓ Good    |
-| 保持 `Native First`，所有 provider 扩展都只走 fallback                                 | 这是产品身份和质量边界，不能被更多 provider 稀释                                                        | ✓ Good    |
-| 使用 `anylang` 作为 translator adapter layer，而不是直接替换 app routing               | 可以复用 translator / scheduler / fetcher primitives，同时保留现有 policy、diagnostics 和 runtime state | ✓ Good    |
-| 使用 `domtranslator` 作为内容脚本 DOM translation engine，而不是直接接管产品状态机     | 可以获得持久翻译、restore、mutation tracking 能力，同时保留现有 session / provider / routing control    | ✓ Good    |
-| 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider  | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | ✓ Good    |
-| 高风险 remote provider 以 curated rollout 方式引入                                     | 先接少量 representative providers，比一次性铺满全部 provider 更可控                                     | ✓ Good    |
-| 统一用 AI SDK 作为 LLM-facing provider integration layer                               | 把本地、浏览器端、gateway 和 OpenAI-compatible provider 收敛到一致能力面，减少项目自写协议分叉          | ✓ Good    |
-| `ollama` 改为 AI SDK `ollama-ai-provider-v2`，`webllm` 改为 Browser AI WebLLM provider | 复用官方 provider 维护的协议和 runtime 细节，减少本地 LLM provider 自实现负担                           | ✓ Good    |
-| 新增 AI Gateway 和 LM Studio，并通过统一 contract 暴露给 runtime 与 `anylang`          | 同时覆盖云端聚合 provider 与本地 OpenAI-compatible provider，保留后续扩展空间                           | — Pending |
+| Decision                                                                                            | Rationale                                                                                               | Outcome |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
+| 保留现有扩展产品定位，不新增 chat 模式                                                              | 用户需求是增强翻译 fallback 和 provider 能力，而不是转向聊天产品                                        | ✓ Good  |
+| 保持 `Native First`，所有 provider 扩展都只走 fallback                                              | 这是产品身份和质量边界，不能被更多 provider 稀释                                                        | ✓ Good  |
+| 使用 `anylang` 作为 translator adapter layer，而不是直接替换 app routing                            | 可以复用 translator / scheduler / fetcher primitives，同时保留现有 policy、diagnostics 和 runtime state | ✓ Good  |
+| 使用 `domtranslator` 作为内容脚本 DOM translation engine，而不是直接接管产品状态机                  | 可以获得持久翻译、restore、mutation tracking 能力，同时保留现有 session / provider / routing control    | ✓ Good  |
+| 先设计 `local / browser-direct / http-api` transport abstraction，再扩展更多 provider               | 这样后续接 Web API 不需要再次推翻 page pipeline 和 provider contract                                    | ✓ Good  |
+| 高风险 remote provider 以 curated rollout 方式引入                                                  | 先接少量 representative providers，比一次性铺满全部 provider 更可控                                     | ✓ Good  |
+| 统一用 AI SDK 作为 LLM-facing provider integration layer                                            | 把本地、浏览器端、gateway 和 OpenAI-compatible provider 收敛到一致能力面，减少项目自写协议分叉          | ✓ Good  |
+| `ollama` 改为 AI SDK `ollama-ai-provider-v2`，`webllm` 改为 Browser AI WebLLM provider              | 复用官方 provider 维护的协议和 runtime 细节，减少本地 LLM provider 自实现负担                           | ✓ Good  |
+| 新增 AI Gateway 和 LM Studio，并通过统一 contract 暴露给 runtime 与 `anylang`                       | 同时覆盖云端聚合 provider 与本地 OpenAI-compatible provider，保留后续扩展空间                           | ✓ Good  |
+| 缺失的 Phase 13 / Phase 15 verification 证据应该补成 phase-local proof，而不是继续依赖 summary 推断 | 这样 milestone audit 才能直接消费前序 phase 的完成状态，而不必从后续 phase 倒推出 closure               | ✓ Good  |
+| live provider endpoint UAT 必须以独立 artifact 记录并回写 milestone traceability                    | 这样 archive readiness 可以基于明确证据，而不是把 provider readiness 与实际成功混为一谈                 | ✓ Good  |
 
 ## Evolution
 
@@ -118,4 +127,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-_Last updated: 2026-04-11 after completing Phase 14 local and browser provider migration_
+_Last updated: 2026-04-14 after archiving the v1.2 milestone_
