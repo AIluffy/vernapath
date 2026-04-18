@@ -10,7 +10,7 @@ vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
 }));
 
-vi.mock("../runtime/healthcheck", () => {
+vi.mock("../../runtime/healthcheck", () => {
   return {
     normalizeBaseUrl: (baseUrl?: string, fallback = "http://127.0.0.1:11434") =>
       (baseUrl || fallback).replace(/\/+$/, ""),
@@ -18,11 +18,11 @@ vi.mock("../runtime/healthcheck", () => {
   };
 });
 
-vi.mock("../runtime/model-state", () => ({
+vi.mock("../../runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
 }));
 
-import { DEFAULT_LM_STUDIO_BASE_URL, lmStudioAiProvider } from "./lmstudio";
+import { DEFAULT_LM_STUDIO_BASE_URL, lmStudioAiProvider } from "../lmstudio";
 
 describe("lmstudio ai provider", () => {
   beforeEach(() => {

@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("../execution-providers/dispatcher", () => ({
+vi.mock("../../execution-providers/dispatcher", () => ({
   dispatchExecutionProviderTask: mocks.dispatchExecutionProviderTask,
   dispatchExecutionTranslate: mocks.dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch: mocks.dispatchExecutionTranslateBatch,
@@ -45,7 +45,7 @@ vi.mock("~/lib/shared/logger", () => ({
   }),
 }));
 
-import { registerOffscreenHandlers } from "./offscreen-handlers";
+import { registerOffscreenHandlers } from "../offscreen-handlers";
 
 describe("registerOffscreenHandlers", () => {
   beforeEach(() => {

@@ -3,7 +3,7 @@ import {
   createNativeRouteTrace,
   createRestoreResultTrace,
   summarizeLatestRouteTrace,
-} from "./route-trace";
+} from "../route-trace";
 
 describe("route-trace helpers", () => {
   it("creates native success traces with idle DOM state", () => {

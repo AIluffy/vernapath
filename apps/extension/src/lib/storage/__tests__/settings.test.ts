@@ -89,7 +89,7 @@ vi.mock("~/lib/translation/providers/base", () => ({
   normalizeRegisteredTranslationProviderId: (providerId: string | undefined) => providerId,
 }));
 
-import { getSettings } from "./settings";
+import { getSettings } from "../settings";
 
 describe("settings provider defaults", () => {
   beforeEach(() => {

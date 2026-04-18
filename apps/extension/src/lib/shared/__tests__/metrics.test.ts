@@ -28,7 +28,7 @@ describe("metrics persistence", () => {
       updatedAt: "2026-04-18T00:00:00.000Z",
     });
 
-    const { getMetricsSnapshot, incrementMetric } = await import("./metrics");
+    const { getMetricsSnapshot, incrementMetric } = await import("../metrics");
 
     incrementMetric("cache.translation.miss", 1);
 
@@ -51,7 +51,7 @@ describe("metrics persistence", () => {
   it("serializes overlapping mutations without dropping earlier writes", async () => {
     mocks.getStoredMetrics.mockResolvedValue(null);
 
-    const { getMetricsSnapshot, incrementMetric, recordDuration } = await import("./metrics");
+    const { getMetricsSnapshot, incrementMetric, recordDuration } = await import("../metrics");
 
     incrementMetric("provider.selection.gateway", 1);
     incrementMetric("provider.selection.gateway", 2);

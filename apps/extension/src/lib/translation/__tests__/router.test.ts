@@ -382,7 +382,7 @@ import {
   buildProviderPriority,
   inspectTranslationProviderRoute,
   resolveNativeFirstRoute,
-} from "./router";
+} from "../router";
 
 describe("translation router", () => {
   beforeEach(() => {

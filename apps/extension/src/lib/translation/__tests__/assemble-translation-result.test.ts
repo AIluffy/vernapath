@@ -13,7 +13,7 @@ vi.mock("~/lib/translation/cache", () => ({
   setCachedTranslationResults: mocks.setCachedTranslationResults,
 }));
 
-import { assembleTranslationResult } from "./assemble-translation-result";
+import { assembleTranslationResult } from "../assemble-translation-result";
 
 describe("assembleTranslationResult", () => {
   beforeEach(() => {

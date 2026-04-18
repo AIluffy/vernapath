@@ -10,7 +10,7 @@ vi.mock("~/lib/ai/dispatcher", () => ({
   dispatchAiTranslateBatch: mocks.dispatchAiTranslateBatch,
 }));
 
-import { chatgptTranslationProvider } from "./chatgpt";
+import { chatgptTranslationProvider } from "../chatgpt";
 
 describe("chatgptTranslationProvider", () => {
   beforeEach(() => {

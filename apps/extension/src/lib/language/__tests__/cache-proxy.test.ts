@@ -56,7 +56,7 @@ describe("language cache proxying", () => {
       },
     });
 
-    const { setCachedCapability } = await import("./capability-cache");
+    const { setCachedCapability } = await import("../capability-cache");
 
     await setCachedCapability("https://example.test/docs/page", {
       supportedLanguages: [],
@@ -89,7 +89,7 @@ describe("language cache proxying", () => {
       },
     });
 
-    const { setCachedRecipe } = await import("./recipe-cache");
+    const { setCachedRecipe } = await import("../recipe-cache");
 
     await setCachedRecipe(
       "https://example.test/docs/page",

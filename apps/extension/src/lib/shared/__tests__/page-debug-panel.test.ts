@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildPageRouteExplanation } from "../translation/route-trace";
-import type { LatestRouteTrace } from "../translation/types";
+import { buildPageRouteExplanation } from "../../translation/route-trace";
+import type { LatestRouteTrace } from "../../translation/types";
 
 function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrace {
   return {

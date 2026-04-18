@@ -55,7 +55,7 @@ vi.mock("~/lib/translation/route-trace", () => ({
   getTranslationResultSelectionReason: vi.fn(),
 }));
 
-import { resolveLanguageForTab } from "./tab-language-runtime";
+import { resolveLanguageForTab } from "../tab-language-runtime";
 
 describe("resolveLanguageForTab", () => {
   beforeEach(() => {

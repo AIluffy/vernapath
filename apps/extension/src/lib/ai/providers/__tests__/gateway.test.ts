@@ -9,11 +9,11 @@ vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
 }));
 
-vi.mock("../runtime/model-state", () => ({
+vi.mock("../../runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
 }));
 
-import { gatewayAiProvider } from "./gateway";
+import { gatewayAiProvider } from "../gateway";
 
 describe("gateway ai provider", () => {
   beforeEach(() => {

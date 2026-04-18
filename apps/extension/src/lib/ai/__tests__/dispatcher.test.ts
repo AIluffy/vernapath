@@ -3,7 +3,7 @@ import {
   dispatchAiProviderTask,
   dispatchAiTranslate,
   dispatchAiTranslateBatch,
-} from "./dispatcher";
+} from "../dispatcher";
 
 const mocks = vi.hoisted(() => ({
   dispatchExecutionProviderTask: vi.fn(),
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   dispatchExecutionTranslateBatch: vi.fn(),
 }));
 
-vi.mock("../execution-providers/dispatcher", () => ({
+vi.mock("../../execution-providers/dispatcher", () => ({
   dispatchExecutionProviderTask: mocks.dispatchExecutionProviderTask,
   dispatchExecutionTranslate: mocks.dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch: mocks.dispatchExecutionTranslateBatch,

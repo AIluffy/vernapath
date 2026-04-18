@@ -39,7 +39,7 @@ describe("ai provider state proxying", () => {
       },
     });
 
-    const { setStoredAiProviderState } = await import("./model-state");
+    const { setStoredAiProviderState } = await import("../model-state");
 
     await setStoredAiProviderState({
       id: "gateway",

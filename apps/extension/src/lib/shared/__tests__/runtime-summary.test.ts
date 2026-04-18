@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildDiagnosticsSummary, type DashboardDiagnosticsInput } from "./diagnostics-contract";
-import type { ProviderSummary } from "./provider-summary";
-import type { RouteTraceSummary } from "../translation/route-trace";
+import { buildDiagnosticsSummary, type DashboardDiagnosticsInput } from "../diagnostics-contract";
+import type { ProviderSummary } from "../provider-summary";
+import type { RouteTraceSummary } from "../../translation/route-trace";
 
 function createProviderSummary(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
   return {

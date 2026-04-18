@@ -116,16 +116,16 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../execution-providers/catalog", () => ({
+vi.mock("../../../execution-providers/catalog", () => ({
   toExecutionProviderStatusFromAiState: mocks.toExecutionProviderStatusFromAiState,
 }));
 
-vi.mock("../../execution-providers/dispatcher", () => ({
+vi.mock("../../../execution-providers/dispatcher", () => ({
   dispatchExecutionTranslate: mocks.dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch: mocks.dispatchExecutionTranslateBatch,
 }));
 
-vi.mock("../../execution-providers/registry", () => ({
+vi.mock("../../../execution-providers/registry", () => ({
   getExecutionProviderById: vi.fn(
     (providerId: string) => mocks.providers.find((provider) => provider.id === providerId) ?? null,
   ),
@@ -150,7 +150,7 @@ import {
   getTranslationProviderVariant,
   isManagedAiTranslationProviderId,
   listRegisteredTranslationProviderIds,
-} from "./base";
+} from "../base";
 
 describe("translation provider registry", () => {
   beforeEach(() => {

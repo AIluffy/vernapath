@@ -28,7 +28,7 @@ describe("translation cache persistence", () => {
   });
 
   it("persists batched cache writes with a single storage update", async () => {
-    const { getCachedTranslationResult, setCachedTranslationResults } = await import("./cache");
+    const { getCachedTranslationResult, setCachedTranslationResults } = await import("../cache");
 
     await setCachedTranslationResults([
       {

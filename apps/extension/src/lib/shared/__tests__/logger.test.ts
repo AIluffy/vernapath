@@ -28,7 +28,7 @@ describe("recent log persistence", () => {
       },
     ]);
 
-    const { createLogger, getRecentLogEvents } = await import("./logger");
+    const { createLogger, getRecentLogEvents } = await import("../logger");
 
     createLogger("resolver").info("New event", {
       host: "example.test",

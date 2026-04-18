@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildReleaseChecklist, buildVerificationHighlights } from "./release-checklist";
-import type { ProviderSummary } from "./provider-summary";
-import type { LatestRouteTrace } from "../translation/types";
+import { buildReleaseChecklist, buildVerificationHighlights } from "../release-checklist";
+import type { ProviderSummary } from "../provider-summary";
+import type { LatestRouteTrace } from "../../translation/types";
 
 function createProviderSummary(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
   return {

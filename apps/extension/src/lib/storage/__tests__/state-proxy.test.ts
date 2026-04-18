@@ -45,7 +45,7 @@ describe("shared state mutation proxying", () => {
       },
     });
 
-    const { updateExtensionState } = await import("./state");
+    const { updateExtensionState } = await import("../state");
 
     const result = await updateExtensionState({
       lightweightMode: false,

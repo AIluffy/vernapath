@@ -7,23 +7,23 @@ const mocks = vi.hoisted(() => ({
   assembleTranslationResult: vi.fn(),
 }));
 
-vi.mock("./plan-translation-route", () => ({
+vi.mock("../plan-translation-route", () => ({
   planTranslationRoute: mocks.planTranslationRoute,
 }));
 
-vi.mock("./execute-translation-texts", () => ({
+vi.mock("../execute-translation-texts", () => ({
   executeTranslationTexts: mocks.executeTranslationTexts,
 }));
 
-vi.mock("./apply-dom-translations", () => ({
+vi.mock("../apply-dom-translations", () => ({
   applyDomTranslations: mocks.applyDomTranslations,
 }));
 
-vi.mock("./assemble-translation-result", () => ({
+vi.mock("../assemble-translation-result", () => ({
   assembleTranslationResult: mocks.assembleTranslationResult,
 }));
 
-import { runTranslationPipeline } from "./pipeline";
+import { runTranslationPipeline } from "../pipeline";
 
 describe("runTranslationPipeline", () => {
   beforeEach(() => {
