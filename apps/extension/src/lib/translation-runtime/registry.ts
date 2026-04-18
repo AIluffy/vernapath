@@ -1,7 +1,4 @@
-import type {
-  TranslationProvider,
-  TranslationProviderId,
-} from "./types.js";
+import type { TranslationProvider, TranslationProviderId } from "./types.js";
 import { createTranslationProviderMeta } from "./provider-meta.js";
 
 export interface TranslationProviderRegistry {

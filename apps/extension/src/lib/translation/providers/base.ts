@@ -1,22 +1,22 @@
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
-import { toExecutionProviderStatusFromAiState } from "../../execution-providers/catalog";
+import { toExecutionProviderStatusFromAiState } from "~/lib/execution-providers/catalog";
 import {
   dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch,
-} from "../../execution-providers/dispatcher";
+} from "~/lib/execution-providers/dispatcher";
 import {
   getExecutionProviderById,
   getRegisteredExecutionProviders,
   hasExecutionCapability,
   normalizeExecutionProviderId,
-} from "../../execution-providers/registry";
+} from "~/lib/execution-providers/registry";
 import type {
   ExecutionProvider,
   ExecutionProviderContext,
   ExecutionProviderId,
   ExecutionProviderKind,
   ExecutionProviderStatus,
-} from "../../execution-providers/types";
+} from "~/lib/execution-providers/types";
 import {
   isAnylangProviderMeta,
   resolveAnylangTransport,
@@ -27,7 +27,7 @@ import type {
   TranslationPairSupportResult,
   TranslationTaskKind,
   TranslationTransport,
-} from "../../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 
 export type ProviderState = ExecutionProviderStatus["state"];
 export type TranslationProviderId = ExecutionProviderId;

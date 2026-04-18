@@ -15,7 +15,7 @@ import {
   type TranslationBatchRequest,
   type TranslationPairSupportResult,
   type TranslationTextRequest,
-} from "../../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 
 const WASM_NMT_META = createTranslationProviderMeta({
   id: "wasm-nmt",

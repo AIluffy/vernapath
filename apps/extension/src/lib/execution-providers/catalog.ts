@@ -1,13 +1,13 @@
-import { createTranslationProviderMeta } from "../../../../../packages/translation-runtime/src/index.js";
+import { createTranslationProviderMeta } from "~/lib/translation-runtime/index.js";
 import type { AiProviderState } from "~/lib/ai/types";
-import { gatewayAiProvider } from "../ai/providers/gateway";
-import { lmStudioAiProvider } from "../ai/providers/lmstudio";
-import { mockAiProvider } from "../ai/providers/mock";
-import { ollamaAiProvider } from "../ai/providers/ollama";
-import { webLlmAiProvider } from "../ai/providers/webllm";
 import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
-import { libretranslateTranslationProvider } from "../translation/providers/anylang/libretranslate";
-import { wasmNmtTranslationProvider } from "../translation/providers/wasm-nmt";
+import { gatewayAiProvider } from "~/lib/ai/providers/gateway";
+import { lmStudioAiProvider } from "~/lib/ai/providers/lmstudio";
+import { mockAiProvider } from "~/lib/ai/providers/mock";
+import { ollamaAiProvider } from "~/lib/ai/providers/ollama";
+import { webLlmAiProvider } from "~/lib/ai/providers/webllm";
+import { libretranslateTranslationProvider } from "~/lib/translation/providers/anylang/libretranslate";
+import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import type {
   ExecutionCapability,
   ExecutionProvider,

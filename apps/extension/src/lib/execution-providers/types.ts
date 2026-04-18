@@ -7,7 +7,7 @@ import type {
   TranslationProviderStatus,
   TranslationTextRequest,
   TranslationTransport,
-} from "../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 import type { AiGenerateInput, AiGenerateResult } from "~/lib/ai/types";
 
 export type ExecutionProviderId =

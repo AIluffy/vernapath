@@ -1,5 +1,5 @@
 import type { TranslatorInstanceMembers } from "anylang/esm/translators/Translator";
-import type { TranslationPairSupportResult } from "../../../../../../../packages/translation-runtime/src/index.js";
+import type { TranslationPairSupportResult } from "~/lib/translation-runtime/index.js";
 import { dispatchAiTranslate, dispatchAiTranslateBatch } from "~/lib/ai/dispatcher";
 import type { TranslationProviderContext } from "~/lib/translation/providers/base";
 import {

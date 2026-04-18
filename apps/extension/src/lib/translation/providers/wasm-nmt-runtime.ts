@@ -7,7 +7,7 @@ import type {
   TranslationLanguagePair,
   TranslationProviderContext,
   TranslationProviderState,
-} from "../../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 import { getStoredWasmNmtRuntimeState, setStoredWasmNmtRuntimeState } from "~/lib/storage/state";
 import {
   areLocalesEquivalent,

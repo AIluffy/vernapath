@@ -20,7 +20,7 @@ import {
   getManagedTranslationProviderStatus,
   getTranslationProviderEnabled,
 } from "~/lib/translation/provider-status";
-import type { TranslationProviderSetupRequirement } from "../../../../../packages/translation-runtime/src/index.js";
+import type { TranslationProviderSetupRequirement } from "~/lib/translation-runtime/index.js";
 
 export type ProviderId =
   | "native-site-switch"

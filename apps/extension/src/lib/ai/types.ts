@@ -2,7 +2,7 @@ import type {
   TranslationExecutionHost,
   TranslationExecutionProviderRef,
   TranslationTransport,
-} from "../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 
 export type AiProviderId = "ollama" | "webllm" | "gateway" | "lmstudio" | "mock";
 

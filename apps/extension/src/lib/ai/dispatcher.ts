@@ -20,7 +20,7 @@ import type {
 import type {
   TranslationExecutionHost,
   TranslationExecutionProviderRef,
-} from "../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 
 function toTranslationExecutionHost(
   executionHost: "content" | "background" | "offscreen",

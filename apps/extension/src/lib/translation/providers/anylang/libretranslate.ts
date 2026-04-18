@@ -1,5 +1,5 @@
 import { LibreTranslateTranslator } from "anylang/esm/translators/unstable";
-import type { TranslationPairSupportResult } from "../../../../../../../packages/translation-runtime/src/index.js";
+import type { TranslationPairSupportResult } from "~/lib/translation-runtime/index.js";
 import {
   createAnylangTranslationProvider,
   hasConfiguredBaseUrl,

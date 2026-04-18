@@ -11,7 +11,7 @@ import {
   type TranslationProviderSetupRequirement,
   type TranslationTextRequest,
   type TranslationTransport,
-} from "../../../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 
 export const ANYLANG_PROVIDER_FAMILY = "anylang";
 export const TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED = "defaultEnabled";

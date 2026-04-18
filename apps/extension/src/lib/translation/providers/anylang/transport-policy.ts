@@ -2,7 +2,7 @@ import type {
   TranslationProviderContext,
   TranslationProviderMeta,
   TranslationTransport,
-} from "../../../../../../../packages/translation-runtime/src/index.js";
+} from "~/lib/translation-runtime/index.js";
 import {
   getTranslationProviderBooleanCapability,
   hasConfiguredBaseUrl,

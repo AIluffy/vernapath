@@ -13,7 +13,7 @@ import {
   type TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import type { TranslationTextRequest } from "~/lib/translation/types";
-import type { TranslationBatchRequest } from "../../../../../packages/translation-runtime/src/index.js";
+import type { TranslationBatchRequest } from "~/lib/translation-runtime/index.js";
 
 type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsEntry> & {
   loadPolicy?: TranslationProviderContext["loadPolicy"];
