@@ -2,8 +2,7 @@ import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/ai/provide
 import {
   buildDiagnosticsSummary,
   type DashboardDiagnosticsSummary,
-} from "~/lib/shared/diagnostics-contract";
-import { openCurrentPageLanguageSwitcherHint } from "~/lib/shared/runtime-summary";
+} from "~/lib/diagnostics/diagnostics-contract";
 import {
   getRuntimeSummary,
   clearWasmNmtCaches,
@@ -20,9 +19,10 @@ import {
   warmupWebLlm,
   type ProviderSummary,
   type RuntimeSummary,
-} from "~/lib/shared/runtime-summary";
+} from "~/lib/observability/runtime-summary";
+import { openCurrentPageLanguageSwitcherHint } from "~/lib/observability/runtime-summary";
 import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/runtime/mode-manager";
-import { getStrategyOption, type OnboardingStrategyId } from "~/lib/shared/onboarding";
+import { getStrategyOption, type OnboardingStrategyId } from "./onboarding";
 import {
   getProviderSettingsEntry,
   getSettings,

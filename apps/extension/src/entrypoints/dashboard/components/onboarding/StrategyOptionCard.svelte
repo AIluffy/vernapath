@@ -6,7 +6,7 @@
     CardTitle,
   } from "~/components/ui/card/index.js";
   import { cn } from "~/lib/utils";
-  import type { TranslationStrategyOption } from "~/lib/shared/onboarding";
+  import type { TranslationStrategyOption } from "../../lib/onboarding";
   import Badge from "./Badge.svelte";
   import IconGlyph from "./IconGlyph.svelte";
 

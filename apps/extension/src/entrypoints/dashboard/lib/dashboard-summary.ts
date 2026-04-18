@@ -16,13 +16,13 @@ import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/langua
 import type { LanguageResolvePayload } from "~/lib/messaging/protocol";
 import { sendTabMessage } from "~/lib/messaging/rpc";
 import { resolveLanguageForTab, switchLanguageForTab } from "~/lib/messaging/tab-language-runtime";
+import { filterRuntimeLogsForScope } from "~/lib/diagnostics/runtime-log-filter";
 import { clearRuntimeModeOverride, resolveRuntimeMode } from "~/lib/runtime/mode-manager";
 import { getLiveDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import { getTabSessionState, updateTabSessionState } from "~/lib/runtime/session-state";
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
 import { getMetricsSnapshot } from "~/lib/shared/metrics";
-import { filterRuntimeLogsForScope } from "~/lib/shared/runtime-log-filter";
-import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
+import { buildProviderSummaries, type ProviderSummary } from "~/lib/observability/provider-summary";
 import {
   dismissDashboardNotice as persistDismissedDashboardNotice,
   getDismissedDashboardNoticeIds,

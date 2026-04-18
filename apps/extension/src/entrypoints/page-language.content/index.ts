@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { mount, unmount, type Component } from "svelte";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import "~/assets/styles/app.css";
 import { hydrateCapabilityCache } from "~/lib/language/capability-cache";
@@ -11,12 +11,15 @@ import { createLogger } from "~/lib/shared/logger";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
 import "./style.css";
-import DebugPanelLauncher from "./ui/DebugPanelLauncher.svelte";
-import FloatingLauncher from "./ui/FloatingLauncher.svelte";
 
 const logger = createLogger("page-language.content");
 
 type ContentPresentationMode = "hidden" | "compact" | "debug";
+type ContentUiComponent = Component<{
+  capability?: SiteLanguageCapability;
+  entries?: LanguageResolvePayload["entries"];
+  defaultTargetLanguage?: string;
+}>;
 
 function createEmptyCapability(): SiteLanguageCapability {
   return {
@@ -50,6 +53,7 @@ export default defineContentScript({
     let currentSettings = await getSettings();
     let presentationMode = resolvePresentationMode(currentSettings);
     let compactState = createEmptyResolvePayload();
+    let currentUiComponent: ContentUiComponent | null = null;
     let mounted = false;
 
     async function warmCaches(settings: ExtensionSettings): Promise<void> {
@@ -76,6 +80,19 @@ export default defineContentScript({
       }
     }
 
+    async function ensureUiComponent(
+      mode: Exclude<ContentPresentationMode, "hidden">,
+    ): Promise<void> {
+      if (mode === "debug") {
+        const module = await import("./ui/DebugPanelLauncher.svelte");
+        currentUiComponent = module.default as ContentUiComponent;
+        return;
+      }
+
+      const module = await import("./ui/FloatingLauncher.svelte");
+      currentUiComponent = module.default as ContentUiComponent;
+    }
+
     const ui = await createShadowRootUi(ctx, {
       name: "page-language-switcher-root",
       position: "modal",
@@ -83,19 +100,21 @@ export default defineContentScript({
       zIndex: 2147483647,
       isolateEvents: true,
       onMount(container) {
-        const app =
-          presentationMode === "debug"
-            ? mount(DebugPanelLauncher, {
-                target: container,
-              })
-            : mount(FloatingLauncher, {
-                target: container,
-                props: {
+        if (!currentUiComponent) {
+          throw new Error(`Content UI component for "${presentationMode}" is not loaded.`);
+        }
+
+        const app = mount(currentUiComponent, {
+          target: container,
+          props:
+            presentationMode === "debug"
+              ? {}
+              : {
                   capability: compactState.capability,
                   entries: compactState.entries,
                   defaultTargetLanguage: currentSettings.defaultTargetLanguage,
                 },
-              });
+        });
 
         logger.info("Content UI mounted", {
           href: window.location.href,
@@ -124,6 +143,8 @@ export default defineContentScript({
       if (presentationMode === "compact") {
         await prepareCompactState(forceFresh);
       }
+
+      await ensureUiComponent(presentationMode);
 
       if (mounted) {
         ui.remove();

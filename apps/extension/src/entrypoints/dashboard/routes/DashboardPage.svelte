@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
-  import { COMMON_LANGUAGE_OPTIONS } from "~/lib/shared/app-settings-summary";
+  import { COMMON_LANGUAGE_OPTIONS } from "../lib/app-settings-summary";
   import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
     dismissDashboardNotice,
@@ -12,7 +12,7 @@
     switchToLiteMode,
     type DashboardNotice,
     type DashboardSummary,
-  } from "~/lib/shared/dashboard-summary";
+  } from "../lib/dashboard-summary";
   import StatusBadge from "../components/StatusBadge.svelte";
 
   interface Props {

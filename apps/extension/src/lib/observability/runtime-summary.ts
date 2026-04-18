@@ -40,8 +40,7 @@ import {
 } from "~/lib/runtime/reset-manager";
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
 import { getTranslationCacheSnapshot } from "~/lib/translation/cache";
-import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
-import { clearRuntimeCaches as clearWasmNmtRuntimeCaches } from "~/lib/translation/providers/wasm-nmt-runtime";
+import { buildProviderSummaries, type ProviderSummary } from "~/lib/observability/provider-summary";
 import {
   getRegisteredTranslationProviders,
   type TranslationProviderId,
@@ -88,14 +87,19 @@ import {
   buildReleaseChecklist,
   buildVerificationHighlights,
   type ReleaseChecklistItem,
-} from "~/lib/shared/release-checklist";
+} from "~/lib/observability/release-checklist";
 import type { LatestRouteTrace } from "~/lib/translation/types";
 import { buildPageRouteExplanation, type RouteTraceSummary } from "~/lib/translation/route-trace";
 import type { ExecutionProviderId } from "~/lib/execution-providers/types";
 
 const logger = createLogger("runtime-summary");
 
-export type { ProviderId, ProviderSummary } from "~/lib/shared/provider-summary";
+async function clearWasmNmtRuntimeCaches(): Promise<void> {
+  const { clearRuntimeCaches } = await import("~/lib/translation/providers/wasm-nmt-runtime");
+  await clearRuntimeCaches();
+}
+
+export type { ProviderId, ProviderSummary } from "~/lib/observability/provider-summary";
 
 export interface RuntimeSummary {
   generatedAt: string;

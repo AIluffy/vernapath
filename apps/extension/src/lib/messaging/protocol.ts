@@ -23,7 +23,7 @@ import type {
   TranslationResult,
 } from "~/lib/translation/types";
 import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
-import type { ProviderSummary } from "~/lib/shared/provider-summary";
+import type { ProviderSummary } from "~/lib/observability/provider-summary";
 import type { RouteTraceSummary } from "~/lib/translation/route-trace";
 import type { RuntimeLogEvent } from "~/lib/shared/logger";
 import type { MetricsSnapshot } from "~/lib/shared/metrics";

@@ -1,21 +1,3 @@
-import {
-  ensureWebLlmInitialized,
-  generateWithWebLlmRuntime,
-  getWebLlmProviderState,
-  getWebLlmRuntimeState,
-  getWebLlmRuntimeMessage,
-  translateWithWebLlmRuntime,
-  unloadWebLlmRuntime,
-  warmupWebLlmRuntime,
-} from "~/lib/ai/runtime/webllm-runtime";
-import {
-  generateWithWebLlmHost,
-  getWebLlmHostState,
-  initializeWebLlmHost,
-  retryWebLlmHost,
-  unloadWebLlmHost,
-  warmupWebLlmHost,
-} from "~/lib/ai/runtime/webllm-offscreen-host";
 import { setStoredAiProviderState } from "~/lib/ai/runtime/model-state";
 import type {
   AiGenerateInput,
@@ -29,6 +11,17 @@ import type {
   StoredWebLlmRuntimeState,
 } from "~/lib/ai/types";
 import { getSettings } from "~/lib/storage/settings";
+
+type WebLlmRuntimeModule = typeof import("~/lib/ai/runtime/webllm-runtime");
+type WebLlmOffscreenHostModule = typeof import("~/lib/ai/runtime/webllm-offscreen-host");
+
+async function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
+  return import("~/lib/ai/runtime/webllm-runtime");
+}
+
+async function loadWebLlmOffscreenHost(): Promise<WebLlmOffscreenHostModule> {
+  return import("~/lib/ai/runtime/webllm-offscreen-host");
+}
 
 export type WebLlmOffscreenTaskInput =
   | {
@@ -69,21 +62,26 @@ function isOffscreenHost(input?: AiProviderExecutionContext): boolean {
   return input?.currentHost === "offscreen";
 }
 
-function toWebLlmProviderState(state: StoredWebLlmRuntimeState): AiProviderState {
+async function toWebLlmProviderState(state: StoredWebLlmRuntimeState): Promise<AiProviderState> {
   return {
     id: "webllm",
     status: state.state,
     available: state.state === "ready",
-    message: getWebLlmRuntimeMessage(state),
+    message: await getWebLlmProviderMessage(state),
     modelId: state.model,
     updatedAt: Date.now(),
   };
 }
 
+async function getWebLlmProviderMessage(state: StoredWebLlmRuntimeState): Promise<string> {
+  const { getWebLlmRuntimeMessage } = await loadWebLlmRuntime();
+  return getWebLlmRuntimeMessage(state);
+}
+
 async function persistWebLlmProviderState(
   state: StoredWebLlmRuntimeState,
 ): Promise<AiProviderState> {
-  const providerState = toWebLlmProviderState(state);
+  const providerState = await toWebLlmProviderState(state);
   await setStoredAiProviderState(providerState);
   return providerState;
 }
@@ -111,6 +109,9 @@ async function runOffscreenProviderTask(
   input: AiProviderTaskInput,
   model: string,
 ): Promise<StoredWebLlmRuntimeState> {
+  const { getWebLlmHostState, initializeWebLlmHost, warmupWebLlmHost } =
+    await loadWebLlmOffscreenHost();
+
   if (input.task === "provider.get-status") {
     return getWebLlmHostState(model);
   }
@@ -126,6 +127,9 @@ async function runBackgroundProviderTask(
   input: AiProviderTaskInput,
   model: string,
 ): Promise<StoredWebLlmRuntimeState> {
+  const { ensureWebLlmInitialized, getWebLlmRuntimeState, warmupWebLlmRuntime } =
+    await loadWebLlmRuntime();
+
   if (input.task === "provider.get-status") {
     return getWebLlmRuntimeState(model);
   }
@@ -168,6 +172,15 @@ async function translateWithProviderRuntime(
 export async function runWebLlmOffscreenTask(
   payload: WebLlmOffscreenTaskInput,
 ): Promise<WebLlmOffscreenTaskResult> {
+  const {
+    generateWithWebLlmHost,
+    getWebLlmHostState,
+    initializeWebLlmHost,
+    retryWebLlmHost,
+    unloadWebLlmHost,
+    warmupWebLlmHost,
+  } = await loadWebLlmOffscreenHost();
+
   if (payload.task === "webllm.get-state") {
     return {
       task: payload.task,
@@ -235,9 +248,11 @@ export const webLlmAiProvider: AiProvider = {
     }
 
     if (isOffscreenHost(input)) {
+      const { getWebLlmHostState } = await loadWebLlmOffscreenHost();
       return persistWebLlmProviderState(await getWebLlmHostState(model));
     }
 
+    const { getWebLlmProviderState } = await loadWebLlmRuntime();
     const state = await getWebLlmProviderState(model);
     await setStoredAiProviderState(state);
     return state;
@@ -249,8 +264,8 @@ export const webLlmAiProvider: AiProvider = {
     }
 
     const state = isOffscreenHost(input)
-      ? await initializeWebLlmHost(model)
-      : await ensureWebLlmInitialized(model);
+      ? await (await loadWebLlmOffscreenHost()).initializeWebLlmHost(model)
+      : await (await loadWebLlmRuntime()).ensureWebLlmInitialized(model);
 
     if (state.state !== "ready") {
       throw new Error(state.lastError ?? "WebLLM is not ready.");
@@ -261,11 +276,11 @@ export const webLlmAiProvider: AiProvider = {
   async unload(input) {
     const { model } = await resolveWebLlmConfig(input);
     if (isOffscreenHost(input)) {
-      await unloadWebLlmHost(model);
+      await (await loadWebLlmOffscreenHost()).unloadWebLlmHost(model);
       return;
     }
 
-    await unloadWebLlmRuntime(model);
+    await (await loadWebLlmRuntime()).unloadWebLlmRuntime(model);
   },
   async runTask(input) {
     const { enabled, model } = await resolveWebLlmConfig(input);
@@ -288,6 +303,7 @@ export const webLlmAiProvider: AiProvider = {
     }
 
     if (isOffscreenHost(input)) {
+      const { generateWithWebLlmHost } = await loadWebLlmOffscreenHost();
       const generated = await generateWithWebLlmHost(input, model);
       await persistWebLlmProviderState(generated.state);
 
@@ -299,7 +315,7 @@ export const webLlmAiProvider: AiProvider = {
       };
     }
 
-    return generateWithWebLlmRuntime(input, model);
+    return (await loadWebLlmRuntime()).generateWithWebLlmRuntime(input, model);
   },
   async translate(input: AiTranslateInput): Promise<AiTranslateResult> {
     const { enabled, model } = await resolveWebLlmConfig(input);
@@ -311,6 +327,6 @@ export const webLlmAiProvider: AiProvider = {
       return translateWithProviderRuntime(input, model);
     }
 
-    return translateWithWebLlmRuntime(input, model);
+    return (await loadWebLlmRuntime()).translateWithWebLlmRuntime(input, model);
   },
 };

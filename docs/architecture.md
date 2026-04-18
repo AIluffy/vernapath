@@ -89,9 +89,9 @@ flowchart TD
 
 ## Provider 路由说明
 
-translation fallback 现在由 [router.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation/router.ts) 直接编排。
+translation fallback 现在由 [router.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/translation/router.ts) 直接编排。
 
-- `ollama`、`webllm`、`mock` 通过 [registry.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/ai/registry.ts) 统一管理
+- `ollama`、`webllm`、`mock` 通过 [registry.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/ai/registry.ts) 统一管理
 - `wasm-nmt` 作为非 AI 的 deterministic offline fallback 单独保留
 - 旧的 `translation/providers/registry.ts` 兼容层已经移除
 
@@ -229,4 +229,4 @@ translation fallback 现在由 [router.ts](/Users/zhangxueai/Projects/idea/trans
 - `Translation Fallback` 仍然只是 fallback，不是主流程。
 - `LLM-assisted detection` 仍然只是 enhancer，不是 primary detector。
 - UI 主要负责展示与触发，不承载复杂业务逻辑。
-- 浏览器差异统一走 `modules/browser/*`，避免在 UI 或业务模块里散落环境判断。
+- 浏览器差异统一走 `lib/browser/*`，避免在 UI 或业务模块里散落环境判断。

@@ -4,10 +4,18 @@ import { clearTranslationCache } from "~/lib/translation/cache";
 import { clearRecentLogEvents } from "~/lib/shared/logger";
 import { resetMetrics } from "~/lib/shared/metrics";
 import { resetRuntimeModeState } from "~/lib/runtime/mode-manager";
-import { unloadWebLlmRuntime } from "~/lib/ai/runtime/webllm-runtime";
 import { DEFAULT_SETTINGS, updateSettings } from "~/lib/storage/settings";
 import { clearStoredProviderStates, clearStoredTabSessionStates } from "~/lib/storage/state";
-import { clearRuntimeCaches as clearWasmNmtRuntimeCaches } from "~/lib/translation/providers/wasm-nmt-runtime";
+
+async function clearWasmNmtRuntimeCaches(): Promise<void> {
+  const { clearRuntimeCaches } = await import("~/lib/translation/providers/wasm-nmt-runtime");
+  await clearRuntimeCaches();
+}
+
+async function unloadWebLlmRuntime(): Promise<void> {
+  const { unloadWebLlmRuntime } = await import("~/lib/ai/runtime/webllm-runtime");
+  await unloadWebLlmRuntime();
+}
 
 export async function resetCapabilityCache(): Promise<void> {
   clearCapabilityCache();

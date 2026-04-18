@@ -5,9 +5,7 @@ import { gatewayAiProvider } from "~/lib/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/ai/providers/lmstudio";
 import { mockAiProvider } from "~/lib/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/ai/providers/ollama";
-import { webLlmAiProvider } from "~/lib/ai/providers/webllm";
 import { libretranslateTranslationProvider } from "~/lib/translation/providers/anylang/libretranslate";
-import { wasmNmtTranslationProvider } from "~/lib/translation/providers/wasm-nmt";
 import type {
   ExecutionCapability,
   ExecutionProvider,
@@ -17,10 +15,22 @@ import type {
   ExecutionProviderStatus,
 } from "./types";
 
+type LegacyAiProvider = typeof ollamaAiProvider;
+
 interface ExecutionProviderMetaDefinition {
   kind: ExecutionProviderKind;
   meta: ReturnType<typeof createTranslationProviderMeta>;
   executionCapabilities: readonly ExecutionCapability[];
+}
+
+async function loadWebLlmAiProvider(): Promise<LegacyAiProvider> {
+  const { webLlmAiProvider } = await import("~/lib/ai/providers/webllm");
+  return webLlmAiProvider;
+}
+
+async function loadWasmNmtTranslationProvider(): Promise<ExecutionProvider> {
+  const { wasmNmtTranslationProvider } = await import("~/lib/translation/providers/wasm-nmt");
+  return wasmNmtTranslationProvider;
 }
 
 const AI_EXECUTION_PROVIDER_META: Record<
@@ -141,6 +151,18 @@ const AI_EXECUTION_PROVIDER_META: Record<
   },
 };
 
+const WASM_NMT_META = createTranslationProviderMeta({
+  id: "wasm-nmt",
+  label: "WASM NMT",
+  description:
+    "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
+  transport: "local-runtime",
+  capabilities: {
+    deterministic: true,
+    offline: true,
+  },
+});
+
 function createExecutionProviderStatus(
   meta: ExecutionProviderMetaDefinition["meta"],
   kind: ExecutionProviderKind,
@@ -194,15 +216,19 @@ export function toExecutionProviderStatusFromAiState(
   });
 }
 
-function createAiExecutionProvider(legacyProvider: typeof ollamaAiProvider): ExecutionProvider {
-  const definition = AI_EXECUTION_PROVIDER_META[legacyProvider.id];
+function createAiExecutionProvider(
+  providerId: LegacyAiProvider["id"],
+  loadProvider: () => Promise<LegacyAiProvider>,
+): ExecutionProvider {
+  const definition = AI_EXECUTION_PROVIDER_META[providerId];
 
   return {
-    id: legacyProvider.id,
+    id: providerId,
     kind: definition.kind,
     meta: definition.meta,
     executionCapabilities: definition.executionCapabilities,
     async getStatus(context?: ExecutionProviderContext) {
+      const legacyProvider = await loadProvider();
       return toExecutionProviderStatusFromAiState(
         await legacyProvider.getStatus({
           model: context?.model,
@@ -213,6 +239,7 @@ function createAiExecutionProvider(legacyProvider: typeof ollamaAiProvider): Exe
       );
     },
     async initialize(context?: ExecutionProviderContext) {
+      const legacyProvider = await loadProvider();
       if (legacyProvider.runTask) {
         return toExecutionProviderStatusFromAiState(
           await legacyProvider.runTask({
@@ -234,6 +261,7 @@ function createAiExecutionProvider(legacyProvider: typeof ollamaAiProvider): Exe
       return this.getStatus(context);
     },
     async warmup(context?: ExecutionProviderContext) {
+      const legacyProvider = await loadProvider();
       if (legacyProvider.runTask) {
         return toExecutionProviderStatusFromAiState(
           await legacyProvider.runTask({
@@ -258,12 +286,13 @@ function createAiExecutionProvider(legacyProvider: typeof ollamaAiProvider): Exe
       return {
         supported: true,
         reason:
-          legacyProvider.id === "mock"
+          providerId === "mock"
             ? "Mock translation accepts every language pair as a deterministic last resort."
             : `${definition.meta.label} is treated as broadly capable when the provider is ready.`,
       };
     },
     async translate(request, context) {
+      const legacyProvider = await loadProvider();
       const result = await legacyProvider.translate({
         sourceLang: request.sourceLanguage,
         targetLang: request.targetLanguage,
@@ -277,6 +306,7 @@ function createAiExecutionProvider(legacyProvider: typeof ollamaAiProvider): Exe
       return result.text;
     },
     async generate(input, context) {
+      const legacyProvider = await loadProvider();
       return legacyProvider.generate({
         ...input,
         model: input.model ?? context?.model,
@@ -289,7 +319,7 @@ function createAiExecutionProvider(legacyProvider: typeof ollamaAiProvider): Exe
 }
 
 function createTranslationExecutionProvider(
-  provider: typeof libretranslateTranslationProvider | typeof wasmNmtTranslationProvider,
+  provider: typeof libretranslateTranslationProvider,
   kind: ExecutionProviderKind,
   executionCapabilities: readonly ExecutionCapability[],
 ): ExecutionProvider {
@@ -315,18 +345,78 @@ function createTranslationExecutionProvider(
   };
 }
 
+function createLazyTranslationExecutionProvider(
+  providerId: "wasm-nmt",
+  kind: ExecutionProviderKind,
+  meta: ExecutionProvider["meta"],
+  executionCapabilities: readonly ExecutionCapability[],
+  loadProvider: () => Promise<ExecutionProvider>,
+): ExecutionProvider {
+  return {
+    id: providerId,
+    kind,
+    meta,
+    executionCapabilities,
+    async getStatus(context) {
+      const status = await (await loadProvider()).getStatus(context);
+      return {
+        ...status,
+        kind,
+      };
+    },
+    async initialize(context) {
+      const provider = await loadProvider();
+      return provider.initialize?.(context) ?? provider.getStatus(context);
+    },
+    async warmup(context) {
+      const provider = await loadProvider();
+      return provider.warmup?.(context) ?? provider.getStatus(context);
+    },
+    async supportsPair(sourceLanguage, targetLanguage, context) {
+      const provider = await loadProvider();
+      return (
+        (await provider.supportsPair?.(sourceLanguage, targetLanguage, context)) ?? {
+          supported: true,
+          reason: `${meta.label} is treated as broadly capable when the provider is ready.`,
+        }
+      );
+    },
+    async translate(request, context) {
+      const provider = await loadProvider();
+      if (!provider.translate) {
+        throw new Error(`${meta.label} does not implement text translation.`);
+      }
+
+      return provider.translate(request, context);
+    },
+    async translateBatch(request, context) {
+      const provider = await loadProvider();
+      if (!provider.translateBatch) {
+        throw new Error(`${meta.label} does not implement batch translation.`);
+      }
+
+      return provider.translateBatch(request, context);
+    },
+  };
+}
+
 export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
-  createAiExecutionProvider(ollamaAiProvider),
-  createTranslationExecutionProvider(wasmNmtTranslationProvider, "wasm-runtime", [
-    "translate-text",
-    "translate-batch",
-  ]),
-  createAiExecutionProvider(webLlmAiProvider),
+  createAiExecutionProvider("ollama", async () => ollamaAiProvider),
+  createLazyTranslationExecutionProvider(
+    "wasm-nmt",
+    "wasm-runtime",
+    WASM_NMT_META,
+    ["translate-text", "translate-batch"],
+    loadWasmNmtTranslationProvider,
+  ),
+  createAiExecutionProvider("webllm", loadWebLlmAiProvider),
   createTranslationExecutionProvider(libretranslateTranslationProvider, "remote-service", [
     "translate-text",
     "translate-batch",
   ]),
-  createAiExecutionProvider(lmStudioAiProvider),
-  createAiExecutionProvider(gatewayAiProvider),
-  ...(MOCK_TRANSLATION_ENABLED ? [createAiExecutionProvider(mockAiProvider)] : []),
+  createAiExecutionProvider("lmstudio", async () => lmStudioAiProvider),
+  createAiExecutionProvider("gateway", async () => gatewayAiProvider),
+  ...(MOCK_TRANSLATION_ENABLED
+    ? [createAiExecutionProvider("mock", async () => mockAiProvider)]
+    : []),
 ];

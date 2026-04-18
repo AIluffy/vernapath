@@ -27,21 +27,33 @@
 ## 项目结构
 
 - [apps/extension/src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints)
-  - 扩展入口层，包含 `popup / options / sidepanel / background / offscreen / content script`。
-- [apps/extension/src/modules/language](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/language)
+  - 扩展入口层，包含 `dashboard / options / background / offscreen / page-language.content`。
+- [apps/extension/src/entrypoints/dashboard](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard)
+  - 扩展主页面入口，拥有 `routes`、dashboard 私有 `components`、feature-local `lib`，以及首屏 onboarding/settings 组合逻辑。
+- [apps/extension/src/lib/language](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/language)
   - 原生多语言识别、resolver、orchestrator、detector、switcher、recipe 类型与缓存。
-- [apps/extension/src/modules/translation](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/translation)
-  - provider registry、router、pipeline、translation cache，以及 WebLLM / WASM NMT / Ollama 适配层。
-- [apps/extension/src/modules/messaging](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/messaging)
+- [apps/extension/src/lib/translation](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/translation)
+  - translation pipeline、router、cache，以及 provider 适配层。
+- [apps/extension/src/lib/translation-runtime](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/translation-runtime)
+  - translation provider 的共享类型、meta、status 与 registry 抽象。
+- [apps/extension/src/lib/ai](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/ai)
+  - AI provider registry、dispatcher、runtime host 与 LLM use cases。
+- [apps/extension/src/lib/messaging](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/messaging)
   - content、background、offscreen 之间的消息协议与调用封装。
-- [apps/extension/src/modules/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/browser)
+- [apps/extension/src/lib/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/browser)
   - 浏览器能力抽象、权限检查、tabs、offscreen 兼容封装。
-- [apps/extension/src/modules/storage](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/storage)
+- [apps/extension/src/lib/storage](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/storage)
   - 设置、持久状态、缓存快照的存储层。
-- [apps/extension/src/modules/shared](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/shared)
-  - logger、metrics、errors、runtime summary、release checklist 等共享基础设施。
-- [apps/extension/src/modules/runtime](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/modules/runtime)
+- [apps/extension/src/lib/runtime](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/runtime)
   - tab session state、mode manager、reset manager 等运行态编排模块。
+- [apps/extension/src/lib/diagnostics](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/diagnostics)
+  - 调试快照、诊断契约、日志过滤等面向 debug/inspection surface 的模块。
+- [apps/extension/src/lib/observability](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/observability)
+  - provider 摘要、runtime summary、release checklist 等运行时观测与展示摘要模块。
+- [apps/extension/src/lib/shared](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/shared)
+  - logger、metrics、runtime summary、release checklist 等跨功能共享基础设施，不再承载 dashboard 私有 view-model 或诊断域模块。
+- [apps/extension/src/components/ui](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/components/ui)
+  - 底层 UI 组件库，业务组件尽量按 feature 就近放置，而不是继续堆在全局 `components/`。
 
 更细的流程说明见 [docs/architecture.md](/Users/zhangxueai/Projects/idea/translate/docs/architecture.md)。
 
@@ -116,12 +128,12 @@ vp run extension#smoke
 
 ## 调试方式
 
-- `popup`
-  - 当前页快速操作入口，聚焦是否可原生切换、当前模式、轻量操作。
 - `options`
   - 主设置页，包含 provider、mode、cache、diagnostics、reset、release checklist。
-- `sidepanel`
-  - 调试与诊断面板，查看当前页摘要、provider 状态、缓存命中、日志、性能指标。
+- `dashboard`
+  - 主 tab 页面，承担 onboarding、settings、diagnostics 汇总和日常控制。
+- `page-language.content`
+  - 页面内悬浮入口与轻量诊断控件，服务当前标签页的即时切换与调试。
 - `logs / metrics / cache`
   - 所有关键链路通过统一模块聚合，而不是只打到控制台：
   - `logger`：最近事件日志

@@ -1,6 +1,6 @@
-import type { ProviderSummary } from "./provider-summary";
+import type { ProviderSummary } from "../observability/provider-summary";
 import type { RouteTraceSummary } from "../translation/route-trace";
-import type { RuntimeLogEvent } from "./logger";
+import type { RuntimeLogEvent } from "../shared/logger";
 
 export interface DashboardDiagnosticsInput {
   recentErrors: RuntimeLogEvent[];

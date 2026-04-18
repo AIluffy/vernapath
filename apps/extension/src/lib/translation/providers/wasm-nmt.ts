@@ -3,13 +3,7 @@ import type {
   ExecutionProviderContext,
   ExecutionProviderStatus,
 } from "~/lib/execution-providers/types";
-import {
-  ensureInitialized,
-  getRuntimeState,
-  supportsPair,
-  translateText,
-  translateBatch,
-} from "~/lib/translation/providers/wasm-nmt-runtime";
+import type { StoredWasmNmtRuntimeState } from "~/lib/translation/providers/wasm-nmt-runtime";
 import {
   createTranslationProviderMeta,
   type TranslationBatchRequest,
@@ -29,7 +23,11 @@ const WASM_NMT_META = createTranslationProviderMeta({
   },
 });
 
-function getStatusDetail(state: Awaited<ReturnType<typeof getRuntimeState>>): string {
+async function loadWasmNmtRuntime() {
+  return import("~/lib/translation/providers/wasm-nmt-runtime");
+}
+
+function getStatusDetail(state: StoredWasmNmtRuntimeState): string {
   if (state.state === "unsupported") {
     return "Current browser runtime does not expose the minimum WebAssembly features required for the WASM NMT baseline.";
   }
@@ -63,6 +61,7 @@ export const wasmNmtTranslationProvider: ExecutionProvider = {
     targetLanguage: string,
     context?: ExecutionProviderContext,
   ): Promise<TranslationPairSupportResult> {
+    const { supportsPair } = await loadWasmNmtRuntime();
     const supported = await supportsPair(sourceLanguage, targetLanguage, context);
     return {
       supported,
@@ -72,14 +71,17 @@ export const wasmNmtTranslationProvider: ExecutionProvider = {
     };
   },
   async initialize(context?: ExecutionProviderContext) {
+    const { ensureInitialized } = await loadWasmNmtRuntime();
     await ensureInitialized(context);
     return this.getStatus(context);
   },
   async warmup(context?: ExecutionProviderContext) {
+    const { ensureInitialized } = await loadWasmNmtRuntime();
     await ensureInitialized(context);
     return this.getStatus(context);
   },
   async getStatus(context?: ExecutionProviderContext): Promise<ExecutionProviderStatus> {
+    const { getRuntimeState } = await loadWasmNmtRuntime();
     if (context?.enabled === false) {
       const state = await getRuntimeState(context);
       return {
@@ -122,6 +124,7 @@ export const wasmNmtTranslationProvider: ExecutionProvider = {
     };
   },
   async translate(input: TranslationTextRequest, context?: ExecutionProviderContext) {
+    const { translateText } = await loadWasmNmtRuntime();
     return translateText(
       input.text,
       {
@@ -132,6 +135,7 @@ export const wasmNmtTranslationProvider: ExecutionProvider = {
     );
   },
   async translateBatch(input: TranslationBatchRequest, context?: ExecutionProviderContext) {
+    const { translateBatch } = await loadWasmNmtRuntime();
     return translateBatch(
       input.texts,
       {

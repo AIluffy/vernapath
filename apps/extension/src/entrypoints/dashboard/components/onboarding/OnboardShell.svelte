@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { OnboardingStep } from "~/lib/shared/onboarding";
+  import type { OnboardingStep } from "../../lib/onboarding";
   import ProgressStepper from "./ProgressStepper.svelte";
   import TopNav from "./TopNav.svelte";
 

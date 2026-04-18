@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "ready": "vp fmt && vp lint && vp run extension#check && vp run test -r && vp run build -r",
-    "dev": "vp run website#dev",
+    "dev": "vp run extension#dev",
+    "build": "vp run extension#build",
+    "check": "vp run extension#check",
+    "zip": "vp run extension#zip",
     "dev:extension": "vp run extension#dev",
     "build:extension": "vp run extension#build",
     "check:extension": "vp run extension#check",

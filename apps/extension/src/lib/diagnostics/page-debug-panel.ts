@@ -17,10 +17,10 @@ import {
   getTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/runtime/session-state";
+import { filterRuntimeLogsForScope } from "~/lib/diagnostics/runtime-log-filter";
 import { getRecentLogEvents } from "~/lib/shared/logger";
 import { getMetricsSnapshot } from "~/lib/shared/metrics";
-import { buildProviderSummaries } from "~/lib/shared/provider-summary";
-import { filterRuntimeLogsForScope } from "~/lib/shared/runtime-log-filter";
+import { buildProviderSummaries } from "~/lib/observability/provider-summary";
 import { getSettings } from "~/lib/storage/settings";
 import { getExtensionState } from "~/lib/storage/state";
 import {

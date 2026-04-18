@@ -1,7 +1,7 @@
 <script lang="ts">
   import SearchableSelect, {
     type SearchableSelectOption,
-  } from "~/components/selectors/SearchableSelect.svelte";
+  } from "./SearchableSelect.svelte";
   import { getLocaleNativeLabel } from "~/lib/language/normalization/locale-matcher";
 
   export interface LanguageSelectorOption {

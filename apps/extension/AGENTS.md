@@ -8,7 +8,11 @@ This file applies specifically to [apps/extension](/Users/zhangxueai/Projects/id
 - WXT entrypoints live under [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints).
 - The canonical tab-based extension page lives under [src/entrypoints/dashboard](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard) and owns the dashboard/settings/onboarding route shell.
 - Shared extension logic lives under [src/lib](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib).
-- Shared Svelte components live under [src/components](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/components).
+- Diagnostics-specific logic should live under [src/lib/diagnostics](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/diagnostics).
+- Runtime observability and summary-building logic should live under [src/lib/observability](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/observability).
+- Shared base UI components live under [src/components/ui](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/components/ui).
+- Feature-specific Svelte components should live close to their owning entrypoint, such as [src/entrypoints/dashboard/components](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard/components).
+- Feature-specific view-models and page orchestration helpers should also live close to their owning entrypoint, such as [src/entrypoints/dashboard/lib](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard/lib).
 - Shared processed styles live under [src/assets/styles](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/assets/styles).
 - Generic helpers live under [src/utils](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/utils).
 - Extension runtime config lives at [src/app.config.ts](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/app.config.ts).
@@ -18,7 +22,10 @@ This file applies specifically to [apps/extension](/Users/zhangxueai/Projects/id
 
 - Inside shared source directories, use `~/*` imports consistently.
 - Shared business code should import from `~/lib/*`.
-- Shared reusable Svelte components should import from `~/components/*`.
+- Diagnostics modules should import from `~/lib/diagnostics/*`.
+- Observability modules should import from `~/lib/observability/*`.
+- Shared base UI components should import from `~/components/ui/*`.
+- Feature-local components should prefer relative imports within the owning entrypoint tree.
 - Generic helpers should import from `~/utils`.
 - From [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints) into shared code, use `~/*`.
 - Local UI composition within a single entrypoint folder may keep relative imports such as `./App.svelte` or `./ui/LanguageSwitcher.svelte`.

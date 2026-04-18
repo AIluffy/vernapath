@@ -14,8 +14,7 @@ import { clearRecipeCache, invalidateRecipe, setCachedRecipe } from "~/lib/langu
 import {
   clearPageDebugPanelCaches,
   getPageDebugPanelSnapshot,
-} from "~/lib/shared/page-debug-panel";
-import { createLogger } from "~/lib/shared/logger";
+} from "~/lib/diagnostics/page-debug-panel";
 import {
   getTabSessionState,
   clearTabSessionState,
@@ -24,6 +23,7 @@ import {
 } from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
 import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
+import { createLogger } from "~/lib/shared/logger";
 import { recordLatestRouteTrace } from "~/lib/shared/metrics";
 import { updateExtensionState } from "~/lib/storage/state";
 import {

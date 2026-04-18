@@ -1,13 +1,9 @@
 import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
   resolveLanguageEntries,
-  switchPageLanguage,
 } from "~/lib/language/orchestrator";
-import { collectDetectionProbes, resolveSiteLanguageCapability } from "~/lib/language/resolver";
-import { promoteRecipeToVerified } from "~/lib/language/recipe-cache";
 import { createLogger } from "~/lib/shared/logger";
 import { getSettings } from "~/lib/storage/settings";
-import { runTranslationPipeline } from "~/lib/translation/pipeline";
 import { getDebugTranslationProviderIds, isDebugActionEnabled } from "~/lib/debug/actions";
 import type { PageTranslationDomSession } from "~/lib/translation/dom/engine";
 import type {
@@ -20,6 +16,22 @@ const logger = createLogger("content-handlers");
 const statusListeners = new Set<(payload: LanguageStatusMessage["payload"]) => void>();
 let handlersRegistered = false;
 let activeTranslationSession: PageTranslationDomSession | null = null;
+
+async function loadLanguageOrchestrator() {
+  return import("~/lib/language/orchestrator");
+}
+
+async function loadLanguageResolver() {
+  return import("~/lib/language/resolver");
+}
+
+async function loadRecipeCache() {
+  return import("~/lib/language/recipe-cache");
+}
+
+async function loadTranslationPipeline() {
+  return import("~/lib/translation/pipeline");
+}
 
 export function subscribeLanguageStatus(
   listener: (payload: LanguageStatusMessage["payload"]) => void,
@@ -54,7 +66,9 @@ export function registerContentHandlers(): void {
     (message: ExtensionMessage, _sender, sendResponse: (response: ExtensionResponse) => void) => {
       if (message.type === "language.resolve.local") {
         void getSettings()
-          .then((settings) => {
+          .then(async (settings) => {
+            const { resolveSiteLanguageCapability } = await loadLanguageResolver();
+
             return resolveSiteLanguageCapability(document, window.location.href, {
               tabId: message.payload?.tabId,
               useRecipeCache: message.payload?.useRecipeCache ?? settings.recipeCacheEnabled,
@@ -86,7 +100,7 @@ export function registerContentHandlers(): void {
 
       if (message.type === "language.switch.local") {
         void getSettings()
-          .then((settings) => {
+          .then(async (settings) => {
             if (
               message.payload.debugAllowedActions &&
               !isDebugActionEnabled("native.switch", message.payload.debugAllowedActions)
@@ -96,6 +110,7 @@ export function registerContentHandlers(): void {
               );
             }
 
+            const { switchPageLanguage } = await loadLanguageOrchestrator();
             return switchPageLanguage(
               message.payload.targetLanguage,
               document,
@@ -137,6 +152,8 @@ export function registerContentHandlers(): void {
           try {
             await restoreActiveTranslationSession();
             const settings = await getSettings();
+            const { resolveSiteLanguageCapability } = await loadLanguageResolver();
+            const { runTranslationPipeline } = await loadTranslationPipeline();
             const capability = await resolveSiteLanguageCapability(document, window.location.href, {
               useRecipeCache: settings.recipeCacheEnabled,
               settings,
@@ -217,6 +234,9 @@ export function registerContentHandlers(): void {
       if (message.type === "recipe.promote.local") {
         void getSettings()
           .then(async (settings) => {
+            const { resolveSiteLanguageCapability, collectDetectionProbes } =
+              await loadLanguageResolver();
+            const { promoteRecipeToVerified } = await loadRecipeCache();
             const capability = await resolveSiteLanguageCapability(document, window.location.href, {
               useRecipeCache: settings.recipeCacheEnabled,
               settings,

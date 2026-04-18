@@ -1,10 +1,14 @@
 import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/language/orchestrator";
 import { openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
-import { registerBackgroundHandlers } from "~/lib/messaging/background-handlers";
 import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import { createLogger } from "~/lib/shared/logger";
 
 const logger = createLogger("background");
+
+async function registerHandlers(): Promise<void> {
+  const { registerBackgroundHandlers } = await import("~/lib/messaging/background-handlers");
+  registerBackgroundHandlers();
+}
 
 export default defineBackground(() => {
   browser.runtime.onInstalled.addListener((details) => {
@@ -32,5 +36,7 @@ export default defineBackground(() => {
       });
   });
 
-  registerBackgroundHandlers();
+  void registerHandlers().catch((error: unknown) => {
+    logger.error("Failed to register background handlers", { error });
+  });
 });

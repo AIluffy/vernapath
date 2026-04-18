@@ -2,20 +2,20 @@
   import { onMount } from "svelte";
   import { fly, scale } from "svelte/transition";
   import appConfig from "~/app.config";
-  import Badge from "~/components/onboarding/Badge.svelte";
-  import LanguageSelector from "~/components/language/LanguageSelector.svelte";
-  import SearchableSelect from "~/components/selectors/SearchableSelect.svelte";
-  import IconGlyph from "~/components/onboarding/IconGlyph.svelte";
-  import OnboardShell from "~/components/onboarding/OnboardShell.svelte";
-  import PrimaryButton from "~/components/onboarding/PrimaryButton.svelte";
-  import RadioGroup from "~/components/onboarding/RadioGroup.svelte";
-  import SecondaryButton from "~/components/onboarding/SecondaryButton.svelte";
-  import SettingsFieldGroup from "~/components/onboarding/SettingsFieldGroup.svelte";
-  import SoftAlert from "~/components/onboarding/SoftAlert.svelte";
-  import StatusRowCard from "~/components/onboarding/StatusRowCard.svelte";
-  import StrategyOptionCard from "~/components/onboarding/StrategyOptionCard.svelte";
-  import SummaryCard from "~/components/onboarding/SummaryCard.svelte";
-  import Toggle from "~/components/onboarding/Toggle.svelte";
+  import LanguageSelector from "../components/controls/LanguageSelector.svelte";
+  import SearchableSelect from "../components/controls/SearchableSelect.svelte";
+  import Badge from "../components/onboarding/Badge.svelte";
+  import IconGlyph from "../components/onboarding/IconGlyph.svelte";
+  import OnboardShell from "../components/onboarding/OnboardShell.svelte";
+  import PrimaryButton from "../components/onboarding/PrimaryButton.svelte";
+  import RadioGroup from "../components/onboarding/RadioGroup.svelte";
+  import SecondaryButton from "../components/onboarding/SecondaryButton.svelte";
+  import SettingsFieldGroup from "../components/onboarding/SettingsFieldGroup.svelte";
+  import SoftAlert from "../components/onboarding/SoftAlert.svelte";
+  import StatusRowCard from "../components/onboarding/StatusRowCard.svelte";
+  import StrategyOptionCard from "../components/onboarding/StrategyOptionCard.svelte";
+  import SummaryCard from "../components/onboarding/SummaryCard.svelte";
+  import Toggle from "../components/onboarding/Toggle.svelte";
   import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
   import {
     COMMON_LANGUAGE_OPTIONS,
@@ -23,7 +23,7 @@
     getAppSettingsSummary,
     refreshOllamaModels,
     type AppSettingsSummary,
-  } from "~/lib/shared/app-settings-summary";
+  } from "../lib/app-settings-summary";
   import {
     ENVIRONMENT_CHECK_SAMPLES,
     ONBOARDING_STEPS,
@@ -33,7 +33,7 @@
     getStrategyOption,
     type EnvironmentCheckStatus,
     type OnboardingStrategyId,
-  } from "~/lib/shared/onboarding";
+  } from "../lib/onboarding";
   import type { DefaultPageBehavior } from "~/lib/storage/settings";
 
   interface Props {

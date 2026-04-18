@@ -1,5 +1,5 @@
 import type { StoredWebLlmRuntimeState } from "~/lib/ai/types";
-import type { ProviderSummary } from "~/lib/shared/provider-summary";
+import type { ProviderSummary } from "~/lib/observability/provider-summary";
 import type { LatestRouteTrace } from "~/lib/translation/types";
 
 export type ReleaseChecklistSeverity = "blocking" | "warning";

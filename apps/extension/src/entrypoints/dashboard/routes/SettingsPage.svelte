@@ -6,8 +6,8 @@
   import Languages from "@lucide/svelte/icons/languages";
   import Route from "@lucide/svelte/icons/route";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
-  import LanguageSelector from "~/components/language/LanguageSelector.svelte";
-  import SearchableSelect from "~/components/selectors/SearchableSelect.svelte";
+  import LanguageSelector from "../components/controls/LanguageSelector.svelte";
+  import SearchableSelect from "../components/controls/SearchableSelect.svelte";
   import { STORAGE_KEYS } from "~/lib/storage/keys";
   import {
     COMMON_LANGUAGE_OPTIONS,
@@ -69,7 +69,7 @@
     testOllamaConnection,
     warmupWebLlmProvider,
     type AppSettingsSummary,
-  } from "~/lib/shared/app-settings-summary";
+  } from "../lib/app-settings-summary";
   import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
   import type {
     DefaultMode,
