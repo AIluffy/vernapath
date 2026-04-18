@@ -44,8 +44,8 @@ export interface LatestRouteTrace {
   cacheHits?: number;
   cacheMisses?: number;
   translatedNodes?: number;
-  usedOffscreen?: boolean;
-  usedBatch?: boolean;
+  executionHost?: "content" | "background" | "offscreen";
+  executionMode?: "single" | "provider-batch";
   fallbackTriggered?: boolean;
   primaryFailureReason?: string;
   domTranslationState?: "idle" | "translated" | "restoring";
@@ -72,7 +72,8 @@ export interface TranslationResult {
   selectionReason?: string;
   cacheHits?: number;
   cacheMisses?: number;
-  usedOffscreen?: boolean;
+  executionHost?: "content" | "background" | "offscreen";
+  executionMode?: "single" | "provider-batch";
   latestRouteTrace?: LatestRouteTrace;
   attemptedProviders?: LatestRouteTraceAttempt[];
 }

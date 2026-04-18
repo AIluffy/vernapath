@@ -5,6 +5,7 @@ export type TranslationTransport = "local-runtime" | "browser-direct" | "http-ap
 export type TranslationTaskKind = "page-fallback" | "batch";
 export type TranslationProviderState =
   | "checking"
+  | "downloading"
   | "initializing"
   | "ready"
   | "warming-up"
@@ -56,9 +57,11 @@ export interface TranslationProviderContext {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  registryUrl?: string;
   enabled?: boolean;
   autoWarmup?: boolean;
   eagerLifecycle?: boolean;
+  loadPolicy?: "manual" | "on-select" | "eager";
   translationTask?: TranslationTaskKind;
   allowBrowserRuntimeTranslation?: boolean;
   sourceLanguage?: string;

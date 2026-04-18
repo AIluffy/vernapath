@@ -6,6 +6,7 @@ import {
 import { openCurrentPageLanguageSwitcherHint } from "~/lib/shared/runtime-summary";
 import {
   getRuntimeSummary,
+  clearWasmNmtCaches,
   initializeWasmNmt,
   initializeWebLlm,
   retryWasmNmt,
@@ -23,6 +24,7 @@ import {
 import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/runtime/mode-manager";
 import { getStrategyOption, type OnboardingStrategyId } from "~/lib/shared/onboarding";
 import {
+  getProviderSettingsEntry,
   getSettings,
   setAutoFallback,
   setAutoSwitchToDefaultLanguage,
@@ -284,8 +286,10 @@ async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSum
 export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const settings = await getSettings();
   const runtime = await getRuntimeSummary();
-  const ollamaInspection = await inspectOllamaEndpoint(settings.ollamaBaseUrl);
-  const parsedBaseUrl = parseOllamaBaseUrl(settings.ollamaBaseUrl);
+  const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
+  const ollamaBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
+  const ollamaInspection = await inspectOllamaEndpoint(ollamaBaseUrl);
+  const parsedBaseUrl = parseOllamaBaseUrl(ollamaBaseUrl);
   const providers = runtime.providers;
 
   return {
@@ -298,7 +302,7 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       autoDetect: settings.ollamaAutoDetect,
       reachable: ollamaInspection.available,
       modelOptions: ollamaInspection.models,
-      selectedModel: settings.preferredOllamaModel || ollamaInspection.detectedModel || "",
+      selectedModel: ollamaSettings.model || ollamaInspection.detectedModel || "",
       detectedModel: ollamaInspection.detectedModel,
       message: ollamaInspection.message,
     },
@@ -372,36 +376,27 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
     if (defaultMode === "lite") {
       await updateSettings({
         startupMode: "lite",
-        preferredFallbackProvider: "wasm-nmt",
-        defaultFallbackProvider: "wasm-nmt",
-        preferOllama: false,
-        providerPriorityOrder: appendUnmentionedProviders(
+        executionProviderOrder: appendUnmentionedProviders(
           ["wasm-nmt", "ollama", "webllm"],
-          settings.providerPriorityOrder,
+          settings.executionProviderOrder,
         ),
       });
       await setLightweightMode(true);
     } else if (defaultMode === "balanced") {
       await updateSettings({
         startupMode: "auto",
-        preferredFallbackProvider: "ollama",
-        defaultFallbackProvider: "ollama",
-        preferOllama: true,
-        providerPriorityOrder: appendUnmentionedProviders(
+        executionProviderOrder: appendUnmentionedProviders(
           ["ollama", "wasm-nmt", "webllm"],
-          settings.providerPriorityOrder,
+          settings.executionProviderOrder,
         ),
       });
       await setLightweightMode(false);
     } else {
       await updateSettings({
         startupMode: "enhanced",
-        preferredFallbackProvider: "ollama",
-        defaultFallbackProvider: "ollama",
-        preferOllama: true,
-        providerPriorityOrder: appendUnmentionedProviders(
+        executionProviderOrder: appendUnmentionedProviders(
           ["ollama", "webllm", "wasm-nmt"],
-          settings.providerPriorityOrder,
+          settings.executionProviderOrder,
         ),
       });
       await setLightweightMode(false);
@@ -440,7 +435,16 @@ export async function applyStrategySelection(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const strategy = getStrategyOption(strategyId);
-    await updateSettings(strategy.settingsPatch);
+    const settings = await getSettings();
+    await updateSettings({
+      ...strategy.settingsPatch,
+      executionProviderSettings: strategy.settingsPatch.executionProviderSettings
+        ? {
+            ...settings.executionProviderSettings,
+            ...strategy.settingsPatch.executionProviderSettings,
+          }
+        : undefined,
+    });
     await setLightweightMode(strategy.mode === "lite");
     await clearRuntimeModeOverride();
   });
@@ -461,6 +465,7 @@ export async function applyOnboardingDraft(input: {
 }): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const strategy = getStrategyOption(input.strategyId);
+    const settings = await getSettings();
     await updateSettings({
       ...strategy.settingsPatch,
       ...getBehaviorPatch(input.defaultPageBehavior),
@@ -470,8 +475,15 @@ export async function applyOnboardingDraft(input: {
       showFloatingSwitcher: input.showFloatingSwitcher,
       translationCacheEnabled: input.translationCacheEnabled,
       cacheEnabled: input.translationCacheEnabled,
-      ollamaBaseUrl: buildOllamaBaseUrl(input.ollamaBaseUrl, input.ollamaPort),
-      preferredOllamaModel: input.preferredOllamaModel,
+      executionProviderSettings: {
+        ...settings.executionProviderSettings,
+        ...strategy.settingsPatch.executionProviderSettings,
+        ollama: {
+          ...settings.executionProviderSettings.ollama,
+          baseUrl: buildOllamaBaseUrl(input.ollamaBaseUrl, input.ollamaPort),
+          model: input.preferredOllamaModel,
+        },
+      },
       maxCacheEntries: input.maxCacheEntries,
       maxRetry: input.maxRetry,
     });
@@ -501,7 +513,7 @@ export async function saveProviderPriority(
   return refreshAfter(async () => {
     const settings = await getSettings();
     await setProviderPriorityOrder(
-      appendUnmentionedProviders(providerPriorityOrder, settings.providerPriorityOrder),
+      appendUnmentionedProviders(providerPriorityOrder, settings.executionProviderOrder),
     );
   });
 }
@@ -518,7 +530,7 @@ export async function moveProviderPriority(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const settings = await getSettings();
-    const providerPriorityOrder = [...settings.providerPriorityOrder];
+    const providerPriorityOrder = [...settings.executionProviderOrder];
     const currentIndex = providerPriorityOrder.indexOf(providerId);
     if (currentIndex === -1) {
       return;
@@ -785,8 +797,11 @@ export async function testOllamaConnection(): Promise<AppSettingsSummary> {
 export async function refreshOllamaModels(): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const settings = await getSettings();
-    const inspection = await inspectOllamaEndpoint(settings.ollamaBaseUrl);
-    const preferredModel = settings.preferredOllamaModel || inspection.detectedModel;
+    const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
+    const inspection = await inspectOllamaEndpoint(
+      ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
+    );
+    const preferredModel = ollamaSettings.model || inspection.detectedModel;
     if (preferredModel) {
       await setPreferredOllamaModel(preferredModel);
     }
@@ -815,6 +830,11 @@ export async function initializeWasmNmtProvider(): Promise<AppSettingsSummary> {
 
 export async function retryWasmNmtProvider(): Promise<AppSettingsSummary> {
   await retryWasmNmt();
+  return getAppSettingsSummary();
+}
+
+export async function clearWasmNmtCachesAction(): Promise<AppSettingsSummary> {
+  await clearWasmNmtCaches();
   return getAppSettingsSummary();
 }
 

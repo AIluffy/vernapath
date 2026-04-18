@@ -15,18 +15,44 @@ export interface RuntimeLogEvent {
 const DEFAULT_MAX_LOGS = 20;
 let recentLogs: RuntimeLogEvent[] = [];
 let logsHydrated = false;
+let logsHydrationPromise: Promise<void> | null = null;
+let logMutationQueue: Promise<void> = Promise.resolve();
 
 async function hydrateLogs(): Promise<void> {
   if (logsHydrated) {
     return;
   }
 
-  recentLogs = await getStoredRecentLogs();
-  logsHydrated = true;
+  if (!logsHydrationPromise) {
+    logsHydrationPromise = (async () => {
+      recentLogs = await getStoredRecentLogs();
+      logsHydrated = true;
+    })().finally(() => {
+      logsHydrationPromise = null;
+    });
+  }
+
+  await logsHydrationPromise;
 }
 
-function persistLogs(): void {
-  void setStoredRecentLogs([...recentLogs]);
+async function persistLogs(): Promise<void> {
+  await setStoredRecentLogs([...recentLogs]);
+}
+
+function enqueueLogMutation(mutator: () => void): Promise<void> {
+  const nextMutation = logMutationQueue
+    .catch(() => undefined)
+    .then(async () => {
+      await hydrateLogs();
+      mutator();
+      await persistLogs();
+    });
+
+  logMutationQueue = nextMutation.catch((error: unknown) => {
+    console.error("[logger] Failed to persist recent logs", error);
+  });
+
+  return nextMutation;
 }
 
 export function pushRuntimeLog(
@@ -45,19 +71,22 @@ export function pushRuntimeLog(
     payload,
   };
 
-  recentLogs = [logEntry, ...recentLogs].slice(0, maxEntries);
-  persistLogs();
+  void enqueueLogMutation(() => {
+    recentLogs = [logEntry, ...recentLogs].slice(0, maxEntries);
+  });
 }
 
 export async function getRecentLogEvents(): Promise<RuntimeLogEvent[]> {
   await hydrateLogs();
+  await logMutationQueue;
   return [...recentLogs];
 }
 
 export async function clearRecentLogEvents(): Promise<void> {
-  recentLogs = [];
-  logsHydrated = true;
-  await setStoredRecentLogs([]);
+  await enqueueLogMutation(() => {
+    recentLogs = [];
+    logsHydrated = true;
+  });
 }
 
 export function createLogger(scope: string) {

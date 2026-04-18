@@ -21,14 +21,14 @@ function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrac
         reason: "WebLLM is unsupported in this browser runtime.",
       },
       {
-        providerId: "chatgpt",
+        providerId: "gateway",
         transport: "http-api",
         state: "blocked",
         available: false,
         pairSupported: true,
         reasonCode: "blocked-by-policy",
         stage: "fallback",
-        reason: "ChatGPT is blocked by policy until remote routing is enabled.",
+        reason: "AI Gateway is blocked by policy until remote routing is enabled.",
       },
     ],
     outcome: "translation-success",
@@ -51,7 +51,7 @@ describe("page debug route explanation", () => {
       }),
       expect.objectContaining({
         reasonCode: "blocked-by-policy",
-        humanReadable: "ChatGPT was blocked by policy, so the route skipped it.",
+        humanReadable: "AI Gateway was blocked by policy, so the route skipped it.",
       }),
     ]);
     expect(explanation.supportingDetail).toContain("Transport http-api");
@@ -62,7 +62,7 @@ describe("page debug route explanation", () => {
       createTrace({
         cacheHits: 0,
         cacheMisses: 2,
-        usedBatch: false,
+        executionMode: "single",
         outcome: "translation-success",
       }),
     );
@@ -73,7 +73,8 @@ describe("page debug route explanation", () => {
     const materialEffect = buildPageRouteExplanation(
       createTrace({
         cacheHits: 1,
-        usedBatch: true,
+        executionMode: "provider-batch",
+        executionHost: "offscreen",
         outcome: "restore-success",
         detail: "Fallback translation restored to original content.",
       }),

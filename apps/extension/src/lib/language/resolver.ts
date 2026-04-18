@@ -23,7 +23,7 @@ import { getSettings, isRecipeSiteDisabled, type ExtensionSettings } from "~/lib
 import { inferLanguageCapabilityWithLlm } from "~/lib/language/inference/llm-detector";
 import { generateRecipeFromLlmResult } from "~/lib/language/inference/recipe-generator";
 import { createLogger } from "~/lib/shared/logger";
-import { findTabSessionStateByUrl } from "~/lib/runtime/session-state";
+import { getTabSessionState } from "~/lib/runtime/session-state";
 import { incrementMetric, recordDetectorSummary, recordDuration } from "~/lib/shared/metrics";
 import { getDebugDetectionProviderIds, type DebugActionId } from "~/lib/debug/actions";
 
@@ -31,6 +31,7 @@ const logger = createLogger("language-resolver");
 const inFlightCapabilityResolves = new Map<string, Promise<SiteLanguageCapability>>();
 
 export interface ResolverOptions {
+  tabId?: number;
   useRecipeCache?: boolean;
   settings?: ExtensionSettings;
   forceFresh?: boolean;
@@ -375,7 +376,10 @@ export async function resolveSiteLanguageCapability(
     const cacheEnabled = suppressPersistence ? false : settings.cacheEnabled;
     const recipeCacheAllowed = useRecipeCache && !isRecipeSiteDisabled(url, settings);
 
-    const sessionState = await findTabSessionStateByUrl(url);
+    const sessionState =
+      typeof options === "object" && typeof options.tabId === "number"
+        ? await getTabSessionState(options.tabId)
+        : null;
     if (
       !suppressPersistence &&
       !forceFresh &&

@@ -59,7 +59,10 @@ export async function resolveLanguageForTab(
 ): Promise<LanguageResolvePayload> {
   const response = await sendTabMessage(target.tabId, {
     type: "language.resolve.local",
-    payload: options,
+    payload: {
+      ...options,
+      tabId: target.tabId,
+    },
   });
 
   if (!response.ok) {

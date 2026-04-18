@@ -1,7 +1,16 @@
 import { isDashboardPageUrl, openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
 import { runOffscreenTask } from "~/lib/browser/offscreen";
-import { isAiProviderId } from "~/lib/ai/capabilities";
-import { dispatchAiProviderTask } from "~/lib/ai/dispatcher";
+import {
+  dispatchExecutionProviderTask,
+  dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch,
+} from "~/lib/execution-providers/dispatcher";
+import {
+  clearCapabilityCache,
+  removeCachedCapability,
+  setCachedCapability,
+} from "~/lib/language/capability-cache";
+import { clearRecipeCache, invalidateRecipe, setCachedRecipe } from "~/lib/language/recipe-cache";
 import {
   clearPageDebugPanelCaches,
   getPageDebugPanelSnapshot,
@@ -9,12 +18,18 @@ import {
 import { createLogger } from "~/lib/shared/logger";
 import {
   getTabSessionState,
+  clearTabSessionState,
   updateTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/runtime/mode-manager";
 import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
 import { recordLatestRouteTrace } from "~/lib/shared/metrics";
+import { updateExtensionState } from "~/lib/storage/state";
+import {
+  clearStoredAiProviderStates,
+  setStoredAiProviderState,
+} from "~/lib/ai/runtime/model-state";
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -29,7 +44,6 @@ import {
   createRestoreStartedTrace,
   getTranslationResultSelectionReason,
 } from "~/lib/translation/route-trace";
-import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
 
 const logger = createLogger("background-handlers");
 
@@ -144,7 +158,124 @@ export function registerBackgroundHandlers(): void {
               return;
             }
 
-            await browser.storage.local.remove(message.payload.keys);
+            if (message.payload.operation === "remove") {
+              await browser.storage.local.remove(message.payload.keys);
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "extension-state.patch") {
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: await updateExtensionState(message.payload.patch),
+              });
+              return;
+            }
+
+            if (message.payload.operation === "tab-session.patch") {
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: await updateTabSessionState(message.payload.tabId, message.payload.patch),
+              });
+              return;
+            }
+
+            if (message.payload.operation === "tab-session.clear") {
+              await clearTabSessionState(message.payload.tabId);
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "capability-cache.set") {
+              await setCachedCapability(
+                message.payload.url,
+                message.payload.capability,
+                message.payload.probes ?? [],
+              );
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "capability-cache.remove") {
+              await removeCachedCapability(message.payload.url);
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "capability-cache.clear") {
+              await clearCapabilityCache();
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "recipe-cache.set") {
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data:
+                  (await setCachedRecipe(
+                    message.payload.url,
+                    message.payload.capability,
+                    message.payload.probes,
+                    message.payload.options,
+                  )) ?? null,
+              });
+              return;
+            }
+
+            if (message.payload.operation === "recipe-cache.remove") {
+              await invalidateRecipe(message.payload.url);
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "recipe-cache.clear") {
+              await clearRecipeCache();
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            if (message.payload.operation === "extension-state.ai-provider.upsert") {
+              await setStoredAiProviderState(message.payload.state);
+              sendResponse({
+                ok: true,
+                type: "storage.local.proxy",
+                data: {},
+              });
+              return;
+            }
+
+            await clearStoredAiProviderStates();
             sendResponse({
               ok: true,
               type: "storage.local.proxy",
@@ -159,27 +290,61 @@ export function registerBackgroundHandlers(): void {
 
       if (message.type === "offscreen.task") {
         void (async () => {
-          if (
-            (message.payload.task === "provider.get-status" ||
-              message.payload.task === "provider.initialize" ||
-              message.payload.task === "provider.warmup") &&
-            isAiProviderId(message.payload.providerId) &&
-            message.payload.providerId !== "webllm"
-          ) {
-            const result = await dispatchAiProviderTask(
+          if (message.payload.task === "execution.provider-task") {
+            const result = await dispatchExecutionProviderTask(
+              message.payload.providerTask,
+              message.payload.providerId,
               {
-                task: message.payload.task,
+                ...message.payload.providerContext,
+                currentHost: "background",
+              },
+            );
+            return {
+              task: "execution.provider-task",
+              providerId: message.payload.providerId,
+              status: result.status,
+            } as const;
+          }
+
+          if (message.payload.task === "execution.translate") {
+            const result = await dispatchExecutionTranslate(
+              {
                 providerId: message.payload.providerId,
+                sourceLanguage: message.payload.sourceLanguage,
+                targetLanguage: message.payload.targetLanguage,
+                text: message.payload.text,
               },
               {
+                ...message.payload.providerContext,
                 currentHost: "background",
               },
             );
 
             return {
-              task: message.payload.task,
+              task: "execution.translate",
               providerId: message.payload.providerId,
-              status: toTranslationProviderStatusFromAiState(result.state),
+              result,
+            } as const;
+          }
+
+          if (message.payload.task === "execution.translate-batch") {
+            const result = await dispatchExecutionTranslateBatch(
+              {
+                providerId: message.payload.providerId,
+                sourceLanguage: message.payload.sourceLanguage,
+                targetLanguage: message.payload.targetLanguage,
+                texts: message.payload.texts,
+              },
+              {
+                ...message.payload.providerContext,
+                currentHost: "background",
+              },
+            );
+
+            return {
+              task: "execution.translate-batch",
+              providerId: message.payload.providerId,
+              result,
             } as const;
           }
 

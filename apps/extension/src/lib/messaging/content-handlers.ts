@@ -56,6 +56,7 @@ export function registerContentHandlers(): void {
         void getSettings()
           .then((settings) => {
             return resolveSiteLanguageCapability(document, window.location.href, {
+              tabId: message.payload?.tabId,
               useRecipeCache: message.payload?.useRecipeCache ?? settings.recipeCacheEnabled,
               settings,
               forceFresh: message.payload?.forceFresh,

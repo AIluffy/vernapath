@@ -227,9 +227,9 @@
 
     const translationResult = result.translationResult;
     const cacheSummary = `${translationResult.cacheHits ?? 0} cache hits / ${translationResult.cacheMisses ?? 0} misses`;
-    const offscreenSummary = translationResult.usedOffscreen ? "offscreen" : "inline";
+    const executionHostSummary = translationResult.executionHost ?? "background";
 
-    return `${formatProviderName(translationResult.provider)} translated ${translationResult.translatedNodes} nodes using ${offscreenSummary}. ${cacheSummary}.`;
+    return `${formatProviderName(translationResult.provider)} translated ${translationResult.translatedNodes} nodes using ${executionHostSummary}. ${cacheSummary}.`;
   }
 
   let panelOpen = $state(false);

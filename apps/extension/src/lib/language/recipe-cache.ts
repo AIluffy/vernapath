@@ -13,6 +13,7 @@ import type {
 import { clamp, uniqueBy } from "~/utils";
 import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
 import { incrementMetric } from "~/lib/shared/metrics";
+import { sendStorageProxyMessage } from "~/lib/storage/local";
 import { getStoredRecipeCache, setStoredRecipeCache } from "~/lib/storage/state";
 
 const RECIPE_CACHE_VERSION = 2;
@@ -20,6 +21,18 @@ const DEFAULT_RECIPE_TTL_HOURS = 24 * 7;
 const DEFAULT_MIN_RECIPE_CONFIDENCE = 0.78;
 
 const recipeCache = new Map<string, SiteLanguageRecipe>();
+
+function shouldProxySharedStateMutation(): boolean {
+  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
+  return (
+    typeof document !== "undefined" &&
+    (Boolean(browserApi?.runtime?.sendMessage) ||
+      Boolean(
+        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
+          .chrome?.runtime?.sendMessage,
+      ))
+  );
+}
 
 export function createRecipePathPattern(pathname: string): string {
   const segments = pathname.split("/").filter(Boolean);
@@ -151,11 +164,9 @@ export async function hydrateRecipeCache(
   if (entry) {
     recipeCache.set(cacheKey, entry);
   }
-
-  await setStoredRecipeCache(storedCache);
 }
 
-export async function invalidateRecipe(url: string): Promise<void> {
+async function invalidateRecipeDirect(url: string): Promise<void> {
   const cacheKey = createRecipeCacheKey(url);
   if (!cacheKey) {
     return;
@@ -165,6 +176,28 @@ export async function invalidateRecipe(url: string): Promise<void> {
   const stored = pruneRecipeEntries(await getStoredRecipeCache());
   delete stored[cacheKey];
   await setStoredRecipeCache(stored);
+}
+
+export async function invalidateRecipe(url: string): Promise<void> {
+  const cacheKey = createRecipeCacheKey(url);
+  if (!cacheKey) {
+    return;
+  }
+
+  recipeCache.delete(cacheKey);
+
+  if (shouldProxySharedStateMutation()) {
+    await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "recipe-cache.remove",
+        url,
+      },
+    });
+    return;
+  }
+
+  await invalidateRecipeDirect(url);
 }
 
 export async function getScopedRecipeCacheEntryCount(url: string): Promise<number> {
@@ -177,12 +210,12 @@ export async function getScopedRecipeCacheEntryCount(url: string): Promise<numbe
   return stored[cacheKey] ? 1 : 0;
 }
 
-export async function setCachedRecipe(
+function buildRecipeEntry(
   url: string,
   capability: SiteLanguageCapability,
   probes: DetectionProbeResult[],
   options: RecipeCacheOptions & { source?: SiteRecipeSource } = {},
-): Promise<SiteLanguageRecipe | null> {
+): SiteLanguageRecipe | null {
   if (options.enabled === false) {
     return null;
   }
@@ -257,6 +290,25 @@ export async function setCachedRecipe(
         : existingRecipe?.verificationCount,
   };
 
+  return recipe;
+}
+
+async function setCachedRecipeDirect(
+  url: string,
+  capability: SiteLanguageCapability,
+  probes: DetectionProbeResult[],
+  options: RecipeCacheOptions & { source?: SiteRecipeSource } = {},
+): Promise<SiteLanguageRecipe | null> {
+  const cacheKey = createRecipeCacheKey(url);
+  if (!cacheKey) {
+    return null;
+  }
+
+  const recipe = buildRecipeEntry(url, capability, probes, options);
+  if (!recipe) {
+    return null;
+  }
+
   recipeCache.set(cacheKey, recipe);
 
   const storedCache = pruneRecipeEntries(await getStoredRecipeCache());
@@ -264,6 +316,41 @@ export async function setCachedRecipe(
   await setStoredRecipeCache(storedCache);
 
   return recipe;
+}
+
+export async function setCachedRecipe(
+  url: string,
+  capability: SiteLanguageCapability,
+  probes: DetectionProbeResult[],
+  options: RecipeCacheOptions & { source?: SiteRecipeSource } = {},
+): Promise<SiteLanguageRecipe | null> {
+  const cacheKey = createRecipeCacheKey(url);
+  if (!cacheKey) {
+    return null;
+  }
+
+  const recipe = buildRecipeEntry(url, capability, probes, options);
+  if (!recipe) {
+    return null;
+  }
+
+  recipeCache.set(cacheKey, recipe);
+
+  if (shouldProxySharedStateMutation()) {
+    await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "recipe-cache.set",
+        url,
+        capability,
+        probes,
+        options,
+      },
+    });
+    return recipe;
+  }
+
+  return setCachedRecipeDirect(url, capability, probes, options);
 }
 
 export async function promoteRecipeToVerified(
@@ -287,7 +374,23 @@ export async function getRecipeCacheSnapshot(): Promise<{
   };
 }
 
-export async function clearRecipeCache(): Promise<void> {
+async function clearRecipeCacheDirect(): Promise<void> {
   recipeCache.clear();
   await setStoredRecipeCache({});
+}
+
+export async function clearRecipeCache(): Promise<void> {
+  recipeCache.clear();
+
+  if (shouldProxySharedStateMutation()) {
+    await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "recipe-cache.clear",
+      },
+    });
+    return;
+  }
+
+  await clearRecipeCacheDirect();
 }

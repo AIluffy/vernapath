@@ -1,18 +1,20 @@
 import type {
-  ProviderPairSupportResult,
-  TranslationProviderContext,
-  TranslationProviderStatus,
-} from "~/lib/translation/providers/base";
-import type { TranslationTextRequest } from "~/lib/translation/types";
+  ExecutionProvider,
+  ExecutionProviderContext,
+  ExecutionProviderStatus,
+} from "~/lib/execution-providers/types";
 import {
   ensureInitialized,
   getRuntimeState,
   supportsPair,
+  translateText,
   translateBatch,
 } from "~/lib/translation/providers/wasm-nmt-runtime";
 import {
   createTranslationProviderMeta,
   type TranslationBatchRequest,
+  type TranslationPairSupportResult,
+  type TranslationTextRequest,
 } from "../../../../../../packages/translation-runtime/src/index.js";
 
 const WASM_NMT_META = createTranslationProviderMeta({
@@ -51,24 +53,17 @@ function getStatusDetail(state: Awaited<ReturnType<typeof getRuntimeState>>): st
   return state.lastError ?? "WASM NMT runtime failed to initialize.";
 }
 
-export const wasmNmtTranslationProvider = {
+export const wasmNmtTranslationProvider: ExecutionProvider = {
   id: "wasm-nmt",
   kind: "wasm-runtime",
   meta: WASM_NMT_META,
-  async isAvailable(context?: TranslationProviderContext) {
-    if (context?.enabled === false) {
-      return false;
-    }
-
-    const state = await getRuntimeState();
-    return state.state === "ready";
-  },
+  executionCapabilities: ["translate-text", "translate-batch"],
   async supportsPair(
     sourceLanguage: string | undefined,
     targetLanguage: string,
-    _context?: TranslationProviderContext,
-  ): Promise<ProviderPairSupportResult> {
-    const supported = await supportsPair(sourceLanguage, targetLanguage);
+    context?: ExecutionProviderContext,
+  ): Promise<TranslationPairSupportResult> {
+    const supported = await supportsPair(sourceLanguage, targetLanguage, context);
     return {
       supported,
       reason: supported
@@ -76,13 +71,17 @@ export const wasmNmtTranslationProvider = {
         : "WASM NMT baseline only exposes a small curated set of offline language pairs.",
     };
   },
-  async initialize(_context?: TranslationProviderContext) {
-    await ensureInitialized();
-    return this.getStatus();
+  async initialize(context?: ExecutionProviderContext) {
+    await ensureInitialized(context);
+    return this.getStatus(context);
   },
-  async getStatus(context?: TranslationProviderContext): Promise<TranslationProviderStatus> {
+  async warmup(context?: ExecutionProviderContext) {
+    await ensureInitialized(context);
+    return this.getStatus(context);
+  },
+  async getStatus(context?: ExecutionProviderContext): Promise<ExecutionProviderStatus> {
     if (context?.enabled === false) {
-      const state = await getRuntimeState();
+      const state = await getRuntimeState(context);
       return {
         id: "wasm-nmt",
         kind: "wasm-runtime",
@@ -94,10 +93,15 @@ export const wasmNmtTranslationProvider = {
         detail: "WASM NMT is disabled in settings.",
         checkedAt: new Date().toISOString(),
         supportedLanguagePairs: state.supportedLanguagePairs,
+        cachedLanguagePairs: state.cachedLanguagePairs,
+        activePair: state.activePair,
+        registryUrl: state.registryUrl,
+        progress: state.progress,
+        progressLabel: state.progressLabel,
       };
     }
 
-    const state = await getRuntimeState();
+    const state = await getRuntimeState(context);
 
     return {
       id: "wasm-nmt",
@@ -110,19 +114,31 @@ export const wasmNmtTranslationProvider = {
       detail: getStatusDetail(state),
       checkedAt: new Date().toISOString(),
       supportedLanguagePairs: state.supportedLanguagePairs,
+      cachedLanguagePairs: state.cachedLanguagePairs,
+      activePair: state.activePair,
+      registryUrl: state.registryUrl,
+      progress: state.progress,
+      progressLabel: state.progressLabel,
     };
   },
-  async translate(input: TranslationTextRequest, _context?: TranslationProviderContext) {
-    const [translatedText] = await translateBatch([input.text], {
-      sourceLanguage: input.sourceLanguage,
-      targetLanguage: input.targetLanguage,
-    });
-    return translatedText;
+  async translate(input: TranslationTextRequest, context?: ExecutionProviderContext) {
+    return translateText(
+      input.text,
+      {
+        sourceLanguage: input.sourceLanguage,
+        targetLanguage: input.targetLanguage,
+      },
+      context,
+    );
   },
-  async translateBatch(input: TranslationBatchRequest) {
-    return translateBatch(input.texts, {
-      sourceLanguage: input.sourceLanguage,
-      targetLanguage: input.targetLanguage,
-    });
+  async translateBatch(input: TranslationBatchRequest, context?: ExecutionProviderContext) {
+    return translateBatch(
+      input.texts,
+      {
+        sourceLanguage: input.sourceLanguage,
+        targetLanguage: input.targetLanguage,
+      },
+      context,
+    );
   },
 };

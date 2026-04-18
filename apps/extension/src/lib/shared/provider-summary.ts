@@ -4,7 +4,7 @@ import type { BrowserTargetCapabilities } from "~/lib/browser/target";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import { getStoredWebLlmRuntimeState } from "~/lib/storage/state";
 import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/storage/settings";
-import { getProviderSettingsEntry } from "~/lib/storage/settings";
+import { getPreferredExecutionProviderId, getProviderSettingsEntry } from "~/lib/storage/settings";
 import {
   getRegisteredTranslationProviders,
   type ExtensionTranslationProvider,
@@ -63,6 +63,8 @@ export interface ProviderSummary {
     transport?: TranslationTransport;
     baseUrl?: string;
     model?: string;
+    loadPolicy?: ProviderSettingsEntry["loadPolicy"];
+    registryUrl?: string;
     canConfigureTransport: boolean;
     canConfigureBaseUrl: boolean;
     canConfigureModel: boolean;
@@ -242,6 +244,7 @@ function getProviderSupportingDetail(
   providerId: ProviderId,
   detail: string,
   configuration: ProviderSummary["configuration"],
+  status?: TranslationProviderStatus,
 ): string {
   const parts = [detail];
 
@@ -255,6 +258,26 @@ function getProviderSupportingDetail(
 
   if (configuration.model) {
     parts.push(`Model ${configuration.model}.`);
+  }
+
+  if (configuration.loadPolicy) {
+    parts.push(`Load policy ${configuration.loadPolicy}.`);
+  }
+
+  if (configuration.registryUrl) {
+    parts.push(`Registry ${configuration.registryUrl}.`);
+  }
+
+  if (status?.cachedLanguagePairs?.length) {
+    parts.push(`Cached pairs ${status.cachedLanguagePairs.length}.`);
+  }
+
+  if (status?.supportedLanguagePairs?.length) {
+    parts.push(`Supported pairs ${status.supportedLanguagePairs.length}.`);
+  }
+
+  if (status?.progressLabel) {
+    parts.push(status.progressLabel);
   }
 
   if (providerId === "browser-built-in-translation" && !configuration.transport) {
@@ -389,7 +412,7 @@ function getWebLlmActionLabel(
   runtimeState: StoredWebLlmRuntimeState | null,
   settings: ExtensionSettings,
 ): string {
-  if (!settings.webllmEnabled) {
+  if (getProviderSettingsEntry(settings, "webllm").enabled === false) {
     return "Disabled";
   }
 
@@ -413,7 +436,7 @@ function getWebLlmActionLabel(
     return "Retry initialization";
   }
 
-  return settings.preferredFallbackProvider === "webllm"
+  return getPreferredExecutionProviderId(settings) === "webllm"
     ? "Selected enhanced fallback"
     : "Enhanced fallback";
 }
@@ -632,7 +655,6 @@ function canConfigureModel(provider: ExtensionTranslationProvider): boolean {
   return (
     provider.id === "ollama" ||
     provider.id === "webllm" ||
-    provider.id === "chatgpt" ||
     provider.id === "gateway" ||
     provider.id === "lmstudio"
   );
@@ -696,6 +718,8 @@ function createProviderConfiguration(
     transport: settingsEntry.transport ?? status.transport,
     baseUrl: settingsEntry.baseUrl,
     model: settingsEntry.model,
+    loadPolicy: settingsEntry.loadPolicy,
+    registryUrl: settingsEntry.registryUrl ?? status.registryUrl,
     canConfigureTransport: (provider.meta.supportedTransports?.length ?? 0) > 1,
     canConfigureBaseUrl: canConfigureBaseUrl(provider),
     canConfigureModel: canConfigureModel(provider),
@@ -711,7 +735,7 @@ function getProviderActionLabel(
     return getWebLlmActionLabel(null, settings);
   }
 
-  if (settings.preferredFallbackProvider === provider.id) {
+  if (getPreferredExecutionProviderId(settings) === provider.id) {
     return "Preferred fallback";
   }
 
@@ -720,11 +744,15 @@ function getProviderActionLabel(
   }
 
   if (provider.id === "ollama") {
-    return settings.preferOllama ? "Preferred local fallback" : "Local fallback";
+    return getPreferredExecutionProviderId(settings) === "ollama"
+      ? "Preferred local fallback"
+      : "Local fallback";
   }
 
   if (provider.id === "wasm-nmt") {
-    return settings.preferOfflineFallback ? "Preferred offline fallback" : "Offline baseline";
+    return getPreferredExecutionProviderId(settings) === "wasm-nmt"
+      ? "Preferred offline fallback"
+      : "Offline baseline";
   }
 
   if (provider.kind === "remote-service") {
@@ -919,7 +947,7 @@ function createRegisteredProviderSummary(
     ),
     description: status.description ?? provider.meta.description,
     detail,
-    supportingDetail: getProviderSupportingDetail(provider.id, detail, configuration),
+    supportingDetail: getProviderSupportingDetail(provider.id, detail, configuration, status),
     nextAction: getProviderNextAction(provider.id, provider, status, settingsEntry, settings),
     actionLabel,
     supported: status.state !== "unsupported" && status.state !== "not-installed",
@@ -927,28 +955,31 @@ function createRegisteredProviderSummary(
     pairSupportReason: pairSupport.pairSupportReason,
     canInitialize:
       provider.id === "wasm-nmt"
-        ? settings.wasmNmtEnabled && status.state !== "ready" && status.state !== "unsupported"
+        ? getProviderSettingsEntry(settings, "wasm-nmt").enabled !== false &&
+          status.state !== "ready" &&
+          status.state !== "unsupported"
         : provider.id === "webllm"
-          ? settings.webllmEnabled &&
+          ? getProviderSettingsEntry(settings, "webllm").enabled !== false &&
             (status.state === "download-required" || status.state === "error")
           : false,
     canWarmup:
       provider.id === "webllm" &&
-      settings.webllmEnabled &&
+      getProviderSettingsEntry(settings, "webllm").enabled !== false &&
       status.state === "ready" &&
       !snapshot.webllmRuntimeState?.warmedUpAt,
     canRetry:
       provider.id === "webllm"
-        ? settings.webllmEnabled && status.state === "error"
+        ? getProviderSettingsEntry(settings, "webllm").enabled !== false && status.state === "error"
         : provider.id === "wasm-nmt"
-          ? settings.wasmNmtEnabled && status.state === "error"
+          ? getProviderSettingsEntry(settings, "wasm-nmt").enabled !== false &&
+            status.state === "error"
           : false,
     level: getProviderLevel(provider),
     isEnabled: getTranslationProviderEnabled(provider.id, settings),
     isRemote: provider.kind === "remote-service",
     fallbackEligible: getTranslationProviderEnabled(provider.id, settings),
-    selectedAsPreferred: settings.preferredFallbackProvider === provider.id,
-    priorityIndex: settings.providerPriorityOrder.indexOf(provider.id),
+    selectedAsPreferred: getPreferredExecutionProviderId(settings) === provider.id,
+    priorityIndex: settings.executionProviderOrder.indexOf(provider.id),
     transport: configuration.transport ?? status.transport,
     supportedTransports,
     recommendedTransport: provider.meta.recommendedTransport,

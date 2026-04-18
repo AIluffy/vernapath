@@ -15,6 +15,7 @@
     START_BEHAVIOR_OPTIONS,
     THEME_OPTIONS,
     applyModePreset,
+    clearWasmNmtCachesAction,
     getAppSettingsSummary,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
@@ -850,6 +851,18 @@
                       )}
                   >
                     Retry
+                  </button>
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() =>
+                      runAction(
+                        "WASM cache clear",
+                        () => clearWasmNmtCachesAction(),
+                        "WASM NMT cached language pairs cleared.",
+                      )}
+                  >
+                    Clear cache
                   </button>
                 {:else if MOCK_TRANSLATION_ENABLED && provider.id === "mock"}
                   <button

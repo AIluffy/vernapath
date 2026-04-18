@@ -1,4 +1,5 @@
 import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/language/types";
+import { sendStorageProxyMessage } from "~/lib/storage/local";
 import { getStoredCapabilityCache, setStoredCapabilityCache } from "~/lib/storage/state";
 import { incrementMetric } from "~/lib/shared/metrics";
 
@@ -18,6 +19,18 @@ export interface CachedSiteCapabilityEntry {
 
 const capabilityCache = new Map<string, CachedSiteCapabilityEntry>();
 
+function shouldProxySharedStateMutation(): boolean {
+  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
+  return (
+    typeof document !== "undefined" &&
+    (Boolean(browserApi?.runtime?.sendMessage) ||
+      Boolean(
+        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
+          .chrome?.runtime?.sendMessage,
+      ))
+  );
+}
+
 function createPathnamePattern(pathname: string): string {
   const segments = pathname.split("/").filter(Boolean);
   const stableSegments = segments
@@ -35,7 +48,7 @@ function createCapabilityCacheKey(url: string): string | null {
   }
 }
 
-export async function removeCachedCapability(url: string): Promise<void> {
+async function removeCachedCapabilityDirect(url: string): Promise<void> {
   const cacheKey = createCapabilityCacheKey(url);
   if (!cacheKey) {
     return;
@@ -45,6 +58,28 @@ export async function removeCachedCapability(url: string): Promise<void> {
   const storedCache = pruneCapabilityEntries(await getStoredCapabilityCache());
   delete storedCache[cacheKey];
   await setStoredCapabilityCache(storedCache);
+}
+
+export async function removeCachedCapability(url: string): Promise<void> {
+  const cacheKey = createCapabilityCacheKey(url);
+  if (!cacheKey) {
+    return;
+  }
+
+  capabilityCache.delete(cacheKey);
+
+  if (shouldProxySharedStateMutation()) {
+    await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "capability-cache.remove",
+        url,
+      },
+    });
+    return;
+  }
+
+  await removeCachedCapabilityDirect(url);
 }
 
 function isFreshCapability(entry: CachedSiteCapabilityEntry): boolean {
@@ -90,8 +125,56 @@ export async function hydrateCapabilityCache(url: string): Promise<void> {
   if (entry) {
     capabilityCache.set(cacheKey, entry);
   }
+}
 
+function createCapabilityCacheEntry(
+  url: string,
+  capability: SiteLanguageCapability,
+  probes: DetectionProbeResult[] = [],
+): CachedSiteCapabilityEntry | null {
+  const cacheKey = createCapabilityCacheKey(url);
+  if (!cacheKey) {
+    return null;
+  }
+
+  const parsedUrl = new URL(url);
+  const now = Date.now();
+
+  return {
+    version: CAPABILITY_CACHE_VERSION,
+    host: parsedUrl.host,
+    pathnamePattern: createPathnamePattern(parsedUrl.pathname),
+    capability,
+    detectorHits: probes
+      .filter((probe) => probe.languages.length > 0)
+      .map((probe) => probe.detector),
+    capabilitySource: capability.capabilitySource,
+    updatedAt: now,
+    expiresAt: now + CAPABILITY_CACHE_TTL_MS,
+  };
+}
+
+async function setCachedCapabilityDirect(
+  url: string,
+  capability: SiteLanguageCapability,
+  probes: DetectionProbeResult[] = [],
+): Promise<CachedSiteCapabilityEntry | null> {
+  const cacheKey = createCapabilityCacheKey(url);
+  if (!cacheKey) {
+    return null;
+  }
+
+  const entry = createCapabilityCacheEntry(url, capability, probes);
+  if (!entry) {
+    return null;
+  }
+
+  capabilityCache.set(cacheKey, entry);
+
+  const storedCache = pruneCapabilityEntries(await getStoredCapabilityCache());
+  storedCache[cacheKey] = entry;
   await setStoredCapabilityCache(storedCache);
+  return entry;
 }
 
 export async function setCachedCapability(
@@ -104,30 +187,48 @@ export async function setCachedCapability(
     return;
   }
 
-  const parsedUrl = new URL(url);
-  const now = Date.now();
-  const entry: CachedSiteCapabilityEntry = {
-    version: CAPABILITY_CACHE_VERSION,
-    host: parsedUrl.host,
-    pathnamePattern: createPathnamePattern(parsedUrl.pathname),
-    capability,
-    detectorHits: probes
-      .filter((probe) => probe.languages.length > 0)
-      .map((probe) => probe.detector),
-    capabilitySource: capability.capabilitySource,
-    updatedAt: now,
-    expiresAt: now + CAPABILITY_CACHE_TTL_MS,
-  };
+  const entry = createCapabilityCacheEntry(url, capability, probes);
+  if (!entry) {
+    return;
+  }
 
   capabilityCache.set(cacheKey, entry);
 
-  const storedCache = pruneCapabilityEntries(await getStoredCapabilityCache());
-  storedCache[cacheKey] = entry;
-  await setStoredCapabilityCache(storedCache);
+  if (shouldProxySharedStateMutation()) {
+    await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "capability-cache.set",
+        url,
+        capability,
+        probes,
+      },
+    });
+    return;
+  }
+
+  await setCachedCapabilityDirect(url, capability, probes);
 }
 
-export function clearCapabilityCache(): void {
+function clearCapabilityCacheDirect(): void {
   capabilityCache.clear();
+}
+
+export async function clearCapabilityCache(): Promise<void> {
+  capabilityCache.clear();
+
+  if (shouldProxySharedStateMutation()) {
+    await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "capability-cache.clear",
+      },
+    });
+    return;
+  }
+
+  clearCapabilityCacheDirect();
+  await setStoredCapabilityCache({});
 }
 
 export async function getCapabilityCacheSnapshot(): Promise<{

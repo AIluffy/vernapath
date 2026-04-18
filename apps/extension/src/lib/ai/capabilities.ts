@@ -1,31 +1,26 @@
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
-import { MOCK_TRANSLATION_ENABLED, filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
+import {
+  listExecutionProvidersByCapability,
+  normalizeExecutionProviderId,
+} from "~/lib/execution-providers/registry";
+import { filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 
-export const DEFAULT_AI_PROVIDER_PRIORITY: AiProviderId[] = filterRuntimeProviderIds([
-  "ollama",
-  "webllm",
-  "gateway",
-  "lmstudio",
-  "mock",
-]) as AiProviderId[];
+function getAllAiProviderIds(): AiProviderId[] {
+  return filterRuntimeProviderIds(
+    listExecutionProvidersByCapability("generate-text").map((provider) => provider.id),
+  ) as AiProviderId[];
+}
+
+export const DEFAULT_AI_PROVIDER_PRIORITY: AiProviderId[] = getAllAiProviderIds();
 
 export function isAiProviderId(value: string): value is AiProviderId {
-  return (
-    value === "ollama" ||
-    value === "webllm" ||
-    value === "gateway" ||
-    value === "lmstudio" ||
-    (MOCK_TRANSLATION_ENABLED && value === "mock")
-  );
+  const normalized = normalizeExecutionProviderId(value);
+  return Boolean(normalized && getAllAiProviderIds().includes(normalized as AiProviderId));
 }
 
 export function normalizeAiProviderId(value?: string | null): AiProviderId | null {
   if (!value) {
     return null;
-  }
-
-  if (value === "mock-translation") {
-    return "mock";
   }
 
   return isAiProviderId(value) ? value : null;

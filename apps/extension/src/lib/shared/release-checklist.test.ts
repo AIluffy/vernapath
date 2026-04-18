@@ -5,13 +5,13 @@ import type { LatestRouteTrace } from "../translation/types";
 
 function createProviderSummary(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
   return {
-    id: "chatgpt",
+    id: "gateway",
     kind: "provider",
     role: "fallback",
-    name: "ChatGPT",
+    name: "AI Gateway",
     state: "error",
     providerClass: "Remote Service",
-    readinessSentence: "ChatGPT is setup required before it can join fallback routing.",
+    readinessSentence: "AI Gateway is setup required before it can join fallback routing.",
     description: "Gateway-backed remote provider.",
     detail: "A configured gateway/base URL is required.",
     supportingDetail: "Transport http-api. Model gpt-4.1-mini.",
@@ -56,14 +56,14 @@ function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrac
     selectionReason: "Selected LibreTranslate because the curated adapter is ready.",
     attempts: [
       {
-        providerId: "chatgpt",
+        providerId: "gateway",
         transport: "http-api",
         state: "setup-required",
         available: false,
         pairSupported: true,
         reasonCode: "setup-required",
         stage: "route",
-        reason: "ChatGPT is blocked until a gateway/base URL is configured.",
+        reason: "AI Gateway is blocked until a gateway/base URL is configured.",
       },
     ],
     fallbackTriggered: false,

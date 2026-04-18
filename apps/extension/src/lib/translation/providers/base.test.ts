@@ -1,64 +1,148 @@
-import { describe, expect, it, vi } from "vite-plus/test";
-import type { TranslationProvider } from "../../../../../../packages/translation-runtime/src/index.js";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-vi.mock("~/lib/ai/dispatcher", () => ({
-  dispatchAiProviderTask: async () => ({
-    state: {
+const mocks = vi.hoisted(() => {
+  const providers = [
+    {
       id: "ollama",
-      status: "ready",
-      available: true,
-      updatedAt: Date.now(),
+      kind: "local-server",
+      meta: {
+        id: "ollama",
+        label: "Ollama",
+        description: "Local provider.",
+        transport: "http-api",
+      },
+      executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
     },
-  }),
-  dispatchAiTranslate: async () => ({ text: "translated" }),
-  dispatchAiTranslateBatch: async () => ({ texts: ["translated"] }),
+    {
+      id: "wasm-nmt",
+      kind: "wasm-runtime",
+      meta: {
+        id: "wasm-nmt",
+        label: "WASM NMT",
+        description: "Offline provider.",
+        transport: "local-runtime",
+      },
+      executionCapabilities: ["translate-text", "translate-batch"],
+    },
+    {
+      id: "webllm",
+      kind: "browser-runtime",
+      meta: {
+        id: "webllm",
+        label: "WebLLM",
+        description: "Browser runtime provider.",
+        transport: "browser-direct",
+      },
+      executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
+    },
+    {
+      id: "libretranslate",
+      kind: "remote-service",
+      meta: {
+        id: "libretranslate",
+        label: "LibreTranslate",
+        description: "Remote provider.",
+        transport: "http-api",
+        capabilities: {
+          providerFamily: "anylang",
+        },
+      },
+      executionCapabilities: ["translate-text", "translate-batch"],
+    },
+    {
+      id: "lmstudio",
+      kind: "local-server",
+      meta: {
+        id: "lmstudio",
+        label: "LM Studio",
+        description: "Local OpenAI-compatible provider.",
+        transport: "http-api",
+        setupRequirements: [
+          {
+            id: "lmstudio-endpoint",
+            label: "LM Studio endpoint",
+          },
+          {
+            id: "lmstudio-model",
+            label: "LM Studio model",
+          },
+        ],
+      },
+      executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
+    },
+    {
+      id: "gateway",
+      kind: "remote-service",
+      meta: {
+        id: "gateway",
+        label: "AI Gateway",
+        description: "Remote gateway provider.",
+        transport: "http-api",
+        capabilities: {
+          providerFamily: "anylang",
+        },
+        setupRequirements: [
+          {
+            id: "gateway-base-url",
+            label: "Gateway base URL",
+          },
+          {
+            id: "gateway-model",
+            label: "Gateway model",
+          },
+        ],
+      },
+      executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
+    },
+  ];
+
+  return {
+    providers,
+    dispatchExecutionTranslate: vi.fn(),
+    dispatchExecutionTranslateBatch: vi.fn(),
+    toExecutionProviderStatusFromAiState: vi.fn(
+      (state: { status: string; available: boolean }) => ({
+        id: "gateway",
+        kind: "remote-service",
+        label: "AI Gateway",
+        description: "Remote gateway provider.",
+        transport: "http-api",
+        state: state.status,
+        available: state.available,
+        detail: "ready",
+        checkedAt: new Date().toISOString(),
+      }),
+    ),
+  };
+});
+
+vi.mock("../../execution-providers/catalog", () => ({
+  toExecutionProviderStatusFromAiState: mocks.toExecutionProviderStatusFromAiState,
 }));
 
-vi.mock("~/lib/runtime/feature-flags", () => ({
-  MOCK_TRANSLATION_ENABLED: false,
+vi.mock("../../execution-providers/dispatcher", () => ({
+  dispatchExecutionTranslate: mocks.dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch: mocks.dispatchExecutionTranslateBatch,
+}));
+
+vi.mock("../../execution-providers/registry", () => ({
+  getExecutionProviderById: vi.fn(
+    (providerId: string) => mocks.providers.find((provider) => provider.id === providerId) ?? null,
+  ),
+  getRegisteredExecutionProviders: vi.fn(() => mocks.providers),
+  hasExecutionCapability: vi.fn(
+    (provider: { executionCapabilities: string[] }, capability: string) =>
+      provider.executionCapabilities.includes(capability),
+  ),
+  normalizeExecutionProviderId: vi.fn((value: string | undefined | null) =>
+    value && mocks.providers.some((provider) => provider.id === value) ? value : null,
+  ),
 }));
 
 vi.mock("~/lib/translation/providers/anylang/base", () => ({
-  isAnylangProviderMeta: (meta: { id: string }) => meta.id === "chatgpt" || meta.id === "libretranslate",
+  isAnylangProviderMeta: (meta: { capabilities?: { providerFamily?: string } }) =>
+    meta.capabilities?.providerFamily === "anylang",
   resolveAnylangTransport: (meta: { transport: string }) => meta.transport,
-}));
-
-function createMockProvider(
-  id: string,
-  transport: "http-api" | "local-runtime",
-): TranslationProvider {
-  return {
-    id,
-    meta: {
-      id,
-      label: id,
-      description: `${id} provider`,
-      transport,
-    },
-    getStatus: () => ({
-      id,
-      label: id,
-      description: `${id} provider`,
-      transport,
-      state: "ready",
-      available: true,
-      detail: "ready",
-      checkedAt: new Date().toISOString(),
-    }),
-    translate: async () => "translated",
-  };
-}
-
-vi.mock("~/lib/translation/providers/anylang/chatgpt", () => ({
-  chatgptTranslationProvider: createMockProvider("chatgpt", "http-api"),
-}));
-
-vi.mock("~/lib/translation/providers/anylang/libretranslate", () => ({
-  libretranslateTranslationProvider: createMockProvider("libretranslate", "http-api"),
-}));
-
-vi.mock("~/lib/translation/providers/wasm-nmt", () => ({
-  wasmNmtTranslationProvider: createMockProvider("wasm-nmt", "local-runtime"),
 }));
 
 import {
@@ -68,11 +152,28 @@ import {
   listRegisteredTranslationProviderIds,
 } from "./base";
 
-describe("managed translation provider registry", () => {
-  it("registers gateway and lmstudio with setup metadata and local-first ordering", () => {
+describe("translation provider registry", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("derives translation providers from the unified execution provider catalog", () => {
+    const providerIds = listRegisteredTranslationProviderIds();
+
+    expect(providerIds).toEqual([
+      "ollama",
+      "wasm-nmt",
+      "webllm",
+      "libretranslate",
+      "lmstudio",
+      "gateway",
+    ]);
+    expect(providerIds).not.toContain("chatgpt");
+  });
+
+  it("surfaces gateway and lmstudio setup metadata through the translation-facing projection", () => {
     const gateway = getTranslationProviderById("gateway");
     const lmstudio = getTranslationProviderById("lmstudio");
-    const providerIds = listRegisteredTranslationProviderIds();
 
     expect(gateway?.kind).toBe("remote-service");
     expect(gateway?.meta.setupRequirements).toEqual(
@@ -97,15 +198,17 @@ describe("managed translation provider registry", () => {
         }),
       ]),
     );
-
-    expect(providerIds.indexOf("webllm")).toBeLessThan(providerIds.indexOf("lmstudio"));
-    expect(providerIds.indexOf("lmstudio")).toBeLessThan(providerIds.indexOf("gateway"));
   });
 
-  it("treats gateway and lmstudio as managed providers with base and model cache variants", () => {
+  it("treats only execution providers with AI capabilities as managed AI translation providers", () => {
     expect(isManagedAiTranslationProviderId("gateway")).toBe(true);
     expect(isManagedAiTranslationProviderId("lmstudio")).toBe(true);
+    expect(isManagedAiTranslationProviderId("ollama")).toBe(true);
+    expect(isManagedAiTranslationProviderId("wasm-nmt")).toBe(false);
+    expect(isManagedAiTranslationProviderId("libretranslate")).toBe(false);
+  });
 
+  it("builds provider variants from a single execution-provider fact source", () => {
     expect(
       getTranslationProviderVariant("gateway", {
         transport: "http-api",
@@ -121,5 +224,12 @@ describe("managed translation provider registry", () => {
         model: "qwen2.5-7b-instruct",
       }),
     ).toBe("http-api|base=http://localhost:1234/v1|model=qwen2.5-7b-instruct");
+
+    expect(
+      getTranslationProviderVariant("wasm-nmt", {
+        transport: "local-runtime",
+        registryUrl: "https://cdn.example.com/registry.json/",
+      }),
+    ).toBe("local-runtime|registry=https://cdn.example.com/registry.json");
   });
 });

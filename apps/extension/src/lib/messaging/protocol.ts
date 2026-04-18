@@ -1,4 +1,5 @@
 import type {
+  DetectionProbeResult,
   LanguageUiStatus,
   NativeSwitchAttemptResult,
   ResolvedLanguageEntry,
@@ -6,6 +7,11 @@ import type {
 } from "~/lib/language/types";
 import type { AiGenerateInput, AiGenerateResult, StoredWebLlmRuntimeState } from "~/lib/ai/types";
 import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
+import type {
+  ExecutionDispatchResult,
+  ExecutionProviderId,
+  ExecutionProviderTask,
+} from "~/lib/execution-providers/types";
 import type {
   TranslationProviderId,
   TranslationProviderContext,
@@ -22,6 +28,9 @@ import type { RouteTraceSummary } from "~/lib/translation/route-trace";
 import type { RuntimeLogEvent } from "~/lib/shared/logger";
 import type { MetricsSnapshot } from "~/lib/shared/metrics";
 import type { DebugActionId } from "~/lib/debug/actions";
+import type { ExtensionState } from "~/lib/storage/state";
+import type { RecipeCacheOptions, SiteRecipeSource } from "~/lib/language/recipe-types";
+import type { AiProviderState } from "~/lib/ai/types";
 
 export interface LanguageResolveMessage {
   type: "language.resolve";
@@ -34,6 +43,7 @@ export interface LanguageResolveMessage {
 export interface LanguageResolveLocalMessage {
   type: "language.resolve.local";
   payload?: {
+    tabId?: number;
     forceFresh?: boolean;
     useRecipeCache?: boolean;
     suppressPersistence?: boolean;
@@ -112,16 +122,10 @@ export interface DebugPanelClearPageCachesMessage {
 
 export type OffscreenTaskPayload =
   | {
-      task: "provider.get-status";
-      providerId: TranslationProviderId;
-    }
-  | {
-      task: "provider.initialize";
-      providerId: TranslationProviderId;
-    }
-  | {
-      task: "provider.warmup";
-      providerId: TranslationProviderId;
+      task: "execution.provider-task";
+      providerId: ExecutionProviderId;
+      providerTask: ExecutionProviderTask;
+      providerContext?: Partial<TranslationProviderContext>;
     }
   | {
       task: "webllm.get-state";
@@ -141,8 +145,16 @@ export type OffscreenTaskPayload =
       input: AiGenerateInput;
     }
   | {
-      task: "translation.batch";
-      providerId: TranslationProviderId;
+      task: "execution.translate";
+      providerId: ExecutionProviderId;
+      sourceLanguage?: string;
+      targetLanguage: string;
+      text: string;
+      providerContext?: Partial<TranslationProviderContext>;
+    }
+  | {
+      task: "execution.translate-batch";
+      providerId: ExecutionProviderId;
       sourceLanguage?: string;
       targetLanguage: string;
       texts: string[];
@@ -173,6 +185,53 @@ export interface StorageLocalProxyMessage {
     | {
         operation: "remove";
         keys: string | string[];
+      }
+    | {
+        operation: "extension-state.patch";
+        patch: Partial<ExtensionState>;
+      }
+    | {
+        operation: "tab-session.patch";
+        tabId: number;
+        patch: Partial<TabRuntimeSessionState>;
+      }
+    | {
+        operation: "tab-session.clear";
+        tabId: number;
+      }
+    | {
+        operation: "capability-cache.set";
+        url: string;
+        capability: SiteLanguageCapability;
+        probes?: DetectionProbeResult[];
+      }
+    | {
+        operation: "capability-cache.remove";
+        url: string;
+      }
+    | {
+        operation: "capability-cache.clear";
+      }
+    | {
+        operation: "recipe-cache.set";
+        url: string;
+        capability: SiteLanguageCapability;
+        probes: DetectionProbeResult[];
+        options?: RecipeCacheOptions & { source?: SiteRecipeSource };
+      }
+    | {
+        operation: "recipe-cache.remove";
+        url: string;
+      }
+    | {
+        operation: "recipe-cache.clear";
+      }
+    | {
+        operation: "extension-state.ai-provider.upsert";
+        state: AiProviderState;
+      }
+    | {
+        operation: "extension-state.ai-provider.clear";
       };
 }
 
@@ -326,8 +385,8 @@ export interface DebugPanelClearPageCachesResponse {
 
 export type OffscreenTaskResult =
   | {
-      task: "provider.get-status" | "provider.initialize" | "provider.warmup";
-      providerId: TranslationProviderId;
+      task: "execution.provider-task";
+      providerId: ExecutionProviderId;
       status: TranslationProviderStatus;
     }
   | {
@@ -345,9 +404,9 @@ export type OffscreenTaskResult =
       result: AiGenerateResult;
     }
   | {
-      task: "translation.batch";
-      providerId: TranslationProviderId;
-      translatedTexts: string[];
+      task: "execution.translate" | "execution.translate-batch";
+      providerId: ExecutionProviderId;
+      result: ExecutionDispatchResult;
     };
 
 export interface OffscreenTaskResponse {
@@ -359,7 +418,7 @@ export interface OffscreenTaskResponse {
 export interface StorageLocalProxyResponse {
   ok: true;
   type: "storage.local.proxy";
-  data: Record<string, unknown>;
+  data: unknown;
 }
 
 export type ExtensionResponse =

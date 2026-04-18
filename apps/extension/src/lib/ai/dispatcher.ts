@@ -1,15 +1,15 @@
-import { getAiProviderById } from "~/lib/ai/registry";
-import { getSettings } from "~/lib/storage/settings";
+import {
+  dispatchExecutionProviderTask,
+  dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch,
+} from "../execution-providers/dispatcher";
 import type {
-  TranslationBatchExecutionRequest,
-  TranslationExecutionHost,
-  TranslationExecutionProviderRef,
-  TranslationExecutionRequest,
-  TranslationTransport,
-} from "../../../../../packages/translation-runtime/src/index.js";
+  ExecutionProviderStatus,
+  ExecutionProviderTaskResult,
+} from "../execution-providers/types";
 import type {
   AiDispatcherOptions,
-  AiProviderId,
+  AiProviderState,
   AiProviderTaskRequest,
   AiProviderTaskResult,
   AiTranslationBatchDispatchRequest,
@@ -17,124 +17,86 @@ import type {
   AiTranslationDispatchRequest,
   AiTranslationDispatchResult,
 } from "~/lib/ai/types";
+import type {
+  TranslationExecutionHost,
+  TranslationExecutionProviderRef,
+} from "../../../../../packages/translation-runtime/src/index.js";
 
-const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
-const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
-
-const AI_PROVIDER_TRANSPORT: Record<AiProviderId, TranslationTransport> = {
-  ollama: "http-api",
-  webllm: "browser-direct",
-  gateway: "http-api",
-  lmstudio: "http-api",
-  mock: "local-runtime",
-};
-
-const AI_PROVIDER_HOST: Record<AiProviderId, TranslationExecutionHost> = {
-  ollama: "background",
-  webllm: "offscreen",
-  gateway: "background",
-  lmstudio: "background",
-  mock: "background",
-};
-
-function normalizeConfiguredValue(value?: string): string | undefined {
-  const normalizedValue = value?.trim();
-  return normalizedValue ? normalizedValue : undefined;
+function toTranslationExecutionHost(
+  executionHost: "content" | "background" | "offscreen",
+): TranslationExecutionHost {
+  return executionHost === "offscreen" ? "offscreen" : "background";
 }
 
-async function resolveExecutionProviderRef(
-  providerId: AiProviderId,
+function toExecutionRef(
+  providerId: AiTranslationDispatchRequest["providerId"],
+  result: {
+    transport: TranslationExecutionProviderRef["transport"];
+    executionHost: "content" | "background" | "offscreen";
+    model?: string;
+    baseUrl?: string;
+  },
+): TranslationExecutionProviderRef {
+  return {
+    providerId,
+    transport: result.transport,
+    host: toTranslationExecutionHost(result.executionHost),
+    model: result.model,
+    baseUrl: result.baseUrl,
+  };
+}
+
+function toAiProviderState(
+  providerId: AiProviderTaskRequest["providerId"],
+  result: ExecutionProviderTaskResult,
+): AiProviderState {
+  return {
+    id: providerId,
+    status: result.status.state,
+    available: result.status.available,
+    message: result.status.detail,
+    modelId: result.model,
+    updatedAt: Date.parse(result.status.checkedAt) || Date.now(),
+  };
+}
+
+function createExecutionContext(
   input: {
     model?: string;
     baseUrl?: string;
-    transport?: TranslationTransport;
-  } = {},
+    transport?: TranslationExecutionProviderRef["transport"];
+    registryUrl?: string;
+  },
   options: AiDispatcherOptions = {},
-): Promise<TranslationExecutionProviderRef> {
-  const settings = await getSettings();
-  const providerSettings = settings.providerSettings?.[providerId];
-
-  const modelFromSettings =
-    providerId === "ollama"
-      ? settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL
-      : providerId === "webllm"
-        ? settings.preferredWebllmModel
-        : normalizeConfiguredValue(providerSettings?.model);
-  const baseUrlFromSettings =
-    providerId === "ollama"
-      ? settings.ollamaBaseUrl || DEFAULT_OLLAMA_BASE_URL
-      : providerId === "lmstudio"
-        ? normalizeConfiguredValue(providerSettings?.baseUrl) ?? DEFAULT_LM_STUDIO_BASE_URL
-        : normalizeConfiguredValue(providerSettings?.baseUrl);
-
+) {
   return {
-    providerId,
-    transport: input.transport ?? AI_PROVIDER_TRANSPORT[providerId],
-    host: options.currentHost ?? AI_PROVIDER_HOST[providerId],
-    model: normalizeConfiguredValue(input.model) ?? modelFromSettings,
-    baseUrl: normalizeConfiguredValue(input.baseUrl) ?? baseUrlFromSettings,
-  };
-}
-
-function toExecutionRequest(
-  provider: TranslationExecutionProviderRef,
-  input: AiTranslationDispatchRequest,
-): TranslationExecutionRequest {
-  return {
-    provider,
-    sourceLanguage: input.sourceLang,
-    targetLanguage: input.targetLang,
-    text: input.text,
-  };
-}
-
-function toBatchExecutionRequest(
-  provider: TranslationExecutionProviderRef,
-  input: AiTranslationBatchDispatchRequest,
-): TranslationBatchExecutionRequest {
-  return {
-    provider,
-    sourceLanguage: input.sourceLang,
-    targetLanguage: input.targetLang,
-    texts: input.texts,
-  };
+    model: input.model,
+    baseUrl: input.baseUrl,
+    transport: input.transport,
+    registryUrl: input.registryUrl,
+    currentHost: options.currentHost,
+  } as const;
 }
 
 export async function dispatchAiTranslate(
   input: AiTranslationDispatchRequest,
   options: AiDispatcherOptions = {},
 ): Promise<AiTranslationDispatchResult> {
-  const provider = await resolveExecutionProviderRef(input.providerId, input, options);
-  const request = toExecutionRequest(provider, input);
-
-  const aiProvider = getAiProviderById(input.providerId);
-  if (!aiProvider) {
-    throw new Error(`Missing AI provider ${input.providerId}`);
-  }
-
-  await aiProvider.ensureReady?.({
-    model: request.provider.model,
-    baseUrl: request.provider.baseUrl,
-    transport: request.provider.transport,
-    currentHost: request.provider.host,
-  });
-  const result = await aiProvider.translate({
-    sourceLang: request.sourceLanguage,
-    targetLang: request.targetLanguage,
-    text: request.text,
-    model: request.provider.model,
-    baseUrl: request.provider.baseUrl,
-    transport: request.provider.transport,
-    currentHost: request.provider.host,
-  });
+  const result = await dispatchExecutionTranslate(
+    {
+      providerId: input.providerId,
+      sourceLanguage: input.sourceLang,
+      targetLanguage: input.targetLang,
+      text: input.text,
+    },
+    createExecutionContext(input, options),
+  );
 
   return {
-    ...result,
-    execution: {
-      ...request.provider,
-      model: result.model ?? request.provider.model,
-    },
+    text: result.texts[0] ?? input.text,
+    providerId: input.providerId,
+    model: result.model,
+    execution: toExecutionRef(input.providerId, result),
   };
 }
 
@@ -142,33 +104,21 @@ export async function dispatchAiTranslateBatch(
   input: AiTranslationBatchDispatchRequest,
   options: AiDispatcherOptions = {},
 ): Promise<AiTranslationBatchDispatchResult> {
-  const request = toBatchExecutionRequest(
-    await resolveExecutionProviderRef(input.providerId, input, options),
-    input,
-  );
-
-  const texts = await Promise.all(
-    request.texts.map((text) =>
-      dispatchAiTranslate(
-        {
-          providerId: input.providerId,
-          sourceLang: request.sourceLanguage,
-          targetLang: request.targetLanguage,
-          text,
-          model: request.provider.model,
-          baseUrl: request.provider.baseUrl,
-          transport: request.provider.transport,
-        },
-        options,
-      ).then((result) => result.text),
-    ),
+  const result = await dispatchExecutionTranslateBatch(
+    {
+      providerId: input.providerId,
+      sourceLanguage: input.sourceLang,
+      targetLanguage: input.targetLang,
+      texts: input.texts,
+    },
+    createExecutionContext(input, options),
   );
 
   return {
     providerId: input.providerId,
-    model: request.provider.model,
-    texts,
-    execution: request.provider,
+    model: result.model,
+    texts: result.texts,
+    execution: toExecutionRef(input.providerId, result),
   };
 }
 
@@ -176,32 +126,37 @@ export async function dispatchAiProviderTask(
   input: AiProviderTaskRequest,
   options: AiDispatcherOptions = {},
 ): Promise<AiProviderTaskResult> {
-  const execution = await resolveExecutionProviderRef(input.providerId, input, options);
-  const aiProvider = getAiProviderById(input.providerId);
-  if (!aiProvider) {
-    throw new Error(`Missing AI provider ${input.providerId}`);
-  }
-
-  const providerInput = {
-    task: input.task,
-    model: execution.model,
-    baseUrl: execution.baseUrl,
-    transport: execution.transport,
-    currentHost: execution.host,
-  } as const;
-
-  const state = aiProvider.runTask
-    ? await aiProvider.runTask(providerInput)
-    : input.task === "provider.get-status"
-      ? await aiProvider.getStatus(providerInput)
-      : (await aiProvider.ensureReady?.(providerInput), await aiProvider.getStatus(providerInput));
+  const result = await dispatchExecutionProviderTask(
+    input.task,
+    input.providerId,
+    createExecutionContext(input, options),
+  );
 
   return {
     providerId: input.providerId,
-    state,
-    execution: {
-      ...execution,
-      model: state.modelId ?? execution.model,
-    },
+    state: toAiProviderState(input.providerId, result),
+    execution: toExecutionRef(input.providerId, {
+      transport: result.status.transport,
+      executionHost: result.executionHost,
+      model: result.model,
+      baseUrl: result.baseUrl,
+    }),
+  };
+}
+
+export function toAiStateFromExecutionStatus(
+  providerId: AiProviderTaskRequest["providerId"],
+  status: ExecutionProviderStatus,
+  context: {
+    model?: string;
+  } = {},
+): AiProviderState {
+  return {
+    id: providerId,
+    status: status.state,
+    available: status.available,
+    message: status.detail,
+    modelId: context.model,
+    updatedAt: Date.parse(status.checkedAt) || Date.now(),
   };
 }

@@ -41,6 +41,7 @@ import {
 import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
 import { getTranslationCacheSnapshot } from "~/lib/translation/cache";
 import { buildProviderSummaries, type ProviderSummary } from "~/lib/shared/provider-summary";
+import { clearRuntimeCaches as clearWasmNmtRuntimeCaches } from "~/lib/translation/providers/wasm-nmt-runtime";
 import {
   getRegisteredTranslationProviders,
   type TranslationProviderId,
@@ -90,6 +91,7 @@ import {
 } from "~/lib/shared/release-checklist";
 import type { LatestRouteTrace } from "~/lib/translation/types";
 import { buildPageRouteExplanation, type RouteTraceSummary } from "~/lib/translation/route-trace";
+import type { ExecutionProviderId } from "~/lib/execution-providers/types";
 
 const logger = createLogger("runtime-summary");
 
@@ -392,12 +394,11 @@ async function refreshRuntimeSummaryAfterProviderTask(
   providerId: TranslationProviderId,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    if (task === "provider.warmup") {
-      await requestOffscreenTask({ task, providerId });
-      return;
-    }
-
-    await requestOffscreenTask({ task, providerId });
+    await requestOffscreenTask({
+      task: "execution.provider-task",
+      providerId: providerId as ExecutionProviderId,
+      providerTask: task,
+    });
   });
 }
 
@@ -862,6 +863,12 @@ export async function initializeWasmNmt(): Promise<RuntimeSummary> {
 
 export async function retryWasmNmt(): Promise<RuntimeSummary> {
   return initializeWasmNmt();
+}
+
+export async function clearWasmNmtCaches(): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    await clearWasmNmtRuntimeCaches();
+  });
 }
 
 export async function openCurrentPageLanguageSwitcherHint(): Promise<string> {

@@ -1,23 +1,24 @@
 import {
-  dispatchAiProviderTask,
-  dispatchAiTranslate,
-  dispatchAiTranslateBatch,
-} from "~/lib/ai/dispatcher";
+  dispatchExecutionProviderTask,
+  dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch,
+} from "~/lib/execution-providers/dispatcher";
 import { isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/storage/settings";
 import {
   getTranslationProviderById,
   getTranslationProviderTransport,
-  isManagedAiTranslationProviderId,
-  toTranslationProviderStatusFromAiState,
-  translateBatchWithRegisteredTranslationProvider,
-  translateWithRegisteredTranslationProvider,
   type TranslationProviderContext,
   type TranslationProviderId,
   type TranslationProviderStatus,
 } from "~/lib/translation/providers/base";
 import type { TranslationTextRequest } from "~/lib/translation/types";
 import type { TranslationBatchRequest } from "../../../../../packages/translation-runtime/src/index.js";
+
+type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsEntry> & {
+  loadPolicy?: TranslationProviderContext["loadPolicy"];
+  registryUrl?: string;
+};
 
 export function getTranslationProviderEnabled(
   providerId: TranslationProviderId,
@@ -51,8 +52,9 @@ export function buildTranslationProviderContext(
     transport: overrides.transport,
     baseUrl: overrides.baseUrl,
     model: overrides.model,
+    registryUrl: overrides.registryUrl,
     enabled: overrides.enabled,
-    autoWarmup: overrides.autoWarmup ?? settings.webllmAutoWarmup,
+    loadPolicy: overrides.loadPolicy,
     eagerLifecycle: overrides.eagerLifecycle ?? true,
     translationTask: overrides.translationTask ?? "page-fallback",
     allowBrowserRuntimeTranslation:
@@ -69,13 +71,18 @@ export function buildProviderScopedTranslationProviderContext(
   providerId: TranslationProviderId,
   overrides: Partial<TranslationProviderContext> = {},
 ): TranslationProviderContext {
-  const providerSettings = getProviderSettingsEntry(settings, providerId);
+  const providerSettings = getProviderSettingsEntry(
+    settings,
+    providerId,
+  ) as ProviderSettingsWithExecutionHints;
 
   return buildTranslationProviderContext(settings, {
     ...overrides,
     transport: overrides.transport ?? providerSettings.transport,
     baseUrl: overrides.baseUrl ?? providerSettings.baseUrl,
     model: overrides.model ?? providerSettings.model,
+    registryUrl: overrides.registryUrl ?? providerSettings.registryUrl,
+    loadPolicy: overrides.loadPolicy ?? providerSettings.loadPolicy,
     enabled: overrides.enabled ?? providerSettings.enabled,
   });
 }
@@ -114,113 +121,35 @@ function createDisabledTranslationProviderStatus(
   };
 }
 
-export async function getManagedTranslationProviderStatus(
+async function getLiveTranslationProviderStatus(
   providerId: TranslationProviderId,
   settings: ExtensionSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   const enabled = resolveProviderEnabled(providerId, settings, context);
-  const provider = getTranslationProviderById(providerId);
-  if (!provider) {
-    throw new Error(`Missing AI provider ${providerId}`);
-  }
   if (!enabled) {
     return createDisabledTranslationProviderStatus(providerId, settings, context);
   }
 
-  if (isManagedAiTranslationProviderId(providerId)) {
-    const taskInput = {
-      providerId,
-      model: context.model,
-      baseUrl: context.baseUrl,
-      transport: context.transport,
-    } as const;
-
-    let status = toTranslationProviderStatusFromAiState(
-      (
-        await dispatchAiProviderTask({
-          task: "provider.get-status",
-          ...taskInput,
-        })
-      ).state,
-    );
-
-    if (
-      providerId === "webllm" &&
-      context.eagerLifecycle !== false &&
-      settings.webllmAutoWarmup &&
-      context.currentMode === "enhanced"
-    ) {
-      if (status.state === "download-required" || status.state === "error") {
-        status = toTranslationProviderStatusFromAiState(
-          (
-            await dispatchAiProviderTask({
-              task: "provider.initialize",
-              ...taskInput,
-            })
-          ).state,
-        );
-      }
-
-      if (status.state === "ready") {
-        status = toTranslationProviderStatusFromAiState(
-          (
-            await dispatchAiProviderTask({
-              task: "provider.warmup",
-              ...taskInput,
-            })
-          ).state,
-        );
-      }
-    }
-
-    return status;
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing translation provider ${providerId}`);
   }
 
-  let status = await provider.getStatus({
+  const result = await dispatchExecutionProviderTask("provider.get-status", providerId, {
     ...context,
     enabled,
   });
 
-  if (
-    context.eagerLifecycle !== false &&
-    enabled &&
-    providerId === "wasm-nmt" &&
-    settings.wasmNmtAutoInitialize &&
-    (status.state === "download-required" || status.state === "checking")
-  ) {
-    status =
-      (await provider.initialize?.({
-        ...context,
-        enabled,
-      })) ?? status;
-  }
+  return result.status;
+}
 
-  if (
-    providerId === "webllm" &&
-    context.eagerLifecycle !== false &&
-    enabled &&
-    settings.webllmAutoWarmup &&
-    context.currentMode === "enhanced"
-  ) {
-    if (status.state === "download-required" || status.state === "error") {
-      status =
-        (await provider.initialize?.({
-          ...context,
-          enabled,
-        })) ?? status;
-    }
-
-    if (status.state === "ready") {
-      status =
-        (await provider.warmup?.({
-          ...context,
-          enabled,
-        })) ?? status;
-    }
-  }
-
-  return status;
+export async function getManagedTranslationProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  return getLiveTranslationProviderStatus(providerId, settings, context);
 }
 
 export async function getPassiveTranslationProviderStatus(
@@ -228,31 +157,7 @@ export async function getPassiveTranslationProviderStatus(
   settings: ExtensionSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
-  const enabled = resolveProviderEnabled(providerId, settings, context);
-  const provider = getTranslationProviderById(providerId);
-  if (!provider) {
-    throw new Error(`Missing translation provider ${providerId}`);
-  }
-  if (!enabled) {
-    return createDisabledTranslationProviderStatus(providerId, settings, context);
-  }
-
-  if (isManagedAiTranslationProviderId(providerId)) {
-    const result = await dispatchAiProviderTask({
-      task: "provider.get-status",
-      providerId,
-      model: context.model,
-      baseUrl: context.baseUrl,
-      transport: context.transport,
-    });
-
-    return toTranslationProviderStatusFromAiState(result.state);
-  }
-
-  return provider.getStatus({
-    ...context,
-    enabled,
-  });
+  return getLiveTranslationProviderStatus(providerId, settings, context);
 }
 
 export async function runManagedTranslationProviderTask(
@@ -270,28 +175,12 @@ export async function runManagedTranslationProviderTask(
     ...context,
     enabled: resolveProviderEnabled(providerId, settings, context),
   };
-
-  if (isManagedAiTranslationProviderId(providerId)) {
-    const result = await dispatchAiProviderTask({
-      task,
-      providerId,
-      model: resolvedContext.model,
-      baseUrl: resolvedContext.baseUrl,
-      transport: resolvedContext.transport,
-    });
-
-    return toTranslationProviderStatusFromAiState(result.state);
+  if (resolvedContext.enabled === false) {
+    return createDisabledTranslationProviderStatus(providerId, settings, resolvedContext);
   }
 
-  if (task === "provider.get-status") {
-    return provider.getStatus(resolvedContext);
-  }
-
-  if (task === "provider.initialize") {
-    return (await provider.initialize?.(resolvedContext)) ?? provider.getStatus(resolvedContext);
-  }
-
-  return (await provider.warmup?.(resolvedContext)) ?? provider.getStatus(resolvedContext);
+  const result = await dispatchExecutionProviderTask(task, providerId, resolvedContext);
+  return result.status;
 }
 
 export async function translateWithManagedTranslationProvider(
@@ -299,21 +188,17 @@ export async function translateWithManagedTranslationProvider(
   request: TranslationTextRequest,
   context?: TranslationProviderContext,
 ): Promise<string> {
-  if (isManagedAiTranslationProviderId(providerId)) {
-    const result = await dispatchAiTranslate({
+  const result = await dispatchExecutionTranslate(
+    {
       providerId,
-      sourceLang: request.sourceLanguage,
-      targetLang: request.targetLanguage,
+      sourceLanguage: request.sourceLanguage,
+      targetLanguage: request.targetLanguage,
       text: request.text,
-      model: context?.model,
-      baseUrl: context?.baseUrl,
-      transport: context?.transport,
-    });
+    },
+    context,
+  );
 
-    return result.text;
-  }
-
-  return translateWithRegisteredTranslationProvider(providerId, request, context);
+  return result.texts[0] ?? request.text;
 }
 
 export async function translateBatchWithManagedTranslationProvider(
@@ -321,19 +206,15 @@ export async function translateBatchWithManagedTranslationProvider(
   request: TranslationBatchRequest,
   context?: TranslationProviderContext,
 ): Promise<string[]> {
-  if (isManagedAiTranslationProviderId(providerId)) {
-    const result = await dispatchAiTranslateBatch({
+  const result = await dispatchExecutionTranslateBatch(
+    {
       providerId,
-      sourceLang: request.sourceLanguage,
-      targetLang: request.targetLanguage,
+      sourceLanguage: request.sourceLanguage,
+      targetLanguage: request.targetLanguage,
       texts: request.texts,
-      model: context?.model,
-      baseUrl: context?.baseUrl,
-      transport: context?.transport,
-    });
+    },
+    context,
+  );
 
-    return result.texts;
-  }
-
-  return translateBatchWithRegisteredTranslationProvider(providerId, request, context);
+  return result.texts;
 }

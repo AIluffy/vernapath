@@ -55,8 +55,10 @@ function cloneLatestRouteTrace(trace: LatestRouteTrace | undefined): LatestRoute
   };
 }
 
-let metricsSnapshot: MetricsSnapshot = { ...DEFAULT_METRICS_SNAPSHOT };
+let metricsSnapshot: MetricsSnapshot = cloneSnapshot(DEFAULT_METRICS_SNAPSHOT);
 let metricsHydrated = false;
+let metricsHydrationPromise: Promise<void> | null = null;
+let metricsMutationQueue: Promise<void> = Promise.resolve();
 
 function cloneSnapshot(snapshot: MetricsSnapshot): MetricsSnapshot {
   return {
@@ -80,55 +82,85 @@ async function hydrateMetrics(): Promise<void> {
     return;
   }
 
-  const stored = await getStoredMetrics();
-  if (stored) {
-    metricsSnapshot = cloneSnapshot(stored);
+  if (!metricsHydrationPromise) {
+    metricsHydrationPromise = (async () => {
+      const stored = await getStoredMetrics();
+      if (stored) {
+        metricsSnapshot = cloneSnapshot(stored);
+      }
+
+      metricsHydrated = true;
+    })().finally(() => {
+      metricsHydrationPromise = null;
+    });
   }
 
-  metricsHydrated = true;
+  await metricsHydrationPromise;
 }
 
-function persistMetrics(): void {
+async function persistMetrics(): Promise<void> {
   metricsSnapshot.updatedAt = new Date().toISOString();
-  void setStoredMetrics(cloneSnapshot(metricsSnapshot));
+  await setStoredMetrics(cloneSnapshot(metricsSnapshot));
+}
+
+function enqueueMetricsMutation(mutator: (snapshot: MetricsSnapshot) => void): Promise<void> {
+  const nextMutation = metricsMutationQueue
+    .catch(() => undefined)
+    .then(async () => {
+      await hydrateMetrics();
+      mutator(metricsSnapshot);
+      await persistMetrics();
+    });
+
+  metricsMutationQueue = nextMutation.catch((error: unknown) => {
+    console.error("[metrics] Failed to persist metrics snapshot", error);
+  });
+
+  return nextMutation;
 }
 
 export function incrementMetric(metricName: string, amount = 1): void {
-  metricsSnapshot.counters[metricName] = (metricsSnapshot.counters[metricName] ?? 0) + amount;
-  persistMetrics();
+  void enqueueMetricsMutation((snapshot) => {
+    snapshot.counters[metricName] = (snapshot.counters[metricName] ?? 0) + amount;
+  });
 }
 
 export function recordDuration(metricName: string, durationMs: number): void {
-  const previous = metricsSnapshot.durations[metricName] ?? {
-    count: 0,
-    totalMs: 0,
-    maxMs: 0,
-    lastMs: 0,
-    avgMs: 0,
-  };
-  const count = previous.count + 1;
-  const totalMs = previous.totalMs + durationMs;
+  void enqueueMetricsMutation((snapshot) => {
+    const previous = snapshot.durations[metricName] ?? {
+      count: 0,
+      totalMs: 0,
+      maxMs: 0,
+      lastMs: 0,
+      avgMs: 0,
+    };
+    const count = previous.count + 1;
+    const totalMs = previous.totalMs + durationMs;
 
-  metricsSnapshot.durations[metricName] = {
-    count,
-    totalMs,
-    maxMs: Math.max(previous.maxMs, durationMs),
-    lastMs: durationMs,
-    avgMs: totalMs / count,
-  };
-  persistMetrics();
+    snapshot.durations[metricName] = {
+      count,
+      totalMs,
+      maxMs: Math.max(previous.maxMs, durationMs),
+      lastMs: durationMs,
+      avgMs: totalMs / count,
+    };
+  });
 }
 
 export function recordDetectorSummary(probes: DetectionProbeResult[]): void {
-  const detectorCount = probes.length;
-  const totalConfidence = probes.reduce((sum, probe) => sum + probe.confidence, 0);
-  metricsSnapshot.detectorConfidenceSummary = {
-    detectorCount,
-    avgConfidence: detectorCount > 0 ? totalConfidence / detectorCount : 0,
-    maxConfidence: Math.max(0, ...probes.map((probe) => probe.confidence)),
-    updatedAt: new Date().toISOString(),
-  };
-  incrementMetric("detector.hit.count", probes.length);
+  void enqueueMetricsMutation((snapshot) => {
+    const detectorCount = probes.length;
+    const totalConfidence = probes.reduce((sum, probe) => sum + probe.confidence, 0);
+
+    snapshot.detectorConfidenceSummary = {
+      detectorCount,
+      avgConfidence: detectorCount > 0 ? totalConfidence / detectorCount : 0,
+      maxConfidence: Math.max(0, ...probes.map((probe) => probe.confidence)),
+      updatedAt: new Date().toISOString(),
+    };
+    snapshot.counters["detector.hit.count"] =
+      (snapshot.counters["detector.hit.count"] ?? 0) + probes.length;
+  });
 }
 
 export function recordProviderSelection(
@@ -136,46 +168,52 @@ export function recordProviderSelection(
   reason: string,
   latestRouteTrace?: LatestRouteTrace,
 ): void {
-  metricsSnapshot.recentProviderSelections = [
-    {
-      providerId,
-      reason,
-      createdAt: new Date().toISOString(),
-      latestRouteTrace: cloneLatestRouteTrace(latestRouteTrace),
-    },
-    ...metricsSnapshot.recentProviderSelections,
-  ].slice(0, MAX_RECENT_SELECTIONS);
-  incrementMetric(`provider.selection.${providerId}`, 1);
+  void enqueueMetricsMutation((snapshot) => {
+    snapshot.recentProviderSelections = [
+      {
+        providerId,
+        reason,
+        createdAt: new Date().toISOString(),
+        latestRouteTrace: cloneLatestRouteTrace(latestRouteTrace),
+      },
+      ...snapshot.recentProviderSelections,
+    ].slice(0, MAX_RECENT_SELECTIONS);
+    snapshot.counters[`provider.selection.${providerId}`] =
+      (snapshot.counters[`provider.selection.${providerId}`] ?? 0) + 1;
+  });
 }
 
 export function recordLatestRouteTrace(trace: LatestRouteTrace): void {
-  const nextTrace = cloneLatestRouteTrace(trace);
-  if (!nextTrace) {
-    return;
-  }
+  void enqueueMetricsMutation((snapshot) => {
+    const nextTrace = cloneLatestRouteTrace(trace);
+    if (!nextTrace) {
+      return;
+    }
 
-  metricsSnapshot.latestRouteTrace = nextTrace;
-  metricsSnapshot.recentRouteTraces = [nextTrace, ...metricsSnapshot.recentRouteTraces]
-    .filter(
-      (candidate, index, collection) =>
-        collection.findIndex(
-          (entry) =>
-            entry.updatedAt === candidate.updatedAt &&
-            entry.selectedProvider === candidate.selectedProvider &&
-            entry.outcome === candidate.outcome,
-        ) === index,
-    )
-    .slice(0, MAX_RECENT_ROUTE_TRACES);
-  persistMetrics();
+    snapshot.latestRouteTrace = nextTrace;
+    snapshot.recentRouteTraces = [nextTrace, ...snapshot.recentRouteTraces]
+      .filter(
+        (candidate, index, collection) =>
+          collection.findIndex(
+            (entry) =>
+              entry.updatedAt === candidate.updatedAt &&
+              entry.selectedProvider === candidate.selectedProvider &&
+              entry.outcome === candidate.outcome,
+          ) === index,
+      )
+      .slice(0, MAX_RECENT_ROUTE_TRACES);
+  });
 }
 
 export async function getMetricsSnapshot(): Promise<MetricsSnapshot> {
   await hydrateMetrics();
+  await metricsMutationQueue;
   return cloneSnapshot(metricsSnapshot);
 }
 
 export async function resetMetrics(): Promise<void> {
-  metricsSnapshot = { ...DEFAULT_METRICS_SNAPSHOT };
-  metricsHydrated = true;
-  await setStoredMetrics(cloneSnapshot(metricsSnapshot));
+  await enqueueMetricsMutation(() => {
+    metricsSnapshot = cloneSnapshot(DEFAULT_METRICS_SNAPSHOT);
+    metricsHydrated = true;
+  });
 }

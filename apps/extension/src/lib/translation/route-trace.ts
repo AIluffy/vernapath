@@ -27,7 +27,6 @@ function toFriendlyProviderLabel(providerId: string | undefined): string | undef
   const knownLabels: Record<string, string> = {
     "native-site-switch": "Native Site Switch",
     "browser-built-in-translation": "Browser Built-in Translation",
-    chatgpt: "ChatGPT",
     gateway: "AI Gateway",
     lmstudio: "LM Studio",
     webllm: "WebLLM",
@@ -107,8 +106,12 @@ function buildOperationalDetail(trace: LatestRouteTrace): string[] {
     detail.push(`${trace.cacheHits} cache hit${trace.cacheHits === 1 ? "" : "s"}`);
   }
 
-  if (trace.usedBatch) {
-    detail.push("batch execution");
+  if (trace.executionMode === "provider-batch") {
+    detail.push("provider batch execution");
+  }
+
+  if (trace.executionHost) {
+    detail.push(`${trace.executionHost} host`);
   }
 
   if (trace.outcome.startsWith("restore-")) {

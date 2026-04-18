@@ -12,6 +12,9 @@ catalogs:
     '@browser-ai/web-llm':
       specifier: ^2.1.7
       version: 2.1.7
+    '@browsermt/bergamot-translator':
+      specifier: ^0.4.9
+      version: 0.4.9
     '@internationalized/date':
       specifier: ^3.12.0
       version: 3.12.0
@@ -102,6 +105,9 @@ importers:
       '@browser-ai/web-llm':
         specifier: 'catalog:'
         version: 2.1.7(@mlc-ai/web-llm@0.2.82)(ai@6.0.158(zod@4.3.6))
+      '@browsermt/bergamot-translator':
+        specifier: 'catalog:'
+        version: 0.4.9
       '@internationalized/date':
         specifier: 'catalog:'
         version: 3.12.0
@@ -288,6 +294,9 @@ packages:
     peerDependencies:
       '@mlc-ai/web-llm': ^0.2.79
       ai: ^6.0.0
+
+  '@browsermt/bergamot-translator@0.4.9':
+    resolution: {integrity: sha512-bNuuCwM/JnsIYQCKXcYKFT4Qc5vLMoB8Nbvz8ReIgs7xzebK8Sa+R8iEK8mLvNBe/WaZ6zrPaUQilLsRT/ea8Q==}
 
   '@dagrejs/dagre@1.1.8':
     resolution: {integrity: sha512-5SEDlndt4W/LaVzPYJW+bSmSEZc9EzTf8rJ20WCKvjS5EAZAN0b+x0Yww7VMT4R3Wootkg+X9bUfUxazYw6Blw==}
@@ -3814,6 +3823,8 @@ snapshots:
     dependencies:
       '@mlc-ai/web-llm': 0.2.82
       ai: 6.0.158(zod@4.3.6)
+
+  '@browsermt/bergamot-translator@0.4.9': {}
 
   '@dagrejs/dagre@1.1.8':
     dependencies:

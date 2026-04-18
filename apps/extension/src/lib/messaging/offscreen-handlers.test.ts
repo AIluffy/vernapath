@@ -5,15 +5,15 @@ const mocks = vi.hoisted(() => {
     | ((
         message: { type: string; payload: unknown },
         sender: unknown,
-        sendResponse: unknown,
+        sendResponse: (response: unknown) => void,
       ) => boolean)
     | undefined;
 
   return {
-    dispatchAiTranslateBatch: vi.fn(),
-    dispatchAiProviderTask: vi.fn(),
-    buildTranslationProviderContext: vi.fn((_settings: unknown, context: unknown) => context),
-    translateBatchWithManagedTranslationProvider: vi.fn(),
+    dispatchExecutionProviderTask: vi.fn(),
+    dispatchExecutionTranslate: vi.fn(),
+    dispatchExecutionTranslateBatch: vi.fn(),
+    runWebLlmOffscreenTask: vi.fn(),
     getListener: () => capturedListener,
     browser: {
       runtime: {
@@ -27,54 +27,14 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("~/lib/ai/capabilities", () => ({
-  isAiProviderId: vi.fn((providerId: string) => providerId === "chatgpt"),
-}));
-
-vi.mock("~/lib/ai/dispatcher", () => ({
-  dispatchAiProviderTask: mocks.dispatchAiProviderTask,
-  dispatchAiTranslateBatch: mocks.dispatchAiTranslateBatch,
+vi.mock("../execution-providers/dispatcher", () => ({
+  dispatchExecutionProviderTask: mocks.dispatchExecutionProviderTask,
+  dispatchExecutionTranslate: mocks.dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch: mocks.dispatchExecutionTranslateBatch,
 }));
 
 vi.mock("~/lib/ai/providers/webllm", () => ({
-  runWebLlmOffscreenTask: vi.fn(),
-}));
-
-vi.mock("~/lib/translation/providers/base", () => ({
-  toTranslationProviderStatusFromAiState: vi.fn((state: { status: string }) => ({
-    id: "chatgpt",
-    kind: "remote-service",
-    label: "ChatGPT",
-    description: "",
-    transport: "http-api",
-    state: state.status,
-    available: true,
-    detail: "ready",
-    checkedAt: new Date().toISOString(),
-  })),
-}));
-
-vi.mock("~/lib/storage/settings", () => ({
-  getSettings: vi.fn(async () => ({
-    providerSettings: {},
-  })),
-}));
-
-vi.mock("~/lib/translation/provider-status", () => ({
-  buildTranslationProviderContext: mocks.buildTranslationProviderContext,
-  runManagedTranslationProviderTask: vi.fn(),
-  translateBatchWithManagedTranslationProvider: mocks.translateBatchWithManagedTranslationProvider,
-  toTranslationProviderStatusFromAiState: vi.fn((state: { status: string }) => ({
-    id: "chatgpt",
-    kind: "remote-service",
-    label: "ChatGPT",
-    description: "",
-    transport: "http-api",
-    state: state.status,
-    available: true,
-    detail: "ready",
-    checkedAt: new Date().toISOString(),
-  })),
+  runWebLlmOffscreenTask: mocks.runWebLlmOffscreenTask,
 }));
 
 vi.mock("~/lib/shared/logger", () => ({
@@ -91,20 +51,22 @@ describe("registerOffscreenHandlers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal("browser", mocks.browser);
-    mocks.dispatchAiTranslateBatch.mockResolvedValue({
-      texts: ["bonjour", "monde"],
-    });
-    mocks.translateBatchWithManagedTranslationProvider.mockResolvedValue([
-      "bonjour local",
-      "monde local",
-    ]);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("forwards the selected providerContext unchanged to translation.batch", async () => {
+  it("forwards provider-owned batch translation requests through the execution dispatcher", async () => {
+    mocks.dispatchExecutionTranslateBatch.mockResolvedValue({
+      texts: ["bonjour", "monde"],
+      providerId: "wasm-nmt",
+      transport: "local-runtime",
+      executionHost: "offscreen",
+      executionMode: "provider-batch",
+      registryUrl: "https://cdn.example.test/registry.json",
+    });
+
     registerOffscreenHandlers();
 
     const listener = mocks.getListener();
@@ -115,80 +77,14 @@ describe("registerOffscreenHandlers", () => {
       {
         type: "offscreen.task.local",
         payload: {
-          task: "translation.batch",
-          providerId: "chatgpt",
-          sourceLanguage: "en",
-          targetLanguage: "fr",
-          texts: ["Hello", "world"],
-          providerContext: {
-            transport: "http-api",
-            baseUrl: "https://gateway.example/v1/",
-            model: "gpt-4o-mini",
-          },
-        },
-      },
-      {},
-      sendResponse,
-    );
-
-    await vi.waitFor(() => {
-      expect(sendResponse).toHaveBeenCalled();
-    });
-
-    expect(mocks.dispatchAiTranslateBatch).toHaveBeenCalledWith(
-      {
-        providerId: "chatgpt",
-        sourceLang: "en",
-        targetLang: "fr",
-        texts: ["Hello", "world"],
-        model: "gpt-4o-mini",
-        baseUrl: "https://gateway.example/v1/",
-        transport: "http-api",
-      },
-      {
-        currentHost: "offscreen",
-      },
-    );
-
-    expect(mocks.dispatchAiTranslateBatch.mock.calls[0]?.[0]).toMatchObject({
-      providerId: "chatgpt",
-      sourceLang: "en",
-      targetLang: "fr",
-      texts: ["Hello", "world"],
-      model: "gpt-4o-mini",
-      baseUrl: "https://gateway.example/v1/",
-      transport: "http-api",
-    });
-
-    expect(sendResponse).toHaveBeenCalledWith({
-      ok: true,
-      type: "offscreen.task.local",
-      data: {
-        task: "translation.batch",
-        providerId: "chatgpt",
-        translatedTexts: ["bonjour", "monde"],
-      },
-    });
-  });
-
-  it("preserves providerContext for managed offscreen batch execution", async () => {
-    registerOffscreenHandlers();
-
-    const listener = mocks.getListener();
-    expect(listener).toBeTypeOf("function");
-
-    const sendResponse = vi.fn();
-    listener?.(
-      {
-        type: "offscreen.task.local",
-        payload: {
-          task: "translation.batch",
+          task: "execution.translate-batch",
           providerId: "wasm-nmt",
           sourceLanguage: "en",
           targetLanguage: "fr",
           texts: ["Hello", "world"],
           providerContext: {
             transport: "local-runtime",
+            registryUrl: "https://cdn.example.test/registry.json",
           },
         },
       },
@@ -200,34 +96,181 @@ describe("registerOffscreenHandlers", () => {
       expect(sendResponse).toHaveBeenCalled();
     });
 
-    expect(mocks.buildTranslationProviderContext).toHaveBeenCalledWith(
-      { providerSettings: {} },
+    expect(mocks.dispatchExecutionTranslateBatch).toHaveBeenCalledWith(
       {
-        transport: "local-runtime",
-        sourceLanguage: "en",
-        targetLanguage: "fr",
-      },
-    );
-    expect(mocks.translateBatchWithManagedTranslationProvider).toHaveBeenCalledWith(
-      "wasm-nmt",
-      {
+        providerId: "wasm-nmt",
         sourceLanguage: "en",
         targetLanguage: "fr",
         texts: ["Hello", "world"],
       },
       {
         transport: "local-runtime",
-        sourceLanguage: "en",
-        targetLanguage: "fr",
+        registryUrl: "https://cdn.example.test/registry.json",
+        currentHost: "offscreen",
       },
     );
     expect(sendResponse).toHaveBeenCalledWith({
       ok: true,
       type: "offscreen.task.local",
       data: {
-        task: "translation.batch",
+        task: "execution.translate-batch",
         providerId: "wasm-nmt",
-        translatedTexts: ["bonjour local", "monde local"],
+        result: {
+          texts: ["bonjour", "monde"],
+          providerId: "wasm-nmt",
+          transport: "local-runtime",
+          executionHost: "offscreen",
+          executionMode: "provider-batch",
+          registryUrl: "https://cdn.example.test/registry.json",
+        },
+      },
+    });
+  });
+
+  it("forwards single-text execution requests with the offscreen host context", async () => {
+    mocks.dispatchExecutionTranslate.mockResolvedValue({
+      texts: ["hallo"],
+      providerId: "gateway",
+      transport: "http-api",
+      executionHost: "offscreen",
+      executionMode: "single",
+      model: "openai/gpt-4.1-mini",
+      baseUrl: "https://gateway.example.test/v1",
+    });
+
+    registerOffscreenHandlers();
+
+    const listener = mocks.getListener();
+    expect(listener).toBeTypeOf("function");
+
+    const sendResponse = vi.fn();
+    listener?.(
+      {
+        type: "offscreen.task.local",
+        payload: {
+          task: "execution.translate",
+          providerId: "gateway",
+          sourceLanguage: "en",
+          targetLanguage: "de",
+          text: "hello",
+          providerContext: {
+            transport: "http-api",
+            baseUrl: "https://gateway.example.test/v1",
+            model: "openai/gpt-4.1-mini",
+          },
+        },
+      },
+      {},
+      sendResponse,
+    );
+
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalled();
+    });
+
+    expect(mocks.dispatchExecutionTranslate).toHaveBeenCalledWith(
+      {
+        providerId: "gateway",
+        sourceLanguage: "en",
+        targetLanguage: "de",
+        text: "hello",
+      },
+      {
+        transport: "http-api",
+        baseUrl: "https://gateway.example.test/v1",
+        model: "openai/gpt-4.1-mini",
+        currentHost: "offscreen",
+      },
+    );
+    expect(sendResponse).toHaveBeenCalledWith({
+      ok: true,
+      type: "offscreen.task.local",
+      data: {
+        task: "execution.translate",
+        providerId: "gateway",
+        result: {
+          texts: ["hallo"],
+          providerId: "gateway",
+          transport: "http-api",
+          executionHost: "offscreen",
+          executionMode: "single",
+          model: "openai/gpt-4.1-mini",
+          baseUrl: "https://gateway.example.test/v1",
+        },
+      },
+    });
+  });
+
+  it("forwards provider lifecycle tasks through the execution dispatcher", async () => {
+    mocks.dispatchExecutionProviderTask.mockResolvedValue({
+      providerId: "webllm",
+      executionHost: "offscreen",
+      status: {
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        description: "Browser runtime provider.",
+        transport: "browser-direct",
+        state: "initializing",
+        available: false,
+        detail: "Loading runtime.",
+        checkedAt: "2026-04-18T00:00:00.000Z",
+      },
+    });
+
+    registerOffscreenHandlers();
+
+    const listener = mocks.getListener();
+    expect(listener).toBeTypeOf("function");
+
+    const sendResponse = vi.fn();
+    listener?.(
+      {
+        type: "offscreen.task.local",
+        payload: {
+          task: "execution.provider-task",
+          providerId: "webllm",
+          providerTask: "provider.initialize",
+          providerContext: {
+            transport: "browser-direct",
+            model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          },
+        },
+      },
+      {},
+      sendResponse,
+    );
+
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalled();
+    });
+
+    expect(mocks.dispatchExecutionProviderTask).toHaveBeenCalledWith(
+      "provider.initialize",
+      "webllm",
+      {
+        transport: "browser-direct",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        currentHost: "offscreen",
+      },
+    );
+    expect(sendResponse).toHaveBeenCalledWith({
+      ok: true,
+      type: "offscreen.task.local",
+      data: {
+        task: "execution.provider-task",
+        providerId: "webllm",
+        status: {
+          id: "webllm",
+          kind: "browser-runtime",
+          label: "WebLLM",
+          description: "Browser runtime provider.",
+          transport: "browser-direct",
+          state: "initializing",
+          available: false,
+          detail: "Loading runtime.",
+          checkedAt: "2026-04-18T00:00:00.000Z",
+        },
       },
     });
   });

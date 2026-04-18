@@ -13,6 +13,7 @@ import {
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import {
   getEnabledProviderPriorityOrder,
+  getPreferredExecutionProviderId,
   getSettings,
   type ExtensionSettings,
 } from "~/lib/storage/settings";
@@ -107,21 +108,6 @@ async function resolveCurrentMode(settings: ExtensionSettings): Promise<"lite" |
   return "enhanced";
 }
 
-function hasExplicitRemotePriority(priority: readonly TranslationProviderId[]): boolean {
-  const firstRemoteIndex = priority.findIndex((providerId) => {
-    const provider = getTranslationProviderById(providerId);
-    return provider?.kind === "remote-service";
-  });
-  if (firstRemoteIndex === -1) {
-    return false;
-  }
-
-  return priority.slice(firstRemoteIndex + 1).some((providerId) => {
-    const provider = getTranslationProviderById(providerId);
-    return provider ? provider.kind !== "remote-service" : false;
-  });
-}
-
 export async function buildProviderPriority(
   settings: ExtensionSettings,
   currentMode: "lite" | "enhanced",
@@ -130,23 +116,16 @@ export async function buildProviderPriority(
     ...getEnabledProviderPriorityOrder(settings),
     ...DEFAULT_PROVIDER_PRIORITY,
   ]);
-  const preserveRemotePriority = hasExplicitRemotePriority(priority);
+  const preferredProviderId = getPreferredExecutionProviderId(settings);
 
-  priority = moveToFront(priority, settings.preferredFallbackProvider);
+  priority = moveToFront(priority, preferredProviderId);
 
-  if (settings.preferOllama && !preserveRemotePriority) {
-    priority = moveToFront(priority, "ollama");
-  }
-
-  if (settings.preferOfflineFallback && !preserveRemotePriority) {
-    priority = moveToFront(priority, "wasm-nmt");
-    if (isRuntimeProviderEnabled("mock")) {
-      priority = moveBefore(priority, "mock", "webllm");
-    }
-  }
-
-  if (currentMode === "lite" && settings.preferredFallbackProvider !== "webllm") {
+  if (currentMode === "lite" && preferredProviderId !== "webllm") {
     priority = moveBefore(priority, "wasm-nmt", "webllm");
+  }
+
+  if (currentMode === "lite" && isRuntimeProviderEnabled("mock")) {
+    priority = moveBefore(priority, "mock", "webllm");
   }
 
   return dedupeProviderIds(priority);
@@ -274,8 +253,7 @@ function getSelectionReason(
   const provider = getTranslationProviderById(providerId);
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
   const rankedHighest = priority[0] === providerId;
-  const explicitlyPreferred =
-    settings.preferredFallbackProvider === providerId || settings.providerPriorityOrder[0] === providerId;
+  const explicitlyPreferred = getPreferredExecutionProviderId(settings) === providerId;
 
   if (providerId === "wasm-nmt") {
     return "Selected WASM NMT because an offline deterministic fallback is available.";
@@ -443,11 +421,11 @@ export async function inspectTranslationProviderRoute(
           ? (evaluation.policyReasonCode ?? "blocked-by-policy")
           : setupRequiredReason
             ? "setup-required"
-          : !evaluation.status.available
-            ? "not-ready"
-            : !evaluation.pairSupport.supported
-              ? "pair-unsupported"
-              : "selected",
+            : !evaluation.status.available
+              ? "not-ready"
+              : !evaluation.pairSupport.supported
+                ? "pair-unsupported"
+                : "selected",
       stage: "route",
       reason: getAttemptReason(evaluation, currentMode, setupRequiredReason),
     });
@@ -520,7 +498,7 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
     eagerLifecycle: false,
   });
   const providerIds = dedupeProviderIds([
-    ...settings.providerPriorityOrder,
+    ...settings.executionProviderOrder,
     ...DEFAULT_PROVIDER_PRIORITY,
   ]).filter((providerId) => isRuntimeProviderEnabled(providerId));
 

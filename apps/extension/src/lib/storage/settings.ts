@@ -1,5 +1,6 @@
 import appConfig from "~/app.config";
 import { normalizeDebugActionIds, type DebugActionId } from "~/lib/debug/actions";
+import type { ExecutionProviderLoadPolicy } from "~/lib/execution-providers/types";
 import { filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
@@ -29,6 +30,8 @@ export interface ProviderSettingsEntry {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  loadPolicy?: ExecutionProviderLoadPolicy;
+  registryUrl?: string;
 }
 
 export type ProviderSettingsMap = Partial<Record<TranslationProviderId, ProviderSettingsEntry>>;
@@ -36,9 +39,15 @@ export type ProviderSettingsMap = Partial<Record<TranslationProviderId, Provider
 const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
 const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
+const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
 const MANAGED_PROVIDER_SETTINGS_DEFAULTS = {
   gateway: { enabled: false, transport: "http-api", baseUrl: "", model: "" },
-  lmstudio: { enabled: false, transport: "http-api", baseUrl: "http://localhost:1234/v1", model: "" },
+  lmstudio: {
+    enabled: false,
+    transport: "http-api",
+    baseUrl: "http://localhost:1234/v1",
+    model: "",
+  },
 } as const;
 
 function normalizeTranslationProviderId(
@@ -85,6 +94,8 @@ export interface ExtensionSettings {
   wasmNmtEnabled: boolean;
   wasmNmtAutoInitialize: boolean;
   preferOfflineFallback: boolean;
+  executionProviderOrder: TranslationProviderId[];
+  executionProviderSettings: ProviderSettingsMap;
   providerPriorityOrder: TranslationProviderId[];
   providerSettings: ProviderSettingsMap;
   detectionStrictness: DetectionStrictness;
@@ -154,6 +165,7 @@ function createDefaultProviderSettingsMap(): ProviderSettingsMap {
         transport: "http-api",
         baseUrl: DEFAULT_OLLAMA_BASE_URL,
         model: "",
+        loadPolicy: "on-select",
       };
       continue;
     }
@@ -163,6 +175,7 @@ function createDefaultProviderSettingsMap(): ProviderSettingsMap {
         enabled: true,
         transport: "browser-direct",
         model: DEFAULT_WEBLLM_MODEL,
+        loadPolicy: "manual",
       };
       continue;
     }
@@ -171,6 +184,8 @@ function createDefaultProviderSettingsMap(): ProviderSettingsMap {
       defaults[provider.id] = {
         enabled: true,
         transport: "local-runtime",
+        loadPolicy: "on-select",
+        registryUrl: DEFAULT_WASM_NMT_REGISTRY_URL,
       };
       continue;
     }
@@ -196,15 +211,25 @@ function normalizeProviderString(value: string | undefined): string | undefined 
 }
 
 function syncLegacyProviderAliases(settings: ExtensionSettings): void {
-  settings.ollamaBaseUrl =
-    settings.providerSettings.ollama?.baseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl;
-  settings.preferredOllamaModel = settings.providerSettings.ollama?.model ?? "";
-  settings.webllmEnabled =
-    settings.providerSettings.webllm?.enabled ?? DEFAULT_SETTINGS.webllmEnabled;
+  const providerSettings = settings.executionProviderSettings ?? settings.providerSettings;
+  const providerOrder = settings.executionProviderOrder ?? settings.providerPriorityOrder;
+
+  settings.ollamaBaseUrl = providerSettings.ollama?.baseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl;
+  settings.preferredOllamaModel = providerSettings.ollama?.model ?? "";
+  settings.webllmEnabled = providerSettings.webllm?.enabled ?? DEFAULT_SETTINGS.webllmEnabled;
   settings.preferredWebllmModel =
-    settings.providerSettings.webllm?.model ?? DEFAULT_SETTINGS.preferredWebllmModel;
+    providerSettings.webllm?.model ?? DEFAULT_SETTINGS.preferredWebllmModel;
   settings.wasmNmtEnabled =
-    settings.providerSettings["wasm-nmt"]?.enabled ?? DEFAULT_SETTINGS.wasmNmtEnabled;
+    providerSettings["wasm-nmt"]?.enabled ?? DEFAULT_SETTINGS.wasmNmtEnabled;
+  settings.webllmAutoWarmup = providerSettings.webllm?.loadPolicy === "eager";
+  settings.wasmNmtAutoInitialize = providerSettings["wasm-nmt"]?.loadPolicy === "eager";
+  settings.preferredFallbackProvider =
+    providerOrder[0] ?? DEFAULT_SETTINGS.preferredFallbackProvider;
+  settings.defaultFallbackProvider = settings.preferredFallbackProvider;
+  settings.preferOllama = settings.preferredFallbackProvider === "ollama";
+  settings.preferOfflineFallback = settings.preferredFallbackProvider === "wasm-nmt";
+  settings.providerSettings = providerSettings;
+  settings.providerPriorityOrder = providerOrder;
 }
 
 function normalizeProviderSettings(
@@ -229,6 +254,8 @@ function normalizeProviderSettings(
       transport: normalizeTransportSelection(providerId, stored.transport ?? defaults.transport),
       baseUrl: normalizeProviderString(stored.baseUrl),
       model: normalizeProviderString(stored.model),
+      loadPolicy: stored.loadPolicy ?? defaults.loadPolicy,
+      registryUrl: normalizeProviderString(stored.registryUrl) ?? defaults.registryUrl,
     };
 
     if (providerId === "ollama") {
@@ -242,6 +269,7 @@ function normalizeProviderSettings(
         normalizeProviderString(stored.model) ??
         normalizeProviderString(settings.preferredOllamaModel) ??
         "";
+      resolved.loadPolicy = stored.loadPolicy ?? defaults.loadPolicy ?? "on-select";
     }
 
     if (providerId === "webllm") {
@@ -250,10 +278,20 @@ function normalizeProviderSettings(
         normalizeProviderString(stored.model) ??
         normalizeProviderString(settings.preferredWebllmModel) ??
         DEFAULT_WEBLLM_MODEL;
+      resolved.loadPolicy =
+        stored.loadPolicy ??
+        (settings.webllmAutoWarmup ? "eager" : (defaults.loadPolicy ?? "manual"));
     }
 
     if (providerId === "wasm-nmt") {
       resolved.transport = "local-runtime";
+      resolved.loadPolicy =
+        stored.loadPolicy ??
+        (settings.wasmNmtAutoInitialize ? "eager" : (defaults.loadPolicy ?? "on-select"));
+      resolved.registryUrl =
+        normalizeProviderString(stored.registryUrl) ??
+        defaults.registryUrl ??
+        DEFAULT_WASM_NMT_REGISTRY_URL;
     }
 
     if (providerId === "gateway") {
@@ -266,8 +304,7 @@ function normalizeProviderSettings(
     if (providerId === "lmstudio") {
       resolved.enabled = typeof stored.enabled === "boolean" ? stored.enabled : false;
       resolved.transport = "http-api";
-      resolved.baseUrl =
-        normalizeProviderString(stored.baseUrl) ?? DEFAULT_LM_STUDIO_BASE_URL;
+      resolved.baseUrl = normalizeProviderString(stored.baseUrl) ?? DEFAULT_LM_STUDIO_BASE_URL;
       resolved.model = normalizeProviderString(stored.model) ?? "";
     }
 
@@ -341,6 +378,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   wasmNmtEnabled: true,
   wasmNmtAutoInitialize: true,
   preferOfflineFallback: false,
+  executionProviderOrder: filterRuntimeProviderIds(listRegisteredTranslationProviderIds()),
+  executionProviderSettings: DEFAULT_PROVIDER_SETTINGS,
   providerPriorityOrder: filterRuntimeProviderIds(listRegisteredTranslationProviderIds()),
   providerSettings: DEFAULT_PROVIDER_SETTINGS,
   detectionStrictness: "balanced",
@@ -378,20 +417,27 @@ function normalizeSettings(
   merged.themePreference = normalizeThemePreference(merged.themePreference);
   merged.debugEnabledActions = normalizeDebugActionIds(merged.debugEnabledActions);
 
-  merged.providerSettings = normalizeProviderSettings(storedSettings?.providerSettings, merged);
+  merged.executionProviderSettings = normalizeProviderSettings(
+    storedSettings?.executionProviderSettings ?? storedSettings?.providerSettings,
+    merged,
+  );
+  merged.providerSettings = merged.executionProviderSettings;
   syncLegacyProviderAliases(merged as ExtensionSettings);
 
-  merged.providerPriorityOrder = normalizeProviderPriorityOrder(
-    storedSettings?.providerPriorityOrder ?? merged.providerPriorityOrder,
-    merged.providerSettings,
+  merged.executionProviderOrder = normalizeProviderPriorityOrder(
+    storedSettings?.executionProviderOrder ??
+      storedSettings?.providerPriorityOrder ??
+      merged.executionProviderOrder,
+    merged.executionProviderSettings,
   );
+  merged.providerPriorityOrder = merged.executionProviderOrder;
   merged.defaultFallbackProvider = normalizePreferredFallbackProvider(
     storedSettings?.defaultFallbackProvider ?? merged.defaultFallbackProvider,
-    merged.providerPriorityOrder,
+    merged.executionProviderOrder,
   );
   merged.preferredFallbackProvider = normalizePreferredFallbackProvider(
     storedSettings?.preferredFallbackProvider ?? merged.preferredFallbackProvider,
-    merged.providerPriorityOrder,
+    merged.executionProviderOrder,
   );
 
   return merged as ExtensionSettings;
@@ -405,9 +451,19 @@ export async function getSettings(): Promise<ExtensionSettings> {
 export async function updateSettings(
   patch: Partial<ExtensionSettings>,
 ): Promise<ExtensionSettings> {
+  const normalizedPatch: Partial<ExtensionSettings> = {
+    ...patch,
+  };
+  if (patch.providerSettings && !patch.executionProviderSettings) {
+    normalizedPatch.executionProviderSettings = patch.providerSettings;
+  }
+  if (patch.providerPriorityOrder && !patch.executionProviderOrder) {
+    normalizedPatch.executionProviderOrder = patch.providerPriorityOrder;
+  }
+
   const nextSettings = normalizeSettings({
     ...(await getSettings()),
-    ...patch,
+    ...normalizedPatch,
   });
 
   await storageLocalSet({
@@ -423,14 +479,25 @@ export function getProviderSettingsEntry(
 ): ProviderSettingsEntry {
   return {
     ...DEFAULT_PROVIDER_SETTINGS[providerId],
-    ...settings.providerSettings[providerId],
+    ...settings.executionProviderSettings[providerId],
   };
 }
 
 export function getEnabledProviderPriorityOrder(
   settings: ExtensionSettings,
 ): TranslationProviderId[] {
-  return normalizeProviderPriorityOrder(settings.providerPriorityOrder, settings.providerSettings);
+  return normalizeProviderPriorityOrder(
+    settings.executionProviderOrder,
+    settings.executionProviderSettings,
+  );
+}
+
+export function getPreferredExecutionProviderId(
+  settings: Pick<ExtensionSettings, "executionProviderOrder">,
+): TranslationProviderId {
+  return (
+    settings.executionProviderOrder[0] ?? DEFAULT_SETTINGS.executionProviderOrder[0] ?? "ollama"
+  );
 }
 
 export async function setDefaultTargetLanguage(
@@ -531,22 +598,33 @@ export async function setDebugEnabledActions(
 export async function setPreferredFallbackProvider(
   preferredFallbackProvider: DefaultFallbackProvider,
 ): Promise<ExtensionSettings> {
+  const settings = await getSettings();
   return updateSettings({
     preferredFallbackProvider,
     defaultFallbackProvider: preferredFallbackProvider,
+    executionProviderOrder: dedupeProviderIds([
+      preferredFallbackProvider,
+      ...settings.executionProviderOrder.filter(
+        (providerId) => providerId !== preferredFallbackProvider,
+      ),
+    ]),
   });
 }
 
 export async function setPreferOllama(preferOllama: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ preferOllama });
+  if (!preferOllama) {
+    return updateSettings({ preferOllama });
+  }
+
+  return setPreferredFallbackProvider("ollama");
 }
 
 export async function setOllamaBaseUrl(ollamaBaseUrl: string): Promise<ExtensionSettings> {
   const settings = await getSettings();
   return updateSettings({
     ollamaBaseUrl,
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       ollama: {
         ...getProviderSettingsEntry(settings, "ollama"),
         baseUrl: normalizeProviderString(ollamaBaseUrl) ?? DEFAULT_OLLAMA_BASE_URL,
@@ -561,8 +639,8 @@ export async function setPreferredOllamaModel(
   const settings = await getSettings();
   return updateSettings({
     preferredOllamaModel,
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       ollama: {
         ...getProviderSettingsEntry(settings, "ollama"),
         model: normalizeProviderString(preferredOllamaModel) ?? "",
@@ -579,8 +657,8 @@ export async function setWebllmEnabled(webllmEnabled: boolean): Promise<Extensio
   const settings = await getSettings();
   return updateSettings({
     webllmEnabled,
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       webllm: {
         ...getProviderSettingsEntry(settings, "webllm"),
         enabled: webllmEnabled,
@@ -590,7 +668,17 @@ export async function setWebllmEnabled(webllmEnabled: boolean): Promise<Extensio
 }
 
 export async function setWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ webllmAutoWarmup });
+  const settings = await getSettings();
+  return updateSettings({
+    webllmAutoWarmup,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
+      webllm: {
+        ...getProviderSettingsEntry(settings, "webllm"),
+        loadPolicy: webllmAutoWarmup ? "eager" : "manual",
+      },
+    },
+  });
 }
 
 export async function setPreferredWebllmModel(
@@ -599,8 +687,8 @@ export async function setPreferredWebllmModel(
   const settings = await getSettings();
   return updateSettings({
     preferredWebllmModel,
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       webllm: {
         ...getProviderSettingsEntry(settings, "webllm"),
         model: normalizeProviderString(preferredWebllmModel) ?? DEFAULT_WEBLLM_MODEL,
@@ -617,8 +705,8 @@ export async function setWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<Extens
   const settings = await getSettings();
   return updateSettings({
     wasmNmtEnabled,
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       "wasm-nmt": {
         ...getProviderSettingsEntry(settings, "wasm-nmt"),
         enabled: wasmNmtEnabled,
@@ -630,19 +718,36 @@ export async function setWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<Extens
 export async function setWasmNmtAutoInitialize(
   wasmNmtAutoInitialize: boolean,
 ): Promise<ExtensionSettings> {
-  return updateSettings({ wasmNmtAutoInitialize });
+  const settings = await getSettings();
+  return updateSettings({
+    wasmNmtAutoInitialize,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
+      "wasm-nmt": {
+        ...getProviderSettingsEntry(settings, "wasm-nmt"),
+        loadPolicy: wasmNmtAutoInitialize ? "eager" : "on-select",
+      },
+    },
+  });
 }
 
 export async function setPreferOfflineFallback(
   preferOfflineFallback: boolean,
 ): Promise<ExtensionSettings> {
-  return updateSettings({ preferOfflineFallback });
+  if (!preferOfflineFallback) {
+    return updateSettings({ preferOfflineFallback });
+  }
+
+  return setPreferredFallbackProvider("wasm-nmt");
 }
 
 export async function setProviderPriorityOrder(
   providerPriorityOrder: TranslationProviderId[],
 ): Promise<ExtensionSettings> {
-  return updateSettings({ providerPriorityOrder });
+  return updateSettings({
+    executionProviderOrder: providerPriorityOrder,
+    providerPriorityOrder,
+  });
 }
 
 export async function setProviderEnabled(
@@ -651,19 +756,19 @@ export async function setProviderEnabled(
 ): Promise<ExtensionSettings> {
   const settings = await getSettings();
   const nextProviderSettings: ProviderSettingsMap = {
-    ...settings.providerSettings,
+    ...settings.executionProviderSettings,
     [providerId]: {
       ...getProviderSettingsEntry(settings, providerId),
       enabled,
     },
   };
   const nextPriorityOrder = enabled
-    ? dedupeProviderIds([...settings.providerPriorityOrder, providerId])
-    : settings.providerPriorityOrder.filter((candidate) => candidate !== providerId);
+    ? dedupeProviderIds([...settings.executionProviderOrder, providerId])
+    : settings.executionProviderOrder.filter((candidate) => candidate !== providerId);
 
   const patch: Partial<ExtensionSettings> = {
-    providerSettings: nextProviderSettings,
-    providerPriorityOrder: nextPriorityOrder,
+    executionProviderSettings: nextProviderSettings,
+    executionProviderOrder: nextPriorityOrder,
   };
 
   if (providerId === "webllm") {
@@ -681,8 +786,8 @@ export async function setProviderTransport(
 ): Promise<ExtensionSettings> {
   const settings = await getSettings();
   return updateSettings({
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       [providerId]: {
         ...getProviderSettingsEntry(settings, providerId),
         transport: normalizeTransportSelection(providerId, transport),
@@ -698,8 +803,8 @@ export async function setProviderBaseUrl(
   const settings = await getSettings();
   const normalizedBaseUrl = normalizeProviderString(baseUrl);
   const patch: Partial<ExtensionSettings> = {
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       [providerId]: {
         ...getProviderSettingsEntry(settings, providerId),
         baseUrl: normalizedBaseUrl,
@@ -721,8 +826,8 @@ export async function setProviderModel(
   const settings = await getSettings();
   const normalizedModel = normalizeProviderString(model);
   const patch: Partial<ExtensionSettings> = {
-    providerSettings: {
-      ...settings.providerSettings,
+    executionProviderSettings: {
+      ...settings.executionProviderSettings,
       [providerId]: {
         ...getProviderSettingsEntry(settings, providerId),
         model: normalizedModel,

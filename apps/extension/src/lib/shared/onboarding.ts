@@ -1,4 +1,9 @@
-import type { DefaultMode, DefaultPageBehavior, ExtensionSettings } from "~/lib/storage/settings";
+import {
+  getPreferredExecutionProviderId,
+  type DefaultMode,
+  type DefaultPageBehavior,
+  type ExtensionSettings,
+} from "~/lib/storage/settings";
 import type { TranslationProviderId } from "~/lib/translation/providers/base";
 
 export const ONBOARDING_STEPS = [
@@ -33,9 +38,7 @@ export interface TranslationStrategyOption {
   label?: string;
   mode: DefaultMode;
   settingsPatch: Partial<ExtensionSettings> & {
-    providerPriorityOrder: TranslationProviderId[];
-    preferredFallbackProvider: TranslationProviderId;
-    defaultFallbackProvider: TranslationProviderId;
+    executionProviderOrder: TranslationProviderId[];
   };
 }
 
@@ -91,12 +94,7 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
     settingsPatch: {
       defaultMode: "balanced",
       startupMode: "auto",
-      preferredFallbackProvider: "ollama",
-      defaultFallbackProvider: "ollama",
-      preferOllama: true,
-      preferOfflineFallback: false,
-      webllmAutoWarmup: false,
-      providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
+      executionProviderOrder: ["ollama", "webllm", "wasm-nmt"],
     },
   },
   {
@@ -110,12 +108,12 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
     settingsPatch: {
       defaultMode: "quality",
       startupMode: "enhanced",
-      preferredFallbackProvider: "ollama",
-      defaultFallbackProvider: "ollama",
-      preferOllama: true,
-      preferOfflineFallback: false,
-      webllmAutoWarmup: true,
-      providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
+      executionProviderOrder: ["ollama", "webllm", "wasm-nmt"],
+      executionProviderSettings: {
+        webllm: {
+          loadPolicy: "eager",
+        },
+      },
     },
   },
   {
@@ -129,12 +127,12 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
     settingsPatch: {
       defaultMode: "balanced",
       startupMode: "auto",
-      preferredFallbackProvider: "webllm",
-      defaultFallbackProvider: "webllm",
-      preferOllama: false,
-      preferOfflineFallback: true,
-      webllmAutoWarmup: true,
-      providerPriorityOrder: ["webllm", "wasm-nmt", "ollama"],
+      executionProviderOrder: ["webllm", "wasm-nmt", "ollama"],
+      executionProviderSettings: {
+        webllm: {
+          loadPolicy: "eager",
+        },
+      },
     },
   },
   {
@@ -148,12 +146,7 @@ export const TRANSLATION_STRATEGIES: TranslationStrategyOption[] = [
     settingsPatch: {
       defaultMode: "lite",
       startupMode: "lite",
-      preferredFallbackProvider: "wasm-nmt",
-      defaultFallbackProvider: "wasm-nmt",
-      preferOllama: false,
-      preferOfflineFallback: true,
-      webllmAutoWarmup: false,
-      providerPriorityOrder: ["wasm-nmt", "ollama", "webllm"],
+      executionProviderOrder: ["wasm-nmt", "ollama", "webllm"],
     },
   },
 ] as const;
@@ -192,11 +185,13 @@ export function getStrategyOption(id: OnboardingStrategyId): TranslationStrategy
 }
 
 export function getStrategyIdFromSettings(settings: ExtensionSettings): OnboardingStrategyId {
-  if (settings.defaultMode === "lite" || settings.preferredFallbackProvider === "wasm-nmt") {
+  const preferredProviderId = getPreferredExecutionProviderId(settings);
+
+  if (settings.defaultMode === "lite" || preferredProviderId === "wasm-nmt") {
     return "fast-compatibility";
   }
 
-  if (settings.preferredFallbackProvider === "webllm") {
+  if (preferredProviderId === "webllm") {
     return "local-lightweight";
   }
 

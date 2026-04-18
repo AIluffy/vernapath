@@ -8,6 +8,7 @@ import type { MetricsSnapshot } from "~/lib/shared/metrics";
 import type { RuntimeLogEvent } from "~/lib/shared/logger";
 import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import type { RuntimeModeState } from "~/lib/runtime/mode-manager";
+import { sendStorageProxyMessage } from "~/lib/storage/local";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalRemove, storageLocalSet } from "~/lib/storage/local";
 
@@ -99,9 +100,19 @@ export async function getExtensionState(): Promise<ExtensionState> {
   };
 }
 
-export async function updateExtensionState(
-  patch: Partial<ExtensionState>,
-): Promise<ExtensionState> {
+function shouldProxySharedStateMutation(): boolean {
+  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
+  return (
+    typeof document !== "undefined" &&
+    (Boolean(browserApi?.runtime?.sendMessage) ||
+      Boolean(
+        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
+          .chrome?.runtime?.sendMessage,
+      ))
+  );
+}
+
+async function updateExtensionStateDirect(patch: Partial<ExtensionState>): Promise<ExtensionState> {
   const nextState = {
     ...(await getExtensionState()),
     ...patch,
@@ -112,6 +123,24 @@ export async function updateExtensionState(
   });
 
   return nextState;
+}
+
+export async function updateExtensionState(
+  patch: Partial<ExtensionState>,
+): Promise<ExtensionState> {
+  if (shouldProxySharedStateMutation()) {
+    const response = await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "extension-state.patch",
+        patch,
+      },
+    });
+
+    return response.data as ExtensionState;
+  }
+
+  return updateExtensionStateDirect(patch);
 }
 
 export async function setLightweightMode(lightweightMode: boolean): Promise<ExtensionState> {

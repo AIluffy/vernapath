@@ -1,5 +1,8 @@
-import { isAiProviderId } from "~/lib/ai/capabilities";
-import { dispatchAiProviderTask, dispatchAiTranslateBatch } from "~/lib/ai/dispatcher";
+import {
+  dispatchExecutionProviderTask,
+  dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch,
+} from "../execution-providers/dispatcher";
 import { runWebLlmOffscreenTask } from "~/lib/ai/providers/webllm";
 import type {
   ExtensionMessage,
@@ -8,40 +11,8 @@ import type {
   OffscreenTaskResult,
 } from "~/lib/messaging/protocol";
 import { createLogger } from "~/lib/shared/logger";
-import { getSettings } from "~/lib/storage/settings";
-import {
-  buildTranslationProviderContext,
-  runManagedTranslationProviderTask,
-  translateBatchWithManagedTranslationProvider,
-} from "~/lib/translation/provider-status";
-import { toTranslationProviderStatusFromAiState } from "~/lib/translation/providers/base";
 
 const logger = createLogger("offscreen-handlers");
-async function runProviderTask(
-  task: "provider.get-status" | "provider.initialize" | "provider.warmup",
-  providerId: string,
-) {
-  if (isAiProviderId(providerId)) {
-    const result = await dispatchAiProviderTask(
-      {
-        task,
-        providerId,
-      },
-      {
-        currentHost: "offscreen",
-      },
-    );
-    return toTranslationProviderStatusFromAiState(result.state);
-  }
-
-  const settings = await getSettings();
-  return runManagedTranslationProviderTask(
-    task,
-    providerId,
-    settings,
-    buildTranslationProviderContext(settings),
-  );
-}
 
 async function runWebLlmTask(
   payload: Extract<
@@ -82,20 +53,75 @@ export function registerOffscreenHandlers(): void {
 
       void (async () => {
         try {
-          if (
-            message.payload.task === "provider.get-status" ||
-            message.payload.task === "provider.initialize" ||
-            message.payload.task === "provider.warmup"
-          ) {
-            const status = await runProviderTask(message.payload.task, message.payload.providerId);
+          if (message.payload.task === "execution.provider-task") {
+            const result = await dispatchExecutionProviderTask(
+              message.payload.providerTask,
+              message.payload.providerId,
+              {
+                ...message.payload.providerContext,
+                currentHost: "offscreen",
+              },
+            );
 
             sendResponse({
               ok: true,
               type: "offscreen.task.local",
               data: {
-                task: message.payload.task,
+                task: "execution.provider-task",
                 providerId: message.payload.providerId,
-                status,
+                status: result.status,
+              },
+            });
+            return;
+          }
+
+          if (message.payload.task === "execution.translate") {
+            const result = await dispatchExecutionTranslate(
+              {
+                providerId: message.payload.providerId,
+                sourceLanguage: message.payload.sourceLanguage,
+                targetLanguage: message.payload.targetLanguage,
+                text: message.payload.text,
+              },
+              {
+                ...message.payload.providerContext,
+                currentHost: "offscreen",
+              },
+            );
+
+            sendResponse({
+              ok: true,
+              type: "offscreen.task.local",
+              data: {
+                task: "execution.translate",
+                providerId: message.payload.providerId,
+                result,
+              },
+            });
+            return;
+          }
+
+          if (message.payload.task === "execution.translate-batch") {
+            const result = await dispatchExecutionTranslateBatch(
+              {
+                providerId: message.payload.providerId,
+                sourceLanguage: message.payload.sourceLanguage,
+                targetLanguage: message.payload.targetLanguage,
+                texts: message.payload.texts,
+              },
+              {
+                ...message.payload.providerContext,
+                currentHost: "offscreen",
+              },
+            );
+
+            sendResponse({
+              ok: true,
+              type: "offscreen.task.local",
+              data: {
+                task: "execution.translate-batch",
+                providerId: message.payload.providerId,
+                result,
               },
             });
             return;
@@ -117,51 +143,6 @@ export function registerOffscreenHandlers(): void {
               data,
             });
             return;
-          }
-
-          if (message.payload.task === "translation.batch") {
-            const payload = message.payload;
-            const settings = await getSettings();
-            const translatedTexts = isAiProviderId(payload.providerId)
-              ? (
-                  await dispatchAiTranslateBatch(
-                    {
-                      providerId: payload.providerId,
-                      sourceLang: payload.sourceLanguage,
-                      targetLang: payload.targetLanguage,
-                      texts: payload.texts,
-                      model: payload.providerContext?.model,
-                      baseUrl: payload.providerContext?.baseUrl,
-                      transport: payload.providerContext?.transport,
-                    },
-                    {
-                      currentHost: "offscreen",
-                    },
-                  )
-                ).texts
-              : await translateBatchWithManagedTranslationProvider(
-                  payload.providerId,
-                  {
-                    sourceLanguage: payload.sourceLanguage,
-                    targetLanguage: payload.targetLanguage,
-                    texts: payload.texts,
-                  },
-                  buildTranslationProviderContext(settings, {
-                    ...payload.providerContext,
-                    sourceLanguage: payload.sourceLanguage,
-                    targetLanguage: payload.targetLanguage,
-                  }),
-                );
-
-            sendResponse({
-              ok: true,
-              type: "offscreen.task.local",
-              data: {
-                task: "translation.batch",
-                providerId: message.payload.providerId,
-                translatedTexts,
-              },
-            });
           }
         } catch (error: unknown) {
           logger.error("Offscreen task failed", {

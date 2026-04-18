@@ -98,7 +98,7 @@ function getDirectLocalStorage(): StorageAreaLike | null {
   };
 }
 
-async function sendStorageProxyMessage(
+export async function sendStorageProxyMessage(
   message: StorageLocalProxyMessage,
 ): Promise<StorageLocalProxyResponse> {
   const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;

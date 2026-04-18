@@ -57,20 +57,6 @@ const providerState = vi.hoisted(() => ({
         },
       },
     },
-    chatgpt: {
-      id: "chatgpt",
-      kind: "remote-service",
-      meta: {
-        label: "ChatGPT",
-        description: "Gateway-backed provider.",
-        transport: "http-api",
-        supportedTransports: ["http-api"],
-        capabilities: {
-          providerFamily: "anylang",
-          requiresConfiguredBaseUrl: true,
-        },
-      },
-    },
     lmstudio: {
       id: "lmstudio",
       kind: "local-server",
@@ -127,7 +113,6 @@ const BASE_PROVIDER_SETTINGS: Record<string, Record<string, unknown>> = {
   "wasm-nmt": { enabled: true, transport: "local-runtime" },
   webllm: { enabled: true, transport: "browser-direct" },
   libretranslate: { enabled: false, transport: "browser-direct" },
-  chatgpt: { enabled: false, transport: "http-api" },
   lmstudio: {
     enabled: false,
     transport: "http-api",
@@ -148,18 +133,40 @@ function createSettings(
     providerSettings: Record<string, Record<string, unknown>>;
   }> = {},
 ): any {
+  const {
+    providerSettings: providerSettingsOverride,
+    providerPriorityOrder: providerPriorityOrderOverride,
+    preferredFallbackProvider: preferredFallbackProviderOverride,
+    ...restOverrides
+  } = overrides;
   const providerSettings: Record<string, Record<string, unknown>> = {
     ...BASE_PROVIDER_SETTINGS,
-    ...overrides.providerSettings,
+    ...providerSettingsOverride,
   };
+  const providerPriorityOrder = providerPriorityOrderOverride ?? [
+    "ollama",
+    "wasm-nmt",
+    "webllm",
+    "libretranslate",
+    "gateway",
+  ];
+  const preferredProviderId = preferredFallbackProviderOverride ?? "ollama";
+  const executionProviderOrder = [
+    preferredProviderId,
+    ...providerPriorityOrder.filter(
+      (providerId, index, collection) =>
+        providerId !== preferredProviderId && collection.indexOf(providerId) === index,
+    ),
+  ];
 
   return {
     nativeFirst: true,
     startupMode: "auto",
     preferOllama: true,
     preferOfflineFallback: false,
-    preferredFallbackProvider: "ollama",
-    providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "libretranslate", "chatgpt"],
+    preferredFallbackProvider: preferredProviderId,
+    executionProviderOrder,
+    providerPriorityOrder,
     themePreference: "system",
     sourceLanguage: "auto",
     defaultTargetLanguage: "zh-CN",
@@ -198,8 +205,9 @@ function createSettings(
     ollamaHealthCheckIntervalMinutes: 5,
     maxRecentLogs: 20,
     maxCacheEntries: 200,
-    ...overrides,
+    ...restOverrides,
     providerSettings,
+    executionProviderSettings: providerSettings,
   };
 }
 
@@ -249,9 +257,17 @@ vi.mock("~/lib/runtime/feature-flags", () => ({
 
 vi.mock("~/lib/storage/settings", () => ({
   getEnabledProviderPriorityOrder: vi.fn((settings: ReturnType<typeof createSettings>) =>
-    settings.providerPriorityOrder.filter(
-      (providerId: string) => settings.providerSettings[providerId]?.enabled !== false,
+    (settings.executionProviderOrder ?? settings.providerPriorityOrder).filter(
+      (providerId: string) =>
+        (settings.executionProviderSettings ?? settings.providerSettings)[providerId]?.enabled !==
+        false,
     ),
+  ),
+  getPreferredExecutionProviderId: vi.fn(
+    (settings: ReturnType<typeof createSettings>) =>
+      settings.executionProviderOrder?.[0] ??
+      settings.preferredFallbackProvider ??
+      settings.providerPriorityOrder[0],
   ),
   getSettings: vi.fn(async () => createSettings()),
 }));
@@ -604,11 +620,11 @@ describe("translation router", () => {
 
   it("reports setup-required for remote providers that need a configured base url", async () => {
     routeTestState.statuses.set(
-      "chatgpt",
+      "gateway",
       createStatus({
-        id: "chatgpt",
+        id: "gateway",
         kind: "remote-service",
-        label: "ChatGPT",
+        label: "AI Gateway",
         transport: "http-api",
       }),
     );
@@ -620,21 +636,21 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["chatgpt"],
+          providerPriorityOrder: ["gateway"],
           providerSettings: {
-            chatgpt: {
+            gateway: {
               enabled: true,
               transport: "http-api",
             },
           },
         }),
         currentMode: "enhanced",
-        allowedProviderIds: ["chatgpt"],
+        allowedProviderIds: ["gateway"],
       },
     );
 
     expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts[0]?.providerId).toBe("chatgpt");
+    expect(inspection.attempts[0]?.providerId).toBe("gateway");
     expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
     expect(inspection.attempts[0]?.transport).toBe("http-api");
   });
