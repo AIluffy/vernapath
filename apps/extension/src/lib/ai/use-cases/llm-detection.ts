@@ -7,7 +7,7 @@ import { normalizeLlmDetectorOutput } from "~/lib/language/inference/schema";
 import { clamp, uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/ai/types";
 import type { ExtensionSettings } from "~/lib/storage/settings";
-import { getDefaultAiFacade } from "~/lib/ai/facade";
+import { generateWithAiGateway, inspectAiGatewayCandidates } from "~/lib/ai/gateway";
 
 export interface LlmDetectionUseCaseResult {
   enabled: boolean;
@@ -138,12 +138,17 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
     };
   }
 
-  const facade = getDefaultAiFacade();
   const allowedProviderIds: AiProviderId[] =
     options.allowedProviderIds && options.allowedProviderIds.length > 0
       ? options.allowedProviderIds
       : ["ollama", "webllm"];
-  const provider = await facade.getBestAvailableProvider(allowedProviderIds);
+  const candidates = (
+    await inspectAiGatewayCandidates({
+      task: "structured-detection",
+      settings: options.settings,
+    })
+  ).filter((candidate) => allowedProviderIds.includes(candidate.providerId));
+  const provider = candidates[0];
   if (!provider) {
     return {
       enabled: false,
@@ -155,27 +160,29 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
   }
 
   try {
-    if (provider.ensureReady) {
-      await provider.ensureReady();
-    }
-
-    const response = await provider.generate({
-      system: buildLlmDetectorSystemPrompt(),
-      prompt: buildLlmDetectorUserPrompt(options.summary),
-      generation: DETECTOR_GENERATION_CONFIG,
-    });
+    const response = await generateWithAiGateway(
+      {
+        system: buildLlmDetectorSystemPrompt(),
+        prompt: buildLlmDetectorUserPrompt(options.summary),
+        generation: DETECTOR_GENERATION_CONFIG,
+      },
+      {
+        task: "structured-detection",
+        settings: options.settings,
+      },
+    );
     const parsed = JSON.parse(stripJsonFences(response.text));
     const normalized = normalizeLlmDetectorOutput(parsed);
     const output = normalized ? mergeStructuredOutput(options.summary, normalized) : null;
     if (output) {
       return {
         enabled: true,
-        providerId: provider.id,
+        providerId: response.providerId,
         output,
         reason:
           normalized && normalized.confidence !== undefined
-            ? `LLM-assisted structured inference used provider ${provider.id} with normalized structured output.`
-            : `LLM-assisted structured inference used provider ${provider.id}.`,
+            ? `LLM-assisted structured inference used provider ${response.providerId} with normalized structured output.`
+            : `LLM-assisted structured inference used provider ${response.providerId}.`,
       };
     }
   } catch {
@@ -184,8 +191,8 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
 
   return {
     enabled: true,
-    providerId: provider.id,
+    providerId: provider.providerId,
     output: buildFallbackOutput(options.summary),
-    reason: `Provider ${provider.id} was available, but structured output was normalized from heuristic evidence to keep the resolver deterministic.`,
+    reason: `Provider ${provider.providerId} was available, but structured output was normalized from heuristic evidence to keep the resolver deterministic.`,
   };
 }

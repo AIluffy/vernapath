@@ -3,6 +3,9 @@ const STORAGE_NAMESPACE = "page-language-switcher";
 export const STORAGE_KEYS = {
   settings: `${STORAGE_NAMESPACE}:settings`,
   state: `${STORAGE_NAMESPACE}:state`,
+  aiCatalog: `${STORAGE_NAMESPACE}:ai-catalog`,
+  aiCredentials: `${STORAGE_NAMESPACE}:ai-credentials`,
+  aiHealth: `${STORAGE_NAMESPACE}:ai-health`,
   recentProviderSummary: `${STORAGE_NAMESPACE}:recent-provider-summary`,
   capabilityCache: `${STORAGE_NAMESPACE}:capability-cache`,
   recipeCache: `${STORAGE_NAMESPACE}:recipe-cache`,

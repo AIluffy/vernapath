@@ -2,6 +2,7 @@ import {
   dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch,
 } from "../execution-providers/dispatcher";
+import { translateTextsWithAiGatewayCandidate } from "~/lib/ai/gateway";
 import type { ExecutionDispatchResult } from "../execution-providers/types";
 import { normalizeWhitespace } from "~/utils";
 import { getCachedTranslationResult } from "~/lib/translation/cache";
@@ -112,12 +113,37 @@ async function executeCandidateTexts(
   }
 
   const provider = getTranslationProviderById(candidate.providerId);
-  if (!provider) {
+  if (!provider && !candidate.aiGatewayCandidate) {
     throw new Error(`Missing translation provider ${candidate.providerId}`);
   }
 
   let executionResult: ExecutionDispatchResult | undefined;
-  if (provider.translateBatch && pendingTexts.length > 1) {
+  if (candidate.aiGatewayCandidate) {
+    const result = await translateTextsWithAiGatewayCandidate(
+      candidate.aiGatewayCandidate,
+      {
+        sourceLanguage: plan.request.sourceLanguage,
+        targetLanguage: plan.request.targetLanguage,
+        texts: pendingTexts,
+      },
+      {
+        retryCount: plan.settings.ai.retryCount,
+      },
+    );
+    pendingTexts.forEach((text, index) => {
+      translations.set(text, result.texts[index] ?? text);
+    });
+
+    executionResult = {
+      texts: result.texts,
+      providerId: candidate.providerId,
+      transport: candidate.providerContext.transport ?? "http-api",
+      executionHost: candidate.providerId === "webllm" ? "offscreen" : "background",
+      executionMode: "single",
+      model: candidate.providerContext.model,
+      baseUrl: candidate.providerContext.baseUrl,
+    };
+  } else if (provider?.translateBatch && pendingTexts.length > 1) {
     executionResult = await dispatchExecutionTranslateBatch(
       {
         providerId: candidate.providerId,

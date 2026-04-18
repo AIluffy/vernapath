@@ -142,6 +142,12 @@ export function buildPageRouteExplanation(
       supportingParts.push(`Transport ${attempt.transport}.`);
     }
 
+    if (attempt.modelRef) {
+      supportingParts.push(`Model ${attempt.modelRef}.`);
+    } else if (attempt.providerVariant) {
+      supportingParts.push(`Variant ${attempt.providerVariant}.`);
+    }
+
     if (attempt.stage) {
       supportingParts.push(`Stage ${attempt.stage}.`);
     }

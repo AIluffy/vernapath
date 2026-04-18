@@ -24,6 +24,8 @@ export interface TranslationMutation {
 
 export interface LatestRouteTraceAttempt {
   providerId: TranslationProviderId;
+  modelRef?: string;
+  providerVariant?: string;
   transport?: TranslationTransport;
   state: string;
   available: boolean;

@@ -1,5 +1,19 @@
 import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/ai/providers/ollama";
 import {
+  getAiCatalogSnapshot,
+  listAiCatalogModels,
+  listAiCatalogProviders,
+  refreshAiCatalog,
+} from "~/lib/ai/catalog";
+import {
+  clearAiProviderCredentials,
+  getAiCredentialStore,
+  getMaskedAiCredentialState,
+  setAiProviderCredentials,
+} from "~/lib/ai/credentials";
+import { refreshAiGatewayProviderHealth } from "~/lib/ai/gateway";
+import { getAiHealthStore } from "~/lib/ai/health";
+import {
   buildDiagnosticsSummary,
   type DashboardDiagnosticsSummary,
 } from "~/lib/diagnostics/diagnostics-contract";
@@ -26,6 +40,17 @@ import { getStrategyOption, type OnboardingStrategyId } from "./onboarding";
 import {
   getProviderSettingsEntry,
   getSettings,
+  removeAiCustomProvider,
+  setAiCatalogMaxAgeHours,
+  setAiCustomProvider,
+  setAiDisabledProviders,
+  setAiEnabledProviders,
+  setAiFallbackModels,
+  setAiModel,
+  setAiProviderOverride,
+  setAiRetryCount,
+  setAiSmallModel,
+  setAiTimeout,
   setAutoFallback,
   setAutoSwitchToDefaultLanguage,
   setAutoVerify,
@@ -78,6 +103,7 @@ import {
   type ThemePreference,
 } from "~/lib/storage/settings";
 import { setLightweightMode } from "~/lib/storage/state";
+import type { AiCatalogProvider, OpenAiCompatibleProviderConfig } from "~/lib/ai/types";
 import {
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,
@@ -113,6 +139,7 @@ export interface AppSettingsSummary {
   settings: ExtensionSettings;
   runtime: RuntimeSummary;
   providers: ProviderSummary[];
+  ai: AppSettingsAiSummary;
   ollama: {
     baseUrl: string;
     port: string;
@@ -135,6 +162,60 @@ export interface AppSettingsSummary {
     runtimeSummary: DashboardDiagnosticsSummary["runtimeSummary"];
     cacheStats: Array<{ key: string; value: string }>;
   };
+}
+
+export interface AppSettingsAiModelOption {
+  value: string;
+  label: string;
+  providerId: string;
+  providerLabel: string;
+  disabled: boolean;
+  catalogSource: AiCatalogProvider["catalogSource"];
+}
+
+export interface AppSettingsAiProviderSummary {
+  id: string;
+  label: string;
+  transport: AiCatalogProvider["transport"];
+  catalogSource: AiCatalogProvider["catalogSource"];
+  logoUrl?: string;
+  apiUrl?: string;
+  baseUrl?: string;
+  resolvedBaseUrl?: string;
+  defaultModel?: string;
+  enabled: boolean;
+  explicitlyDisabled: boolean;
+  selectedAsDefault: boolean;
+  selectedAsSmall: boolean;
+  selectedInFallback: boolean;
+  isCustom: boolean;
+  preset?: OpenAiCompatibleProviderConfig["preset"];
+  availableModels: string[];
+  models: AppSettingsAiModelOption[];
+  credential: ReturnType<typeof getMaskedAiCredentialState>;
+  healthStatus: string;
+  healthCheckedAt?: string;
+  healthLatencyMs?: number;
+  healthError?: string;
+}
+
+export interface AppSettingsAiSummary {
+  model: string;
+  smallModel?: string;
+  fallbackModels: string[];
+  enabledProviders: string[];
+  disabledProviders: string[];
+  retryCount: number;
+  timeoutMs: number | false;
+  catalogMaxAgeHours: number;
+  catalog: {
+    source: "network" | "cache" | "fallback";
+    updatedAt: string;
+    providerCount: number;
+    modelCount: number;
+  };
+  modelOptions: AppSettingsAiModelOption[];
+  providers: AppSettingsAiProviderSummary[];
 }
 
 export const MODE_PRESETS: Record<DefaultMode, ModePresetSummary> = {
@@ -245,6 +326,135 @@ function getConnectedProviderNames(providers: ProviderSummary[]): string[] {
     .map((provider) => provider.name);
 }
 
+function dedupeStrings(values: readonly string[]): string[] {
+  return values.filter(
+    (value, index, collection) => Boolean(value) && collection.indexOf(value) === index,
+  );
+}
+
+function resolveAiProviderBaseUrl(
+  settings: ExtensionSettings,
+  provider: AiCatalogProvider,
+): string | undefined {
+  const providerOverride = settings.ai.providerOverrides[provider.id];
+  const customProvider = settings.ai.customProviders[provider.id];
+
+  return (
+    providerOverride?.options?.baseUrl ??
+    customProvider?.options?.baseUrl ??
+    customProvider?.baseUrl ??
+    providerOverride?.apiUrl ??
+    provider.apiUrl
+  );
+}
+
+function isAiProviderEnabled(settings: ExtensionSettings, providerId: string): boolean {
+  if (settings.ai.disabledProviders.includes(providerId)) {
+    return false;
+  }
+
+  if (settings.ai.enabledProviders.length === 0) {
+    return true;
+  }
+
+  return settings.ai.enabledProviders.includes(providerId);
+}
+
+function createSyntheticAiModelOption(
+  provider: AiCatalogProvider,
+  modelId: string,
+  settings: ExtensionSettings,
+): AppSettingsAiModelOption {
+  const customProvider = settings.ai.customProviders[provider.id];
+  const providerOverride = settings.ai.providerOverrides[provider.id];
+  const disabled = Boolean(
+    customProvider?.models?.[modelId]?.disabled ||
+    providerOverride?.modelOptions?.[modelId]?.disabled,
+  );
+
+  return {
+    value: provider.models[modelId]?.modelRef ?? `${provider.id}/${modelId}`,
+    label: `${provider.label} / ${provider.models[modelId]?.name ?? modelId}`,
+    providerId: provider.id,
+    providerLabel: provider.label,
+    disabled,
+    catalogSource: provider.models[modelId]?.catalogSource ?? provider.catalogSource,
+  };
+}
+
+function buildAiSummary(input: {
+  settings: ExtensionSettings;
+  catalogProviders: AiCatalogProvider[];
+  modelOptions: AppSettingsAiModelOption[];
+  credentialStore: Awaited<ReturnType<typeof getAiCredentialStore>>;
+  healthStore: Awaited<ReturnType<typeof getAiHealthStore>>;
+  catalogSource: "network" | "cache" | "fallback";
+  catalogUpdatedAt: string;
+}): AppSettingsAiSummary {
+  const providers = input.catalogProviders.map((provider) => {
+    const health = input.healthStore.providers[provider.id];
+    const customProvider = input.settings.ai.customProviders[provider.id];
+    const availableModels = dedupeStrings([
+      ...(health?.availableModels ?? []),
+      ...Object.keys(provider.models),
+    ]).sort((left, right) => left.localeCompare(right));
+    const models = availableModels
+      .map((modelId) => createSyntheticAiModelOption(provider, modelId, input.settings))
+      .sort((left, right) => left.label.localeCompare(right.label));
+
+    return {
+      id: provider.id,
+      label: provider.label,
+      transport: provider.transport,
+      catalogSource: provider.catalogSource,
+      logoUrl: provider.logoUrl,
+      apiUrl: provider.apiUrl,
+      baseUrl: resolveAiProviderBaseUrl(input.settings, provider),
+      resolvedBaseUrl: health?.resolvedBaseUrl,
+      defaultModel: input.settings.ai.providerOverrides[provider.id]?.defaultModel
+        ? `${provider.id}/${input.settings.ai.providerOverrides[provider.id]?.defaultModel}`
+        : provider.defaultModel,
+      enabled: isAiProviderEnabled(input.settings, provider.id),
+      explicitlyDisabled: input.settings.ai.disabledProviders.includes(provider.id),
+      selectedAsDefault: input.settings.ai.model.startsWith(`${provider.id}/`),
+      selectedAsSmall: input.settings.ai.smallModel?.startsWith(`${provider.id}/`) ?? false,
+      selectedInFallback: input.settings.ai.fallbackModels.some((modelRef) =>
+        modelRef.startsWith(`${provider.id}/`),
+      ),
+      isCustom: Boolean(customProvider),
+      preset: customProvider?.preset,
+      availableModels,
+      models,
+      credential: getMaskedAiCredentialState(input.credentialStore.providers[provider.id] ?? null),
+      healthStatus:
+        health?.status ??
+        (input.settings.ai.disabledProviders.includes(provider.id) ? "disabled" : "checking"),
+      healthCheckedAt: health?.checkedAt,
+      healthLatencyMs: health?.latencyMs,
+      healthError: health?.error,
+    } satisfies AppSettingsAiProviderSummary;
+  });
+
+  return {
+    model: input.settings.ai.model,
+    smallModel: input.settings.ai.smallModel,
+    fallbackModels: input.settings.ai.fallbackModels,
+    enabledProviders: input.settings.ai.enabledProviders,
+    disabledProviders: input.settings.ai.disabledProviders,
+    retryCount: input.settings.ai.retryCount,
+    timeoutMs: input.settings.ai.timeoutMs,
+    catalogMaxAgeHours: input.settings.ai.catalogMaxAgeHours,
+    catalog: {
+      source: input.catalogSource,
+      updatedAt: input.catalogUpdatedAt,
+      providerCount: input.catalogProviders.length,
+      modelCount: input.modelOptions.length,
+    },
+    modelOptions: input.modelOptions,
+    providers,
+  };
+}
+
 function calculateOnboardingCompletion(
   settings: ExtensionSettings,
   runtime: RuntimeSummary,
@@ -286,16 +496,41 @@ async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSum
 export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const settings = await getSettings();
   const runtime = await getRuntimeSummary();
+  const [catalog, credentialStore, healthStore] = await Promise.all([
+    getAiCatalogSnapshot(settings.ai),
+    getAiCredentialStore(),
+    getAiHealthStore(),
+  ]);
   const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
   const ollamaBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
   const ollamaInspection = await inspectOllamaEndpoint(ollamaBaseUrl);
   const parsedBaseUrl = parseOllamaBaseUrl(ollamaBaseUrl);
   const providers = runtime.providers;
+  const catalogProviders = listAiCatalogProviders(catalog);
+  const modelOptions = listAiCatalogModels(catalog)
+    .map((model) => {
+      const provider = catalog.providers[model.providerId];
+      if (!provider) {
+        return null;
+      }
+
+      return createSyntheticAiModelOption(provider, model.id, settings);
+    })
+    .filter((model): model is AppSettingsAiModelOption => Boolean(model));
 
   return {
     settings,
     runtime,
     providers,
+    ai: buildAiSummary({
+      settings,
+      catalogProviders,
+      modelOptions,
+      credentialStore,
+      healthStore,
+      catalogSource: catalog.source,
+      catalogUpdatedAt: catalog.updatedAt,
+    }),
     ollama: {
       baseUrl: parsedBaseUrl.baseUrl,
       port: parsedBaseUrl.port,
@@ -584,6 +819,203 @@ export async function saveProviderModel(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setProviderModel(providerId, model);
+  });
+}
+
+function parseDelimitedProviderIds(value: string): string[] {
+  return dedupeStrings(
+    value
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean),
+  );
+}
+
+function parseDelimitedModelRefs(value: string): string[] {
+  return dedupeStrings(
+    value
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean),
+  );
+}
+
+export async function saveAiDefaultModelValue(model: string): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAiModel(model);
+  });
+}
+
+export async function saveAiSmallModelValue(
+  smallModel: string | undefined,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAiSmallModel(smallModel?.trim() || undefined);
+  });
+}
+
+export async function saveAiFallbackModelsValue(
+  fallbackModels: string[] | string,
+): Promise<AppSettingsSummary> {
+  const nextFallbackModels = Array.isArray(fallbackModels)
+    ? fallbackModels
+    : parseDelimitedModelRefs(fallbackModels);
+
+  return refreshAfter(async () => {
+    await setAiFallbackModels(nextFallbackModels);
+  });
+}
+
+export async function saveAiEnabledProvidersValue(
+  enabledProviders: string[] | string,
+): Promise<AppSettingsSummary> {
+  const nextEnabledProviders = Array.isArray(enabledProviders)
+    ? enabledProviders
+    : parseDelimitedProviderIds(enabledProviders);
+
+  return refreshAfter(async () => {
+    await setAiEnabledProviders(nextEnabledProviders);
+  });
+}
+
+export async function saveAiDisabledProvidersValue(
+  disabledProviders: string[] | string,
+): Promise<AppSettingsSummary> {
+  const nextDisabledProviders = Array.isArray(disabledProviders)
+    ? disabledProviders
+    : parseDelimitedProviderIds(disabledProviders);
+
+  return refreshAfter(async () => {
+    await setAiDisabledProviders(nextDisabledProviders);
+  });
+}
+
+export async function saveAiRetryCountValue(retryCount: number): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAiRetryCount(retryCount);
+  });
+}
+
+export async function saveAiTimeoutValue(timeoutMs: number | false): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAiTimeout(timeoutMs);
+  });
+}
+
+export async function saveAiCatalogMaxAgeHoursValue(
+  catalogMaxAgeHours: number,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAiCatalogMaxAgeHours(catalogMaxAgeHours);
+  });
+}
+
+export async function saveAiProviderEnabledValue(
+  providerId: string,
+  enabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const settings = await getSettings();
+    const enabledProviders = enabled
+      ? settings.ai.enabledProviders.length > 0
+        ? dedupeStrings([...settings.ai.enabledProviders, providerId])
+        : settings.ai.enabledProviders
+      : settings.ai.enabledProviders.filter((value) => value !== providerId);
+    const disabledProviders = enabled
+      ? settings.ai.disabledProviders.filter((value) => value !== providerId)
+      : dedupeStrings([...settings.ai.disabledProviders, providerId]);
+
+    await setAiEnabledProviders(enabledProviders);
+    await setAiDisabledProviders(disabledProviders);
+  });
+}
+
+export async function saveAiProviderBaseUrlValue(
+  providerId: string,
+  baseUrl: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const settings = await getSettings();
+    const currentOverride = settings.ai.providerOverrides[providerId];
+    await setAiProviderOverride(providerId, {
+      ...currentOverride,
+      options: {
+        ...currentOverride?.options,
+        baseUrl: baseUrl.trim() || undefined,
+      },
+    });
+  });
+}
+
+export async function saveAiProviderDefaultModelValue(
+  providerId: string,
+  modelRefOrId: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const settings = await getSettings();
+    const currentOverride = settings.ai.providerOverrides[providerId];
+    const normalizedModelId = modelRefOrId.includes("/")
+      ? modelRefOrId.slice(modelRefOrId.indexOf("/") + 1)
+      : modelRefOrId.trim();
+
+    await setAiProviderOverride(providerId, {
+      ...currentOverride,
+      defaultModel: normalizedModelId || undefined,
+    });
+  });
+}
+
+export async function saveAiProviderApiKeyValue(
+  providerId: string,
+  apiKey: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    if (apiKey.trim()) {
+      await setAiProviderCredentials(providerId, {
+        apiKey: apiKey.trim(),
+      });
+      return;
+    }
+
+    await clearAiProviderCredentials(providerId);
+  });
+}
+
+export async function clearAiProviderApiKeyAction(providerId: string): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await clearAiProviderCredentials(providerId);
+  });
+}
+
+export async function refreshAiCatalogAction(): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const settings = await getSettings();
+    await refreshAiCatalog(settings.ai);
+  });
+}
+
+export async function refreshAiProviderHealthAction(
+  providerId: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await refreshAiGatewayProviderHealth(providerId);
+  });
+}
+
+export async function saveAiCustomProviderValue(
+  config: OpenAiCompatibleProviderConfig,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setAiCustomProvider(config);
+  });
+}
+
+export async function removeAiCustomProviderAction(
+  providerId: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await removeAiCustomProvider(providerId);
+    await clearAiProviderCredentials(providerId);
   });
 }
 

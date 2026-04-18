@@ -15,13 +15,17 @@
     START_BEHAVIOR_OPTIONS,
     THEME_OPTIONS,
     applyModePreset,
+    clearAiProviderApiKeyAction,
     clearWasmNmtCachesAction,
     getAppSettingsSummary,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
     moveProviderPriority,
     openCurrentPageLauncherHint,
+    refreshAiCatalogAction,
+    refreshAiProviderHealthAction,
     refreshOllamaModels,
+    removeAiCustomProviderAction,
     resetAllSettingsAction,
     resetCapabilityCacheAction,
     resetProviderStatesAction,
@@ -30,6 +34,19 @@
     retryWasmNmtProvider,
     retryWebLlmProvider,
     saveAppStartBehavior,
+    saveAiCatalogMaxAgeHoursValue,
+    saveAiCustomProviderValue,
+    saveAiDefaultModelValue,
+    saveAiDisabledProvidersValue,
+    saveAiEnabledProvidersValue,
+    saveAiFallbackModelsValue,
+    saveAiProviderApiKeyValue,
+    saveAiProviderBaseUrlValue,
+    saveAiProviderDefaultModelValue,
+    saveAiProviderEnabledValue,
+    saveAiRetryCountValue,
+    saveAiSmallModelValue,
+    saveAiTimeoutValue,
     saveAutoFallbackValue,
     saveAutoSwitchToDefaultLanguage,
     saveAutoVerifyValue,
@@ -173,6 +190,10 @@
   let busyAction = $state("");
   let notice = $state("");
   let activeSection = $state<SettingsSectionId>("general");
+  let customProviderId = $state("");
+  let customProviderLabel = $state("");
+  let customProviderBaseUrl = $state("");
+  let customProviderDefaultModel = $state("");
 
   const sectionItems = $derived(
     SETTINGS_SECTIONS.map((section) => ({
@@ -197,8 +218,15 @@
     summary?.providers.filter((provider) => provider.kind === "system") ?? [],
   );
   const managedProviders = $derived(
-    summary?.providers.filter((provider) => provider.kind === "provider") ?? [],
+    summary?.providers.filter(
+      (provider) =>
+        provider.kind === "provider" &&
+        provider.id !== "gateway" &&
+        provider.id !== "lmstudio",
+    ) ?? [],
   );
+  const aiProviders = $derived(summary?.ai.providers ?? []);
+  const aiModelOptions = $derived(summary?.ai.modelOptions ?? []);
   const enabledFallbackProviders = $derived(
     managedProviders.filter((provider) => provider.isEnabled && provider.fallbackEligible),
   );
@@ -288,6 +316,70 @@
     return status === "blocked" ? "accent" : "neutral";
   }
 
+  function aiStatusTone(status: string): "neutral" | "accent" | "success" {
+    if (status === "ready") {
+      return "success";
+    }
+
+    if (
+      status === "checking" ||
+      status === "initializing" ||
+      status === "warming-up" ||
+      status === "downloading"
+    ) {
+      return "accent";
+    }
+
+    return "neutral";
+  }
+
+  function formatStoredAt(value: string | undefined): string {
+    if (!value) {
+      return "Never";
+    }
+
+    const timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) {
+      return value;
+    }
+
+    return new Date(timestamp).toLocaleString();
+  }
+
+  function toAiListId(providerId: string): string {
+    return `ai-models-${providerId.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
+  }
+
+  function getCustomProvider(providerId: string) {
+    return summary?.settings.ai.customProviders[providerId];
+  }
+
+  async function handleAddCustomProvider() {
+    const providerId = customProviderId.trim();
+    const baseUrl = customProviderBaseUrl.trim();
+    if (!providerId || !baseUrl) {
+      notice = "Custom provider requires both provider ID and base URL.";
+      return;
+    }
+
+    await runAction(
+      "Custom provider",
+      () =>
+        saveAiCustomProviderValue({
+          providerId,
+          label: customProviderLabel.trim() || providerId,
+          baseUrl,
+          defaultModel: customProviderDefaultModel.trim() || undefined,
+        }),
+      `Custom provider ${providerId} saved.`,
+    );
+
+    customProviderId = "";
+    customProviderLabel = "";
+    customProviderBaseUrl = "";
+    customProviderDefaultModel = "";
+  }
+
   function providerBaseUrlHint(provider: AppSettingsSummary["providers"][number]): string {
     if (provider.id === "gateway") {
       return "Remote fallback stays opt-in. Add the gateway/base URL before enabling this provider.";
@@ -350,7 +442,13 @@
       changes: Record<string, { newValue?: unknown }>,
       areaName: string,
     ) => {
-      if (areaName === "local" && STORAGE_KEYS.settings in changes) {
+      if (
+        areaName === "local" &&
+        (STORAGE_KEYS.settings in changes ||
+          STORAGE_KEYS.aiCatalog in changes ||
+          STORAGE_KEYS.aiCredentials in changes ||
+          STORAGE_KEYS.aiHealth in changes)
+      ) {
         void loadSummary();
       }
     };
@@ -596,7 +694,7 @@
       <div class="settings-group">
         <SettingsSectionHeader
           title="Providers"
-          description="Configure registered fallback providers with common controls for enablement, transport, endpoint, model, and setup guidance while keeping Gateway and LM Studio opt-in and local-first by default."
+          description="Configure deterministic and runtime-specific fallback providers here. AI model routing, OpenAI-compatible endpoints, and provider credentials live in the AI Gateway sections below."
         />
 
         <div class="settings-status-grid">
@@ -901,6 +999,521 @@
 
       <div class="settings-group">
         <SettingsSectionHeader
+          title="AI Gateway"
+          description="All AI translation and LLM detection requests now resolve through one model-driven gateway backed by models.dev catalog metadata plus local overlays."
+        />
+
+        <div class="settings-summary-panel">
+          <div class="settings-summary-lines">
+            <div class="settings-status-kv-row">
+              <span>Catalog source</span>
+              <strong>{summary.ai.catalog.source}</strong>
+            </div>
+            <div class="settings-status-kv-row">
+              <span>Catalog updated</span>
+              <strong>{formatStoredAt(summary.ai.catalog.updatedAt)}</strong>
+            </div>
+            <div class="settings-status-kv-row">
+              <span>Providers</span>
+              <strong>{summary.ai.catalog.providerCount}</strong>
+            </div>
+            <div class="settings-status-kv-row">
+              <span>Models</span>
+              <strong>{summary.ai.catalog.modelCount}</strong>
+            </div>
+          </div>
+
+          <div class="settings-status-actions mt-4">
+            <button
+              class="settings-action-button"
+              type="button"
+              onclick={() =>
+                runAction(
+                  "AI catalog",
+                  () => refreshAiCatalogAction(),
+                  "AI catalog refreshed.",
+                )}
+            >
+              Refresh catalog
+            </button>
+          </div>
+        </div>
+
+        <datalist id="ai-model-options">
+          {#each aiModelOptions as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </datalist>
+
+        <div class="settings-list">
+          <SettingRow
+            label="Default model"
+            hint="Canonical model ref used for AI translation tasks. Manual entry is allowed."
+          >
+            <input
+              class="settings-input"
+              value={summary.ai.model}
+              list="ai-model-options"
+              onchange={(event) =>
+                runAction(
+                  "AI default model",
+                  () => saveAiDefaultModelValue((event.currentTarget as HTMLInputElement).value),
+                  "AI default model updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Small model"
+            hint="Used first for structured detection. Leave blank to fall back to the default model."
+          >
+            <input
+              class="settings-input"
+              value={summary.ai.smallModel ?? ""}
+              list="ai-model-options"
+              placeholder="provider/model"
+              onchange={(event) =>
+                runAction(
+                  "AI small model",
+                  () => saveAiSmallModelValue((event.currentTarget as HTMLInputElement).value),
+                  "AI small model updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Fallback models"
+            hint="Ordered comma-separated model chain. The gateway retries a candidate before failing over to the next one."
+          >
+            <input
+              class="settings-input"
+              value={summary.ai.fallbackModels.join(", ")}
+              placeholder="provider/model, provider/model"
+              onchange={(event) =>
+                runAction(
+                  "AI fallback models",
+                  () => saveAiFallbackModelsValue((event.currentTarget as HTMLInputElement).value),
+                  "AI fallback chain updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Enabled providers"
+            hint="Optional allowlist. Leave blank to allow all providers except those explicitly disabled."
+          >
+            <input
+              class="settings-input"
+              value={summary.ai.enabledProviders.join(", ")}
+              placeholder="ollama, webllm, openai"
+              onchange={(event) =>
+                runAction(
+                  "AI enabled providers",
+                  () => saveAiEnabledProvidersValue((event.currentTarget as HTMLInputElement).value),
+                  "AI enabled providers updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Disabled providers"
+            hint="Comma-separated denylist. Disabled providers always win over the enabled allowlist."
+          >
+            <input
+              class="settings-input"
+              value={summary.ai.disabledProviders.join(", ")}
+              placeholder="gateway, lmstudio"
+              onchange={(event) =>
+                runAction(
+                  "AI disabled providers",
+                  () => saveAiDisabledProvidersValue((event.currentTarget as HTMLInputElement).value),
+                  "AI disabled providers updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Retry count"
+            hint="Transport/runtime retries per candidate before the gateway moves on to the next model."
+          >
+            <input
+              class="settings-input"
+              type="number"
+              min="0"
+              max="10"
+              step="1"
+              value={summary.ai.retryCount}
+              onchange={(event) =>
+                runAction(
+                  "AI retry count",
+                  () =>
+                    saveAiRetryCountValue(Number((event.currentTarget as HTMLInputElement).value)),
+                  "AI retry count updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Timeout (ms)"
+            hint="Leave blank to disable gateway timeout enforcement."
+          >
+            <input
+              class="settings-input"
+              type="number"
+              min="0"
+              step="100"
+              value={summary.ai.timeoutMs === false ? "" : summary.ai.timeoutMs}
+              placeholder="1500"
+              onchange={(event) =>
+                runAction(
+                  "AI timeout",
+                  () => {
+                    const value = (event.currentTarget as HTMLInputElement).value.trim();
+                    return saveAiTimeoutValue(value ? Number(value) : false);
+                  },
+                  "AI timeout updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Catalog max age (hours)"
+            hint="Maximum age for cached models.dev metadata before the extension refreshes it."
+          >
+            <input
+              class="settings-input"
+              type="number"
+              min="1"
+              step="1"
+              value={summary.ai.catalogMaxAgeHours}
+              onchange={(event) =>
+                runAction(
+                  "AI catalog age",
+                  () =>
+                    saveAiCatalogMaxAgeHoursValue(
+                      Number((event.currentTarget as HTMLInputElement).value),
+                    ),
+                  "AI catalog cache policy updated.",
+                )}
+            />
+          </SettingRow>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <SettingsSectionHeader
+          title="AI Catalog Providers"
+          description="Catalog-backed providers combine models.dev metadata, local overlays, custom OpenAI-compatible providers, separate credentials, and separate health snapshots."
+        />
+
+        <div class="settings-status-grid">
+          {#each aiProviders as provider (provider.id)}
+            <article class="settings-status-panel">
+              <div class="settings-status-header">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-3">
+                    {#if provider.logoUrl}
+                      <img
+                        class="h-8 w-8 rounded-lg border border-border/60 bg-background/80 p-1 object-contain"
+                        src={provider.logoUrl}
+                        alt={`${provider.label} logo`}
+                      />
+                    {/if}
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="settings-status-title">{provider.label}</p>
+                      <span class="settings-status-role">{provider.catalogSource}</span>
+                      <span class="settings-status-role">{provider.transport}</span>
+                      {#if provider.selectedAsDefault}
+                        <span class="settings-status-role">Default</span>
+                      {/if}
+                      {#if provider.selectedAsSmall}
+                        <span class="settings-status-role">Small</span>
+                      {/if}
+                      {#if provider.selectedInFallback}
+                        <span class="settings-status-role">Fallback</span>
+                      {/if}
+                      {#if provider.isCustom}
+                        <span class="settings-status-role">{provider.preset ?? "custom"}</span>
+                      {/if}
+                    </div>
+                  </div>
+                  <p class="settings-status-copy">
+                    Provider ID: {provider.id}
+                    {#if provider.baseUrl}
+                      · Endpoint: {provider.baseUrl}
+                    {/if}
+                  </p>
+                </div>
+
+                <StatusBadge
+                  label={provider.healthStatus.replace(/-/g, " ")}
+                  tone={aiStatusTone(provider.healthStatus)}
+                />
+              </div>
+
+              <div class="settings-status-kv">
+                <div class="settings-status-kv-row">
+                  <span>Resolved status</span>
+                  <strong>{provider.enabled ? "Enabled" : "Disabled"}</strong>
+                </div>
+                <div class="settings-status-kv-row">
+                  <span>Default model</span>
+                  <strong>{provider.defaultModel ?? "Unset"}</strong>
+                </div>
+                <div class="settings-status-kv-row">
+                  <span>Health checked</span>
+                  <strong>{formatStoredAt(provider.healthCheckedAt)}</strong>
+                </div>
+                <div class="settings-status-kv-row">
+                  <span>Credential</span>
+                  <strong>{provider.credential.hasApiKey ? provider.credential.apiKeyMasked : "Not configured"}</strong>
+                </div>
+              </div>
+
+              {#if provider.healthError}
+                <p class="settings-status-detail">{provider.healthError}</p>
+              {:else if provider.resolvedBaseUrl}
+                <p class="settings-status-detail">Resolved endpoint: {provider.resolvedBaseUrl}</p>
+              {/if}
+
+              <div class="settings-list">
+                <SettingRow
+                  label="Allow provider"
+                  hint="This toggle updates the gateway enable/disable lists without touching credentials."
+                >
+                  <div class="settings-toggle-cell">
+                    <ToggleSwitch
+                      checked={provider.enabled}
+                      onToggle={(value) =>
+                        runAction(
+                          `${provider.label} availability`,
+                          () => saveAiProviderEnabledValue(provider.id, value),
+                          `${provider.label} gateway availability updated.`,
+                        )}
+                    />
+                  </div>
+                </SettingRow>
+
+                {#if provider.isCustom}
+                  <SettingRow
+                    label="Label"
+                    hint="Display label for this custom OpenAI-compatible provider."
+                  >
+                    <input
+                      class="settings-input"
+                      value={getCustomProvider(provider.id)?.label ?? provider.label}
+                      onchange={(event) =>
+                        runAction(
+                          `${provider.label} label`,
+                          () =>
+                            saveAiCustomProviderValue({
+                              ...getCustomProvider(provider.id)!,
+                              label: (event.currentTarget as HTMLInputElement).value.trim() || provider.id,
+                            }),
+                          `${provider.label} label updated.`,
+                        )}
+                    />
+                  </SettingRow>
+                {/if}
+
+                {#if provider.transport === "http-api"}
+                  <SettingRow
+                    label="Base URL"
+                    hint="Provider endpoint used by gateway execution and health checks."
+                  >
+                    <input
+                      class="settings-input"
+                      value={provider.baseUrl ?? ""}
+                      placeholder="https://api.example.com/v1"
+                      onchange={(event) =>
+                        provider.isCustom
+                          ? runAction(
+                              `${provider.label} base URL`,
+                              () =>
+                                saveAiCustomProviderValue({
+                                  ...getCustomProvider(provider.id)!,
+                                  baseUrl: (event.currentTarget as HTMLInputElement).value.trim(),
+                                }),
+                              `${provider.label} base URL updated.`,
+                            )
+                          : runAction(
+                              `${provider.label} base URL`,
+                              () =>
+                                saveAiProviderBaseUrlValue(
+                                  provider.id,
+                                  (event.currentTarget as HTMLInputElement).value,
+                                ),
+                              `${provider.label} base URL updated.`,
+                            )}
+                    />
+                  </SettingRow>
+                {/if}
+
+                <SettingRow
+                  label="Provider default model"
+                  hint="Optional provider-level default used when the ordered model chain is empty."
+                >
+                  <div>
+                    <input
+                      class="settings-input"
+                      value={provider.defaultModel ?? ""}
+                      list={toAiListId(provider.id)}
+                      placeholder="provider/model or model"
+                      onchange={(event) =>
+                        provider.isCustom
+                          ? runAction(
+                              `${provider.label} default model`,
+                              () => {
+                                const customProvider = getCustomProvider(provider.id)!;
+                                const value = (event.currentTarget as HTMLInputElement).value.trim();
+                                return saveAiCustomProviderValue({
+                                  ...customProvider,
+                                  defaultModel: value.includes("/")
+                                    ? value.slice(value.indexOf("/") + 1)
+                                    : value || undefined,
+                                });
+                              },
+                              `${provider.label} default model updated.`,
+                            )
+                          : runAction(
+                              `${provider.label} default model`,
+                              () =>
+                                saveAiProviderDefaultModelValue(
+                                  provider.id,
+                                  (event.currentTarget as HTMLInputElement).value,
+                                ),
+                              `${provider.label} default model updated.`,
+                            )}
+                    />
+                    <datalist id={toAiListId(provider.id)}>
+                      {#each provider.models as model (model.value)}
+                        <option value={model.value}>{model.label}</option>
+                      {/each}
+                    </datalist>
+                  </div>
+                </SettingRow>
+
+                {#if provider.transport === "http-api"}
+                  <SettingRow
+                    label="API key"
+                    hint="Secrets are stored separately from provider config. Enter a new key to replace the current one."
+                  >
+                    <input
+                      class="settings-input"
+                      type="password"
+                      placeholder={provider.credential.hasApiKey
+                        ? `Stored (${provider.credential.apiKeyMasked})`
+                        : "Enter API key"}
+                      onchange={(event) =>
+                        runAction(
+                          `${provider.label} API key`,
+                          () =>
+                            saveAiProviderApiKeyValue(
+                              provider.id,
+                              (event.currentTarget as HTMLInputElement).value,
+                            ),
+                          `${provider.label} API key updated.`,
+                        )}
+                    />
+                  </SettingRow>
+                {/if}
+              </div>
+
+              <div class="settings-summary-panel">
+                <p class="settings-summary-title">Model inventory</p>
+                <div class="settings-summary-lines">
+                  <p class="settings-summary-line">
+                    {provider.availableModels.length > 0
+                      ? provider.availableModels.join(", ")
+                      : "No discovered models yet. Manual model entry is still allowed."}
+                  </p>
+                </div>
+              </div>
+
+              <div class="settings-status-actions">
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      `${provider.label} health`,
+                      () => refreshAiProviderHealthAction(provider.id),
+                      `${provider.label} health refreshed.`,
+                    )}
+                >
+                  Refresh health
+                </button>
+
+                {#if provider.transport === "http-api" && provider.credential.hasApiKey}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() =>
+                      runAction(
+                        `${provider.label} API key`,
+                        () => clearAiProviderApiKeyAction(provider.id),
+                        `${provider.label} API key cleared.`,
+                      )}
+                  >
+                    Clear API key
+                  </button>
+                {/if}
+
+                {#if provider.isCustom}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() =>
+                      runAction(
+                        `${provider.label} remove`,
+                        () => removeAiCustomProviderAction(provider.id),
+                        `${provider.label} removed.`,
+                      )}
+                  >
+                    Remove provider
+                  </button>
+                {/if}
+              </div>
+            </article>
+          {/each}
+        </div>
+
+        <div class="settings-summary-panel">
+          <p class="settings-summary-title">Add custom OpenAI-compatible provider</p>
+          <div class="settings-control-stack mt-4">
+            <input
+              class="settings-input"
+              bind:value={customProviderId}
+              placeholder="Provider ID, for example my-gateway"
+            />
+            <input
+              class="settings-input"
+              bind:value={customProviderLabel}
+              placeholder="Display label"
+            />
+            <input
+              class="settings-input"
+              bind:value={customProviderBaseUrl}
+              placeholder="https://api.example.com/v1"
+            />
+            <input
+              class="settings-input"
+              bind:value={customProviderDefaultModel}
+              placeholder="Default model ID"
+            />
+            <button
+              class="settings-action-button"
+              type="button"
+              onclick={handleAddCustomProvider}
+            >
+              Save custom provider
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <SettingsSectionHeader
           title="Fallback Bias"
           description="Small preference flags that influence how managed provider routing behaves."
         />
@@ -1100,7 +1713,7 @@
             <p class="settings-summary-title">No fallback providers enabled</p>
             <div class="settings-summary-lines">
               <p class="settings-summary-line">
-                Enable Gateway or LM Studio in Providers before choosing priority or a preferred fallback. Local-first ordering stays intact until you opt in.
+                Enable a deterministic fallback provider in Providers before choosing priority or a preferred fallback. AI-backed fallback order now comes from the AI Gateway model chain above.
               </p>
             </div>
           </div>

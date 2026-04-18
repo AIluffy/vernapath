@@ -62,9 +62,7 @@ function isTranslationProvider(provider: ExecutionProvider): boolean {
   return hasExecutionCapability(provider, "translate-text");
 }
 
-export function isManagedAiTranslationProviderId(
-  providerId: TranslationProviderId,
-): providerId is AiProviderId {
+export function isManagedAiTranslationProviderId(providerId: TranslationProviderId): boolean {
   return AI_TRANSLATION_PROVIDER_IDS.has(providerId as AiProviderId);
 }
 

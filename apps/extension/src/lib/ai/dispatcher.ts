@@ -5,6 +5,7 @@ import {
 } from "../execution-providers/dispatcher";
 import type {
   ExecutionProviderStatus,
+  ExecutionProviderId,
   ExecutionProviderTaskResult,
 } from "../execution-providers/types";
 import type {
@@ -84,7 +85,7 @@ export async function dispatchAiTranslate(
 ): Promise<AiTranslationDispatchResult> {
   const result = await dispatchExecutionTranslate(
     {
-      providerId: input.providerId,
+      providerId: input.providerId as ExecutionProviderId,
       sourceLanguage: input.sourceLang,
       targetLanguage: input.targetLang,
       text: input.text,
@@ -106,7 +107,7 @@ export async function dispatchAiTranslateBatch(
 ): Promise<AiTranslationBatchDispatchResult> {
   const result = await dispatchExecutionTranslateBatch(
     {
-      providerId: input.providerId,
+      providerId: input.providerId as ExecutionProviderId,
       sourceLanguage: input.sourceLang,
       targetLanguage: input.targetLang,
       texts: input.texts,
@@ -128,7 +129,7 @@ export async function dispatchAiProviderTask(
 ): Promise<AiProviderTaskResult> {
   const result = await dispatchExecutionProviderTask(
     input.task,
-    input.providerId,
+    input.providerId as ExecutionProviderId,
     createExecutionContext(input, options),
   );
 

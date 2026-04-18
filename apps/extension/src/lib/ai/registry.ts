@@ -13,9 +13,10 @@ import {
   getExecutionProviderById,
   listExecutionProvidersByCapability,
 } from "~/lib/execution-providers/registry";
+import type { ExecutionProviderId } from "~/lib/execution-providers/types";
 
 function toAiProvider(providerId: AiProviderId): AiProvider | null {
-  const provider = getExecutionProviderById(providerId);
+  const provider = getExecutionProviderById(providerId as ExecutionProviderId);
   if (!provider) {
     return null;
   }
@@ -23,38 +24,53 @@ function toAiProvider(providerId: AiProviderId): AiProvider | null {
   return {
     id: providerId,
     async isAvailable() {
-      const status = await dispatchExecutionProviderTask("provider.get-status", providerId);
+      const status = await dispatchExecutionProviderTask(
+        "provider.get-status",
+        providerId as ExecutionProviderId,
+      );
       return status.status.available;
     },
     async getStatus(input) {
-      const status = await dispatchExecutionProviderTask("provider.get-status", providerId, {
-        model: input?.model,
-        baseUrl: input?.baseUrl,
-        transport: input?.transport,
-        currentHost: input?.currentHost,
-      });
+      const status = await dispatchExecutionProviderTask(
+        "provider.get-status",
+        providerId as ExecutionProviderId,
+        {
+          model: input?.model,
+          baseUrl: input?.baseUrl,
+          transport: input?.transport,
+          currentHost: input?.currentHost,
+        },
+      );
       return toAiStateFromExecutionStatus(providerId, status.status, {
         model: status.model,
       });
     },
     async ensureReady(input) {
-      const status = await dispatchExecutionProviderTask("provider.initialize", providerId, {
-        model: input?.model,
-        baseUrl: input?.baseUrl,
-        transport: input?.transport,
-        currentHost: input?.currentHost,
-      });
+      const status = await dispatchExecutionProviderTask(
+        "provider.initialize",
+        providerId as ExecutionProviderId,
+        {
+          model: input?.model,
+          baseUrl: input?.baseUrl,
+          transport: input?.transport,
+          currentHost: input?.currentHost,
+        },
+      );
       if (!status.status.available) {
         throw new Error(status.status.detail);
       }
     },
     async runTask(input) {
-      const status = await dispatchExecutionProviderTask(input.task, providerId, {
-        model: input.model,
-        baseUrl: input.baseUrl,
-        transport: input.transport,
-        currentHost: input.currentHost,
-      });
+      const status = await dispatchExecutionProviderTask(
+        input.task,
+        providerId as ExecutionProviderId,
+        {
+          model: input.model,
+          baseUrl: input.baseUrl,
+          transport: input.transport,
+          currentHost: input.currentHost,
+        },
+      );
       return toAiStateFromExecutionStatus(providerId, status.status, {
         model: status.model,
       });
@@ -74,7 +90,7 @@ function toAiProvider(providerId: AiProviderId): AiProvider | null {
     async translate(input) {
       const result = await dispatchExecutionTranslate(
         {
-          providerId,
+          providerId: providerId as ExecutionProviderId,
           sourceLanguage: input.sourceLang,
           targetLanguage: input.targetLang,
           text: input.text,

@@ -163,6 +163,12 @@ const WASM_NMT_META = createTranslationProviderMeta({
   },
 });
 
+type AiExecutionProviderMetaId = keyof typeof AI_EXECUTION_PROVIDER_META;
+
+function isAiExecutionProviderMetaId(value: string): value is AiExecutionProviderMetaId {
+  return value in AI_EXECUTION_PROVIDER_META;
+}
+
 function createExecutionProviderStatus(
   meta: ExecutionProviderMetaDefinition["meta"],
   kind: ExecutionProviderKind,
@@ -205,6 +211,10 @@ function createExecutionProviderStatus(
 export function toExecutionProviderStatusFromAiState(
   state: AiProviderState,
 ): ExecutionProviderStatus {
+  if (!isAiExecutionProviderMetaId(state.id)) {
+    throw new Error(`Missing execution provider metadata for AI provider ${state.id}.`);
+  }
+
   const meta = AI_EXECUTION_PROVIDER_META[state.id];
 
   return createExecutionProviderStatus(meta.meta, meta.kind, {
@@ -217,7 +227,7 @@ export function toExecutionProviderStatusFromAiState(
 }
 
 function createAiExecutionProvider(
-  providerId: LegacyAiProvider["id"],
+  providerId: AiExecutionProviderMetaId,
   loadProvider: () => Promise<LegacyAiProvider>,
 ): ExecutionProvider {
   const definition = AI_EXECUTION_PROVIDER_META[providerId];
