@@ -141,44 +141,6 @@
     }
   }
 
-  function getProviderRouteLabel(providerId: string): string {
-    switch (providerId) {
-      case "ollama":
-        return "Ollama";
-      case "wasm-nmt":
-        return "WASM";
-      case "webllm":
-        return "Web";
-      case "mock":
-        return "Mock";
-      default:
-        return providerId.replace(/-/g, " ");
-    }
-  }
-
-  function getFallbackRoute(nextSummary: DashboardSummary): string {
-    const configuredIds = [
-      nextSummary.settings.selectedFallbackProviderId,
-      ...nextSummary.settings.fallbackProviderOrder,
-    ].filter((value, index, collection) => collection.indexOf(value) === index);
-    const activeIds = configuredIds
-      .filter((providerId) => providerId !== "browser-built-in-translation")
-      .filter((providerId) => {
-        const provider = nextSummary.providerSummary.providers.find(
-          (candidate) => candidate.id === providerId,
-        );
-
-        return Boolean(provider && provider.state !== "unsupported" && provider.state !== "not-installed");
-      })
-      .slice(0, 2);
-    const routeLabels =
-      activeIds.length > 0 ? activeIds : [nextSummary.settings.selectedFallbackProviderId];
-    const labels = nextSummary.settings.nativeFirst ? ["Native"] : [];
-
-    labels.push(...routeLabels.map((providerId) => getProviderRouteLabel(providerId)));
-    return labels.join(" → ");
-  }
-
   function getCurrentSiteLabel(url: string): string {
     try {
       return new URL(url).hostname.replace(/^www\./, "");
@@ -212,15 +174,11 @@
       return "Open a page with language controls and the dashboard will switch from idle status to live site monitoring.";
     }
 
-    if (nextSummary.settings.nativeFirst && nextSummary.settings.autoFallback) {
-      return "Native-first switching is enabled, and local fallback is available.";
-    }
-
     if (nextSummary.settings.nativeFirst) {
-      return "Native-first switching is enabled, with fallback held in reserve until you allow it.";
+      return `Native-first switching is enabled. Selected fallback provider: ${nextSummary.providerSummary.selectedFallbackProvider}.`;
     }
 
-    return "Fallback routing is active for the current site, with native checks still visible for inspection.";
+    return `Native-first switching is disabled. Selected fallback provider: ${nextSummary.providerSummary.selectedFallbackProvider}.`;
   }
 
   function getSwitcherLabel(nextSummary: DashboardSummary): string {
@@ -285,8 +243,8 @@
       },
       {
         title: "Routing Strategy",
-        primary: nextSummary.settings.nativeFirst ? "Native-first On" : "Native-first Off",
-        secondary: nextSummary.settings.autoFallback ? "Fallback On" : "Fallback Manual",
+        primary: nextSummary.settings.nativeFirst ? "native-first enabled" : "native-first disabled",
+        secondary: `selected fallback provider = ${nextSummary.providerSummary.selectedFallbackProvider}`,
         tone: nextSummary.settings.nativeFirst ? "success" : "accent",
       },
       {
@@ -425,8 +383,10 @@
             </strong>
           </div>
           <div class="flex items-center gap-2">
-            <span class="uppercase tracking-[0.18em] text-muted-foreground">Fallback</span>
-            <strong class="text-foreground">{getFallbackRoute(summary)}</strong>
+            <span class="uppercase tracking-[0.18em] text-muted-foreground">Routing</span>
+            <strong class="text-foreground">
+              {summary.settings.nativeFirst ? "native-first enabled" : "native-first disabled"} · selected fallback provider = {summary.providerSummary.selectedFallbackProvider}
+            </strong>
           </div>
         </div>
 

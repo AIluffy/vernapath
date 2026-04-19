@@ -101,10 +101,17 @@ import {
 } from "~/lib/storage/settings";
 import { setLightweightMode } from "~/lib/storage/state";
 import type { AiCatalogProvider, OpenAiCompatibleProviderConfig } from "~/lib/ai/types";
+import { inferTranslationProviderDefinition } from "~/lib/translation/provider-definitions";
+import type { TranslationProviderConfigField } from "~/lib/translation/provider-config-schema";
 import {
+  getRegisteredTranslationProviders,
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
+import {
+  getFallbackProviderConfig,
+  type FallbackTranslationMode,
+} from "~/lib/translation/selection";
 export { COMMON_LANGUAGE_OPTIONS } from "~/lib/language/common-language-options";
 
 export interface LanguageOption {
@@ -136,6 +143,9 @@ export interface AppSettingsSummary {
   settings: ExtensionSettings;
   runtime: RuntimeSummary;
   providers: ProviderSummary[];
+  fallbackTranslationMode: FallbackTranslationMode;
+  fallbackProviderDefinition: AppSettingsFallbackProviderDefinition | null;
+  fallbackProviderConfigFields: AppSettingsFallbackProviderConfigField[];
   ai: AppSettingsAiSummary;
   ollama: {
     baseUrl: string;
@@ -159,6 +169,21 @@ export interface AppSettingsSummary {
     runtimeSummary: DashboardDiagnosticsSummary["runtimeSummary"];
     cacheStats: Array<{ key: string; value: string }>;
   };
+}
+
+export interface AppSettingsFallbackProviderDefinition {
+  id: TranslationProviderId;
+  name: string;
+  role: string;
+  description: string;
+  providerClass: string;
+  badges: string[];
+  configSchema: readonly TranslationProviderConfigField[];
+}
+
+export interface AppSettingsFallbackProviderConfigField extends TranslationProviderConfigField {
+  value: string | boolean;
+  suggestions?: string[];
 }
 
 export interface AppSettingsAiModelOption {
@@ -460,6 +485,84 @@ function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnos
   });
 }
 
+function getConfigFieldValue(
+  fieldKey: TranslationProviderConfigField["key"],
+  providerConfig: ReturnType<typeof getFallbackProviderConfig>,
+): string | boolean {
+  switch (fieldKey) {
+    case "enabled":
+      return providerConfig.enabled ?? false;
+    case "transport":
+      return providerConfig.transport ?? "";
+    case "baseUrl":
+      return providerConfig.baseUrl ?? "";
+    case "model":
+      return providerConfig.model ?? "";
+    case "loadPolicy":
+      return providerConfig.loadPolicy ?? "";
+    case "registryUrl":
+      return providerConfig.registryUrl ?? "";
+    case "apiKeyRef":
+      return providerConfig.apiKeyRef ?? "";
+    case "region":
+      return providerConfig.region ?? "";
+    default:
+      return "";
+  }
+}
+
+function buildFallbackProviderDefinition(
+  settings: ExtensionSettings,
+  providers: ProviderSummary[],
+): AppSettingsSummary["fallbackProviderDefinition"] {
+  const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
+  const provider = getRegisteredTranslationProviders().find(
+    (candidate) => candidate.id === selectedProviderId,
+  );
+  const providerSummary = providers.find((candidate) => candidate.id === selectedProviderId);
+  if (!provider || !providerSummary) {
+    return null;
+  }
+
+  const definition = inferTranslationProviderDefinition(provider);
+
+  return {
+    id: selectedProviderId,
+    name: providerSummary.name,
+    role: providerSummary.role,
+    description: providerSummary.description,
+    providerClass: providerSummary.providerClass,
+    badges: providerSummary.badges,
+    configSchema: definition.configSchema ?? [],
+  };
+}
+
+function buildFallbackProviderConfigFields(
+  settings: ExtensionSettings,
+  ollamaModelOptions: string[],
+): AppSettingsSummary["fallbackProviderConfigFields"] {
+  const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
+  const provider = getRegisteredTranslationProviders().find(
+    (candidate) => candidate.id === selectedProviderId,
+  );
+  if (!provider) {
+    return [];
+  }
+
+  const definition = inferTranslationProviderDefinition(provider);
+  const providerConfig = getFallbackProviderConfig(
+    settings.fallbackTranslation,
+    selectedProviderId,
+  );
+
+  return (definition.configSchema ?? []).map((field) => ({
+    ...field,
+    value: getConfigFieldValue(field.key, providerConfig),
+    suggestions:
+      field.key === "model" && selectedProviderId === "ollama" ? ollamaModelOptions : undefined,
+  }));
+}
+
 async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSummary> {
   await action();
   return getAppSettingsSummary();
@@ -489,11 +592,19 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       return createSyntheticAiModelOption(provider, model.id, settings);
     })
     .filter((model): model is AppSettingsAiModelOption => Boolean(model));
+  const fallbackProviderDefinition = buildFallbackProviderDefinition(settings, providers);
+  const fallbackProviderConfigFields = buildFallbackProviderConfigFields(
+    settings,
+    ollamaInspection.models,
+  );
 
   return {
     settings,
     runtime,
     providers,
+    fallbackTranslationMode: settings.fallbackTranslation.mode,
+    fallbackProviderDefinition,
+    fallbackProviderConfigFields,
     ai: buildAiSummary({
       settings,
       catalogProviders,
@@ -716,6 +827,7 @@ export async function saveSelectedFallbackProviderValue(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setSelectedFallbackProvider(providerId);
+    await setProviderEnabled(providerId, true);
   });
 }
 
@@ -763,6 +875,54 @@ export async function saveProviderModel(
   return refreshAfter(async () => {
     await setProviderModel(providerId, model);
   });
+}
+
+export async function saveSelectedFallbackProviderConfigFieldValue(
+  providerId: TranslationProviderId,
+  fieldKey: string,
+  value: string | boolean,
+): Promise<AppSettingsSummary> {
+  switch (fieldKey) {
+    case "enabled":
+      return saveProviderEnabled(providerId, Boolean(value));
+    case "transport":
+      return saveProviderTransport(
+        providerId,
+        value as RuntimeSummary["providers"][number]["transport"],
+      );
+    case "baseUrl":
+      return saveProviderBaseUrl(providerId, String(value));
+    case "model":
+      return saveSelectedFallbackModelValue(String(value));
+    case "loadPolicy":
+      return refreshAfter(async () => {
+        await updateSettings({
+          fallbackTranslation: {
+            providerConfigs: {
+              [providerId]: {
+                loadPolicy: (String(value) || undefined) as ReturnType<
+                  typeof getFallbackProviderConfig
+                >["loadPolicy"],
+              },
+            },
+          },
+        });
+      });
+    case "registryUrl":
+      return refreshAfter(async () => {
+        await updateSettings({
+          fallbackTranslation: {
+            providerConfigs: {
+              [providerId]: {
+                registryUrl: String(value) || undefined,
+              },
+            },
+          },
+        });
+      });
+    default:
+      return getAppSettingsSummary();
+  }
 }
 
 function parseDelimitedProviderIds(value: string): string[] {

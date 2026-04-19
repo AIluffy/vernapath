@@ -44,9 +44,7 @@
     saveAiRetryCountValue,
     saveAiSmallModelValue,
     saveAiTimeoutValue,
-    saveAutoFallbackValue,
     saveAutoSwitchToDefaultLanguage,
-    saveAutoVerifyValue,
     saveCacheEnabledValue,
     saveDebugValue,
     saveDefaultLanguage,
@@ -58,22 +56,16 @@
     saveLocaleNormalizationStrategyValue,
     saveMaxCacheEntriesValue,
     saveMaxRecentLogsValue,
-    saveMaxRetryCount,
     saveMinConfidenceValue,
     saveNativeFirstEnabled,
     saveOllamaAutoDetectValue,
-    saveProviderBaseUrl,
-    saveProviderEnabled,
-    saveProviderModel,
-    saveProviderTransport,
     saveOllamaHealthCheckIntervalValue,
     savePerformanceTracingEnabledValue,
-    saveQualityStrategyValue,
     saveRecipeCacheEnabledValue,
     saveRecipeCacheTtlValue,
+    saveSelectedFallbackProviderConfigFieldValue,
     saveShowFloatingSwitcherValue,
     saveSourceLanguageValue,
-    saveSelectedFallbackModelValue,
     saveSelectedFallbackProviderValue,
     saveThemePreferenceValue,
     saveTranslationCacheEnabledValue,
@@ -90,7 +82,6 @@
     DefaultPageBehavior,
     DetectionStrictness,
     LocaleNormalizationStrategy,
-    QualityStrategy,
     StartupMode,
     ThemePreference,
   } from "~/lib/storage/settings";
@@ -153,12 +144,6 @@
     { value: "base-locale", label: "Base Locale", keywords: ["language only", "variants"] },
   ] as const;
 
-  const qualityOptions: Array<{ value: QualityStrategy; label: string; keywords?: string[] }> = [
-    { value: "speed", label: "Speed", keywords: ["fast", "low latency"] },
-    { value: "balanced", label: "Balanced", keywords: ["default", "recommended"] },
-    { value: "quality", label: "Quality", keywords: ["best output", "higher latency"] },
-  ] as const;
-
   const fallbackModeOptions: Array<{
     value: FallbackTranslationMode;
     label: string;
@@ -166,12 +151,12 @@
   }> = [
     {
       value: "auto-fallback",
-      label: "Auto fallback",
-      keywords: ["recommended", "automatic", "multi-provider"],
+      label: "Automatic recovery",
+      keywords: ["recommended", "automatic", "recovery"],
     },
     {
       value: "strict-selected-provider",
-      label: "Strict selected provider",
+      label: "Selected provider only",
       keywords: ["single provider", "deterministic", "strict"],
     },
   ];
@@ -242,15 +227,17 @@
   );
   const aiProviders = $derived(summary?.ai.providers ?? []);
   const aiModelOptions = $derived(summary?.ai.modelOptions ?? []);
-  const enabledFallbackProviders = $derived(
-    managedProviders.filter((provider) => provider.isEnabled && provider.fallbackEligible),
-  );
-  const preferredFallbackOptions = $derived(
-    enabledFallbackProviders.map((provider) => ({
+  const fallbackProviderOptions = $derived(
+    managedProviders.map((provider) => ({
       value: provider.id as TranslationProviderId,
       label: provider.name,
-      keywords: [provider.role, ...provider.badges],
+      keywords: [provider.role, provider.providerClass, ...provider.badges],
     })),
+  );
+  const selectedFallbackProvider = $derived(
+    managedProviders.find(
+      (provider) => provider.id === summary?.settings.fallbackTranslation.selection.selectedProviderId,
+    ) ?? null,
   );
   const blockingChecklistItems = $derived(
     summary?.runtime.releaseChecklist.filter((item) => item.status === "blocked") ?? [],
@@ -289,6 +276,32 @@
 
   function providerRole(providerId: AppSettingsSummary["providers"][number]["id"]): string {
     return summary?.providers.find((provider) => provider.id === providerId)?.role ?? "Fallback provider";
+  }
+
+  function getFallbackModeDescription(mode: FallbackTranslationMode): string {
+    return mode === "auto-fallback"
+      ? "Keep native-first behavior, then let the runtime recover automatically when fallback translation is needed."
+      : "Keep native-first behavior, then lock fallback translation to the provider you selected.";
+  }
+
+  function getProviderConfigFieldHint(
+    field: AppSettingsSummary["fallbackProviderConfigFields"][number],
+  ): string {
+    return field.required ? `${field.description} Required.` : field.description;
+  }
+
+  function getProviderConfigFieldPlaceholder(
+    field: AppSettingsSummary["fallbackProviderConfigFields"][number],
+  ): string {
+    if (field.placeholder) {
+      return field.placeholder;
+    }
+
+    if (field.key === "model") {
+      return "Enter a model identifier";
+    }
+
+    return field.type === "url" ? "https://example.com" : "";
   }
 
   function providerAvailability(provider: AppSettingsSummary["providers"][number]): string {
@@ -393,46 +406,6 @@
     customProviderLabel = "";
     customProviderBaseUrl = "";
     customProviderDefaultModel = "";
-  }
-
-  function providerBaseUrlHint(provider: AppSettingsSummary["providers"][number]): string {
-    if (provider.id === "gateway") {
-      return "Remote fallback stays opt-in. Add the gateway/base URL before enabling this provider.";
-    }
-
-    if (provider.id === "lmstudio") {
-      return "Prefilled for a local OpenAI-compatible server. Clear or override it only if your LM Studio endpoint differs.";
-    }
-
-    return "Used for local endpoints or remote gateways when this provider needs them.";
-  }
-
-  function providerBaseUrlPlaceholder(provider: AppSettingsSummary["providers"][number]): string {
-    if (provider.id === "ollama") {
-      return "http://127.0.0.1:11434";
-    }
-
-    if (provider.id === "lmstudio") {
-      return "http://localhost:1234/v1";
-    }
-
-    if (provider.id === "gateway") {
-      return "https://gateway.example.com";
-    }
-
-    return "https://gateway.example.com";
-  }
-
-  function providerModelHint(provider: AppSettingsSummary["providers"][number]): string {
-    if (provider.id === "gateway") {
-      return "Required for configured remote fallback routing through the selected gateway.";
-    }
-
-    if (provider.id === "lmstudio") {
-      return "Enter the LM Studio model id manually. Discovery and refresh tooling are intentionally not part of this phase.";
-    }
-
-    return "Curated providers expose model choice only when runtime behavior depends on it.";
   }
 
   async function handleOpenCurrentPageLauncherHint() {
@@ -708,308 +681,199 @@
 
       <div class="settings-group">
         <SettingsSectionHeader
-          title="Providers"
-          description="Configure deterministic and runtime-specific fallback providers here. AI model routing, OpenAI-compatible endpoints, and provider credentials live in the AI Gateway sections below."
+          title="Selected Provider Status"
+          description="Inspect the currently selected fallback provider here. Selection and configuration now live in the Routing section."
         />
 
-        <div class="settings-status-grid">
-          {#each managedProviders as provider (provider.id)}
-            <article class="settings-status-panel">
-              <div class="settings-status-header">
-                <div class="min-w-0">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <p class="settings-status-title">{provider.name}</p>
-                    <span class="settings-status-role">{provider.role}</span>
-                    {#each provider.badges as badge (badge)}
-                      <span class="settings-status-role">{badge}</span>
-                    {/each}
-                  </div>
-                  <p class="settings-status-copy">{provider.description}</p>
+        {#if selectedFallbackProvider}
+          <article class="settings-status-panel">
+            <div class="settings-status-header">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="settings-status-title">{selectedFallbackProvider.name}</p>
+                  <span class="settings-status-role">{selectedFallbackProvider.role}</span>
+                  {#each selectedFallbackProvider.badges as badge (badge)}
+                    <span class="settings-status-role">{badge}</span>
+                  {/each}
                 </div>
-
-                <StatusBadge
-                  label={provider.state.replace(/-/g, " ")}
-                  tone={providerBadgeTone(provider)}
-                />
+                <p class="settings-status-copy">{selectedFallbackProvider.description}</p>
               </div>
 
-              <div class="settings-status-kv">
-                <div class="settings-status-kv-row">
-                  <span>Availability</span>
-                  <strong>{providerAvailability(provider)}</strong>
-                </div>
-                <div class="settings-status-kv-row">
-                  <span>Action</span>
-                  <strong>{provider.actionLabel}</strong>
-                </div>
-                {#if provider.transport}
-                  <div class="settings-status-kv-row">
-                    <span>Transport</span>
-                    <strong>{provider.transport}</strong>
-                  </div>
-                {/if}
+              <StatusBadge
+                label={selectedFallbackProvider.state.replace(/-/g, " ")}
+                tone={providerBadgeTone(selectedFallbackProvider)}
+              />
+            </div>
+
+            <div class="settings-status-kv">
+              <div class="settings-status-kv-row">
+                <span>Availability</span>
+                <strong>{providerAvailability(selectedFallbackProvider)}</strong>
               </div>
+              <div class="settings-status-kv-row">
+                <span>Selected provider</span>
+                <strong>{selectedFallbackProvider.name}</strong>
+              </div>
+              {#if selectedFallbackProvider.transport}
+                <div class="settings-status-kv-row">
+                  <span>Transport</span>
+                  <strong>{selectedFallbackProvider.transport}</strong>
+                </div>
+              {/if}
+            </div>
 
-              <p class="settings-status-detail">{provider.detail}</p>
+            <p class="settings-status-detail">{selectedFallbackProvider.detail}</p>
 
-              <div class="settings-list">
-                <SettingRow
-                  label="Enable provider"
-                  hint="Remote providers remain opt-in by default."
+            {#if selectedFallbackProvider.setupRequirements.length > 0}
+              <div class="settings-summary-panel">
+                <p class="settings-summary-title">Setup requirements</p>
+                <div class="settings-summary-lines">
+                  {#each selectedFallbackProvider.setupRequirements as requirement (requirement.id)}
+                    <p class="settings-summary-line">
+                      <strong>{requirement.label}:</strong> {requirement.description}
+                    </p>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+
+            {#if selectedFallbackProvider.safetyNotes.length > 0}
+              <div class="settings-summary-panel">
+                <p class="settings-summary-title">Safety and policy</p>
+                <div class="settings-summary-lines">
+                  {#each selectedFallbackProvider.safetyNotes as note (note)}
+                    <p class="settings-summary-line">{note}</p>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+
+            <div class="settings-status-actions">
+              {#if selectedFallbackProvider.id === "ollama"}
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "Ollama connection",
+                      () => testOllamaConnection(),
+                      "Ollama connection status refreshed.",
+                    )}
                 >
-                  <div class="settings-toggle-cell">
-                    <ToggleSwitch
-                      checked={provider.isEnabled ?? false}
-                      onToggle={(value) =>
-                        runAction(
-                          `${provider.name} enabled`,
-                          () => saveProviderEnabled(provider.id as TranslationProviderId, value),
-                          `${provider.name} enabled state updated.`,
-                        )}
-                    />
-                  </div>
-                </SettingRow>
-
-                {#if provider.configuration.canConfigureTransport}
-                  <SettingRow
-                    label="Transport"
-                    hint={`Supported: ${provider.supportedTransports.join(", ")}.${provider.recommendedTransport ? ` Recommended: ${provider.recommendedTransport}.` : ""}`}
-                  >
-                    <select
-                      class="settings-input"
-                      value={provider.configuration.transport}
-                      onchange={(event) =>
-                        runAction(
-                          `${provider.name} transport`,
-                          () =>
-                            saveProviderTransport(
-                              provider.id as TranslationProviderId,
-                              (event.currentTarget as HTMLSelectElement).value as typeof provider.transport,
-                            ),
-                          `${provider.name} transport updated.`,
-                        )}
-                    >
-                      {#each provider.supportedTransports as transport (transport)}
-                        <option value={transport}>{transport}</option>
-                      {/each}
-                    </select>
-                  </SettingRow>
-                {/if}
-
-                {#if provider.configuration.canConfigureBaseUrl}
-                  <SettingRow
-                    label="Base URL"
-                    hint={providerBaseUrlHint(provider)}
-                  >
-                    <input
-                      class="settings-input"
-                      value={provider.configuration.baseUrl ?? ""}
-                      placeholder={providerBaseUrlPlaceholder(provider)}
-                      onchange={(event) =>
-                        runAction(
-                          `${provider.name} base URL`,
-                          () =>
-                            saveProviderBaseUrl(
-                              provider.id as TranslationProviderId,
-                              (event.currentTarget as HTMLInputElement).value,
-                            ),
-                          `${provider.name} base URL updated.`,
-                        )}
-                    />
-                  </SettingRow>
-                {/if}
-
-                {#if provider.configuration.canConfigureModel}
-                  <SettingRow
-                    label="Model"
-                    hint={providerModelHint(provider)}
-                  >
-                    <div>
-                      <input
-                        class="settings-input"
-                        value={provider.configuration.model ??
-                          (provider.id === "ollama" ? summary.ollama.selectedModel : "")}
-                        list={provider.id === "ollama" ? "ollama-model-options" : undefined}
-                        onchange={(event) =>
-                          runAction(
-                            `${provider.name} model`,
-                            () =>
-                              saveProviderModel(
-                                provider.id as TranslationProviderId,
-                                (event.currentTarget as HTMLInputElement).value,
-                              ),
-                            `${provider.name} model updated.`,
-                          )}
-                      />
-                      {#if provider.id === "ollama"}
-                        <datalist id="ollama-model-options">
-                          {#each summary.ollama.modelOptions as model (model)}
-                            <option value={model}></option>
-                          {/each}
-                        </datalist>
-                      {/if}
-                    </div>
-                  </SettingRow>
-                {/if}
-              </div>
-
-              {#if provider.setupRequirements.length > 0}
-                <div class="settings-summary-panel">
-                  <p class="settings-summary-title">Setup requirements</p>
-                  <div class="settings-summary-lines">
-                    {#each provider.setupRequirements as requirement (requirement.id)}
-                      <p class="settings-summary-line">
-                        <strong>{requirement.label}:</strong> {requirement.description}
-                      </p>
-                    {/each}
-                  </div>
-                </div>
+                  Test connection
+                </button>
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "Ollama models",
+                      () => refreshOllamaModels(),
+                      "Ollama model list refreshed.",
+                    )}
+                >
+                  Refresh models
+                </button>
+              {:else if selectedFallbackProvider.id === "webllm"}
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "WebLLM initialize",
+                      () => initializeWebLlmProvider(),
+                      "WebLLM initialization triggered.",
+                    )}
+                >
+                  Initialize
+                </button>
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "WebLLM warmup",
+                      () => warmupWebLlmProvider(),
+                      "WebLLM warmup triggered.",
+                    )}
+                >
+                  Warmup
+                </button>
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "WebLLM retry",
+                      () => retryWebLlmProvider(),
+                      "WebLLM retry triggered.",
+                    )}
+                >
+                  Retry
+                </button>
+              {:else if selectedFallbackProvider.id === "wasm-nmt"}
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "WASM initialize",
+                      () => initializeWasmNmtProvider(),
+                      "WASM NMT initialization triggered.",
+                    )}
+                >
+                  Initialize
+                </button>
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "WASM retry",
+                      () => retryWasmNmtProvider(),
+                      "WASM NMT retry triggered.",
+                    )}
+                >
+                  Retry
+                </button>
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "WASM cache clear",
+                      () => clearWasmNmtCachesAction(),
+                      "WASM NMT cached language pairs cleared.",
+                    )}
+                >
+                  Clear cache
+                </button>
+              {:else if MOCK_TRANSLATION_ENABLED && selectedFallbackProvider.id === "mock"}
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() =>
+                    runAction(
+                      "Mock provider",
+                      () => saveSelectedFallbackProviderValue("mock"),
+                      "Mock provider selected.",
+                    )}
+                >
+                  Re-select provider
+                </button>
               {/if}
-
-              {#if provider.safetyNotes.length > 0}
-                <div class="settings-summary-panel">
-                  <p class="settings-summary-title">Safety and policy</p>
-                  <div class="settings-summary-lines">
-                    {#each provider.safetyNotes as note (note)}
-                      <p class="settings-summary-line">{note}</p>
-                    {/each}
-                  </div>
-                </div>
-              {/if}
-
-              <div class="settings-status-actions">
-                {#if provider.id === "ollama"}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "Ollama connection",
-                        () => testOllamaConnection(),
-                        "Ollama connection status refreshed.",
-                      )}
-                  >
-                    Test connection
-                  </button>
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "Ollama models",
-                        () => refreshOllamaModels(),
-                        "Ollama model list refreshed.",
-                      )}
-                  >
-                    Refresh models
-                  </button>
-                {:else if provider.id === "webllm"}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "WebLLM initialize",
-                        () => initializeWebLlmProvider(),
-                        "WebLLM initialization triggered.",
-                      )}
-                  >
-                    Initialize
-                  </button>
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "WebLLM warmup",
-                        () => warmupWebLlmProvider(),
-                        "WebLLM warmup triggered.",
-                      )}
-                  >
-                    Warmup
-                  </button>
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "WebLLM retry",
-                        () => retryWebLlmProvider(),
-                        "WebLLM retry triggered.",
-                      )}
-                  >
-                    Retry
-                  </button>
-                {:else if provider.id === "wasm-nmt"}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "WASM initialize",
-                        () => initializeWasmNmtProvider(),
-                        "WASM NMT initialization triggered.",
-                      )}
-                  >
-                    Initialize
-                  </button>
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "WASM retry",
-                        () => retryWasmNmtProvider(),
-                        "WASM NMT retry triggered.",
-                      )}
-                  >
-                    Retry
-                  </button>
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "WASM cache clear",
-                        () => clearWasmNmtCachesAction(),
-                        "WASM NMT cached language pairs cleared.",
-                      )}
-                  >
-                    Clear cache
-                  </button>
-                {:else if MOCK_TRANSLATION_ENABLED && provider.id === "mock"}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "Mock provider",
-                        () => saveSelectedFallbackProviderValue("mock"),
-                        "Mock provider selected.",
-                      )}
-                  >
-                    Select provider
-                  </button>
-                {/if}
-
-                {#if provider.isEnabled && !provider.selectedAsFallback}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() =>
-                      runAction(
-                        "Selected provider",
-                        () => saveSelectedFallbackProviderValue(provider.id as TranslationProviderId),
-                        `${provider.name} selected.`,
-                      )}
-                  >
-                    Select provider
-                  </button>
-                {/if}
-              </div>
-            </article>
-          {/each}
-        </div>
+            </div>
+          </article>
+        {:else}
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">Selected provider unavailable</p>
+            <div class="settings-summary-lines">
+              <p class="settings-summary-line">
+                Choose a fallback provider in the Routing section to inspect its current runtime state here.
+              </p>
+            </div>
+          </div>
+        {/if}
       </div>
 
       <div class="settings-group">
@@ -1662,28 +1526,34 @@
     {:else if activeSection === "fallback"}
       <div class="settings-group">
         <SettingsSectionHeader
-          title="Fallback Translation"
-          description="The canonical fallback model is now mode + selected provider + selected model, with provider-specific config stored separately."
+          title="Routing"
+          description="Fallback translation is now expressed as a native-first route plus one selected provider with schema-driven configuration."
         />
-
-        {#if enabledFallbackProviders.length === 0}
-          <div class="settings-summary-panel">
-            <p class="settings-summary-title">No fallback providers enabled</p>
-            <div class="settings-summary-lines">
-              <p class="settings-summary-line">
-                Enable a fallback provider in Providers before choosing a selected provider.
-              </p>
-            </div>
-          </div>
-        {/if}
 
         <div class="settings-list">
           <SettingRow
+            label="Native First"
+            hint="Resolve native site language controls before invoking fallback translation."
+          >
+            <div class="settings-toggle-cell">
+              <ToggleSwitch
+                checked={summary.settings.nativeFirst}
+                onToggle={(value) =>
+                  runAction(
+                    "Native First",
+                    () => saveNativeFirstEnabled(value),
+                    "Native First updated.",
+                  )}
+              />
+            </div>
+          </SettingRow>
+
+          <SettingRow
             label="Fallback mode"
-            hint="Choose whether translation may fall through to other enabled providers or stay locked to the selected provider."
+            hint={getFallbackModeDescription(summary.fallbackTranslationMode)}
           >
             <SearchableSelect
-              value={summary.settings.fallbackTranslation.mode}
+              value={summary.fallbackTranslationMode}
               options={fallbackModeOptions}
               placeholder="Choose fallback mode"
               searchPlaceholder="Search fallback modes"
@@ -1697,13 +1567,23 @@
             />
           </SettingRow>
 
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <SettingsSectionHeader
+          title="Fallback Provider"
+          description="Choose the single provider that represents fallback translation in the dashboard."
+        />
+
+        <div class="settings-list">
           <SettingRow
-            label="Selected provider"
-            hint="This provider is always used first. In strict mode it is the only provider the runtime will attempt."
+            label="Selected fallback provider"
+            hint="Provider choices come from the shared provider definitions, not a hard-coded dashboard list."
           >
             <SearchableSelect
               value={summary.settings.fallbackTranslation.selection.selectedProviderId}
-              options={preferredFallbackOptions}
+              options={fallbackProviderOptions}
               placeholder="Choose a fallback provider"
               searchPlaceholder="Search providers"
               triggerClass="w-full"
@@ -1715,106 +1595,131 @@
                 )}
             />
           </SettingRow>
-
-          <SettingRow
-            label="Selected model"
-            hint="Optional model override for the selected provider only."
-          >
-            <input
-              class="settings-input"
-              value={summary.settings.fallbackTranslation.selection.selectedModel ?? ""}
-              placeholder="Model ID"
-              onchange={(event) =>
-                runAction(
-                  "Selected fallback model",
-                  () => saveSelectedFallbackModelValue((event.currentTarget as HTMLInputElement).value),
-                  "Selected fallback model updated.",
-                )}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label="Quality strategy"
-            hint="High-level quality tradeoff when choosing a fallback path."
-          >
-            <SearchableSelect
-              value={summary.settings.qualityStrategy}
-              options={qualityOptions}
-              placeholder="Choose a quality strategy"
-              searchPlaceholder="Search quality modes"
-              triggerClass="w-full"
-              onSelect={(value) =>
-                runAction(
-                  "Quality strategy",
-                  () => saveQualityStrategyValue(value as QualityStrategy),
-                  "Quality strategy updated.",
-                )}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label="Max retry"
-            hint="Number of retries before the runtime gives up on a managed fallback path."
-          >
-            <input
-              class="settings-input"
-              type="number"
-              min="0"
-              max="10"
-              step="1"
-              value={summary.settings.maxRetry}
-              onchange={(event) =>
-                runAction(
-                  "Max retry",
-                  () => saveMaxRetryCount(Number((event.currentTarget as HTMLInputElement).value)),
-                  "Maximum retry count updated.",
-                )}
-            />
-          </SettingRow>
         </div>
+
+        {#if summary.fallbackProviderDefinition}
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">{summary.fallbackProviderDefinition.name}</p>
+            <div class="settings-summary-lines">
+              <p class="settings-summary-line">{summary.fallbackProviderDefinition.description}</p>
+              <p class="settings-summary-line">
+                <strong>Role:</strong> {summary.fallbackProviderDefinition.role}
+              </p>
+              <p class="settings-summary-line">
+                <strong>Class:</strong> {summary.fallbackProviderDefinition.providerClass}
+              </p>
+              {#if summary.fallbackProviderDefinition.badges.length > 0}
+                <p class="settings-summary-line">
+                  <strong>Badges:</strong> {summary.fallbackProviderDefinition.badges.join(", ")}
+                </p>
+              {/if}
+            </div>
+          </div>
+        {/if}
       </div>
 
       <div class="settings-group">
         <SettingsSectionHeader
-          title="Automation Flags"
-          description="Decide how eagerly the runtime should verify hints and trigger fallback."
+          title="Provider Config"
+          description="Fields below are rendered directly from the selected provider's config schema."
         />
 
-        <div class="settings-list">
-          <SettingRow
-            label="Auto verify"
-            hint="Allow the extension to automatically verify stronger recipe hints."
-          >
-            <div class="settings-toggle-cell">
-              <ToggleSwitch
-                checked={summary.settings.autoVerify}
-                onToggle={(value) =>
-                  runAction(
-                    "Auto verify",
-                    () => saveAutoVerifyValue(value),
-                    "Auto verify updated.",
-                  )}
-              />
+        {#if !summary.fallbackProviderDefinition}
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">No provider definition found</p>
+            <div class="settings-summary-lines">
+              <p class="settings-summary-line">
+                The selected provider does not expose a dashboard definition yet.
+              </p>
             </div>
-          </SettingRow>
-
-          <SettingRow
-            label="Auto fallback"
-            hint="Allow the runtime to fallback automatically when native switching is insufficient."
-          >
-            <div class="settings-toggle-cell">
-              <ToggleSwitch
-                checked={summary.settings.autoFallback}
-                onToggle={(value) =>
-                  runAction(
-                    "Auto fallback",
-                    () => saveAutoFallbackValue(value),
-                    "Auto fallback updated.",
-                  )}
-              />
+          </div>
+        {:else if summary.fallbackProviderConfigFields.length === 0}
+          <div class="settings-summary-panel">
+            <p class="settings-summary-title">No configurable fields</p>
+            <div class="settings-summary-lines">
+              <p class="settings-summary-line">
+                {summary.fallbackProviderDefinition.name} does not currently expose any schema-driven configuration fields.
+              </p>
             </div>
-          </SettingRow>
-        </div>
+          </div>
+        {:else}
+          {@const fallbackProviderDefinition = summary.fallbackProviderDefinition}
+          <div class="settings-list">
+            {#each summary.fallbackProviderConfigFields as field (field.key)}
+              <SettingRow
+                label={field.label}
+                hint={getProviderConfigFieldHint(field)}
+              >
+                {#if field.type === "transport" || field.type === "load-policy"}
+                  <select
+                    class="settings-input"
+                    value={String(field.value ?? "")}
+                    onchange={(event) =>
+                      runAction(
+                        `${fallbackProviderDefinition!.name} ${field.label}`,
+                        () =>
+                          saveSelectedFallbackProviderConfigFieldValue(
+                            fallbackProviderDefinition!.id,
+                            field.key,
+                            (event.currentTarget as HTMLSelectElement).value,
+                          ),
+                        `${field.label} updated.`,
+                      )}
+                  >
+                    {#each field.options ?? [] as option (option.value)}
+                      <option value={option.value}>{option.label}</option>
+                    {/each}
+                  </select>
+                {:else if field.type === "boolean"}
+                  <div class="settings-toggle-cell">
+                    <ToggleSwitch
+                      checked={Boolean(field.value)}
+                      onToggle={(value) =>
+                        runAction(
+                          `${fallbackProviderDefinition!.name} ${field.label}`,
+                          () =>
+                            saveSelectedFallbackProviderConfigFieldValue(
+                              fallbackProviderDefinition!.id,
+                              field.key,
+                              value,
+                            ),
+                          `${field.label} updated.`,
+                        )}
+                    />
+                  </div>
+                {:else}
+                  <div>
+                    <input
+                      class="settings-input"
+                      type={field.type === "url" ? "url" : "text"}
+                      value={String(field.value ?? "")}
+                      placeholder={getProviderConfigFieldPlaceholder(field)}
+                      list={field.suggestions?.length ? `provider-config-${field.key}` : undefined}
+                      onchange={(event) =>
+                        runAction(
+                          `${fallbackProviderDefinition!.name} ${field.label}`,
+                          () =>
+                            saveSelectedFallbackProviderConfigFieldValue(
+                              fallbackProviderDefinition!.id,
+                              field.key,
+                              (event.currentTarget as HTMLInputElement).value,
+                            ),
+                          `${field.label} updated.`,
+                        )}
+                    />
+                    {#if field.suggestions?.length}
+                      <datalist id={`provider-config-${field.key}`}>
+                        {#each field.suggestions as suggestion (suggestion)}
+                          <option value={suggestion}></option>
+                        {/each}
+                      </datalist>
+                    {/if}
+                  </div>
+                {/if}
+              </SettingRow>
+            {/each}
+          </div>
+        {/if}
       </div>
     {:else if activeSection === "cache"}
       <div class="settings-group">

@@ -35,7 +35,6 @@ import {
   createRecipeSiteHost,
   disableRecipeForHost,
   enableRecipeForHost,
-  getFallbackTranslationProviderIds,
   getSettings,
   getSelectedFallbackProviderId,
   setDefaultMode,
@@ -102,11 +101,10 @@ export interface DashboardSummary {
     defaultTargetLanguage: string;
     sourceLanguage: string;
     nativeFirst: boolean;
-    autoFallback: boolean;
+    fallbackTranslationMode: "strict-selected-provider" | "auto-fallback";
     autoSwitchToDefaultLanguage: boolean;
     showFloatingSwitcher: boolean;
     selectedFallbackProviderId: string;
-    fallbackProviderOrder: string[];
   };
   pageSummary: {
     pageLanguage: string;
@@ -131,8 +129,8 @@ export interface DashboardSummary {
     all: DashboardQuickAction[];
   };
   providerSummary: {
-    currentStrategy: string;
-    currentFallbackProvider: string;
+    routingMode: string;
+    selectedFallbackProvider: string;
     nativeSwitchAvailability: string;
     activeProvider: string;
     providers: ProviderSummary[];
@@ -331,8 +329,8 @@ function buildTimeline(
 function buildProviderSummary(
   providers: ProviderSummary[],
   capabilitySnapshot: DashboardCapabilitySnapshot,
-  currentMode: "lite" | "enhanced",
   nativeFirst: boolean,
+  fallbackTranslationMode: DashboardSummary["settings"]["fallbackTranslationMode"],
   selectedFallbackProviderId: string,
 ): DashboardSummary["providerSummary"] {
   const activeProvider =
@@ -341,10 +339,9 @@ function buildProviderSummary(
   const nativeProvider = providers.find((provider) => provider.id === "native-site-switch");
 
   return {
-    currentStrategy: nativeFirst
-      ? `Native First · ${currentMode === "enhanced" ? "enhanced fallback ready" : "lite fallback ready"}`
-      : `Fallback first · ${currentMode}`,
-    currentFallbackProvider: formatProviderId(selectedFallbackProviderId),
+    routingMode:
+      fallbackTranslationMode === "auto-fallback" ? "Automatic recovery" : "Selected provider only",
+    selectedFallbackProvider: formatProviderId(selectedFallbackProviderId),
     nativeSwitchAvailability:
       nativeProvider?.state === "ready" ? "Available on this page" : "Unavailable on this page",
     activeProvider: formatProviderId(activeProvider),
@@ -657,8 +654,8 @@ export async function getDashboardSummary(
   const providerSummary = buildProviderSummary(
     providers,
     capabilitySnapshot,
-    currentMode,
     settings.nativeFirst,
+    settings.fallbackTranslation.mode,
     getSelectedFallbackProviderId(settings),
   );
   const noticeCandidates = buildNotices({
@@ -701,11 +698,10 @@ export async function getDashboardSummary(
       defaultTargetLanguage: settings.defaultTargetLanguage,
       sourceLanguage: settings.sourceLanguage,
       nativeFirst: settings.nativeFirst,
-      autoFallback: settings.autoFallback,
+      fallbackTranslationMode: settings.fallbackTranslation.mode,
       autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
       showFloatingSwitcher: settings.showFloatingSwitcher,
       selectedFallbackProviderId: getSelectedFallbackProviderId(settings),
-      fallbackProviderOrder: [...getFallbackTranslationProviderIds(settings)],
     },
     pageSummary: {
       pageLanguage: capabilitySnapshot.capability?.pageLang ?? "Unknown",

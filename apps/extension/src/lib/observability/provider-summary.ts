@@ -4,11 +4,7 @@ import type { BrowserTargetCapabilities } from "~/lib/browser/target";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import { getStoredWebLlmRuntimeState } from "~/lib/storage/state";
 import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/storage/settings";
-import {
-  getFallbackTranslationProviderIds,
-  getProviderSettingsEntry,
-  getSelectedFallbackProviderId,
-} from "~/lib/storage/settings";
+import { getProviderSettingsEntry, getSelectedFallbackProviderId } from "~/lib/storage/settings";
 import {
   getRegisteredTranslationProviders,
   type ExtensionTranslationProvider,
@@ -58,8 +54,7 @@ export interface ProviderSummary {
   isEnabled?: boolean;
   isRemote?: boolean;
   fallbackEligible?: boolean;
-  selectedAsFallback?: boolean;
-  priorityIndex?: number;
+  isSelectedProvider?: boolean;
   transport?: TranslationTransport;
   supportedTransports: TranslationTransport[];
   recommendedTransport?: TranslationTransport;
@@ -147,11 +142,11 @@ function getProviderReadinessSentence(
   const definition = inferTranslationProviderDefinition(provider);
 
   if (isProviderConfigured(definition, settingsEntry) === false) {
-    return `${status.label} is setup required before it can join fallback routing.`;
+    return `${status.label} still needs setup before it can run as the selected provider.`;
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
-    return `${status.label} is disabled until you opt it into fallback routing.`;
+    return `${status.label} is disabled until you select or enable it.`;
   }
 
   if (status.state === "unsupported") {
@@ -159,11 +154,11 @@ function getProviderReadinessSentence(
   }
 
   if (status.state === "error") {
-    return `${status.label} is degraded right now, so fallback may move to another provider.`;
+    return `${status.label} is degraded right now and may fail when selected.`;
   }
 
   if (status.state === "ready") {
-    return `${status.label} is ready for fallback routing.`;
+    return `${status.label} is ready to run as the selected provider.`;
   }
 
   if (status.state === "checking" || status.state === "initializing") {
@@ -211,7 +206,7 @@ function getProviderNextAction(
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
-    return "Enable the provider when you want it to participate in fallback routing.";
+    return "Enable the provider when you want to select it for fallback translation.";
   }
 
   if (status.state === "error") {
@@ -684,7 +679,7 @@ function getProviderActionLabel(
   }
 
   if (getSelectedFallbackProviderId(settings) === provider.id) {
-    return "Preferred fallback";
+    return "Selected provider";
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
@@ -910,8 +905,7 @@ function createRegisteredProviderSummary(
     isEnabled: getTranslationProviderEnabled(provider.id, settings),
     isRemote: provider.kind === "remote-service",
     fallbackEligible: getTranslationProviderEnabled(provider.id, settings),
-    selectedAsFallback: settings.fallbackTranslation.selection.selectedProviderId === provider.id,
-    priorityIndex: getFallbackTranslationProviderIds(settings).indexOf(provider.id),
+    isSelectedProvider: settings.fallbackTranslation.selection.selectedProviderId === provider.id,
     transport: configuration.transport ?? status.transport,
     supportedTransports,
     recommendedTransport: provider.meta.recommendedTransport,
