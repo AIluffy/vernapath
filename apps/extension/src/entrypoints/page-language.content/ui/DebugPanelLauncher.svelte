@@ -80,7 +80,9 @@
         showFloatingSwitcher: true,
         diagnosticsEnabled: true,
         nativeFirst: true,
-        preferredFallbackProvider: "ollama",
+        fallbackTranslation: {
+          selectedProviderId: "ollama",
+        },
         currentMode: "enhanced",
         debugEnabledActions: [],
       },

@@ -46,7 +46,9 @@ import {
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
 import {
+  getFallbackTranslationProviderIds,
   getSettings,
+  getSelectedFallbackProviderId,
   setAllowRecipeAutoPromote,
   setCacheEnabled,
   setDebug,
@@ -59,11 +61,8 @@ import {
   setNativeFirst,
   setOllamaBaseUrl,
   setPerformanceTracingEnabled,
-  setPreferredFallbackProvider,
   setPreferredWebllmModel,
-  setPreferOfflineFallback,
-  setPreferOllama,
-  setProviderPriorityOrder,
+  setSelectedFallbackProvider,
   setRecipeCacheEnabled,
   setRecipeCacheTtlHours,
   setStartupMode,
@@ -113,9 +112,7 @@ export interface RuntimeSummary {
   defaultTargetLanguage: string;
   nativeFirst: boolean;
   debug: boolean;
-  preferredFallbackProvider: TranslationProviderId;
-  preferOllama: boolean;
-  preferOfflineFallback: boolean;
+  selectedFallbackProviderId: TranslationProviderId;
   ollamaBaseUrl: string;
   recipeCacheEnabled: boolean;
   recipeCacheTtlHours: number;
@@ -130,7 +127,7 @@ export interface RuntimeSummary {
   startupMode: StartupMode;
   currentMode: "lite" | "enhanced";
   runtimeMode: RuntimeMode;
-  providerPriorityOrder: TranslationProviderId[];
+  fallbackProviderOrder: TranslationProviderId[];
   currentLanguagePair: {
     source?: string;
     target: string;
@@ -500,6 +497,8 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   const latestRouteTrace =
     activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace;
   const latestRoute = buildPageRouteExplanation(latestRouteTrace);
+  const selectedFallbackProviderId = getSelectedFallbackProviderId(settings);
+  const fallbackProviderOrder = getFallbackTranslationProviderIds(settings);
 
   const summary: RuntimeSummary = {
     generatedAt: new Date().toISOString(),
@@ -515,9 +514,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     defaultTargetLanguage: settings.defaultTargetLanguage,
     nativeFirst: settings.nativeFirst,
     debug: settings.debug,
-    preferredFallbackProvider: settings.preferredFallbackProvider,
-    preferOllama: settings.preferOllama,
-    preferOfflineFallback: settings.preferOfflineFallback,
+    selectedFallbackProviderId,
     ollamaBaseUrl: settings.ollamaBaseUrl,
     recipeCacheEnabled: settings.recipeCacheEnabled,
     recipeCacheTtlHours: settings.recipeCacheTtlHours,
@@ -532,7 +529,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     startupMode: settings.startupMode,
     currentMode,
     runtimeMode: runtimeModeState.currentMode,
-    providerPriorityOrder: settings.providerPriorityOrder,
+    fallbackProviderOrder,
     currentLanguagePair: {
       source: activeTabState.capability?.pageLang,
       target: settings.defaultTargetLanguage,
@@ -646,17 +643,11 @@ export async function saveLightweightMode(lightweightMode: boolean): Promise<Run
   });
 }
 
-export async function savePreferredFallbackProvider(
-  preferredFallbackProvider: TranslationProviderId,
+export async function saveSelectedFallbackProvider(
+  selectedFallbackProviderId: TranslationProviderId,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setPreferredFallbackProvider(preferredFallbackProvider);
-  });
-}
-
-export async function savePreferOllama(preferOllama: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setPreferOllama(preferOllama);
+    await setSelectedFallbackProvider(selectedFallbackProviderId);
   });
 }
 
@@ -715,22 +706,6 @@ export async function saveWasmNmtAutoInitialize(
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
-  });
-}
-
-export async function savePreferOfflineFallback(
-  preferOfflineFallback: boolean,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setPreferOfflineFallback(preferOfflineFallback);
-  });
-}
-
-export async function saveProviderPriorityOrder(
-  providerPriorityOrder: TranslationProviderId[],
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setProviderPriorityOrder(providerPriorityOrder);
   });
 }
 

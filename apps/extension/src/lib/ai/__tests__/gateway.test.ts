@@ -115,9 +115,7 @@ function createProvider(providerId: string, modelIds: string[]): AiCatalogProvid
 function createSettings(ai: Partial<AiSettings>): ExtensionSettings {
   return {
     ai: {
-      model: "openai/gpt-4.1-mini",
       smallModel: "webllm/Llama-3.2-1B-Instruct-q4f16_1-MLC",
-      fallbackModels: [],
       enabledProviders: [],
       disabledProviders: [],
       providerOverrides: {},
@@ -167,9 +165,8 @@ describe("ai gateway candidate resolution", () => {
 
   it("uses smallModel first for structured detection and then falls back to the default model chain", async () => {
     const settings = createSettings({
-      model: "openai/gpt-4.1-mini",
       smallModel: "anthropic/claude-3.5-haiku",
-      fallbackModels: ["ollama/llama3.2:3b"],
+      enabledProviders: ["openai", "anthropic", "ollama"],
     });
 
     const candidates = await inspectAiGatewayCandidates({
@@ -186,8 +183,6 @@ describe("ai gateway candidate resolution", () => {
 
   it("lets disabled providers override the enabled allowlist", async () => {
     const settings = createSettings({
-      model: "anthropic/claude-3.5-haiku",
-      fallbackModels: ["openai/gpt-4.1-mini"],
       enabledProviders: ["anthropic", "openai"],
       disabledProviders: ["anthropic"],
     });

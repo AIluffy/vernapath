@@ -28,7 +28,7 @@ function createProviderSummary(overrides: Partial<ProviderSummary> = {}): Provid
     isEnabled: true,
     isRemote: true,
     fallbackEligible: true,
-    selectedAsPreferred: false,
+    selectedAsFallback: false,
     priorityIndex: 2,
     transport: "http-api",
     supportedTransports: ["http-api"],

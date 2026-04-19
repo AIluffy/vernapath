@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
+  getProviderSettingsEntry: (settings: {
+    fallbackTranslation: { providerConfigs: Record<string, unknown> };
+  }) => settings.fallbackTranslation.providerConfigs.lmstudio,
 }));
 
 vi.mock("../../runtime/healthcheck", () => {
@@ -28,12 +31,14 @@ describe("lmstudio ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getSettings.mockResolvedValue({
-      providerSettings: {
-        lmstudio: {
-          enabled: false,
-          transport: "http-api",
-          baseUrl: "",
-          model: "",
+      fallbackTranslation: {
+        providerConfigs: {
+          lmstudio: {
+            enabled: false,
+            transport: "http-api",
+            baseUrl: "",
+            model: "",
+          },
         },
       },
     });

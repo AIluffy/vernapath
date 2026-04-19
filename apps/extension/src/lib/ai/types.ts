@@ -237,9 +237,7 @@ export interface OpenAiCompatibleProviderConfig {
 }
 
 export interface AiSettings {
-  model: AiModelRef;
   smallModel?: AiModelRef;
-  fallbackModels: AiModelRef[];
   enabledProviders: string[];
   disabledProviders: string[];
   providerOverrides: Record<string, AiProviderOverride>;

@@ -45,8 +45,6 @@ import {
   setAiCustomProvider,
   setAiDisabledProviders,
   setAiEnabledProviders,
-  setAiFallbackModels,
-  setAiModel,
   setAiProviderOverride,
   setAiRetryCount,
   setAiSmallModel,
@@ -61,6 +59,7 @@ import {
   setDefaultTargetLanguage,
   setDetectionStrictness,
   setDiagnosticsEnabled,
+  setFallbackTranslationMode,
   setLlmRecipeAssistEnabled,
   setLocaleNormalizationStrategy,
   setMaxCacheEntries,
@@ -75,11 +74,7 @@ import {
   setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
-  setPreferredFallbackProvider,
   setPreferredOllamaModel,
-  setPreferOfflineFallback,
-  setPreferOllama,
-  setProviderPriorityOrder,
   setProviderTransport,
   setQualityStrategy,
   setRecipeCacheEnabled,
@@ -87,6 +82,8 @@ import {
   setShowFloatingSwitcher,
   setSourceLanguage,
   setStartupMode,
+  setSelectedFallbackModel,
+  setSelectedFallbackProvider,
   setThemePreference,
   setTranslationCacheEnabled,
   setWasmNmtAutoInitialize,
@@ -185,9 +182,7 @@ export interface AppSettingsAiProviderSummary {
   defaultModel?: string;
   enabled: boolean;
   explicitlyDisabled: boolean;
-  selectedAsDefault: boolean;
   selectedAsSmall: boolean;
-  selectedInFallback: boolean;
   isCustom: boolean;
   preset?: OpenAiCompatibleProviderConfig["preset"];
   availableModels: string[];
@@ -200,9 +195,7 @@ export interface AppSettingsAiProviderSummary {
 }
 
 export interface AppSettingsAiSummary {
-  model: string;
   smallModel?: string;
-  fallbackModels: string[];
   enabledProviders: string[];
   disabledProviders: string[];
   retryCount: number;
@@ -275,21 +268,6 @@ export const THEME_OPTIONS: ThemeOption[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
-
-function dedupeProviderIds(
-  providerPriorityOrder: readonly TranslationProviderId[],
-): TranslationProviderId[] {
-  return providerPriorityOrder.filter(
-    (providerId, index, collection) => collection.indexOf(providerId) === index,
-  );
-}
-
-function appendUnmentionedProviders(
-  providerPriorityOrder: readonly TranslationProviderId[],
-  existingOrder: readonly TranslationProviderId[],
-): TranslationProviderId[] {
-  return dedupeProviderIds([...providerPriorityOrder, ...existingOrder]);
-}
 
 function parseOllamaBaseUrl(baseUrl: string): { baseUrl: string; port: string } {
   try {
@@ -416,11 +394,7 @@ function buildAiSummary(input: {
         : provider.defaultModel,
       enabled: isAiProviderEnabled(input.settings, provider.id),
       explicitlyDisabled: input.settings.ai.disabledProviders.includes(provider.id),
-      selectedAsDefault: input.settings.ai.model.startsWith(`${provider.id}/`),
       selectedAsSmall: input.settings.ai.smallModel?.startsWith(`${provider.id}/`) ?? false,
-      selectedInFallback: input.settings.ai.fallbackModels.some((modelRef) =>
-        modelRef.startsWith(`${provider.id}/`),
-      ),
       isCustom: Boolean(customProvider),
       preset: customProvider?.preset,
       availableModels,
@@ -436,9 +410,7 @@ function buildAiSummary(input: {
   });
 
   return {
-    model: input.settings.ai.model,
     smallModel: input.settings.ai.smallModel,
-    fallbackModels: input.settings.ai.fallbackModels,
     enabledProviders: input.settings.ai.enabledProviders,
     disabledProviders: input.settings.ai.disabledProviders,
     retryCount: input.settings.ai.retryCount,
@@ -605,34 +577,39 @@ export async function saveThemePreferenceValue(
 
 export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
     await setDefaultMode(defaultMode);
 
     if (defaultMode === "lite") {
       await updateSettings({
         startupMode: "lite",
-        executionProviderOrder: appendUnmentionedProviders(
-          ["wasm-nmt", "ollama", "webllm"],
-          settings.executionProviderOrder,
-        ),
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+        },
       });
       await setLightweightMode(true);
     } else if (defaultMode === "balanced") {
       await updateSettings({
         startupMode: "auto",
-        executionProviderOrder: appendUnmentionedProviders(
-          ["ollama", "wasm-nmt", "webllm"],
-          settings.executionProviderOrder,
-        ),
+        fallbackTranslation: {
+          mode: "auto-fallback",
+          selection: {
+            selectedProviderId: "ollama",
+          },
+        },
       });
       await setLightweightMode(false);
     } else {
       await updateSettings({
         startupMode: "enhanced",
-        executionProviderOrder: appendUnmentionedProviders(
-          ["ollama", "webllm", "wasm-nmt"],
-          settings.executionProviderOrder,
-        ),
+        fallbackTranslation: {
+          mode: "auto-fallback",
+          selection: {
+            selectedProviderId: "ollama",
+          },
+        },
       });
       await setLightweightMode(false);
     }
@@ -670,16 +647,7 @@ export async function applyStrategySelection(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const strategy = getStrategyOption(strategyId);
-    const settings = await getSettings();
-    await updateSettings({
-      ...strategy.settingsPatch,
-      executionProviderSettings: strategy.settingsPatch.executionProviderSettings
-        ? {
-            ...settings.executionProviderSettings,
-            ...strategy.settingsPatch.executionProviderSettings,
-          }
-        : undefined,
-    });
+    await updateSettings(strategy.settingsPatch);
     await setLightweightMode(strategy.mode === "lite");
     await clearRuntimeModeOverride();
   });
@@ -700,7 +668,6 @@ export async function applyOnboardingDraft(input: {
 }): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const strategy = getStrategyOption(input.strategyId);
-    const settings = await getSettings();
     await updateSettings({
       ...strategy.settingsPatch,
       ...getBehaviorPatch(input.defaultPageBehavior),
@@ -710,13 +677,15 @@ export async function applyOnboardingDraft(input: {
       showFloatingSwitcher: input.showFloatingSwitcher,
       translationCacheEnabled: input.translationCacheEnabled,
       cacheEnabled: input.translationCacheEnabled,
-      executionProviderSettings: {
-        ...settings.executionProviderSettings,
-        ...strategy.settingsPatch.executionProviderSettings,
-        ollama: {
-          ...settings.executionProviderSettings.ollama,
-          baseUrl: buildOllamaBaseUrl(input.ollamaBaseUrl, input.ollamaPort),
-          model: input.preferredOllamaModel,
+      fallbackTranslation: {
+        ...strategy.settingsPatch.fallbackTranslation,
+        providerConfigs: {
+          ...strategy.settingsPatch.fallbackTranslation?.providerConfigs,
+          ollama: {
+            ...strategy.settingsPatch.fallbackTranslation?.providerConfigs?.ollama,
+            baseUrl: buildOllamaBaseUrl(input.ollamaBaseUrl, input.ollamaPort),
+            model: input.preferredOllamaModel,
+          },
         },
       },
       maxCacheEntries: input.maxCacheEntries,
@@ -734,51 +703,25 @@ export async function saveAppStartBehavior(startupMode: StartupMode): Promise<Ap
   });
 }
 
-export async function savePreferredFallback(
-  preferredFallbackProvider: TranslationProviderId,
+export async function saveFallbackTranslationModeValue(
+  mode: "strict-selected-provider" | "auto-fallback",
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setPreferredFallbackProvider(preferredFallbackProvider);
+    await setFallbackTranslationMode(mode);
   });
 }
 
-export async function saveProviderPriority(
-  providerPriorityOrder: TranslationProviderId[],
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    const settings = await getSettings();
-    await setProviderPriorityOrder(
-      appendUnmentionedProviders(providerPriorityOrder, settings.executionProviderOrder),
-    );
-  });
-}
-
-export async function saveProviderPriorityOrder(
-  providerPriorityOrder: TranslationProviderId[],
-): Promise<AppSettingsSummary> {
-  return saveProviderPriority(providerPriorityOrder);
-}
-
-export async function moveProviderPriority(
+export async function saveSelectedFallbackProviderValue(
   providerId: TranslationProviderId,
-  direction: "up" | "down",
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
-    const providerPriorityOrder = [...settings.executionProviderOrder];
-    const currentIndex = providerPriorityOrder.indexOf(providerId);
-    if (currentIndex === -1) {
-      return;
-    }
+    await setSelectedFallbackProvider(providerId);
+  });
+}
 
-    const nextIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
-    if (nextIndex < 0 || nextIndex >= providerPriorityOrder.length) {
-      return;
-    }
-
-    const [movedProviderId] = providerPriorityOrder.splice(currentIndex, 1);
-    providerPriorityOrder.splice(nextIndex, 0, movedProviderId);
-    await setProviderPriorityOrder(providerPriorityOrder);
+export async function saveSelectedFallbackModelValue(model: string): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setSelectedFallbackModel(model);
   });
 }
 
@@ -831,38 +774,11 @@ function parseDelimitedProviderIds(value: string): string[] {
   );
 }
 
-function parseDelimitedModelRefs(value: string): string[] {
-  return dedupeStrings(
-    value
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean),
-  );
-}
-
-export async function saveAiDefaultModelValue(model: string): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setAiModel(model);
-  });
-}
-
 export async function saveAiSmallModelValue(
   smallModel: string | undefined,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setAiSmallModel(smallModel?.trim() || undefined);
-  });
-}
-
-export async function saveAiFallbackModelsValue(
-  fallbackModels: string[] | string,
-): Promise<AppSettingsSummary> {
-  const nextFallbackModels = Array.isArray(fallbackModels)
-    ? fallbackModels
-    : parseDelimitedModelRefs(fallbackModels);
-
-  return refreshAfter(async () => {
-    await setAiFallbackModels(nextFallbackModels);
   });
 }
 
@@ -1016,14 +932,6 @@ export async function removeAiCustomProviderAction(
   return refreshAfter(async () => {
     await removeAiCustomProvider(providerId);
     await clearAiProviderCredentials(providerId);
-  });
-}
-
-export async function savePreferOffline(
-  preferOfflineFallback: boolean,
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setPreferOfflineFallback(preferOfflineFallback);
   });
 }
 
@@ -1216,12 +1124,6 @@ export async function savePreferredWebllmModelValue(
   });
 }
 
-export async function savePreferOllamaValue(preferOllama: boolean): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setPreferOllama(preferOllama);
-  });
-}
-
 export async function testOllamaConnection(): Promise<AppSettingsSummary> {
   return getAppSettingsSummary();
 }
@@ -1304,12 +1206,6 @@ export async function openCurrentPageLauncherHint(): Promise<{
     summary: await getAppSettingsSummary(),
     message,
   };
-}
-
-export async function setPreferredFallbackToProvider(
-  providerId: TranslationProviderId,
-): Promise<AppSettingsSummary> {
-  return savePreferredFallback(providerId);
 }
 
 export function parseProviderPriorityOrderInput(value: string): TranslationProviderId[] {

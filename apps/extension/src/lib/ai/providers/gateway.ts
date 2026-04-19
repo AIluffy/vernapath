@@ -10,7 +10,7 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/ai/types";
-import { getSettings } from "~/lib/storage/settings";
+import { getProviderSettingsEntry, getSettings } from "~/lib/storage/settings";
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalizedValue = value?.trim();
@@ -45,11 +45,14 @@ async function resolveGatewayConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<{ baseUrl?: string; modelId?: string }> {
   const settings = await getSettings();
-  const providerSettings = settings.providerSettings?.gateway;
+  const providerSettings = getProviderSettingsEntry(settings, "gateway");
 
   return {
-    baseUrl: normalizeConfiguredValue(overrides.baseUrl) ?? normalizeConfiguredValue(providerSettings?.baseUrl),
-    modelId: normalizeConfiguredValue(overrides.model) ?? normalizeConfiguredValue(providerSettings?.model),
+    baseUrl:
+      normalizeConfiguredValue(overrides.baseUrl) ??
+      normalizeConfiguredValue(providerSettings.baseUrl),
+    modelId:
+      normalizeConfiguredValue(overrides.model) ?? normalizeConfiguredValue(providerSettings.model),
   };
 }
 

@@ -170,7 +170,6 @@ function createLocalOverlayProviders(
   const ollamaModelIds = normalizeModelIds([
     ...(healthStore.providers.ollama?.availableModels ?? []),
     settings.providerOverrides.ollama?.defaultModel,
-    settings.model.startsWith("ollama/") ? settings.model.slice("ollama/".length) : "",
     DEFAULT_OLLAMA_MODEL,
   ]);
   providers.ollama = createCatalogProvider("ollama", {
@@ -194,7 +193,6 @@ function createLocalOverlayProviders(
   const webllmModelIds = normalizeModelIds([
     settings.providerOverrides.webllm?.defaultModel,
     settings.smallModel?.startsWith("webllm/") ? settings.smallModel.slice("webllm/".length) : "",
-    settings.model.startsWith("webllm/") ? settings.model.slice("webllm/".length) : "",
     ...DEFAULT_WEBLLM_MODELS,
   ]);
   providers.webllm = createCatalogProvider("webllm", {

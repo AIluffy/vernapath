@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/storage/settings", () => ({
   getSettings: mocks.getSettings,
+  getProviderSettingsEntry: (settings: {
+    fallbackTranslation: { providerConfigs: Record<string, unknown> };
+  }) => settings.fallbackTranslation.providerConfigs.gateway,
 }));
 
 vi.mock("../../runtime/model-state", () => ({
@@ -19,12 +22,14 @@ describe("gateway ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getSettings.mockResolvedValue({
-      providerSettings: {
-        gateway: {
-          enabled: false,
-          transport: "http-api",
-          baseUrl: "",
-          model: "",
+      fallbackTranslation: {
+        providerConfigs: {
+          gateway: {
+            enabled: false,
+            transport: "http-api",
+            baseUrl: "",
+            model: "",
+          },
         },
       },
     });

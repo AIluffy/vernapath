@@ -225,7 +225,9 @@ async function buildSnapshot(
       showFloatingSwitcher: settings.showFloatingSwitcher,
       diagnosticsEnabled: settings.diagnosticsEnabled,
       nativeFirst: settings.nativeFirst,
-      preferredFallbackProvider: settings.preferredFallbackProvider,
+      fallbackTranslation: {
+        selectedProviderId: settings.fallbackTranslation.selection.selectedProviderId,
+      },
       currentMode,
       debugEnabledActions: settings.debugEnabledActions,
     },

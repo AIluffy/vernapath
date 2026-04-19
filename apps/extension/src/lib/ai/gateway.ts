@@ -457,30 +457,23 @@ export async function inspectAiGatewayCandidates(options: {
   const catalog = await getAiCatalogSnapshot(settings.ai, {
     forceRefresh: options.forceCatalogRefresh,
   });
-  const primaryModelRefs = normalizeAiModelRefs(
-    options.task === "structured-detection"
-      ? [settings.ai.smallModel, settings.ai.model]
-      : [settings.ai.model],
-  );
-  const directModelRefs = normalizeAiModelRefs([
-    ...primaryModelRefs,
-    ...settings.ai.fallbackModels,
-  ]);
-
-  const fallbackFromProviders =
-    directModelRefs.length === 0
+  const providerIds =
+    settings.ai.enabledProviders.length > 0
       ? normalizeProviderIds(settings.ai.enabledProviders)
-          .map((providerId) => {
-            const provider = catalog.providers[providerId];
-            if (!provider) {
-              return undefined;
-            }
-            return getProviderDefaultModel(providerId, provider, settings.ai);
-          })
-          .filter((modelRef): modelRef is AiModelRef => Boolean(modelRef))
-      : [];
+      : normalizeProviderIds(Object.keys(catalog.providers));
+  const modelRefs = normalizeAiModelRefs([
+    ...(options.task === "structured-detection" ? [settings.ai.smallModel] : []),
+    ...providerIds
+      .map((providerId) => {
+        const provider = catalog.providers[providerId];
+        if (!provider) {
+          return undefined;
+        }
 
-  const modelRefs = normalizeAiModelRefs([...directModelRefs, ...fallbackFromProviders]);
+        return getProviderDefaultModel(providerId, provider, settings.ai);
+      })
+      .filter((modelRef): modelRef is AiModelRef => Boolean(modelRef)),
+  ]);
   const candidates: AiGatewayCandidate[] = [];
 
   for (const [index, modelRef] of modelRefs.entries()) {

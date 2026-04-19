@@ -12,9 +12,9 @@ import {
 } from "~/lib/translation/providers/base";
 import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
 import {
-  getEnabledProviderPriorityOrder,
-  getPreferredExecutionProviderId,
+  getFallbackTranslationProviderIds,
   getSettings,
+  getSelectedFallbackProviderId,
   type ExtensionSettings,
 } from "~/lib/storage/settings";
 import { getExtensionState } from "~/lib/storage/state";
@@ -113,10 +113,10 @@ export async function buildProviderPriority(
   currentMode: "lite" | "enhanced",
 ): Promise<TranslationProviderId[]> {
   let priority = dedupeProviderIds([
-    ...getEnabledProviderPriorityOrder(settings),
+    ...getFallbackTranslationProviderIds(settings),
     ...DEFAULT_PROVIDER_PRIORITY,
   ]);
-  const preferredProviderId = getPreferredExecutionProviderId(settings);
+  const preferredProviderId = getSelectedFallbackProviderId(settings);
 
   priority = moveToFront(priority, preferredProviderId);
 
@@ -253,7 +253,7 @@ function getSelectionReason(
   const provider = getTranslationProviderById(providerId);
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
   const rankedHighest = priority[0] === providerId;
-  const explicitlyPreferred = getPreferredExecutionProviderId(settings) === providerId;
+  const explicitlyPreferred = getSelectedFallbackProviderId(settings) === providerId;
 
   if (providerId === "wasm-nmt") {
     return "Selected WASM NMT because an offline deterministic fallback is available.";
@@ -498,7 +498,7 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
     eagerLifecycle: false,
   });
   const providerIds = dedupeProviderIds([
-    ...settings.executionProviderOrder,
+    ...getFallbackTranslationProviderIds(settings),
     ...DEFAULT_PROVIDER_PRIORITY,
   ]).filter((providerId) => isRuntimeProviderEnabled(providerId));
 

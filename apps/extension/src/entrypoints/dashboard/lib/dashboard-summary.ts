@@ -35,10 +35,11 @@ import {
   createRecipeSiteHost,
   disableRecipeForHost,
   enableRecipeForHost,
-  getPreferredExecutionProviderId,
+  getFallbackTranslationProviderIds,
   getSettings,
+  getSelectedFallbackProviderId,
   setDefaultMode,
-  setPreferredFallbackProvider,
+  setSelectedFallbackProvider,
   setStartupMode,
   updateSettings,
 } from "~/lib/storage/settings";
@@ -104,8 +105,8 @@ export interface DashboardSummary {
     autoFallback: boolean;
     autoSwitchToDefaultLanguage: boolean;
     showFloatingSwitcher: boolean;
-    preferredExecutionProvider: string;
-    executionProviderOrder: string[];
+    selectedFallbackProviderId: string;
+    fallbackProviderOrder: string[];
   };
   pageSummary: {
     pageLanguage: string;
@@ -332,18 +333,18 @@ function buildProviderSummary(
   capabilitySnapshot: DashboardCapabilitySnapshot,
   currentMode: "lite" | "enhanced",
   nativeFirst: boolean,
-  preferredExecutionProvider: string,
+  selectedFallbackProviderId: string,
 ): DashboardSummary["providerSummary"] {
   const activeProvider =
     capabilitySnapshot.activeSession?.activeProvider ??
-    (nativeFirst ? "native-site-switch" : preferredExecutionProvider);
+    (nativeFirst ? "native-site-switch" : selectedFallbackProviderId);
   const nativeProvider = providers.find((provider) => provider.id === "native-site-switch");
 
   return {
     currentStrategy: nativeFirst
       ? `Native First · ${currentMode === "enhanced" ? "enhanced fallback ready" : "lite fallback ready"}`
       : `Fallback first · ${currentMode}`,
-    currentFallbackProvider: formatProviderId(preferredExecutionProvider),
+    currentFallbackProvider: formatProviderId(selectedFallbackProviderId),
     nativeSwitchAvailability:
       nativeProvider?.state === "ready" ? "Available on this page" : "Unavailable on this page",
     activeProvider: formatProviderId(activeProvider),
@@ -658,7 +659,7 @@ export async function getDashboardSummary(
     capabilitySnapshot,
     currentMode,
     settings.nativeFirst,
-    getPreferredExecutionProviderId(settings),
+    getSelectedFallbackProviderId(settings),
   );
   const noticeCandidates = buildNotices({
     providers,
@@ -703,8 +704,8 @@ export async function getDashboardSummary(
       autoFallback: settings.autoFallback,
       autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
       showFloatingSwitcher: settings.showFloatingSwitcher,
-      preferredExecutionProvider: getPreferredExecutionProviderId(settings),
-      executionProviderOrder: [...settings.executionProviderOrder],
+      selectedFallbackProviderId: getSelectedFallbackProviderId(settings),
+      fallbackProviderOrder: [...getFallbackTranslationProviderIds(settings)],
     },
     pageSummary: {
       pageLanguage: capabilitySnapshot.capability?.pageLang ?? "Unknown",
@@ -882,10 +883,7 @@ export async function switchToLiteMode(): Promise<DashboardSummary> {
     setLightweightMode(true),
     setDefaultMode("lite"),
     setStartupMode("lite"),
-    setPreferredFallbackProvider("wasm-nmt"),
-    updateSettings({
-      executionProviderOrder: ["wasm-nmt", "ollama", "webllm"],
-    }),
+    setSelectedFallbackProvider("wasm-nmt"),
   ]);
   await clearRuntimeModeOverride();
 

@@ -4,7 +4,11 @@ import type { BrowserTargetCapabilities } from "~/lib/browser/target";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import { getStoredWebLlmRuntimeState } from "~/lib/storage/state";
 import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/storage/settings";
-import { getPreferredExecutionProviderId, getProviderSettingsEntry } from "~/lib/storage/settings";
+import {
+  getFallbackTranslationProviderIds,
+  getProviderSettingsEntry,
+  getSelectedFallbackProviderId,
+} from "~/lib/storage/settings";
 import {
   getRegisteredTranslationProviders,
   type ExtensionTranslationProvider,
@@ -50,7 +54,7 @@ export interface ProviderSummary {
   isEnabled?: boolean;
   isRemote?: boolean;
   fallbackEligible?: boolean;
-  selectedAsPreferred?: boolean;
+  selectedAsFallback?: boolean;
   priorityIndex?: number;
   transport?: TranslationTransport;
   supportedTransports: TranslationTransport[];
@@ -436,7 +440,7 @@ function getWebLlmActionLabel(
     return "Retry initialization";
   }
 
-  return getPreferredExecutionProviderId(settings) === "webllm"
+  return getSelectedFallbackProviderId(settings) === "webllm"
     ? "Selected enhanced fallback"
     : "Enhanced fallback";
 }
@@ -735,7 +739,7 @@ function getProviderActionLabel(
     return getWebLlmActionLabel(null, settings);
   }
 
-  if (getPreferredExecutionProviderId(settings) === provider.id) {
+  if (getSelectedFallbackProviderId(settings) === provider.id) {
     return "Preferred fallback";
   }
 
@@ -744,13 +748,13 @@ function getProviderActionLabel(
   }
 
   if (provider.id === "ollama") {
-    return getPreferredExecutionProviderId(settings) === "ollama"
+    return getSelectedFallbackProviderId(settings) === "ollama"
       ? "Preferred local fallback"
       : "Local fallback";
   }
 
   if (provider.id === "wasm-nmt") {
-    return getPreferredExecutionProviderId(settings) === "wasm-nmt"
+    return getSelectedFallbackProviderId(settings) === "wasm-nmt"
       ? "Preferred offline fallback"
       : "Offline baseline";
   }
@@ -978,8 +982,8 @@ function createRegisteredProviderSummary(
     isEnabled: getTranslationProviderEnabled(provider.id, settings),
     isRemote: provider.kind === "remote-service",
     fallbackEligible: getTranslationProviderEnabled(provider.id, settings),
-    selectedAsPreferred: getPreferredExecutionProviderId(settings) === provider.id,
-    priorityIndex: settings.executionProviderOrder.indexOf(provider.id),
+    selectedAsFallback: getSelectedFallbackProviderId(settings) === provider.id,
+    priorityIndex: getFallbackTranslationProviderIds(settings).indexOf(provider.id),
     transport: configuration.transport ?? status.transport,
     supportedTransports,
     recommendedTransport: provider.meta.recommendedTransport,

@@ -325,7 +325,9 @@ export interface PageDebugPanelSnapshot {
     showFloatingSwitcher: boolean;
     diagnosticsEnabled: boolean;
     nativeFirst: boolean;
-    preferredFallbackProvider: TranslationProviderId;
+    fallbackTranslation: {
+      selectedProviderId: TranslationProviderId;
+    };
     currentMode: "lite" | "enhanced";
     debugEnabledActions: DebugActionId[];
   };

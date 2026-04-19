@@ -158,8 +158,8 @@
 
   function getFallbackRoute(nextSummary: DashboardSummary): string {
     const configuredIds = [
-      nextSummary.settings.preferredExecutionProvider,
-      ...nextSummary.settings.executionProviderOrder,
+      nextSummary.settings.selectedFallbackProviderId,
+      ...nextSummary.settings.fallbackProviderOrder,
     ].filter((value, index, collection) => collection.indexOf(value) === index);
     const activeIds = configuredIds
       .filter((providerId) => providerId !== "browser-built-in-translation")
@@ -172,7 +172,7 @@
       })
       .slice(0, 2);
     const routeLabels =
-      activeIds.length > 0 ? activeIds : [nextSummary.settings.preferredExecutionProvider];
+      activeIds.length > 0 ? activeIds : [nextSummary.settings.selectedFallbackProviderId];
     const labels = nextSummary.settings.nativeFirst ? ["Native"] : [];
 
     labels.push(...routeLabels.map((providerId) => getProviderRouteLabel(providerId)));

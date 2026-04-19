@@ -126,47 +126,26 @@ function createSettings(
   overrides: Partial<{
     nativeFirst: boolean;
     startupMode: "auto" | "lite" | "enhanced";
-    preferOllama: boolean;
-    preferOfflineFallback: boolean;
-    preferredFallbackProvider: string;
-    providerPriorityOrder: string[];
-    providerSettings: Record<string, Record<string, unknown>>;
+    fallbackTranslationMode: "strict-selected-provider" | "auto-fallback";
+    selectedProviderId: string;
+    providerConfigs: Record<string, Record<string, unknown>>;
   }> = {},
 ): any {
   const {
-    providerSettings: providerSettingsOverride,
-    providerPriorityOrder: providerPriorityOrderOverride,
-    preferredFallbackProvider: preferredFallbackProviderOverride,
+    providerConfigs: providerConfigsOverride,
+    selectedProviderId: selectedProviderIdOverride,
+    fallbackTranslationMode: fallbackTranslationModeOverride,
     ...restOverrides
   } = overrides;
-  const providerSettings: Record<string, Record<string, unknown>> = {
+  const providerConfigs: Record<string, Record<string, unknown>> = {
     ...BASE_PROVIDER_SETTINGS,
-    ...providerSettingsOverride,
+    ...providerConfigsOverride,
   };
-  const providerPriorityOrder = providerPriorityOrderOverride ?? [
-    "ollama",
-    "wasm-nmt",
-    "webllm",
-    "libretranslate",
-    "gateway",
-  ];
-  const preferredProviderId = preferredFallbackProviderOverride ?? "ollama";
-  const executionProviderOrder = [
-    preferredProviderId,
-    ...providerPriorityOrder.filter(
-      (providerId, index, collection) =>
-        providerId !== preferredProviderId && collection.indexOf(providerId) === index,
-    ),
-  ];
+  const selectedProviderId = selectedProviderIdOverride ?? "ollama";
 
   return {
     nativeFirst: true,
     startupMode: "auto",
-    preferOllama: true,
-    preferOfflineFallback: false,
-    preferredFallbackProvider: preferredProviderId,
-    executionProviderOrder,
-    providerPriorityOrder,
     themePreference: "system",
     sourceLanguage: "auto",
     defaultTargetLanguage: "zh-CN",
@@ -177,7 +156,6 @@ function createSettings(
     disabledRecipeHosts: [],
     debug: false,
     debugEnabledActions: [],
-    defaultFallbackProvider: "ollama",
     ollamaBaseUrl: "http://127.0.0.1:11434",
     preferredOllamaModel: "",
     ollamaAutoDetect: true,
@@ -206,8 +184,13 @@ function createSettings(
     maxRecentLogs: 20,
     maxCacheEntries: 200,
     ...restOverrides,
-    providerSettings,
-    executionProviderSettings: providerSettings,
+    fallbackTranslation: {
+      mode: fallbackTranslationModeOverride ?? "auto-fallback",
+      selection: {
+        selectedProviderId,
+      },
+      providerConfigs,
+    },
   };
 }
 
@@ -256,18 +239,18 @@ vi.mock("~/lib/runtime/feature-flags", () => ({
 }));
 
 vi.mock("~/lib/storage/settings", () => ({
-  getEnabledProviderPriorityOrder: vi.fn((settings: ReturnType<typeof createSettings>) =>
-    (settings.executionProviderOrder ?? settings.providerPriorityOrder).filter(
+  getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) =>
+    [
+      settings.fallbackTranslation.selection.selectedProviderId,
+      ...Object.keys(settings.fallbackTranslation.providerConfigs),
+    ].filter(
       (providerId: string) =>
-        (settings.executionProviderSettings ?? settings.providerSettings)[providerId]?.enabled !==
-        false,
+        settings.fallbackTranslation.providerConfigs[providerId]?.enabled !== false,
     ),
   ),
-  getPreferredExecutionProviderId: vi.fn(
+  getSelectedFallbackProviderId: vi.fn(
     (settings: ReturnType<typeof createSettings>) =>
-      settings.executionProviderOrder?.[0] ??
-      settings.preferredFallbackProvider ??
-      settings.providerPriorityOrder[0],
+      settings.fallbackTranslation.selection.selectedProviderId,
   ),
   getSettings: vi.fn(async () => createSettings()),
 }));
@@ -307,10 +290,13 @@ vi.mock("~/lib/translation/provider-status", () => ({
       providerId: string,
       overrides: Record<string, unknown> = {},
     ) => ({
-      transport: overrides.transport ?? settings.providerSettings[providerId]?.transport,
-      baseUrl: overrides.baseUrl ?? settings.providerSettings[providerId]?.baseUrl,
-      model: overrides.model ?? settings.providerSettings[providerId]?.model,
-      enabled: overrides.enabled ?? settings.providerSettings[providerId]?.enabled,
+      transport:
+        overrides.transport ?? settings.fallbackTranslation.providerConfigs[providerId]?.transport,
+      baseUrl:
+        overrides.baseUrl ?? settings.fallbackTranslation.providerConfigs[providerId]?.baseUrl,
+      model: overrides.model ?? settings.fallbackTranslation.providerConfigs[providerId]?.model,
+      enabled:
+        overrides.enabled ?? settings.fallbackTranslation.providerConfigs[providerId]?.enabled,
       autoWarmup: overrides.autoWarmup ?? false,
       eagerLifecycle: overrides.eagerLifecycle ?? true,
       translationTask: overrides.translationTask ?? "page-fallback",
@@ -327,7 +313,7 @@ vi.mock("~/lib/translation/provider-status", () => ({
   getPassiveTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
   getTranslationProviderEnabled: vi.fn(
     (providerId: string, settings: ReturnType<typeof createSettings>) =>
-      settings.providerSettings[providerId]?.enabled !== false,
+      settings.fallbackTranslation.providerConfigs[providerId]?.enabled !== false,
   ),
 }));
 
@@ -427,7 +413,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["webllm"],
+          selectedProviderId: "webllm",
         }),
         currentMode: "lite",
         allowedProviderIds: ["webllm"],
@@ -458,7 +444,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["webllm"],
+          selectedProviderId: "webllm",
         }),
         currentMode: "enhanced",
         allowBrowserRuntimeTranslation: false,
@@ -510,7 +496,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
+          selectedProviderId: "ollama",
         }),
         currentMode: "enhanced",
         allowBrowserRuntimeTranslation: false,
@@ -561,8 +547,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["ollama", "webllm", "wasm-nmt"],
-          providerSettings: {
+          selectedProviderId: "ollama",
+          providerConfigs: {
             ollama: { enabled: false, transport: "http-api" },
             webllm: { enabled: true, transport: "browser-direct" },
             "wasm-nmt": { enabled: true, transport: "local-runtime" },
@@ -598,8 +584,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["libretranslate"],
-          providerSettings: {
+          selectedProviderId: "libretranslate",
+          providerConfigs: {
             libretranslate: {
               enabled: true,
               transport: "browser-direct",
@@ -636,8 +622,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["gateway"],
-          providerSettings: {
+          selectedProviderId: "gateway",
+          providerConfigs: {
             gateway: {
               enabled: true,
               transport: "http-api",
@@ -676,8 +662,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["gateway"],
-          providerSettings: {
+          selectedProviderId: "gateway",
+          providerConfigs: {
             gateway: {
               enabled: true,
               transport: "http-api",
@@ -718,8 +704,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          providerPriorityOrder: ["lmstudio"],
-          providerSettings: {
+          selectedProviderId: "lmstudio",
+          providerConfigs: {
             lmstudio: {
               enabled: true,
               transport: "http-api",
@@ -757,9 +743,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          preferredFallbackProvider: "gateway",
-          providerPriorityOrder: ["gateway", "ollama", "wasm-nmt", "webllm"],
-          providerSettings: {
+          selectedProviderId: "gateway",
+          providerConfigs: {
             gateway: {
               enabled: true,
               transport: "http-api",
@@ -823,9 +808,8 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          preferredFallbackProvider: "ollama",
-          providerPriorityOrder: ["ollama", "wasm-nmt", "webllm", "lmstudio"],
-          providerSettings: {
+          selectedProviderId: "ollama",
+          providerConfigs: {
             ollama: { enabled: false, transport: "http-api" },
             "wasm-nmt": { enabled: false, transport: "local-runtime" },
             webllm: { enabled: false, transport: "browser-direct" },
@@ -850,8 +834,8 @@ describe("translation router", () => {
   it("keeps gateway and lmstudio behind the existing defaults until users reorder them", async () => {
     const priority = await buildProviderPriority(
       createSettings({
-        providerPriorityOrder: ["ollama", "wasm-nmt", "webllm"],
-        providerSettings: {
+        selectedProviderId: "ollama",
+        providerConfigs: {
           ollama: { enabled: true, transport: "http-api" },
           "wasm-nmt": { enabled: true, transport: "local-runtime" },
           webllm: { enabled: true, transport: "browser-direct" },

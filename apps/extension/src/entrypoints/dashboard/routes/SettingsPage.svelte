@@ -20,7 +20,6 @@
     getAppSettingsSummary,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
-    moveProviderPriority,
     openCurrentPageLauncherHint,
     refreshAiCatalogAction,
     refreshAiProviderHealthAction,
@@ -36,10 +35,8 @@
     saveAppStartBehavior,
     saveAiCatalogMaxAgeHoursValue,
     saveAiCustomProviderValue,
-    saveAiDefaultModelValue,
     saveAiDisabledProvidersValue,
     saveAiEnabledProvidersValue,
-    saveAiFallbackModelsValue,
     saveAiProviderApiKeyValue,
     saveAiProviderBaseUrlValue,
     saveAiProviderDefaultModelValue,
@@ -56,6 +53,7 @@
     saveDefaultPageBehaviorValue,
     saveDetectionStrictnessValue,
     saveDiagnosticsEnabledValue,
+    saveFallbackTranslationModeValue,
     saveLlmRecipeAssistValue,
     saveLocaleNormalizationStrategyValue,
     saveMaxCacheEntriesValue,
@@ -70,14 +68,13 @@
     saveProviderTransport,
     saveOllamaHealthCheckIntervalValue,
     savePerformanceTracingEnabledValue,
-    savePreferredFallback,
-    savePreferOffline,
-    savePreferOllamaValue,
     saveQualityStrategyValue,
     saveRecipeCacheEnabledValue,
     saveRecipeCacheTtlValue,
     saveShowFloatingSwitcherValue,
     saveSourceLanguageValue,
+    saveSelectedFallbackModelValue,
+    saveSelectedFallbackProviderValue,
     saveThemePreferenceValue,
     saveTranslationCacheEnabledValue,
     saveWasmNmtAutoInitializeValue,
@@ -97,6 +94,7 @@
     StartupMode,
     ThemePreference,
   } from "~/lib/storage/settings";
+  import type { FallbackTranslationMode } from "~/lib/translation/selection";
   import type { TranslationProviderId } from "~/lib/translation/providers/base";
   import SettingRow from "../components/SettingRow.svelte";
   import SettingsContent from "../components/SettingsContent.svelte";
@@ -160,6 +158,23 @@
     { value: "balanced", label: "Balanced", keywords: ["default", "recommended"] },
     { value: "quality", label: "Quality", keywords: ["best output", "higher latency"] },
   ] as const;
+
+  const fallbackModeOptions: Array<{
+    value: FallbackTranslationMode;
+    label: string;
+    keywords?: string[];
+  }> = [
+    {
+      value: "auto-fallback",
+      label: "Auto fallback",
+      keywords: ["recommended", "automatic", "multi-provider"],
+    },
+    {
+      value: "strict-selected-provider",
+      label: "Strict selected provider",
+      keywords: ["single provider", "deterministic", "strict"],
+    },
+  ];
 
   const defaultPageBehaviorOptions: Array<{
     value: DefaultPageBehavior;
@@ -968,27 +983,27 @@
                     type="button"
                     onclick={() =>
                       runAction(
-                        "Mock fallback",
-                        () => savePreferredFallback("mock"),
-                        "Mock set as preferred fallback.",
+                        "Mock provider",
+                        () => saveSelectedFallbackProviderValue("mock"),
+                        "Mock provider selected.",
                       )}
                   >
-                    Set preferred fallback
+                    Select provider
                   </button>
                 {/if}
 
-                {#if provider.isEnabled && !provider.selectedAsPreferred}
+                {#if provider.isEnabled && !provider.selectedAsFallback}
                   <button
                     class="settings-action-button"
                     type="button"
                     onclick={() =>
                       runAction(
-                        "Preferred fallback",
-                        () => savePreferredFallback(provider.id as TranslationProviderId),
-                        `${provider.name} set as preferred fallback.`,
+                        "Selected provider",
+                        () => saveSelectedFallbackProviderValue(provider.id as TranslationProviderId),
+                        `${provider.name} selected.`,
                       )}
                   >
-                    Set preferred fallback
+                    Select provider
                   </button>
                 {/if}
               </div>
@@ -1047,23 +1062,6 @@
 
         <div class="settings-list">
           <SettingRow
-            label="Default model"
-            hint="Canonical model ref used for AI translation tasks. Manual entry is allowed."
-          >
-            <input
-              class="settings-input"
-              value={summary.ai.model}
-              list="ai-model-options"
-              onchange={(event) =>
-                runAction(
-                  "AI default model",
-                  () => saveAiDefaultModelValue((event.currentTarget as HTMLInputElement).value),
-                  "AI default model updated.",
-                )}
-            />
-          </SettingRow>
-
-          <SettingRow
             label="Small model"
             hint="Used first for structured detection. Leave blank to fall back to the default model."
           >
@@ -1077,23 +1075,6 @@
                   "AI small model",
                   () => saveAiSmallModelValue((event.currentTarget as HTMLInputElement).value),
                   "AI small model updated.",
-                )}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label="Fallback models"
-            hint="Ordered comma-separated model chain. The gateway retries a candidate before failing over to the next one."
-          >
-            <input
-              class="settings-input"
-              value={summary.ai.fallbackModels.join(", ")}
-              placeholder="provider/model, provider/model"
-              onchange={(event) =>
-                runAction(
-                  "AI fallback models",
-                  () => saveAiFallbackModelsValue((event.currentTarget as HTMLInputElement).value),
-                  "AI fallback chain updated.",
                 )}
             />
           </SettingRow>
@@ -1223,14 +1204,8 @@
                       <p class="settings-status-title">{provider.label}</p>
                       <span class="settings-status-role">{provider.catalogSource}</span>
                       <span class="settings-status-role">{provider.transport}</span>
-                      {#if provider.selectedAsDefault}
-                        <span class="settings-status-role">Default</span>
-                      {/if}
                       {#if provider.selectedAsSmall}
                         <span class="settings-status-role">Small</span>
-                      {/if}
-                      {#if provider.selectedInFallback}
-                        <span class="settings-status-role">Fallback</span>
                       {/if}
                       {#if provider.isCustom}
                         <span class="settings-status-role">{provider.preset ?? "custom"}</span>
@@ -1514,28 +1489,11 @@
 
       <div class="settings-group">
         <SettingsSectionHeader
-          title="Fallback Bias"
-          description="Small preference flags that influence how managed provider routing behaves."
+          title="Provider Details"
+          description="Provider-specific controls still live here, but the routing source of truth is now the canonical fallback translation selection."
         />
 
         <div class="settings-list">
-          <SettingRow
-            label="Prefer Ollama"
-            hint="Bias managed fallback toward the local Ollama server when possible."
-          >
-            <div class="settings-toggle-cell">
-              <ToggleSwitch
-                checked={summary.settings.preferOllama}
-                onToggle={(value) =>
-                  runAction(
-                    "Prefer Ollama",
-                    () => savePreferOllamaValue(value),
-                    "Prefer Ollama updated.",
-                  )}
-              />
-            </div>
-          </SettingRow>
-
           <SettingRow
             label="Ollama auto detect"
             hint="Allow the settings summary to auto-select the detected model when possible."
@@ -1704,8 +1662,8 @@
     {:else if activeSection === "fallback"}
       <div class="settings-group">
         <SettingsSectionHeader
-          title="Routing Order"
-          description="Choose the preferred fallback provider, quality tradeoff, and deterministic provider priority order for enabled fallback providers."
+          title="Fallback Translation"
+          description="The canonical fallback model is now mode + selected provider + selected model, with provider-specific config stored separately."
         />
 
         {#if enabledFallbackProviders.length === 0}
@@ -1713,7 +1671,7 @@
             <p class="settings-summary-title">No fallback providers enabled</p>
             <div class="settings-summary-lines">
               <p class="settings-summary-line">
-                Enable a deterministic fallback provider in Providers before choosing priority or a preferred fallback. AI-backed fallback order now comes from the AI Gateway model chain above.
+                Enable a fallback provider in Providers before choosing a selected provider.
               </p>
             </div>
           </div>
@@ -1721,20 +1679,56 @@
 
         <div class="settings-list">
           <SettingRow
-            label="Preferred fallback provider"
-            hint="Native switching stays outside this list. Pick from enabled fallback providers only."
+            label="Fallback mode"
+            hint="Choose whether translation may fall through to other enabled providers or stay locked to the selected provider."
           >
             <SearchableSelect
-              value={summary.settings.preferredFallbackProvider}
+              value={summary.settings.fallbackTranslation.mode}
+              options={fallbackModeOptions}
+              placeholder="Choose fallback mode"
+              searchPlaceholder="Search fallback modes"
+              triggerClass="w-full"
+              onSelect={(value) =>
+                runAction(
+                  "Fallback mode",
+                  () => saveFallbackTranslationModeValue(value as FallbackTranslationMode),
+                  "Fallback mode updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Selected provider"
+            hint="This provider is always used first. In strict mode it is the only provider the runtime will attempt."
+          >
+            <SearchableSelect
+              value={summary.settings.fallbackTranslation.selection.selectedProviderId}
               options={preferredFallbackOptions}
               placeholder="Choose a fallback provider"
               searchPlaceholder="Search providers"
               triggerClass="w-full"
               onSelect={(value) =>
                 runAction(
-                  "Preferred fallback provider",
-                  () => savePreferredFallback(value as TranslationProviderId),
-                  "Preferred fallback provider updated.",
+                  "Selected fallback provider",
+                  () => saveSelectedFallbackProviderValue(value as TranslationProviderId),
+                  "Selected fallback provider updated.",
+                )}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="Selected model"
+            hint="Optional model override for the selected provider only."
+          >
+            <input
+              class="settings-input"
+              value={summary.settings.fallbackTranslation.selection.selectedModel ?? ""}
+              placeholder="Model ID"
+              onchange={(event) =>
+                runAction(
+                  "Selected fallback model",
+                  () => saveSelectedFallbackModelValue((event.currentTarget as HTMLInputElement).value),
+                  "Selected fallback model updated.",
                 )}
             />
           </SettingRow>
@@ -1756,63 +1750,6 @@
                   "Quality strategy updated.",
                 )}
             />
-          </SettingRow>
-
-          <SettingRow
-            label="Provider priority order"
-            hint="Move enabled fallback providers up or down. Native switching is intentionally excluded."
-          >
-            <div class="settings-control-stack">
-              {#each enabledFallbackProviders as provider, index (provider.id)}
-                <div class="settings-status-kv-row">
-                  <span>
-                    {index + 1}. {provider.name}
-                    {#if provider.selectedAsPreferred}
-                      <span class="settings-status-role">Preferred</span>
-                    {/if}
-                  </span>
-                  <div class="settings-status-actions">
-                    <button
-                      class="settings-action-button"
-                      type="button"
-                      disabled={index === 0}
-                      onclick={() =>
-                        runAction(
-                          "Provider priority",
-                          () => moveProviderPriority(provider.id as TranslationProviderId, "up"),
-                          `${provider.name} moved up.`,
-                        )}
-                    >
-                      Move up
-                    </button>
-                    <button
-                      class="settings-action-button"
-                      type="button"
-                      disabled={index === enabledFallbackProviders.length - 1}
-                      onclick={() =>
-                        runAction(
-                          "Provider priority",
-                          () => moveProviderPriority(provider.id as TranslationProviderId, "down"),
-                          `${provider.name} moved down.`,
-                        )}
-                    >
-                      Move down
-                    </button>
-                  </div>
-                </div>
-              {/each}
-
-              {#if enabledFallbackProviders.length === 0}
-                <p class="settings-summary-line">
-                  No enabled fallback providers are available. Enable a provider in the Providers
-                  section first.
-                </p>
-              {/if}
-
-              <p class="settings-summary-line">
-                Stored order: {summary.settings.providerPriorityOrder.join(", ")}
-              </p>
-            </div>
           </SettingRow>
 
           <SettingRow
@@ -1840,27 +1777,10 @@
       <div class="settings-group">
         <SettingsSectionHeader
           title="Automation Flags"
-          description="Decide how eagerly the runtime should verify hints, trigger fallback, and bias toward offline-capable providers."
+          description="Decide how eagerly the runtime should verify hints and trigger fallback."
         />
 
         <div class="settings-list">
-          <SettingRow
-            label="Prefer offline fallback"
-            hint="Bias fallback routing toward offline-capable providers when possible."
-          >
-            <div class="settings-toggle-cell">
-              <ToggleSwitch
-                checked={summary.settings.preferOfflineFallback}
-                onToggle={(value) =>
-                  runAction(
-                    "Prefer offline fallback",
-                    () => savePreferOffline(value),
-                    "Offline fallback preference updated.",
-                  )}
-              />
-            </div>
-          </SettingRow>
-
           <SettingRow
             label="Auto verify"
             hint="Allow the extension to automatically verify stronger recipe hints."

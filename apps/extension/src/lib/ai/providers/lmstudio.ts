@@ -11,7 +11,7 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/ai/types";
-import { getSettings } from "~/lib/storage/settings";
+import { getProviderSettingsEntry, getSettings } from "~/lib/storage/settings";
 
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 
@@ -48,15 +48,16 @@ async function resolveLmStudioConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<{ baseUrl: string; modelId?: string }> {
   const settings = await getSettings();
-  const providerSettings = settings.providerSettings?.lmstudio;
+  const providerSettings = getProviderSettingsEntry(settings, "lmstudio");
 
   return {
     baseUrl: normalizeBaseUrl(
       normalizeConfiguredValue(overrides.baseUrl) ??
-        normalizeConfiguredValue(providerSettings?.baseUrl),
+        normalizeConfiguredValue(providerSettings.baseUrl),
       DEFAULT_LM_STUDIO_BASE_URL,
     ),
-    modelId: normalizeConfiguredValue(overrides.model) ?? normalizeConfiguredValue(providerSettings?.model),
+    modelId:
+      normalizeConfiguredValue(overrides.model) ?? normalizeConfiguredValue(providerSettings.model),
   };
 }
 
