@@ -4,7 +4,7 @@ import type { ICache } from "anylang/esm/utils/cache";
 import type {
   TranslationBatchRequest,
   TranslationProviderContext,
-} from "~/lib/translation-runtime/index.js";
+} from "~/lib/translation-runtime";
 
 type AnylangBatchExecutor = (
   translator: TranslatorInstanceMembers,

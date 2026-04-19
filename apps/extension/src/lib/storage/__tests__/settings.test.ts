@@ -160,6 +160,12 @@ vi.mock("~/lib/translation/providers/base", () => ({
   normalizeRegisteredTranslationProviderId: (providerId: string | undefined) => providerId,
 }));
 
+vi.mock("~/lib/translation/provider-definitions", () => ({
+  DEFAULT_LM_STUDIO_BASE_URL: "http://localhost:1234/v1",
+  DEFAULT_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+  DEFAULT_WEBLLM_MODEL: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+}));
+
 import {
   getSettings,
   setFallbackProviderConfig,

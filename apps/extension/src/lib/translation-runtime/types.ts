@@ -57,6 +57,8 @@ export interface TranslationProviderContext {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  apiKeyRef?: string;
+  region?: string;
   registryUrl?: string;
   enabled?: boolean;
   autoWarmup?: boolean;

@@ -29,7 +29,9 @@ async function resolveExecutionContext(
   const settings = await getSettings();
   const providerSettings = getProviderSettingsEntry(settings, providerId);
   const extendedProviderSettings = providerSettings as typeof providerSettings & {
+    apiKeyRef?: string;
     registryUrl?: string;
+    region?: string;
     loadPolicy?: ExecutionProviderContext["loadPolicy"];
   };
 
@@ -41,6 +43,12 @@ async function resolveExecutionContext(
       normalizeConfiguredValue(providerSettings.baseUrl),
     model:
       normalizeConfiguredValue(context.model) ?? normalizeConfiguredValue(providerSettings.model),
+    apiKeyRef:
+      normalizeConfiguredValue(context.apiKeyRef) ??
+      normalizeConfiguredValue(extendedProviderSettings.apiKeyRef),
+    region:
+      normalizeConfiguredValue(context.region) ??
+      normalizeConfiguredValue(extendedProviderSettings.region),
     registryUrl:
       normalizeConfiguredValue(context.registryUrl) ??
       normalizeConfiguredValue(extendedProviderSettings.registryUrl),

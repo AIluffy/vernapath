@@ -15,6 +15,7 @@ import {
   REGISTRY_URL_CONFIG_FIELD,
   TRANSPORT_CONFIG_FIELD,
 } from "./provider-config-schema";
+import { CURATED_ANYLANG_PROVIDER_DEFINITIONS } from "./provider-catalog/anylang";
 import {
   ANYLANG_PROVIDER_FAMILY,
   TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED,
@@ -178,26 +179,6 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       requiresConfiguredModel: true,
     },
   },
-  libretranslate: {
-    id: "libretranslate",
-    family: ANYLANG_PROVIDER_FAMILY,
-    kind: "remote-service",
-    defaultExecutionHost: "background",
-    defaultConfig: {
-      enabled: false,
-      transport: "http-api",
-      baseUrl: "",
-    },
-    configSchema: [TRANSPORT_CONFIG_FIELD, BASE_URL_CONFIG_FIELD],
-    summary: {
-      role: "Remote fallback adapter",
-      providerClass: "Remote Service",
-      level: 3,
-    },
-    capabilities: {
-      requiresConfiguredBaseUrl: false,
-    },
-  },
   mock: {
     id: "mock",
     family: "test",
@@ -215,6 +196,10 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     },
   },
 };
+
+for (const definition of CURATED_ANYLANG_PROVIDER_DEFINITIONS) {
+  BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS[definition.id] = definition;
+}
 
 function getBooleanCapability(
   capabilities: TranslationProviderCapabilityMap | undefined,

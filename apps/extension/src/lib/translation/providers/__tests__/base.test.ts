@@ -36,6 +36,34 @@ const mocks = vi.hoisted(() => {
       executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
     },
     {
+      id: "microsoft-translator",
+      kind: "remote-service",
+      meta: {
+        id: "microsoft-translator",
+        label: "Microsoft Translator",
+        description: "Remote provider.",
+        transport: "http-api",
+        capabilities: {
+          providerFamily: "anylang",
+        },
+      },
+      executionCapabilities: ["translate-text", "translate-batch"],
+    },
+    {
+      id: "deepl",
+      kind: "remote-service",
+      meta: {
+        id: "deepl",
+        label: "DeepL",
+        description: "Remote provider.",
+        transport: "http-api",
+        capabilities: {
+          providerFamily: "anylang",
+        },
+      },
+      executionCapabilities: ["translate-text", "translate-batch"],
+    },
+    {
       id: "libretranslate",
       kind: "remote-service",
       meta: {
@@ -145,6 +173,20 @@ vi.mock("~/lib/translation/providers/anylang/base", () => ({
   resolveAnylangTransport: (meta: { transport: string }) => meta.transport,
 }));
 
+vi.mock("~/lib/translation/provider-definitions", () => ({
+  inferTranslationProviderDefinition: (provider: { id: string }) => ({
+    id: provider.id,
+    configSchema: [
+      ...(provider.id === "gateway" || provider.id === "lmstudio" ? [{ key: "baseUrl" }] : []),
+      ...(provider.id === "wasm-nmt" ? [{ key: "registryUrl" }] : []),
+    ],
+  }),
+  providerSupportsConfigField: (
+    definition: { configSchema?: Array<{ key: string }> } | undefined,
+    key: string,
+  ) => Boolean(definition?.configSchema?.some((field) => field.key === key)),
+}));
+
 import {
   getTranslationProviderById,
   getTranslationProviderVariant,
@@ -164,6 +206,8 @@ describe("translation provider registry", () => {
       "ollama",
       "wasm-nmt",
       "webllm",
+      "microsoft-translator",
+      "deepl",
       "libretranslate",
       "lmstudio",
       "gateway",
@@ -205,6 +249,8 @@ describe("translation provider registry", () => {
     expect(isManagedAiTranslationProviderId("lmstudio")).toBe(true);
     expect(isManagedAiTranslationProviderId("ollama")).toBe(true);
     expect(isManagedAiTranslationProviderId("wasm-nmt")).toBe(false);
+    expect(isManagedAiTranslationProviderId("microsoft-translator")).toBe(false);
+    expect(isManagedAiTranslationProviderId("deepl")).toBe(false);
     expect(isManagedAiTranslationProviderId("libretranslate")).toBe(false);
   });
 

@@ -16,6 +16,8 @@ export interface TranslationProviderUserConfig {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  apiKeyRef?: string;
+  region?: string;
   loadPolicy?: ExecutionProviderLoadPolicy;
   registryUrl?: string;
 }
@@ -102,6 +104,8 @@ function normalizeProviderConfig(
     transport: normalizeTransportSelection(providerId, config?.transport ?? defaults.transport),
     baseUrl: normalizeConfiguredValue(config?.baseUrl) ?? defaults.baseUrl,
     model: normalizeConfiguredValue(config?.model) ?? defaults.model,
+    apiKeyRef: normalizeConfiguredValue(config?.apiKeyRef) ?? defaults.apiKeyRef,
+    region: normalizeConfiguredValue(config?.region) ?? defaults.region,
     loadPolicy: config?.loadPolicy ?? defaults.loadPolicy,
     registryUrl: normalizeConfiguredValue(config?.registryUrl) ?? defaults.registryUrl,
   };

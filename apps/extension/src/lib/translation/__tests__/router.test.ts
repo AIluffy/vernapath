@@ -118,6 +118,20 @@ vi.mock("~/lib/language/normalization/locale-matcher", () => ({
   }),
 }));
 
+vi.mock("~/lib/translation/provider-definitions", () => ({
+  inferTranslationProviderDefinition: (provider: {
+    id: string;
+    kind?: string;
+    meta?: { capabilities?: Record<string, unknown> };
+  }) => ({
+    id: provider.id,
+    capabilities: {
+      requiresConfiguredBaseUrl: provider.id === "gateway" || provider.id === "lmstudio",
+      requiresConfiguredModel: provider.id === "gateway" || provider.id === "lmstudio",
+    },
+  }),
+}));
+
 vi.mock("~/lib/storage/settings", () => ({
   getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
     settings.fallbackTranslation.selection.selectedProviderId,

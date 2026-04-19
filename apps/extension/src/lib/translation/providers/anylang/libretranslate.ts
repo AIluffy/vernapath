@@ -1,5 +1,5 @@
 import { LibreTranslateTranslator } from "anylang/esm/translators/unstable";
-import type { TranslationPairSupportResult } from "~/lib/translation-runtime/index.js";
+import type { TranslationPairSupportResult } from "~/lib/translation-runtime";
 import {
   createAnylangTranslationProvider,
   hasConfiguredBaseUrl,
@@ -61,7 +61,7 @@ export const libretranslateTranslationProvider = createAnylangTranslationProvide
   id: LIBRETRANSLATE_PROVIDER_ID,
   label: "LibreTranslate",
   description:
-    "Curated classic translator adapter that can call a public LibreTranslate instance directly or a configured endpoint.",
+    "Curated anylang translator adapter that can call a public LibreTranslate instance directly or a configured endpoint.",
   transport: "browser-direct",
   supportedTransports: ["browser-direct", "http-api"],
   recommendedTransport: "http-api",

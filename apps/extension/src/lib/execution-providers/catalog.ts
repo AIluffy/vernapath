@@ -6,7 +6,9 @@ import { gatewayAiProvider } from "~/lib/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/ai/providers/lmstudio";
 import { mockAiProvider } from "~/lib/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/ai/providers/ollama";
+import { deeplTranslationProvider } from "~/lib/translation/providers/anylang/deepl";
 import { libretranslateTranslationProvider } from "~/lib/translation/providers/anylang/libretranslate";
+import { microsoftTranslationProvider } from "~/lib/translation/providers/anylang/microsoft";
 import { listBuiltinTranslationProviderDefinitions } from "~/lib/translation/provider-definitions";
 import type {
   ExecutionCapability,
@@ -434,6 +436,14 @@ export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
     loadWasmNmtTranslationProvider,
   ),
   createAiExecutionProvider("webllm", loadWebLlmAiProvider),
+  createTranslationExecutionProvider(microsoftTranslationProvider, "remote-service", [
+    "translate-text",
+    "translate-batch",
+  ]),
+  createTranslationExecutionProvider(deeplTranslationProvider, "remote-service", [
+    "translate-text",
+    "translate-batch",
+  ]),
   createTranslationExecutionProvider(libretranslateTranslationProvider, "remote-service", [
     "translate-text",
     "translate-batch",

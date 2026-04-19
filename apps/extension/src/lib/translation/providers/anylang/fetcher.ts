@@ -5,7 +5,7 @@ import type {
   FetcherResponseDataByTypeMap,
   FetcherResponse,
 } from "anylang/esm/utils/fetcher/types";
-import type { TranslationTransport } from "~/lib/translation-runtime/index.js";
+import type { TranslationTransport } from "~/lib/translation-runtime";
 
 interface HttpApiRequestOverride<T extends FetcherRequestType> {
   url: string;

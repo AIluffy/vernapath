@@ -47,6 +47,21 @@ export const BASE_URL_CONFIG_FIELD = createConfigField({
   description: "Base URL or endpoint used when this provider needs a reachable server.",
 });
 
+export const API_KEY_REF_CONFIG_FIELD = createConfigField({
+  key: "apiKeyRef",
+  type: "text",
+  label: "API Key Ref",
+  description:
+    "Credential reference or provider-specific API key handle used when this translator requires authentication.",
+});
+
+export const REGION_CONFIG_FIELD = createConfigField({
+  key: "region",
+  type: "text",
+  label: "Region",
+  description: "Deployment region or resource region required by this provider.",
+});
+
 export const MODEL_CONFIG_FIELD = createConfigField({
   key: "model",
   type: "model",
