@@ -1,5 +1,6 @@
 import { runOffscreenTask } from "../browser/offscreen";
 import { getSettings, getProviderSettingsEntry } from "../storage/settings";
+import { getTranslationProviderDefinition } from "../translation/provider-definitions";
 import { getExecutionProviderById, hasExecutionCapability } from "./registry";
 import type {
   ExecutionCapability,
@@ -10,20 +11,15 @@ import type {
   ExecutionProviderTaskResult,
 } from "./types";
 
-const DEFAULT_PROVIDER_HOST: Record<ExecutionProviderId, ExecutionDispatchResult["executionHost"]> =
-  {
-    ollama: "background",
-    webllm: "offscreen",
-    "wasm-nmt": "offscreen",
-    gateway: "background",
-    lmstudio: "background",
-    libretranslate: "background",
-    mock: "background",
-  };
-
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalized = value?.trim();
   return normalized ? normalized : undefined;
+}
+
+function normalizeDeclaredExecutionHost(
+  value: unknown,
+): ExecutionDispatchResult["executionHost"] | undefined {
+  return value === "background" || value === "offscreen" ? value : undefined;
 }
 
 async function resolveExecutionContext(
@@ -53,10 +49,15 @@ async function resolveExecutionContext(
   };
 }
 
-function getExecutionHost(
+export function resolveExecutionHost(
   providerId: ExecutionProviderId,
+  providerMeta?: { capabilities?: Record<string, unknown> },
 ): ExecutionDispatchResult["executionHost"] {
-  return DEFAULT_PROVIDER_HOST[providerId];
+  return (
+    normalizeDeclaredExecutionHost(providerMeta?.capabilities?.executionHost) ??
+    getTranslationProviderDefinition(providerId)?.defaultExecutionHost ??
+    "background"
+  );
 }
 
 function assertExecutionCapability(
@@ -100,7 +101,7 @@ async function runTranslateLocally(
     texts: [translatedText],
     providerId,
     transport: context.transport ?? provider.meta.transport,
-    executionHost: getExecutionHost(providerId),
+    executionHost: resolveExecutionHost(providerId, provider.meta),
     executionMode: "single",
     model: context.model,
     baseUrl: context.baseUrl,
@@ -133,7 +134,7 @@ async function runTranslateBatchLocally(
     texts: translatedTexts,
     providerId,
     transport: context.transport ?? provider.meta.transport,
-    executionHost: getExecutionHost(providerId),
+    executionHost: resolveExecutionHost(providerId, provider.meta),
     executionMode: "provider-batch",
     model: context.model,
     baseUrl: context.baseUrl,
@@ -152,7 +153,7 @@ export async function dispatchExecutionProviderTask(
   }
 
   const resolvedContext = await resolveExecutionContext(providerId, context);
-  const executionHost = getExecutionHost(providerId);
+  const executionHost = resolveExecutionHost(providerId, provider.meta);
 
   if (executionHost === "offscreen" && resolvedContext.currentHost !== "offscreen") {
     const result = await runOffscreenTask({
@@ -203,7 +204,8 @@ export async function dispatchExecutionTranslate(
   context: Partial<ExecutionProviderContext> = {},
 ): Promise<ExecutionDispatchResult> {
   const resolvedContext = await resolveExecutionContext(input.providerId, context);
-  const executionHost = getExecutionHost(input.providerId);
+  const provider = assertExecutionCapability(input.providerId, "translate-text");
+  const executionHost = resolveExecutionHost(input.providerId, provider.meta);
 
   if (executionHost === "offscreen" && resolvedContext.currentHost !== "offscreen") {
     const result = await runOffscreenTask({
@@ -241,9 +243,8 @@ export async function dispatchExecutionTranslateBatch(
   context: Partial<ExecutionProviderContext> = {},
 ): Promise<ExecutionDispatchResult> {
   const resolvedContext = await resolveExecutionContext(input.providerId, context);
-  const executionHost = getExecutionHost(input.providerId);
-
-  assertExecutionCapability(input.providerId, "translate-batch");
+  const provider = assertExecutionCapability(input.providerId, "translate-batch");
+  const executionHost = resolveExecutionHost(input.providerId, provider.meta);
 
   if (executionHost === "offscreen" && resolvedContext.currentHost !== "offscreen") {
     const result = await runOffscreenTask({

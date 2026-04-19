@@ -10,9 +10,6 @@ import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
 import {
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
-  DEFAULT_LM_STUDIO_BASE_URL,
-  DEFAULT_OLLAMA_BASE_URL,
-  DEFAULT_WEBLLM_MODEL,
   getFallbackProviderConfig,
   getFallbackProviderPriority,
   normalizeFallbackTranslationSettings,
@@ -20,6 +17,11 @@ import {
   type FallbackTranslationSettings,
   type TranslationProviderUserConfig,
 } from "~/lib/translation/selection";
+import {
+  DEFAULT_LM_STUDIO_BASE_URL,
+  DEFAULT_OLLAMA_BASE_URL,
+  DEFAULT_WEBLLM_MODEL,
+} from "~/lib/translation/provider-definitions";
 import {
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,
@@ -341,7 +343,7 @@ type FallbackTranslationPatch = Omit<
   "selection" | "providerConfigs"
 > & {
   selection?: Partial<FallbackTranslationSettings["selection"]>;
-  providerConfigs?: Partial<Record<TranslationProviderId, Partial<TranslationProviderUserConfig>>>;
+  providerConfigs?: Partial<Record<string, Partial<TranslationProviderUserConfig>>>;
 };
 
 function mergeFallbackTranslationPatch(
@@ -369,7 +371,7 @@ function mergeFallbackTranslationPatch(
               Object.entries(patch.providerConfigs).map(([providerId, providerConfig]) => [
                 providerId,
                 {
-                  ...current.providerConfigs[providerId as TranslationProviderId],
+                  ...current.providerConfigs[providerId],
                   ...providerConfig,
                 },
               ]),

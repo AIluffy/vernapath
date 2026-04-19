@@ -1,4 +1,5 @@
 import { createTranslationProviderMeta } from "~/lib/translation-runtime/index.js";
+import type { TranslationProvider } from "~/lib/translation-runtime/index.js";
 import type { AiProviderState } from "~/lib/ai/types";
 import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
 import { gatewayAiProvider } from "~/lib/ai/providers/gateway";
@@ -6,11 +7,11 @@ import { lmStudioAiProvider } from "~/lib/ai/providers/lmstudio";
 import { mockAiProvider } from "~/lib/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/ai/providers/ollama";
 import { libretranslateTranslationProvider } from "~/lib/translation/providers/anylang/libretranslate";
+import { listBuiltinTranslationProviderDefinitions } from "~/lib/translation/provider-definitions";
 import type {
   ExecutionCapability,
   ExecutionProvider,
   ExecutionProviderContext,
-  ExecutionProviderId,
   ExecutionProviderKind,
   ExecutionProviderStatus,
 } from "./types";
@@ -33,10 +34,7 @@ async function loadWasmNmtTranslationProvider(): Promise<ExecutionProvider> {
   return wasmNmtTranslationProvider;
 }
 
-const AI_EXECUTION_PROVIDER_META: Record<
-  Exclude<ExecutionProviderId, "wasm-nmt" | "libretranslate">,
-  ExecutionProviderMetaDefinition
-> = {
+const AI_EXECUTION_PROVIDER_META: Record<string, ExecutionProviderMetaDefinition> = {
   mock: {
     kind: "mock",
     meta: createTranslationProviderMeta({
@@ -163,10 +161,10 @@ const WASM_NMT_META = createTranslationProviderMeta({
   },
 });
 
-type AiExecutionProviderMetaId = keyof typeof AI_EXECUTION_PROVIDER_META;
-
-function isAiExecutionProviderMetaId(value: string): value is AiExecutionProviderMetaId {
-  return value in AI_EXECUTION_PROVIDER_META;
+function getAiExecutionProviderMeta(
+  providerId: string,
+): ExecutionProviderMetaDefinition | undefined {
+  return AI_EXECUTION_PROVIDER_META[providerId];
 }
 
 function createExecutionProviderStatus(
@@ -211,11 +209,24 @@ function createExecutionProviderStatus(
 export function toExecutionProviderStatusFromAiState(
   state: AiProviderState,
 ): ExecutionProviderStatus {
-  if (!isAiExecutionProviderMetaId(state.id)) {
-    throw new Error(`Missing execution provider metadata for AI provider ${state.id}.`);
-  }
+  const meta =
+    getAiExecutionProviderMeta(state.id) ??
+    (() => {
+      const builtinDefinition = listBuiltinTranslationProviderDefinitions().find(
+        (definition) => definition.id === state.id,
+      );
 
-  const meta = AI_EXECUTION_PROVIDER_META[state.id];
+      return {
+        kind: builtinDefinition?.kind ?? "remote-service",
+        meta: createTranslationProviderMeta({
+          id: state.id,
+          label: state.id,
+          description: `${state.id} diagnostics are available through the execution provider bridge.`,
+          transport: "http-api",
+        }),
+        executionCapabilities: ["generate-text"] as const,
+      } satisfies ExecutionProviderMetaDefinition;
+    })();
 
   return createExecutionProviderStatus(meta.meta, meta.kind, {
     state: state.status,
@@ -227,10 +238,13 @@ export function toExecutionProviderStatusFromAiState(
 }
 
 function createAiExecutionProvider(
-  providerId: AiExecutionProviderMetaId,
+  providerId: string,
   loadProvider: () => Promise<LegacyAiProvider>,
 ): ExecutionProvider {
-  const definition = AI_EXECUTION_PROVIDER_META[providerId];
+  const definition = getAiExecutionProviderMeta(providerId);
+  if (!definition) {
+    throw new Error(`Missing execution provider metadata for AI provider ${providerId}.`);
+  }
 
   return {
     id: providerId,
@@ -329,14 +343,14 @@ function createAiExecutionProvider(
 }
 
 function createTranslationExecutionProvider(
-  provider: typeof libretranslateTranslationProvider,
+  provider: TranslationProvider,
   kind: ExecutionProviderKind,
   executionCapabilities: readonly ExecutionCapability[],
 ): ExecutionProvider {
   const maybeManagedProvider = provider as Partial<ExecutionProvider>;
 
   return {
-    id: provider.id as ExecutionProviderId,
+    id: provider.id,
     kind,
     meta: provider.meta,
     executionCapabilities,
@@ -356,7 +370,7 @@ function createTranslationExecutionProvider(
 }
 
 function createLazyTranslationExecutionProvider(
-  providerId: "wasm-nmt",
+  providerId: string,
   kind: ExecutionProviderKind,
   meta: ExecutionProvider["meta"],
   executionCapabilities: readonly ExecutionCapability[],

@@ -8,6 +8,7 @@ import {
 } from "~/lib/storage/settings";
 import { getExtensionState } from "~/lib/storage/state";
 import { recordProviderSelection } from "~/lib/shared/metrics";
+import { inferTranslationProviderDefinition } from "~/lib/translation/provider-definitions";
 import {
   buildProviderScopedTranslationProviderContext,
   buildTranslationProviderContext,
@@ -208,15 +209,25 @@ function getSetupRequiredReason(
   const baseUrlConfigured = hasConfiguredProviderValue(evaluation.context.baseUrl);
   const modelConfigured = hasConfiguredProviderValue(evaluation.context.model);
 
+  const provider = getTranslationProviderById(evaluation.providerId);
+  const definition = provider ? inferTranslationProviderDefinition(provider) : undefined;
+
   if (
-    (evaluation.providerId === "gateway" || evaluation.providerId === "lmstudio") &&
-    (!baseUrlConfigured || !modelConfigured)
+    (definition?.capabilities?.requiresConfiguredBaseUrl && !baseUrlConfigured) ||
+    (definition?.capabilities?.requiresConfiguredModel && !modelConfigured)
   ) {
+    const missingRequirements = [
+      definition?.capabilities?.requiresConfiguredBaseUrl && !baseUrlConfigured
+        ? "base URL"
+        : undefined,
+      definition?.capabilities?.requiresConfiguredModel && !modelConfigured ? "model" : undefined,
+    ]
+      .filter(Boolean)
+      .join(" and ");
+
     return (
       evaluation.status.detail ||
-      (evaluation.providerId === "gateway"
-        ? "Configure a gateway base URL and model before using the selected fallback provider."
-        : "Set the LM Studio endpoint and model before using the selected fallback provider.")
+      `Configure ${missingRequirements} before using the selected fallback provider.`
     );
   }
 
@@ -279,27 +290,27 @@ function evaluateProviderPolicy(
   reasonCode?: TranslationRouteAttemptReasonCode;
   reason?: string;
 } {
-  if (providerId === "webllm") {
+  const provider = getTranslationProviderById(providerId);
+
+  if (provider?.kind === "browser-runtime") {
     if (context.currentMode === "lite") {
       return {
         allowed: false,
-        transport: "browser-direct",
+        transport: context.transport ?? provider.meta.transport,
         reasonCode: "blocked-by-mode",
-        reason: "WebLLM translation is blocked in lite mode.",
+        reason: `${provider.meta.label} translation is blocked in lite mode.`,
       };
     }
 
     if (context.allowBrowserRuntimeTranslation === false) {
       return {
         allowed: false,
-        transport: "browser-direct",
+        transport: context.transport ?? provider.meta.transport,
         reasonCode: "blocked-by-policy",
-        reason: "WebLLM translation is blocked by the current translation task policy.",
+        reason: `${provider.meta.label} translation is blocked by the current translation task policy.`,
       };
     }
   }
-
-  const provider = getTranslationProviderById(providerId);
   if (!provider) {
     return {
       allowed: true,

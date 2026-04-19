@@ -58,6 +58,10 @@ export function normalizeExecutionProviderId(
   }
 
   const normalized = value.trim();
+  if (!normalized) {
+    return null;
+  }
+
   return (
     getRegisteredExecutionProviders().find((provider) => provider.id === normalized)?.id ?? null
   );

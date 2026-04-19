@@ -19,6 +19,10 @@ import {
   type TranslationTransport,
 } from "~/lib/translation/providers/base";
 import {
+  inferTranslationProviderDefinition,
+  providerSupportsConfigField,
+} from "~/lib/translation/provider-definitions";
+import {
   buildProviderScopedTranslationProviderContext,
   buildTranslationProviderContext,
   getManagedTranslationProviderStatus,
@@ -107,32 +111,7 @@ function getProviderClassLabel(
   if (!provider) {
     return "Provider";
   }
-
-  if (provider.id === "ollama") {
-    return "Local Server";
-  }
-
-  if (provider.id === "lmstudio") {
-    return "OpenAI-compatible";
-  }
-
-  if (provider.id === "webllm") {
-    return "Browser Runtime";
-  }
-
-  if (provider.id === "wasm-nmt") {
-    return "Offline Engine";
-  }
-
-  if (provider.id === "gateway") {
-    return "Gateway";
-  }
-
-  if (provider.kind === "remote-service") {
-    return "Remote Service";
-  }
-
-  return "Provider";
+  return inferTranslationProviderDefinition(provider).summary?.providerClass ?? "Provider";
 }
 
 function getProviderReadinessSentence(
@@ -165,10 +144,9 @@ function getProviderReadinessSentence(
     return status.detail ?? "Provider readiness is unavailable.";
   }
 
-  if (
-    (provider.id === "gateway" || provider.id === "lmstudio") &&
-    !isProviderConfigured(provider.id, settingsEntry)
-  ) {
+  const definition = inferTranslationProviderDefinition(provider);
+
+  if (isProviderConfigured(definition, settingsEntry) === false) {
     return `${status.label} is setup required before it can join fallback routing.`;
   }
 
@@ -218,13 +196,18 @@ function getProviderNextAction(
     return "Review provider configuration.";
   }
 
-  if (
-    (provider.id === "gateway" || provider.id === "lmstudio") &&
-    !isProviderConfigured(provider.id, settingsEntry)
-  ) {
-    return provider.id === "gateway"
-      ? "Add a gateway/base URL and model, then enable the provider."
-      : "Confirm the LM Studio endpoint and model, then enable the provider.";
+  const definition = inferTranslationProviderDefinition(provider);
+
+  if (isProviderConfigured(definition, settingsEntry) === false) {
+    const missingBaseUrl = definition.capabilities?.requiresConfiguredBaseUrl === true;
+    const missingModel = definition.capabilities?.requiresConfiguredModel === true;
+    return [
+      missingBaseUrl ? "Add a base URL or endpoint." : undefined,
+      missingModel ? "Choose a model." : undefined,
+      "Then enable the provider.",
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
@@ -548,47 +531,11 @@ function getWebLlmDetail(
 }
 
 function getProviderRole(provider: ExtensionTranslationProvider): string {
-  if (provider.id === "ollama") {
-    return "Local server fallback";
-  }
-
-  if (provider.id === "lmstudio") {
-    return "Local OpenAI-compatible fallback";
-  }
-
-  if (provider.id === "webllm") {
-    return "Browser runtime fallback";
-  }
-
-  if (provider.id === "wasm-nmt") {
-    return "Offline baseline fallback";
-  }
-
-  if (provider.id === "gateway") {
-    return "Remote gateway fallback";
-  }
-
-  if (provider.kind === "remote-service") {
-    return "Remote fallback adapter";
-  }
-
-  if (provider.id === "mock") {
-    return "Deterministic test fallback";
-  }
-
-  return "Fallback provider";
+  return inferTranslationProviderDefinition(provider).summary?.role ?? "Fallback provider";
 }
 
 function getProviderLevel(provider: ExtensionTranslationProvider): 1 | 2 | 3 {
-  if (provider.id === "mock") {
-    return 1;
-  }
-
-  if (provider.id === "webllm" || provider.kind === "remote-service") {
-    return 3;
-  }
-
-  return 2;
+  return inferTranslationProviderDefinition(provider).summary?.level ?? 2;
 }
 
 function getProviderBadges(
@@ -642,26 +589,19 @@ function getProviderSafetyNotes(
     notes.push(`Recommended transport: ${provider.meta.recommendedTransport}.`);
   }
 
-  if (provider.id === "gateway") {
-    notes.push("Add a gateway/base URL before enabling remote routing.");
+  if (inferTranslationProviderDefinition(provider).capabilities?.requiresConfiguredBaseUrl) {
+    notes.push("Add a base URL before enabling routed requests.");
   }
 
   return notes.filter((note, index, collection) => collection.indexOf(note) === index);
 }
 
 function canConfigureBaseUrl(provider: ExtensionTranslationProvider): boolean {
-  return (
-    provider.id === "ollama" || provider.id === "lmstudio" || provider.kind === "remote-service"
-  );
+  return providerSupportsConfigField(inferTranslationProviderDefinition(provider), "baseUrl");
 }
 
 function canConfigureModel(provider: ExtensionTranslationProvider): boolean {
-  return (
-    provider.id === "ollama" ||
-    provider.id === "webllm" ||
-    provider.id === "gateway" ||
-    provider.id === "lmstudio"
-  );
+  return providerSupportsConfigField(inferTranslationProviderDefinition(provider), "model");
 }
 
 function hasConfiguredProviderValue(value: string | undefined): boolean {
@@ -669,14 +609,21 @@ function hasConfiguredProviderValue(value: string | undefined): boolean {
 }
 
 function isProviderConfigured(
-  providerId: TranslationProviderId,
+  definition: ReturnType<typeof inferTranslationProviderDefinition>,
   settingsEntry: ProviderSettingsEntry,
 ): boolean {
-  if (providerId === "gateway" || providerId === "lmstudio") {
-    return (
-      hasConfiguredProviderValue(settingsEntry.baseUrl) &&
-      hasConfiguredProviderValue(settingsEntry.model)
-    );
+  if (
+    definition.capabilities?.requiresConfiguredBaseUrl &&
+    !hasConfiguredProviderValue(settingsEntry.baseUrl)
+  ) {
+    return false;
+  }
+
+  if (
+    definition.capabilities?.requiresConfiguredModel &&
+    !hasConfiguredProviderValue(settingsEntry.model)
+  ) {
+    return false;
   }
 
   return true;
@@ -687,24 +634,21 @@ function getProviderDetail(
   status: TranslationProviderStatus,
   settingsEntry: ProviderSettingsEntry,
 ): string {
-  if (provider.id === "gateway") {
-    if (!isProviderConfigured(provider.id, settingsEntry)) {
-      return "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.";
-    }
+  const definition = inferTranslationProviderDefinition(provider);
 
-    if (settingsEntry.enabled === false) {
-      return "Configured remote fallback. It stays out of routing until you enable it.";
-    }
+  if (!isProviderConfigured(definition, settingsEntry)) {
+    const missingRequirements = [
+      definition.capabilities?.requiresConfiguredBaseUrl ? "base URL" : undefined,
+      definition.capabilities?.requiresConfiguredModel ? "model" : undefined,
+    ]
+      .filter(Boolean)
+      .join(" and ");
+
+    return `${provider.meta.description} Configure ${missingRequirements} before enabling this provider.`;
   }
 
-  if (provider.id === "lmstudio") {
-    if (!isProviderConfigured(provider.id, settingsEntry)) {
-      return "Local OpenAI-compatible fallback. Confirm the local LM Studio endpoint and model before enabling this provider.";
-    }
-
-    if (settingsEntry.enabled === false) {
-      return "Configured local fallback. It stays out of routing until you enable it.";
-    }
+  if (provider.kind === "remote-service" && settingsEntry.enabled === false) {
+    return "Configured remote fallback. It stays out of routing until you enable it.";
   }
 
   return provider.id === "webllm"
@@ -747,24 +691,8 @@ function getProviderActionLabel(
     return "Enable provider";
   }
 
-  if (provider.id === "ollama") {
-    return getSelectedFallbackProviderId(settings) === "ollama"
-      ? "Preferred local fallback"
-      : "Local fallback";
-  }
-
-  if (provider.id === "wasm-nmt") {
-    return getSelectedFallbackProviderId(settings) === "wasm-nmt"
-      ? "Preferred offline fallback"
-      : "Offline baseline";
-  }
-
   if (provider.kind === "remote-service") {
     return "Opt-in remote fallback";
-  }
-
-  if (provider.id === "mock") {
-    return "Deterministic fallback";
   }
 
   return status.available ? "Available fallback" : "Unavailable";
@@ -957,32 +885,32 @@ function createRegisteredProviderSummary(
     supported: status.state !== "unsupported" && status.state !== "not-installed",
     pairSupported: pairSupport.pairSupported,
     pairSupportReason: pairSupport.pairSupportReason,
-    canInitialize:
-      provider.id === "wasm-nmt"
-        ? getProviderSettingsEntry(settings, "wasm-nmt").enabled !== false &&
-          status.state !== "ready" &&
-          status.state !== "unsupported"
-        : provider.id === "webllm"
-          ? getProviderSettingsEntry(settings, "webllm").enabled !== false &&
-            (status.state === "download-required" || status.state === "error")
-          : false,
+    canInitialize: (() => {
+      const definition = inferTranslationProviderDefinition(provider);
+      if (!definition.capabilities?.supportsInitialization || settingsEntry.enabled === false) {
+        return false;
+      }
+
+      if (provider.id === "webllm") {
+        return status.state === "download-required" || status.state === "error";
+      }
+
+      return status.state !== "ready" && status.state !== "unsupported";
+    })(),
     canWarmup:
-      provider.id === "webllm" &&
-      getProviderSettingsEntry(settings, "webllm").enabled !== false &&
+      inferTranslationProviderDefinition(provider).capabilities?.supportsWarmup === true &&
+      settingsEntry.enabled !== false &&
       status.state === "ready" &&
       !snapshot.webllmRuntimeState?.warmedUpAt,
     canRetry:
-      provider.id === "webllm"
-        ? getProviderSettingsEntry(settings, "webllm").enabled !== false && status.state === "error"
-        : provider.id === "wasm-nmt"
-          ? getProviderSettingsEntry(settings, "wasm-nmt").enabled !== false &&
-            status.state === "error"
-          : false,
+      inferTranslationProviderDefinition(provider).capabilities?.supportsRetry === true &&
+      settingsEntry.enabled !== false &&
+      status.state === "error",
     level: getProviderLevel(provider),
     isEnabled: getTranslationProviderEnabled(provider.id, settings),
     isRemote: provider.kind === "remote-service",
     fallbackEligible: getTranslationProviderEnabled(provider.id, settings),
-    selectedAsFallback: getSelectedFallbackProviderId(settings) === provider.id,
+    selectedAsFallback: settings.fallbackTranslation.selection.selectedProviderId === provider.id,
     priorityIndex: getFallbackTranslationProviderIds(settings).indexOf(provider.id),
     transport: configuration.transport ?? status.transport,
     supportedTransports,

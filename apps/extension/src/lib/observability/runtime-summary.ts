@@ -89,7 +89,6 @@ import {
 } from "~/lib/observability/release-checklist";
 import type { LatestRouteTrace } from "~/lib/translation/types";
 import { buildPageRouteExplanation, type RouteTraceSummary } from "~/lib/translation/route-trace";
-import type { ExecutionProviderId } from "~/lib/execution-providers/types";
 
 const logger = createLogger("runtime-summary");
 
@@ -397,7 +396,7 @@ async function refreshRuntimeSummaryAfterProviderTask(
   return refreshRuntimeSummaryAfter(async () => {
     await requestOffscreenTask({
       task: "execution.provider-task",
-      providerId: providerId as ExecutionProviderId,
+      providerId,
       providerTask: task,
     });
   });

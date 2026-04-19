@@ -1,5 +1,6 @@
 import { filterRuntimeProviderIds } from "~/lib/runtime/feature-flags";
 import type { ExecutionProviderLoadPolicy } from "~/lib/execution-providers/types";
+import { inferTranslationProviderDefinition } from "~/lib/translation/provider-definitions";
 import {
   getRegisteredTranslationProviders,
   listRegisteredTranslationProviderIds,
@@ -29,11 +30,6 @@ export interface FallbackTranslationSettings {
   selection: FallbackTranslationSelection;
   providerConfigs: Partial<Record<TranslationProviderId, TranslationProviderUserConfig>>;
 }
-
-export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
-export const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
-export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
 
 const DEFAULT_SELECTED_PROVIDER_ID: TranslationProviderId = "ollama";
 
@@ -77,58 +73,22 @@ function normalizeTransportSelection(
 export function getDefaultFallbackProviderConfig(
   providerId: TranslationProviderId,
 ): TranslationProviderUserConfig {
-  if (providerId === "ollama") {
-    return {
-      enabled: true,
-      transport: "http-api",
-      baseUrl: DEFAULT_OLLAMA_BASE_URL,
-      model: "",
-      loadPolicy: "on-select",
-    };
-  }
-
-  if (providerId === "webllm") {
-    return {
-      enabled: true,
-      transport: "browser-direct",
-      model: DEFAULT_WEBLLM_MODEL,
-      loadPolicy: "manual",
-    };
-  }
-
-  if (providerId === "wasm-nmt") {
-    return {
-      enabled: true,
-      transport: "local-runtime",
-      loadPolicy: "on-select",
-      registryUrl: DEFAULT_WASM_NMT_REGISTRY_URL,
-    };
-  }
-
-  if (providerId === "gateway") {
-    return {
-      enabled: false,
-      transport: "http-api",
-      baseUrl: "",
-      model: "",
-    };
-  }
-
-  if (providerId === "lmstudio") {
-    return {
-      enabled: false,
-      transport: "http-api",
-      baseUrl: DEFAULT_LM_STUDIO_BASE_URL,
-      model: "",
-    };
-  }
-
   const provider = getRegisteredTranslationProviders().find(
     (candidate) => candidate.id === providerId,
   );
+  const definition = provider ? inferTranslationProviderDefinition(provider) : undefined;
+
   return {
-    enabled: provider?.meta.capabilities?.defaultEnabled !== false,
-    transport: normalizeTransportSelection(providerId, provider?.meta.transport),
+    enabled:
+      definition?.defaultConfig?.enabled ?? provider?.meta.capabilities?.defaultEnabled !== false,
+    transport: normalizeTransportSelection(
+      providerId,
+      definition?.defaultConfig?.transport ?? provider?.meta.transport,
+    ),
+    baseUrl: definition?.defaultConfig?.baseUrl,
+    model: definition?.defaultConfig?.model,
+    loadPolicy: definition?.defaultConfig?.loadPolicy,
+    registryUrl: definition?.defaultConfig?.registryUrl,
   };
 }
 
@@ -145,37 +105,6 @@ function normalizeProviderConfig(
     loadPolicy: config?.loadPolicy ?? defaults.loadPolicy,
     registryUrl: normalizeConfiguredValue(config?.registryUrl) ?? defaults.registryUrl,
   };
-
-  if (providerId === "ollama") {
-    normalized.transport = "http-api";
-    normalized.baseUrl = normalized.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
-    normalized.model = normalized.model ?? "";
-    normalized.loadPolicy = normalized.loadPolicy ?? "on-select";
-  }
-
-  if (providerId === "webllm") {
-    normalized.transport = "browser-direct";
-    normalized.model = normalized.model ?? DEFAULT_WEBLLM_MODEL;
-    normalized.loadPolicy = normalized.loadPolicy ?? "manual";
-  }
-
-  if (providerId === "wasm-nmt") {
-    normalized.transport = "local-runtime";
-    normalized.loadPolicy = normalized.loadPolicy ?? "on-select";
-    normalized.registryUrl = normalized.registryUrl ?? DEFAULT_WASM_NMT_REGISTRY_URL;
-  }
-
-  if (providerId === "gateway") {
-    normalized.transport = "http-api";
-    normalized.baseUrl = normalized.baseUrl ?? "";
-    normalized.model = normalized.model ?? "";
-  }
-
-  if (providerId === "lmstudio") {
-    normalized.transport = "http-api";
-    normalized.baseUrl = normalized.baseUrl ?? DEFAULT_LM_STUDIO_BASE_URL;
-    normalized.model = normalized.model ?? "";
-  }
 
   return normalized;
 }

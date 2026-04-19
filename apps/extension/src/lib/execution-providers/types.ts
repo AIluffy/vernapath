@@ -10,14 +10,7 @@ import type {
 } from "~/lib/translation-runtime/index.js";
 import type { AiGenerateInput, AiGenerateResult } from "~/lib/ai/types";
 
-export type ExecutionProviderId =
-  | "ollama"
-  | "webllm"
-  | "wasm-nmt"
-  | "gateway"
-  | "lmstudio"
-  | "libretranslate"
-  | "mock";
+export type ExecutionProviderId = string;
 
 export type ExecutionCapability =
   | "translate-text"

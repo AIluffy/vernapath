@@ -1,4 +1,4 @@
-import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
+import type { AiProviderState } from "~/lib/ai/types";
 import { toExecutionProviderStatusFromAiState } from "~/lib/execution-providers/catalog";
 import {
   dispatchExecutionTranslate,
@@ -10,6 +10,10 @@ import {
   hasExecutionCapability,
   normalizeExecutionProviderId,
 } from "~/lib/execution-providers/registry";
+import {
+  inferTranslationProviderDefinition,
+  providerSupportsConfigField,
+} from "~/lib/translation/provider-definitions";
 import type {
   ExecutionProvider,
   ExecutionProviderContext,
@@ -50,20 +54,13 @@ export type TranslationRouteAttemptReasonCode =
   | "failed"
   | "fallback-selected";
 
-const AI_TRANSLATION_PROVIDER_IDS = new Set<AiProviderId>([
-  "ollama",
-  "webllm",
-  "gateway",
-  "lmstudio",
-  "mock",
-]);
-
 function isTranslationProvider(provider: ExecutionProvider): boolean {
   return hasExecutionCapability(provider, "translate-text");
 }
 
 export function isManagedAiTranslationProviderId(providerId: TranslationProviderId): boolean {
-  return AI_TRANSLATION_PROVIDER_IDS.has(providerId as AiProviderId);
+  const provider = getTranslationProviderById(providerId);
+  return provider ? hasExecutionCapability(provider, "generate-text") : false;
 }
 
 export function toTranslationProviderStatusFromAiState(
@@ -193,7 +190,8 @@ export function getTranslationProviderVariant(
   const baseUrl = normalizeProviderVariantSegment(context?.baseUrl);
   if (
     baseUrl &&
-    (isAnylangProviderMeta(provider.meta) || providerId === "gateway" || providerId === "lmstudio")
+    (isAnylangProviderMeta(provider.meta) ||
+      providerSupportsConfigField(inferTranslationProviderDefinition(provider), "baseUrl"))
   ) {
     segments.push(`base=${baseUrl}`);
   }
@@ -204,7 +202,10 @@ export function getTranslationProviderVariant(
   }
 
   const registryUrl = normalizeProviderVariantSegment(context?.registryUrl);
-  if (registryUrl && providerId === "wasm-nmt") {
+  if (
+    registryUrl &&
+    providerSupportsConfigField(inferTranslationProviderDefinition(provider), "registryUrl")
+  ) {
     segments.push(`registry=${registryUrl}`);
   }
 
