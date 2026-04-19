@@ -1,0 +1,226 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("../app-settings-summary", () => ({
+  COMMON_LANGUAGE_OPTIONS: [
+    { code: "en", label: "English" },
+    { code: "zh-CN", label: "Chinese (Simplified)" },
+  ],
+  MODE_PRESETS: {
+    lite: {
+      id: "lite",
+      title: "Lite",
+      description: "Lite",
+      useCase: "Fast",
+      strategy: "Fast",
+    },
+    balanced: {
+      id: "balanced",
+      title: "Balanced",
+      description: "Balanced",
+      useCase: "Daily",
+      strategy: "Balanced",
+    },
+    quality: {
+      id: "quality",
+      title: "Quality",
+      description: "Quality",
+      useCase: "Quality",
+      strategy: "Quality",
+    },
+  },
+  START_BEHAVIOR_OPTIONS: [
+    { value: "lite", label: "Minimal" },
+    { value: "auto", label: "Adaptive" },
+    { value: "enhanced", label: "Eager" },
+  ],
+  THEME_OPTIONS: [
+    { value: "system", label: "System" },
+    { value: "light", label: "Light" },
+    { value: "dark", label: "Dark" },
+  ],
+}));
+
+import { applySettingsSectionPatch, buildSettingsPageModel } from "../settings-page-model";
+
+describe("settings page model", () => {
+  const summary: any = {
+    settings: {
+      defaultTargetLanguage: "en",
+      themePreference: "system",
+      defaultMode: "balanced",
+      startupMode: "auto",
+      nativeFirst: true,
+      autoSwitchToDefaultLanguage: true,
+      sourceLanguage: "auto",
+      defaultPageBehavior: "unavailable-only",
+      detectionStrictness: "balanced",
+      localeNormalizationStrategy: "smart",
+      minConfidenceForSkippingLlm: 0.74,
+      showFloatingSwitcher: true,
+      llmRecipeAssistEnabled: true,
+      fallbackTranslation: {
+        selection: {
+          selectedProviderId: "ollama",
+        },
+      },
+      debug: false,
+      diagnosticsEnabled: true,
+      performanceTracingEnabled: true,
+      maxRecentLogs: 20,
+      cacheEnabled: true,
+      recipeCacheEnabled: true,
+      translationCacheEnabled: true,
+      webllmAutoWarmup: false,
+      recipeCacheTtlHours: 168,
+      maxCacheEntries: 200,
+      ollamaHealthCheckIntervalMinutes: 5,
+      wasmNmtEnabled: true,
+      wasmNmtAutoInitialize: false,
+      ai: {
+        customProviders: {
+          mygateway: {
+            providerId: "mygateway",
+            label: "My Gateway",
+            baseUrl: "https://example.com/v1",
+          },
+        },
+      },
+    },
+    fallbackTranslationMode: "auto-fallback",
+    fallbackProviderDefinition: {
+      id: "ollama",
+      name: "Ollama",
+      role: "Fallback provider",
+      description: "Local server",
+      providerClass: "local-server",
+      badges: ["local"],
+    },
+    fallbackProviderConfigFields: [
+      {
+        key: "baseUrl",
+        label: "Base URL",
+        description: "HTTP endpoint",
+        type: "url",
+        required: true,
+        value: "http://127.0.0.1:11434",
+      },
+    ],
+    providers: [
+      {
+        id: "native-site-switch",
+        kind: "system",
+        name: "Native switch",
+        role: "System",
+        description: "Native language switch",
+        state: "ready",
+        supported: true,
+        actionLabel: "Available",
+        detail: "Ready",
+        badges: [],
+      },
+      {
+        id: "ollama",
+        kind: "provider",
+        name: "Ollama",
+        role: "Fallback provider",
+        description: "Local server",
+        providerClass: "local-server",
+        state: "ready",
+        supported: true,
+        badges: ["local"],
+        transport: "http-api",
+        detail: "Ready",
+      },
+    ],
+    ai: {
+      smallModel: "webllm/model",
+      enabledProviders: ["ollama"],
+      disabledProviders: ["gateway"],
+      retryCount: 2,
+      timeoutMs: 1500,
+      catalogMaxAgeHours: 24,
+      catalog: {
+        source: "cache",
+        updatedAt: new Date().toISOString(),
+        providerCount: 2,
+        modelCount: 3,
+      },
+      modelOptions: [],
+      providers: [],
+    },
+    ollama: {
+      baseUrl: "http://127.0.0.1",
+      port: "11434",
+      autoDetect: true,
+      reachable: true,
+      modelOptions: [],
+      selectedModel: "",
+      message: "Ready",
+    },
+    onboarding: {
+      completion: 75,
+    },
+    diagnostics: {
+      providerSummary: [],
+      runtimeSummary: {
+        latestRoute: "native",
+        selectedProvider: "ollama",
+        runtimeMode: "enhanced",
+        startupMode: "auto",
+        browserFamily: "chromium",
+        currentPageUrl: "https://example.com",
+        permissionStatus: "Ready",
+      },
+      recentErrors: [],
+      cacheStats: [],
+    },
+    runtime: {
+      releaseChecklist: [
+        { id: "blocked-1", status: "blocked", title: "Blocked", severity: "high" },
+        { id: "review-1", status: "needs-review", title: "Review", severity: "medium" },
+      ],
+    },
+  };
+
+  it("builds section models with grouped data", () => {
+    const model = buildSettingsPageModel(summary);
+
+    expect(model.general.defaultTargetLanguage).toBe("en");
+    expect(model.language.sourceLanguage).toBe("auto");
+    expect(model.fallback.fallbackProviderDefinition?.id).toBe("ollama");
+    expect(model.providersExperimental.customProviders.mygateway.baseUrl).toBe(
+      "https://example.com/v1",
+    );
+    expect(model.cacheExperimental.recipeCacheTtlHours).toBe(168);
+  });
+
+  it("classifies experimental items into provider and cache groups", () => {
+    const model = buildSettingsPageModel(summary);
+
+    expect(model.providersExperimental.systemProviders).toHaveLength(1);
+    expect(model.providersExperimental.managedProviders).toHaveLength(1);
+    expect(model.cacheExperimental.wasmNmtEnabled).toBe(true);
+  });
+
+  it("filters unrelated fields when applying a section patch", () => {
+    const next = applySettingsSectionPatch(
+      {
+        defaultTargetLanguage: "en",
+        themePreference: "system",
+        defaultMode: "balanced",
+        startupMode: "auto",
+        nativeFirst: true,
+        autoSwitchToDefaultLanguage: true,
+        cacheEnabled: true,
+      } as any,
+      "general",
+      {
+        defaultTargetLanguage: "zh-CN",
+        cacheEnabled: false,
+      } as any,
+    );
+
+    expect(next.defaultTargetLanguage).toBe("zh-CN");
+    expect(next.cacheEnabled).toBe(true);
+  });
+});

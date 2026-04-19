@@ -99,6 +99,7 @@ import {
   type StartupMode,
   type ThemePreference,
 } from "~/lib/storage/settings";
+import { resolveRuntimePolicy } from "~/lib/settings/index";
 import { setLightweightMode } from "~/lib/storage/state";
 import type { AiCatalogProvider, OpenAiCompatibleProviderConfig } from "~/lib/ai/types";
 import { inferTranslationProviderDefinition } from "~/lib/translation/provider-definitions";
@@ -453,13 +454,13 @@ function buildAiSummary(input: {
 }
 
 function calculateOnboardingCompletion(
-  settings: ExtensionSettings,
+  policy: ReturnType<typeof resolveRuntimePolicy>,
   runtime: RuntimeSummary,
   ollamaReachable: boolean,
 ): number {
   const steps = [
-    Boolean(settings.defaultTargetLanguage),
-    Boolean(settings.defaultMode),
+    Boolean(policy.user.defaultTargetLanguage),
+    Boolean(policy.user.defaultMode),
     ollamaReachable || runtime.webllmRuntimeState?.state === "ready",
     true,
   ];
@@ -570,6 +571,7 @@ async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSum
 
 export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const settings = await getSettings();
+  const policy = resolveRuntimePolicy(settings);
   const runtime = await getRuntimeSummary();
   const [catalog, credentialStore, healthStore] = await Promise.all([
     getAiCatalogSnapshot(settings.ai),
@@ -602,7 +604,7 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
     settings,
     runtime,
     providers,
-    fallbackTranslationMode: settings.fallbackTranslation.mode,
+    fallbackTranslationMode: policy.translation.fallbackMode,
     fallbackProviderDefinition,
     fallbackProviderConfigFields,
     ai: buildAiSummary({
@@ -617,7 +619,7 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
     ollama: {
       baseUrl: parsedBaseUrl.baseUrl,
       port: parsedBaseUrl.port,
-      autoDetect: settings.ollamaAutoDetect,
+      autoDetect: policy.providerRuntime.ollama.autoDetect,
       reachable: ollamaInspection.available,
       modelOptions: ollamaInspection.models,
       selectedModel: ollamaSettings.model || ollamaInspection.detectedModel || "",
@@ -625,10 +627,10 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       message: ollamaInspection.message,
     },
     onboarding: {
-      currentMode: settings.defaultMode,
+      currentMode: policy.user.defaultMode,
       connectedProviders: getConnectedProviderNames(providers),
       webllmOptional: true,
-      completion: calculateOnboardingCompletion(settings, runtime, ollamaInspection.available),
+      completion: calculateOnboardingCompletion(policy, runtime, ollamaInspection.available),
     },
     diagnostics: createDiagnostics(runtime),
   };

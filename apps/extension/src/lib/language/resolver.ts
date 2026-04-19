@@ -19,7 +19,12 @@ import { getCachedRecipe, recipeToCapability, setCachedRecipe } from "~/lib/lang
 import { getLocaleLabel, matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
 import { LANGUAGE_SWITCH_PRIORITY } from "~/lib/language/normalization/locale-map";
 import { normalizeLocaleCode } from "~/lib/language/normalization/locale-normalizer";
-import { getSettings, isRecipeSiteDisabled, type ExtensionSettings } from "~/lib/storage/settings";
+import {
+  getResolvedRuntimePolicy,
+  getSettings,
+  type ExtensionSettings,
+} from "~/lib/storage/settings";
+import { resolveRuntimePolicy, type ResolvedRuntimePolicy } from "../settings/index";
 import { inferLanguageCapabilityWithLlm } from "~/lib/language/inference/llm-detector";
 import { generateRecipeFromLlmResult } from "~/lib/language/inference/recipe-generator";
 import { createLogger } from "~/lib/shared/logger";
@@ -234,16 +239,25 @@ function findConflictingDetectors(probes: DetectionProbeResult[]): string[] {
   return strongestSignals.length > 1 ? strongestSignals : [];
 }
 
+function isRecipeSiteDisabledByPolicy(url: string, policy: ResolvedRuntimePolicy): boolean {
+  try {
+    const host = new URL(url).host;
+    return policy.translation.disabledRecipeHosts.includes(host);
+  } catch {
+    return false;
+  }
+}
+
 function shouldUseLlmAssist(
   probes: DetectionProbeResult[],
   capability: SiteLanguageCapability,
-  settings: ExtensionSettings,
+  policy: ResolvedRuntimePolicy,
 ): boolean {
-  if (!settings.llmRecipeAssistEnabled) {
+  if (!policy.translation.llmRecipeAssistEnabled) {
     return false;
   }
 
-  if (capability.confidence >= settings.minConfidenceForSkippingLlm) {
+  if (capability.confidence >= policy.translation.minConfidenceForSkippingLlm) {
     return false;
   }
 
@@ -359,6 +373,10 @@ export async function resolveSiteLanguageCapability(
     const startedAt = performance.now();
     const settings =
       typeof options === "object" && options.settings ? options.settings : await getSettings();
+    const policy =
+      typeof options === "object" && options.settings
+        ? resolveRuntimePolicy(settings)
+        : await getResolvedRuntimePolicy();
     const suppressPersistence =
       typeof options === "object" ? Boolean(options.suppressPersistence) : false;
     const debugAllowedActions =
@@ -371,10 +389,10 @@ export async function resolveSiteLanguageCapability(
       ? false
       : typeof options === "boolean"
         ? options
-        : (options.useRecipeCache ?? settings.recipeCacheEnabled);
+        : (options.useRecipeCache ?? policy.translation.recipeCacheEnabled);
     const forceFresh = typeof options === "object" ? Boolean(options.forceFresh) : false;
-    const cacheEnabled = suppressPersistence ? false : settings.cacheEnabled;
-    const recipeCacheAllowed = useRecipeCache && !isRecipeSiteDisabled(url, settings);
+    const cacheEnabled = suppressPersistence ? false : policy.diagnostics.cacheEnabled;
+    const recipeCacheAllowed = useRecipeCache && !isRecipeSiteDisabledByPolicy(url, policy);
 
     const sessionState =
       typeof options === "object" && typeof options.tabId === "number"
@@ -397,9 +415,9 @@ export async function resolveSiteLanguageCapability(
 
     const recipe = recipeCacheAllowed
       ? getCachedRecipe(url, {
-          enabled: cacheEnabled && settings.recipeCacheEnabled,
-          ttlHours: settings.recipeCacheTtlHours,
-          minConfidence: settings.minConfidenceForSkippingLlm,
+          enabled: cacheEnabled && policy.translation.recipeCacheEnabled,
+          ttlHours: policy.translation.recipeCacheTtlHours,
+          minConfidence: policy.translation.minConfidenceForSkippingLlm,
         })
       : null;
 
@@ -437,14 +455,14 @@ export async function resolveSiteLanguageCapability(
       return capability;
     }
 
-    if (!shouldUseLlmAssist(probes, heuristicCapability, settings)) {
+    if (!shouldUseLlmAssist(probes, heuristicCapability, policy)) {
       if (cacheEnabled) {
         await setCachedCapability(url, heuristicCapability, probes);
       }
-      if (recipeCacheAllowed && cacheEnabled && settings.recipeCacheEnabled) {
+      if (recipeCacheAllowed && cacheEnabled && policy.translation.recipeCacheEnabled) {
         await setCachedRecipe(url, heuristicCapability, probes, {
-          enabled: settings.recipeCacheEnabled,
-          ttlHours: settings.recipeCacheTtlHours,
+          enabled: policy.translation.recipeCacheEnabled,
+          ttlHours: policy.translation.recipeCacheTtlHours,
           source: "heuristic",
         });
       }
@@ -477,10 +495,10 @@ export async function resolveSiteLanguageCapability(
       if (cacheEnabled) {
         await setCachedCapability(url, capability, probes);
       }
-      if (recipeCacheAllowed && cacheEnabled && settings.recipeCacheEnabled) {
+      if (recipeCacheAllowed && cacheEnabled && policy.translation.recipeCacheEnabled) {
         await setCachedRecipe(url, capability, probes, {
-          enabled: settings.recipeCacheEnabled,
-          ttlHours: settings.recipeCacheTtlHours,
+          enabled: policy.translation.recipeCacheEnabled,
+          ttlHours: policy.translation.recipeCacheTtlHours,
           source: "heuristic",
         });
       }
@@ -506,15 +524,15 @@ export async function resolveSiteLanguageCapability(
     if (cacheEnabled) {
       await setCachedCapability(url, reconciledCapability, probeSet);
     }
-    if (recipeCacheAllowed && cacheEnabled && settings.recipeCacheEnabled) {
+    if (recipeCacheAllowed && cacheEnabled && policy.translation.recipeCacheEnabled) {
       await generateRecipeFromLlmResult({
         url,
         baseCapability: reconciledCapability,
         probes: probeSet,
         llmOutput: llmResult.output,
         cacheOptions: {
-          enabled: settings.recipeCacheEnabled,
-          ttlHours: settings.recipeCacheTtlHours,
+          enabled: policy.translation.recipeCacheEnabled,
+          ttlHours: policy.translation.recipeCacheTtlHours,
         },
       });
     }

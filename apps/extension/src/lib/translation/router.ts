@@ -1,11 +1,12 @@
 import { matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import {
-  getFallbackTranslationProviderIds,
+  getResolvedRuntimePolicy,
   getSettings,
-  getSelectedFallbackProviderId,
   type ExtensionSettings,
 } from "~/lib/storage/settings";
+import { DEFAULT_SETTINGS } from "~/lib/storage/settings";
+import { resolveRuntimePolicy } from "../settings/index";
 import { getExtensionState } from "~/lib/storage/state";
 import { recordProviderSelection } from "~/lib/shared/metrics";
 import { inferTranslationProviderDefinition } from "~/lib/translation/provider-definitions";
@@ -76,9 +77,12 @@ interface ProviderCandidateEvaluation {
   policyReason?: string;
 }
 
+const DEFAULT_ROUTER_POLICY_SETTINGS = DEFAULT_SETTINGS;
+
 async function resolveCurrentMode(settings: ExtensionSettings): Promise<"lite" | "enhanced"> {
   const extensionState = await getExtensionState();
-  if (extensionState.lightweightMode || settings.startupMode === "lite") {
+  const policy = resolveRuntimePolicy(settings);
+  if (extensionState.lightweightMode || policy.providerRuntime.startupMode === "lite") {
     return "lite";
   }
 
@@ -118,7 +122,11 @@ export function resolveNativeFirstRoute(
   targetLanguage: string,
   settings: Pick<ExtensionSettings, "nativeFirst">,
 ): NativeFirstRouteDecision | null {
-  if (!settings.nativeFirst || !capability) {
+  const nativeLanguagePolicy = resolveRuntimePolicy({
+    ...DEFAULT_ROUTER_POLICY_SETTINGS,
+    ...settings,
+  }).nativeLanguage;
+  if (!nativeLanguagePolicy.nativeFirst || !capability) {
     return null;
   }
 
@@ -147,7 +155,10 @@ export function resolveSelectedFallbackProvider(
   settings: Pick<ExtensionSettings, "fallbackTranslation">,
   context?: Pick<TranslationRouterContext, "excludedProviderIds" | "allowedProviderIds">,
 ): TranslationProviderId | null {
-  const providerId = getSelectedFallbackProviderId(settings);
+  const providerId = resolveRuntimePolicy({
+    ...DEFAULT_ROUTER_POLICY_SETTINGS,
+    ...settings,
+  }).translation.selectedProviderId;
 
   if (context?.excludedProviderIds?.includes(providerId)) {
     return null;
@@ -164,7 +175,8 @@ function resolveAutoFallbackProviderIds(
   settings: ExtensionSettings,
   context?: Pick<TranslationRouterContext, "excludedProviderIds" | "allowedProviderIds">,
 ): TranslationProviderId[] {
-  return getFallbackTranslationProviderIds(settings).filter(
+  const policy = resolveRuntimePolicy(settings);
+  return policy.translation.providerPriority.filter(
     (providerId) =>
       !context?.excludedProviderIds?.includes(providerId) &&
       (!context?.allowedProviderIds || context.allowedProviderIds.includes(providerId)),
@@ -269,7 +281,10 @@ function getStrictSelectionReason(
   settings: Pick<ExtensionSettings, "fallbackTranslation">,
 ): string {
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
-  const selectedProviderId = getSelectedFallbackProviderId(settings);
+  const selectedProviderId = resolveRuntimePolicy({
+    ...DEFAULT_ROUTER_POLICY_SETTINGS,
+    ...settings,
+  }).translation.selectedProviderId;
 
   return selectedProviderId === providerId
     ? `Selected ${label} because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.`
@@ -544,8 +559,11 @@ export async function getFallbackProvider(
   context?: TranslationRouterContext,
 ): Promise<TranslationProviderId> {
   const settings = context?.settings ?? (await getSettings());
+  const policy = context?.settings
+    ? resolveRuntimePolicy(settings)
+    : await getResolvedRuntimePolicy();
   const resolver =
-    settings.fallbackTranslation.mode === "auto-fallback"
+    policy.translation.fallbackMode === "auto-fallback"
       ? resolveAutoFallbackTranslationProviderRoute
       : resolveTranslationProviderRoute;
 
@@ -570,6 +588,9 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
   }>
 > {
   const settings = context?.settings ?? (await getSettings());
+  const policy = context?.settings
+    ? resolveRuntimePolicy(settings)
+    : await getResolvedRuntimePolicy();
   const { currentMode, providerContext } = await buildResolvedProviderContext(
     {
       sourceLanguage: context?.sourceLanguage,
@@ -581,7 +602,7 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
     },
   );
   const providerIds =
-    settings.fallbackTranslation.mode === "auto-fallback"
+    policy.translation.fallbackMode === "auto-fallback"
       ? resolveAutoFallbackProviderIds(settings, context)
       : resolveSelectedFallbackProvider(settings, context)
         ? [resolveSelectedFallbackProvider(settings, context)!]

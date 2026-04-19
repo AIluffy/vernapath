@@ -1,15 +1,13 @@
-import appConfig from "~/app.config";
 import type {
   AiProviderOverride,
   AiSettings,
   OpenAiCompatibleProviderConfig,
 } from "~/lib/ai/types";
-import { createAiModelRef, normalizeAiModelRef } from "~/lib/ai/model-ref";
+import { normalizeAiModelRef } from "~/lib/ai/model-ref";
 import { normalizeDebugActionIds, type DebugActionId } from "~/lib/debug/actions";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/storage/local";
 import {
-  DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
   getFallbackProviderConfig,
   getFallbackProviderPriority,
   normalizeFallbackTranslationSettings,
@@ -18,7 +16,6 @@ import {
   type TranslationProviderUserConfig,
 } from "~/lib/translation/selection";
 import {
-  DEFAULT_LM_STUDIO_BASE_URL,
   DEFAULT_OLLAMA_BASE_URL,
   DEFAULT_WEBLLM_MODEL,
 } from "~/lib/translation/provider-definitions";
@@ -27,315 +24,74 @@ import {
   type TranslationProviderId,
   type TranslationTransport,
 } from "~/lib/translation/providers/base";
+import {
+  DEFAULT_PROVIDER_RUNTIME_SETTINGS,
+  DEFAULT_SYSTEM_TUNING,
+  DEFAULT_USER_SETTINGS,
+  getProviderRuntimeSettingsSlice,
+  getSystemTuningSlice,
+  getUserSettingsSlice,
+  normalizeAiProviderIds,
+  normalizeAiProviderOverride,
+  normalizeCustomProviderConfig,
+  normalizeProviderRuntimeSettings,
+  normalizeProviderString,
+  normalizeSystemTuning,
+  normalizeUserSettings,
+  resolveRuntimePolicy,
+  syncLegacyProviderRuntimeFields,
+  type DefaultMode,
+  type DefaultPageBehavior,
+  type DetectionStrictness,
+  type LocaleNormalizationStrategy,
+  type ProviderRuntimeSettings,
+  type ProviderSettingsEntry,
+  type QualityStrategy,
+  type ResolvedRuntimePolicy,
+  type StartupMode,
+  type SystemTuning,
+  type ThemePreference,
+  type UserSettings,
+} from "../settings/index";
 
-export type StartupMode = "lite" | "auto" | "enhanced";
-export type DefaultMode = "lite" | "balanced" | "quality";
-export type DefaultPageBehavior =
-  | "unavailable-only"
-  | "ask-first"
-  | "always-switch"
-  | "manual-only";
-export type DetectionStrictness = "relaxed" | "balanced" | "strict";
-export type LocaleNormalizationStrategy = "smart" | "exact" | "base-locale";
-export type QualityStrategy = "speed" | "balanced" | "quality";
-export type ThemePreference = "system" | "light" | "dark";
-export type ProviderSettingsEntry = TranslationProviderUserConfig;
+export type {
+  DefaultMode,
+  DefaultPageBehavior,
+  DetectionStrictness,
+  LocaleNormalizationStrategy,
+  ProviderRuntimeSettings,
+  ProviderSettingsEntry,
+  QualityStrategy,
+  ResolvedRuntimePolicy,
+  StartupMode,
+  SystemTuning,
+  ThemePreference,
+  UserSettings,
+} from "../settings/index";
 
-const DEFAULT_GATEWAY_TIMEOUT_MS = 1_500;
-const DEFAULT_AI_CATALOG_MAX_AGE_HOURS = 24;
-
-function normalizeThemePreference(value: string | undefined): ThemePreference {
-  if (value === "light" || value === "dark") {
-    return value;
-  }
-
-  return "system";
-}
-
-function normalizeProviderString(value: string | undefined): string | undefined {
-  const normalizedValue = value?.trim();
-  return normalizedValue ? normalizedValue : undefined;
-}
-
-function normalizeAiProviderIds(providerIds: readonly string[] | undefined): string[] {
-  return (
-    providerIds?.filter(
-      (providerId, index, collection) =>
-        Boolean(providerId?.trim()) && collection.indexOf(providerId) === index,
-    ) ?? []
-  );
-}
-
-function normalizeAiProviderOverride(
-  providerOverride: AiProviderOverride | undefined,
-): AiProviderOverride | undefined {
-  if (!providerOverride) {
-    return undefined;
-  }
-
-  const normalized: AiProviderOverride = {
-    label: normalizeProviderString(providerOverride.label),
-    apiUrl: normalizeProviderString(providerOverride.apiUrl),
-    defaultModel: normalizeProviderString(providerOverride.defaultModel),
-    options: providerOverride.options
-      ? {
-          baseUrl: normalizeProviderString(providerOverride.options.baseUrl),
-          timeoutMs: providerOverride.options.timeoutMs,
-          chunkTimeoutMs: providerOverride.options.chunkTimeoutMs,
-          healthcheckPath: normalizeProviderString(providerOverride.options.healthcheckPath),
-          loadPolicy: providerOverride.options.loadPolicy,
-          defaultHeaders:
-            providerOverride.options.defaultHeaders &&
-            Object.keys(providerOverride.options.defaultHeaders).length > 0
-              ? Object.fromEntries(
-                  Object.entries(providerOverride.options.defaultHeaders)
-                    .map(([key, value]) => [key.trim(), value.trim()])
-                    .filter(([key, value]) => Boolean(key) && Boolean(value)),
-                )
-              : undefined,
-        }
-      : undefined,
-    modelOptions:
-      providerOverride.modelOptions && Object.keys(providerOverride.modelOptions).length > 0
-        ? providerOverride.modelOptions
-        : undefined,
-  };
-
-  return normalized;
-}
-
-function normalizeCustomProviderConfig(
-  providerId: string,
-  config: OpenAiCompatibleProviderConfig | undefined,
-): OpenAiCompatibleProviderConfig | undefined {
-  if (!config) {
-    return undefined;
-  }
-
-  const normalizedProviderId = normalizeProviderString(config.providerId) ?? providerId;
-  const normalizedBaseUrl = normalizeProviderString(config.baseUrl);
-  if (!normalizedProviderId || !normalizedBaseUrl) {
-    return undefined;
-  }
-
-  return {
-    providerId: normalizedProviderId,
-    label: normalizeProviderString(config.label) ?? normalizedProviderId,
-    baseUrl: normalizedBaseUrl,
-    apiKeyRef: normalizeProviderString(config.apiKeyRef),
-    modelAllowlist: config.modelAllowlist?.map((modelId) => modelId.trim()).filter(Boolean),
-    headers:
-      config.headers && Object.keys(config.headers).length > 0
-        ? Object.fromEntries(
-            Object.entries(config.headers)
-              .map(([key, value]) => [key.trim(), value.trim()])
-              .filter(([key, value]) => Boolean(key) && Boolean(value)),
-          )
-        : undefined,
-    options: normalizeAiProviderOverride({ options: config.options })?.options,
-    defaultModel: normalizeProviderString(config.defaultModel),
-    models: config.models && Object.keys(config.models).length > 0 ? config.models : undefined,
-    preset: config.preset,
-  };
-}
-
-function createDefaultAiCustomProviders(): AiSettings["customProviders"] {
-  return {
-    lmstudio: {
-      providerId: "lmstudio",
-      label: "LM Studio",
-      baseUrl: DEFAULT_LM_STUDIO_BASE_URL,
-      preset: "lmstudio",
-    },
-  };
-}
-
-const DEFAULT_AI_SETTINGS: AiSettings = {
-  smallModel: createAiModelRef("webllm", DEFAULT_WEBLLM_MODEL),
-  enabledProviders: ["ollama", "webllm"],
-  disabledProviders: ["gateway", "lmstudio"],
-  providerOverrides: {
-    ollama: {
-      defaultModel: "llama3.2:3b",
-      options: {
-        baseUrl: DEFAULT_OLLAMA_BASE_URL,
-        healthcheckPath: "/api/tags",
-        loadPolicy: "on-select",
-      },
-    },
-    webllm: {
-      defaultModel: DEFAULT_WEBLLM_MODEL,
-      options: {
-        loadPolicy: "manual",
-      },
-    },
-  },
-  customProviders: createDefaultAiCustomProviders(),
-  retryCount: 2,
-  timeoutMs: DEFAULT_GATEWAY_TIMEOUT_MS,
-  catalogMaxAgeHours: DEFAULT_AI_CATALOG_MAX_AGE_HOURS,
-};
-
-function normalizeAiSettings(storedAi: Partial<AiSettings> | undefined): AiSettings {
-  return {
-    smallModel: normalizeAiModelRef(storedAi?.smallModel) ?? DEFAULT_AI_SETTINGS.smallModel,
-    enabledProviders: normalizeAiProviderIds(
-      storedAi?.enabledProviders ?? DEFAULT_AI_SETTINGS.enabledProviders,
-    ),
-    disabledProviders: normalizeAiProviderIds(
-      storedAi?.disabledProviders ?? DEFAULT_AI_SETTINGS.disabledProviders,
-    ),
-    providerOverrides: {
-      ...DEFAULT_AI_SETTINGS.providerOverrides,
-      ...Object.fromEntries(
-        Object.entries(storedAi?.providerOverrides ?? {})
-          .map(([providerId, providerOverride]) => [
-            providerId,
-            normalizeAiProviderOverride(providerOverride),
-          ])
-          .filter(([, providerOverride]) => Boolean(providerOverride)),
-      ),
-    },
-    customProviders: {
-      ...createDefaultAiCustomProviders(),
-      ...Object.fromEntries(
-        Object.entries(storedAi?.customProviders ?? {})
-          .map(([providerId, config]) => [
-            providerId,
-            normalizeCustomProviderConfig(providerId, config),
-          ])
-          .filter(([, config]) => Boolean(config)),
-      ),
-    } as AiSettings["customProviders"],
-    retryCount: storedAi?.retryCount ?? DEFAULT_AI_SETTINGS.retryCount,
-    timeoutMs: storedAi?.timeoutMs ?? DEFAULT_AI_SETTINGS.timeoutMs,
-    catalogMaxAgeHours: storedAi?.catalogMaxAgeHours ?? DEFAULT_AI_SETTINGS.catalogMaxAgeHours,
-  };
-}
-
-export interface ExtensionSettings {
-  ai: AiSettings;
-  themePreference: ThemePreference;
-  sourceLanguage: string;
-  defaultTargetLanguage: string;
-  defaultMode: DefaultMode;
-  nativeFirst: boolean;
-  autoSwitchToDefaultLanguage: boolean;
-  defaultPageBehavior: DefaultPageBehavior;
-  showFloatingSwitcher: boolean;
-  disabledRecipeHosts: string[];
-  debug: boolean;
-  debugEnabledActions: DebugActionId[];
-  fallbackTranslation: FallbackTranslationSettings;
-  ollamaBaseUrl: string;
-  preferredOllamaModel: string;
-  ollamaAutoDetect: boolean;
-  enableSiteRecipeCache: boolean;
-  webllmEnabled: boolean;
-  webllmAutoWarmup: boolean;
-  preferredWebllmModel: string;
-  startupMode: StartupMode;
-  wasmNmtEnabled: boolean;
-  wasmNmtAutoInitialize: boolean;
-  detectionStrictness: DetectionStrictness;
-  localeNormalizationStrategy: LocaleNormalizationStrategy;
-  llmRecipeAssistEnabled: boolean;
-  recipeCacheEnabled: boolean;
-  recipeCacheTtlHours: number;
-  minConfidenceForSkippingLlm: number;
-  autoVerify: boolean;
-  autoFallback: boolean;
-  qualityStrategy: QualityStrategy;
-  maxRetry: number;
-  allowRecipeAutoPromote: boolean;
-  diagnosticsEnabled: boolean;
-  performanceTracingEnabled: boolean;
-  cacheEnabled: boolean;
-  translationCacheEnabled: boolean;
-  ollamaHealthCheckIntervalMinutes: number;
-  maxRecentLogs: number;
-  maxCacheEntries: number;
-}
-
-function syncDerivedProviderSettings(settings: ExtensionSettings): void {
-  const ollamaConfig = getFallbackProviderConfig(settings.fallbackTranslation, "ollama");
-  const webllmConfig = getFallbackProviderConfig(settings.fallbackTranslation, "webllm");
-  const wasmNmtConfig = getFallbackProviderConfig(settings.fallbackTranslation, "wasm-nmt");
-
-  settings.ollamaBaseUrl = ollamaConfig.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
-  settings.preferredOllamaModel = ollamaConfig.model ?? "";
-  settings.webllmEnabled = webllmConfig.enabled !== false;
-  settings.webllmAutoWarmup = webllmConfig.loadPolicy === "eager";
-  settings.preferredWebllmModel = webllmConfig.model ?? DEFAULT_WEBLLM_MODEL;
-  settings.wasmNmtEnabled = wasmNmtConfig.enabled !== false;
-  settings.wasmNmtAutoInitialize = wasmNmtConfig.loadPolicy === "eager";
-}
+export interface ExtensionSettings extends UserSettings, SystemTuning, ProviderRuntimeSettings {}
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
-  ai: DEFAULT_AI_SETTINGS,
-  themePreference: "system",
-  sourceLanguage: appConfig.defaultSourceLanguage,
-  defaultTargetLanguage: appConfig.defaultTargetLanguage,
-  defaultMode: "balanced",
-  nativeFirst: true,
-  autoSwitchToDefaultLanguage: true,
-  defaultPageBehavior: "unavailable-only",
-  showFloatingSwitcher: true,
-  disabledRecipeHosts: [],
-  debug: false,
-  debugEnabledActions: [],
-  fallbackTranslation: DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
-  ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
-  preferredOllamaModel: "",
-  ollamaAutoDetect: true,
-  enableSiteRecipeCache: true,
-  webllmEnabled: true,
-  webllmAutoWarmup: false,
-  preferredWebllmModel: DEFAULT_WEBLLM_MODEL,
-  startupMode: "auto",
-  wasmNmtEnabled: true,
-  wasmNmtAutoInitialize: false,
-  detectionStrictness: "balanced",
-  localeNormalizationStrategy: "smart",
-  llmRecipeAssistEnabled: true,
-  recipeCacheEnabled: true,
-  recipeCacheTtlHours: 168,
-  minConfidenceForSkippingLlm: 0.74,
-  autoVerify: false,
-  autoFallback: true,
-  qualityStrategy: "balanced",
-  maxRetry: 2,
-  allowRecipeAutoPromote: true,
-  diagnosticsEnabled: true,
-  performanceTracingEnabled: true,
-  cacheEnabled: true,
-  translationCacheEnabled: true,
-  ollamaHealthCheckIntervalMinutes: 5,
-  maxRecentLogs: 20,
-  maxCacheEntries: 200,
+  ...DEFAULT_USER_SETTINGS,
+  ...DEFAULT_SYSTEM_TUNING,
+  ...DEFAULT_PROVIDER_RUNTIME_SETTINGS,
 };
 
 function normalizeSettings(
   storedSettings: Partial<ExtensionSettings> | undefined,
 ): ExtensionSettings {
-  const merged = {
-    ...DEFAULT_SETTINGS,
-    ...storedSettings,
-  } as ExtensionSettings;
+  const userSettings = normalizeUserSettings(storedSettings);
+  const systemTuning = normalizeSystemTuning(storedSettings);
+  const providerRuntime = syncLegacyProviderRuntimeFields({
+    ...normalizeProviderRuntimeSettings(storedSettings),
+    fallbackTranslation: userSettings.fallbackTranslation,
+  });
 
-  if (typeof merged.enableSiteRecipeCache === "boolean") {
-    merged.recipeCacheEnabled = merged.enableSiteRecipeCache;
-  }
-
-  merged.themePreference = normalizeThemePreference(merged.themePreference);
-  merged.debugEnabledActions = normalizeDebugActionIds(merged.debugEnabledActions);
-  merged.ai = normalizeAiSettings(storedSettings?.ai);
-  merged.fallbackTranslation = normalizeFallbackTranslationSettings(
-    storedSettings?.fallbackTranslation,
-  );
-  syncDerivedProviderSettings(merged);
-
-  return merged;
+  return {
+    ...userSettings,
+    ...systemTuning,
+    ...providerRuntime,
+  };
 }
 
 type FallbackTranslationPatch = Omit<
@@ -385,6 +141,22 @@ function mergeFallbackTranslationPatch(
 export async function getSettings(): Promise<ExtensionSettings> {
   const stored = await storageLocalGet<ExtensionSettings>(STORAGE_KEYS.settings);
   return normalizeSettings(stored[STORAGE_KEYS.settings] as Partial<ExtensionSettings> | undefined);
+}
+
+export async function getUserSettings(): Promise<UserSettings> {
+  return getUserSettingsSlice(await getSettings());
+}
+
+export async function getSystemTuning(): Promise<SystemTuning> {
+  return getSystemTuningSlice(await getSettings());
+}
+
+export async function getProviderRuntimeSettings(): Promise<ProviderRuntimeSettings> {
+  return getProviderRuntimeSettingsSlice(await getSettings());
+}
+
+export async function getResolvedRuntimePolicy(): Promise<ResolvedRuntimePolicy> {
+  return resolveRuntimePolicy(await getSettings());
 }
 
 export async function updateSettings(

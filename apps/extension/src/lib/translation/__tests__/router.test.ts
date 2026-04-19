@@ -118,7 +118,26 @@ vi.mock("~/lib/language/normalization/locale-matcher", () => ({
   }),
 }));
 
+vi.mock("~/app.config", () => ({
+  default: {
+    defaultSourceLanguage: "auto",
+    defaultTargetLanguage: "en",
+  },
+}));
+
+vi.mock("~/lib/debug/actions", () => ({
+  normalizeDebugActionIds: (actionIds: string[] | undefined) => actionIds ?? [],
+}));
+
+vi.mock("~/lib/ai/model-ref", () => ({
+  createAiModelRef: (providerId: string, modelId: string) => `${providerId}/${modelId}`,
+  normalizeAiModelRef: (value: string | undefined) => value,
+}));
+
 vi.mock("~/lib/translation/provider-definitions", () => ({
+  DEFAULT_LM_STUDIO_BASE_URL: "http://localhost:1234/v1",
+  DEFAULT_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+  DEFAULT_WEBLLM_MODEL: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
   inferTranslationProviderDefinition: (provider: {
     id: string;
     kind?: string;
@@ -132,7 +151,45 @@ vi.mock("~/lib/translation/provider-definitions", () => ({
   }),
 }));
 
+vi.mock("~/lib/translation/selection", () => ({
+  DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
+    mode: "strict-selected-provider",
+    selection: {
+      selectedProviderId: "ollama",
+      selectedModel: undefined,
+    },
+    providerConfigs: {
+      ollama: {
+        enabled: true,
+        transport: "http-api",
+        baseUrl: "http://127.0.0.1:11434",
+        model: "",
+        loadPolicy: "on-select",
+      },
+      webllm: {
+        enabled: true,
+        transport: "browser-direct",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        loadPolicy: "manual",
+      },
+      "wasm-nmt": {
+        enabled: true,
+        transport: "local-runtime",
+        loadPolicy: "on-select",
+      },
+    },
+  },
+  getFallbackProviderConfig: (settings: any, providerId: string) =>
+    settings.providerConfigs[providerId] ?? {},
+  getFallbackProviderPriority: (settings: any) =>
+    [settings.selection.selectedProviderId, ...Object.keys(settings.providerConfigs)].filter(
+      (providerId, index, values) => values.indexOf(providerId) === index,
+    ),
+  normalizeFallbackTranslationSettings: (settings: any) => settings,
+}));
+
 vi.mock("~/lib/storage/settings", () => ({
+  DEFAULT_SETTINGS: createSettings(),
   getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
     settings.fallbackTranslation.selection.selectedProviderId,
     "wasm-nmt",
