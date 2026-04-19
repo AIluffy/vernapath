@@ -13,7 +13,11 @@ import type {
 import { clamp, uniqueBy } from "~/utils";
 import { getLocaleLabel } from "~/lib/language/normalization/locale-matcher";
 import { incrementMetric } from "~/lib/shared/metrics";
-import { sendStorageProxyMessage } from "~/lib/storage/local";
+import {
+  clearRecipeCacheViaProxy,
+  removeRecipeCacheViaProxy,
+  upsertRecipeCacheViaProxy,
+} from "~/lib/storage/local";
 import { getStoredRecipeCache, setStoredRecipeCache } from "~/lib/storage/state";
 
 const RECIPE_CACHE_VERSION = 2;
@@ -187,13 +191,7 @@ export async function invalidateRecipe(url: string): Promise<void> {
   recipeCache.delete(cacheKey);
 
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "recipe-cache.remove",
-        url,
-      },
-    });
+    await removeRecipeCacheViaProxy(url);
     return;
   }
 
@@ -337,16 +335,7 @@ export async function setCachedRecipe(
   recipeCache.set(cacheKey, recipe);
 
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "recipe-cache.set",
-        url,
-        capability,
-        probes,
-        options,
-      },
-    });
+    await upsertRecipeCacheViaProxy(url, capability, probes, options);
     return recipe;
   }
 
@@ -383,12 +372,7 @@ export async function clearRecipeCache(): Promise<void> {
   recipeCache.clear();
 
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "recipe-cache.clear",
-      },
-    });
+    await clearRecipeCacheViaProxy();
     return;
   }
 

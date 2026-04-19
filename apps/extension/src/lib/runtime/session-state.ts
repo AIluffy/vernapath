@@ -1,7 +1,7 @@
 import type { SiteLanguageCapability, SwitchStatus, LanguageUiStatus } from "~/lib/language/types";
 import type { TranslationProviderId } from "~/lib/translation/providers/base";
 import type { LatestRouteTrace } from "~/lib/translation/types";
-import { sendStorageProxyMessage } from "~/lib/storage/local";
+import { clearTabSessionViaProxy, updateTabSessionViaProxy } from "~/lib/storage/local";
 import { getStoredTabSessionStates, setStoredTabSessionStates } from "~/lib/storage/state";
 
 export interface TabRuntimeSessionState {
@@ -126,16 +126,7 @@ export async function updateTabSessionState(
   patch: Partial<TabRuntimeSessionState>,
 ): Promise<TabRuntimeSessionState> {
   if (shouldProxySharedStateMutation()) {
-    const response = await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "tab-session.patch",
-        tabId,
-        patch,
-      },
-    });
-
-    return response.data as TabRuntimeSessionState;
+    return updateTabSessionViaProxy(tabId, patch);
   }
 
   return updateTabSessionStateDirect(tabId, patch);
@@ -148,13 +139,7 @@ async function clearTabSessionStateDirect(tabId: number): Promise<void> {
 
 export async function clearTabSessionState(tabId: number): Promise<void> {
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "tab-session.clear",
-        tabId,
-      },
-    });
+    await clearTabSessionViaProxy(tabId);
     tabSessions.delete(tabId);
     return;
   }

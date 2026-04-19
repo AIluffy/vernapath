@@ -1,5 +1,5 @@
 import type { AiProviderId, AiProviderState } from "~/lib/ai/types";
-import { sendStorageProxyMessage } from "~/lib/storage/local";
+import { clearAiProviderStateViaProxy, upsertAiProviderStateViaProxy } from "~/lib/storage/local";
 import { getExtensionState, updateExtensionState } from "~/lib/storage/state";
 
 type StoredAiProviderStateMap = Partial<Record<AiProviderId, AiProviderState>>;
@@ -29,13 +29,7 @@ export async function getStoredAiProviderState(
 
 export async function setStoredAiProviderState(state: AiProviderState): Promise<void> {
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "extension-state.ai-provider.upsert",
-        state,
-      },
-    });
+    await upsertAiProviderStateViaProxy(state);
     return;
   }
 
@@ -50,12 +44,7 @@ export async function setStoredAiProviderState(state: AiProviderState): Promise<
 
 export async function clearStoredAiProviderStates(): Promise<void> {
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "extension-state.ai-provider.clear",
-      },
-    });
+    await clearAiProviderStateViaProxy();
     return;
   }
 

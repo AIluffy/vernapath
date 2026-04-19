@@ -1,5 +1,9 @@
 import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/language/types";
-import { sendStorageProxyMessage } from "~/lib/storage/local";
+import {
+  clearCapabilityCacheViaProxy,
+  removeCapabilityCacheViaProxy,
+  upsertCapabilityCacheViaProxy,
+} from "~/lib/storage/local";
 import { getStoredCapabilityCache, setStoredCapabilityCache } from "~/lib/storage/state";
 import { incrementMetric } from "~/lib/shared/metrics";
 
@@ -69,13 +73,7 @@ export async function removeCachedCapability(url: string): Promise<void> {
   capabilityCache.delete(cacheKey);
 
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "capability-cache.remove",
-        url,
-      },
-    });
+    await removeCapabilityCacheViaProxy(url);
     return;
   }
 
@@ -195,15 +193,7 @@ export async function setCachedCapability(
   capabilityCache.set(cacheKey, entry);
 
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "capability-cache.set",
-        url,
-        capability,
-        probes,
-      },
-    });
+    await upsertCapabilityCacheViaProxy(url, capability, probes);
     return;
   }
 
@@ -218,12 +208,7 @@ export async function clearCapabilityCache(): Promise<void> {
   capabilityCache.clear();
 
   if (shouldProxySharedStateMutation()) {
-    await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "capability-cache.clear",
-      },
-    });
+    await clearCapabilityCacheViaProxy();
     return;
   }
 

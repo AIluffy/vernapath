@@ -8,9 +8,13 @@ import type { MetricsSnapshot } from "~/lib/shared/metrics";
 import type { RuntimeLogEvent } from "~/lib/shared/logger";
 import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
 import type { RuntimeModeState } from "~/lib/runtime/mode-manager";
-import { sendStorageProxyMessage } from "~/lib/storage/local";
 import { STORAGE_KEYS } from "~/lib/storage/keys";
-import { storageLocalGet, storageLocalRemove, storageLocalSet } from "~/lib/storage/local";
+import {
+  storageLocalGet,
+  storageLocalRemove,
+  storageLocalSet,
+  updateExtensionStateViaProxy,
+} from "~/lib/storage/local";
 
 export interface ProviderStateSnapshot {
   id: string;
@@ -129,15 +133,7 @@ export async function updateExtensionState(
   patch: Partial<ExtensionState>,
 ): Promise<ExtensionState> {
   if (shouldProxySharedStateMutation()) {
-    const response = await sendStorageProxyMessage({
-      type: "storage.local.proxy",
-      payload: {
-        operation: "extension-state.patch",
-        patch,
-      },
-    });
-
-    return response.data as ExtensionState;
+    return updateExtensionStateViaProxy(patch);
   }
 
   return updateExtensionStateDirect(patch);

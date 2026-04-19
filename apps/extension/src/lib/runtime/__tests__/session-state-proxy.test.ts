@@ -49,7 +49,7 @@ describe("tab session proxying", () => {
     expect(mocks.sendStorageProxyMessage).toHaveBeenCalledWith({
       type: "storage.local.proxy",
       payload: {
-        operation: "tab-session.patch",
+        operation: "tab-session.update",
         tabId: 22,
         patch: {
           url: "https://example.test",

@@ -68,7 +68,7 @@ describe("language cache proxying", () => {
     expect(mocks.sendStorageProxyMessage).toHaveBeenCalledWith({
       type: "storage.local.proxy",
       payload: {
-        operation: "capability-cache.set",
+        operation: "capability-cache.upsert",
         url: "https://example.test/docs/page",
         capability: expect.objectContaining({
           confidence: 0.8,
@@ -117,7 +117,7 @@ describe("language cache proxying", () => {
     expect(mocks.sendStorageProxyMessage).toHaveBeenCalledWith({
       type: "storage.local.proxy",
       payload: {
-        operation: "recipe-cache.set",
+        operation: "recipe-cache.upsert",
         url: "https://example.test/docs/page",
         capability: expect.objectContaining({
           pageLang: "en",

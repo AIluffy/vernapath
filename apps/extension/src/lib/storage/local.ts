@@ -1,12 +1,19 @@
 import type {
+  AiProviderStateClearCommand,
+  AiProviderStateUpsertCommand,
   ExtensionResponse,
+  StorageGetKeys,
+  StorageItems,
   StorageLocalProxyMessage,
+  StorageLocalProxyPayload,
   StorageLocalProxyResponse,
+  StorageRemoveKeys,
 } from "~/lib/messaging/protocol";
-
-type StorageGetKeys = string | string[] | Record<string, unknown> | null | undefined;
-type StorageRemoveKeys = string | string[];
-type StorageItems = Record<string, unknown>;
+import type { AiProviderState } from "~/lib/ai/types";
+import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/language/types";
+import type { RecipeCacheOptions, SiteRecipeSource } from "~/lib/language/recipe-types";
+import type { TabRuntimeSessionState } from "~/lib/runtime/session-state";
+import type { ExtensionState } from "~/lib/storage/state";
 
 interface StorageAreaLike {
   get(keys?: StorageGetKeys): Promise<Record<string, unknown>>;
@@ -138,6 +145,15 @@ export async function sendStorageProxyMessage(
   });
 }
 
+async function sendStorageCommand<T = unknown>(payload: StorageLocalProxyPayload): Promise<T> {
+  const response = await sendStorageProxyMessage({
+    type: "storage.local.proxy",
+    payload,
+  });
+
+  return response.data as T;
+}
+
 export async function storageLocalGet<T = unknown>(
   keys?: StorageGetKeys,
 ): Promise<Record<string, T | undefined>> {
@@ -163,12 +179,9 @@ export async function storageLocalSet(items: StorageItems): Promise<void> {
     return;
   }
 
-  await sendStorageProxyMessage({
-    type: "storage.local.proxy",
-    payload: {
-      operation: "set",
-      items,
-    },
+  await sendStorageCommand({
+    operation: "set",
+    items,
   });
 }
 
@@ -179,11 +192,106 @@ export async function storageLocalRemove(keys: StorageRemoveKeys): Promise<void>
     return;
   }
 
-  await sendStorageProxyMessage({
-    type: "storage.local.proxy",
-    payload: {
-      operation: "remove",
-      keys,
-    },
+  await sendStorageCommand({
+    operation: "remove",
+    keys,
   });
 }
+
+export async function updateExtensionStateViaProxy(
+  patch: Partial<ExtensionState>,
+): Promise<ExtensionState> {
+  return sendStorageCommand<ExtensionState>({
+    operation: "extension-state.update",
+    patch,
+  });
+}
+
+export async function updateTabSessionViaProxy(
+  tabId: number,
+  patch: Partial<TabRuntimeSessionState>,
+): Promise<TabRuntimeSessionState> {
+  return sendStorageCommand<TabRuntimeSessionState>({
+    operation: "tab-session.update",
+    tabId,
+    patch,
+  });
+}
+
+export async function clearTabSessionViaProxy(tabId: number): Promise<void> {
+  await sendStorageCommand({
+    operation: "tab-session.clear",
+    tabId,
+  });
+}
+
+export async function upsertCapabilityCacheViaProxy(
+  url: string,
+  capability: SiteLanguageCapability,
+  probes: DetectionProbeResult[] = [],
+): Promise<void> {
+  await sendStorageCommand({
+    operation: "capability-cache.upsert",
+    url,
+    capability,
+    probes,
+  });
+}
+
+export async function removeCapabilityCacheViaProxy(url: string): Promise<void> {
+  await sendStorageCommand({
+    operation: "capability-cache.remove",
+    url,
+  });
+}
+
+export async function clearCapabilityCacheViaProxy(): Promise<void> {
+  await sendStorageCommand({
+    operation: "capability-cache.clear",
+  });
+}
+
+export async function upsertRecipeCacheViaProxy(
+  url: string,
+  capability: SiteLanguageCapability,
+  probes: DetectionProbeResult[],
+  options?: RecipeCacheOptions & { source?: SiteRecipeSource },
+): Promise<unknown> {
+  return sendStorageCommand({
+    operation: "recipe-cache.upsert",
+    url,
+    capability,
+    probes,
+    options,
+  });
+}
+
+export async function removeRecipeCacheViaProxy(url: string): Promise<void> {
+  await sendStorageCommand({
+    operation: "recipe-cache.remove",
+    url,
+  });
+}
+
+export async function clearRecipeCacheViaProxy(): Promise<void> {
+  await sendStorageCommand({
+    operation: "recipe-cache.clear",
+  });
+}
+
+export async function upsertAiProviderStateViaProxy(
+  state: AiProviderStateUpsertCommand["state"],
+): Promise<void> {
+  await sendStorageCommand({
+    operation: "ai-provider-state.upsert",
+    state,
+  });
+}
+
+export async function clearAiProviderStateViaProxy(): Promise<void> {
+  await sendStorageCommand({
+    operation: "ai-provider-state.clear",
+  } satisfies AiProviderStateClearCommand);
+}
+
+export type { AiProviderState };

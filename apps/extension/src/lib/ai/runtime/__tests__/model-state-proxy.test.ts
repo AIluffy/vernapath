@@ -52,7 +52,7 @@ describe("ai provider state proxying", () => {
     expect(mocks.sendStorageProxyMessage).toHaveBeenCalledWith({
       type: "storage.local.proxy",
       payload: {
-        operation: "extension-state.ai-provider.upsert",
+        operation: "ai-provider-state.upsert",
         state: expect.objectContaining({
           id: "gateway",
           status: "ready",

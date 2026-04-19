@@ -54,7 +54,7 @@ describe("shared state mutation proxying", () => {
     expect(mocks.sendStorageProxyMessage).toHaveBeenCalledWith({
       type: "storage.local.proxy",
       payload: {
-        operation: "extension-state.patch",
+        operation: "extension-state.update",
         patch: {
           lightweightMode: false,
         },
