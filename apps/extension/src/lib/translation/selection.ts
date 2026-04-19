@@ -216,7 +216,7 @@ export function createDefaultFallbackTranslationSettings(): FallbackTranslationS
   const providerConfigs = createDefaultProviderConfigs();
 
   return {
-    mode: "auto-fallback",
+    mode: "strict-selected-provider",
     selection: normalizeSelection({
       selectedProviderId: DEFAULT_SELECTED_PROVIDER_ID,
     }),
@@ -237,8 +237,7 @@ export function normalizeFallbackTranslationSettings(
   ) as FallbackTranslationSettings["providerConfigs"];
 
   return {
-    mode:
-      settings?.mode === "strict-selected-provider" ? "strict-selected-provider" : "auto-fallback",
+    mode: settings?.mode === "auto-fallback" ? "auto-fallback" : "strict-selected-provider",
     selection: normalizeSelection(settings?.selection),
     providerConfigs,
   };

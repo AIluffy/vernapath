@@ -1,6 +1,9 @@
 import { applyDomTranslations } from "./apply-dom-translations";
 import { assembleTranslationResult } from "./assemble-translation-result";
-import { executeTranslationTexts } from "./execute-translation-texts";
+import {
+  executeAutoFallbackTranslationTexts,
+  executeTranslationTexts,
+} from "./execute-translation-texts";
 import type { TranslationExecutionTextsResult } from "./execute-translation-texts";
 import { planTranslationRoute } from "./plan-translation-route";
 import type { PageTranslationDomSession } from "~/lib/translation/dom/engine";
@@ -69,7 +72,11 @@ export async function runTranslationPipeline(
   const domTranslationResult = await applyDomTranslations(
     rootElement,
     async (texts) => {
-      executionResult = await executeTranslationTexts(routePlan, texts, {
+      const executeTexts =
+        routePlan.fallbackPolicy.mode === "auto-fallback"
+          ? executeAutoFallbackTranslationTexts
+          : executeTranslationTexts;
+      executionResult = await executeTexts(routePlan, texts, {
         url: window.location.href,
         enabled: routePlan.settings.cacheEnabled && routePlan.settings.translationCacheEnabled,
         maxEntries: routePlan.settings.maxCacheEntries,

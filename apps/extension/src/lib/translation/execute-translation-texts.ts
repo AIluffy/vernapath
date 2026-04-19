@@ -2,18 +2,17 @@ import {
   dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch,
 } from "../execution-providers/dispatcher";
-import { translateTextsWithAiGatewayCandidate } from "~/lib/ai/gateway";
 import type { ExecutionDispatchResult } from "../execution-providers/types";
-import { normalizeWhitespace } from "~/utils";
 import { getCachedTranslationResult } from "~/lib/translation/cache";
 import { createLogger } from "~/lib/shared/logger";
-import { incrementMetric } from "~/lib/shared/metrics";
 import {
   getTranslationProviderById,
   type TranslationProviderId,
 } from "~/lib/translation/providers/base";
 import type { LatestRouteTraceAttempt } from "~/lib/translation/types";
-import type { TranslationRouteCandidatePlan, TranslationRoutePlan } from "./plan-translation-route";
+import { normalizeWhitespace } from "~/utils";
+import type { TranslationFallbackRouteCandidate } from "./fallback-policy";
+import type { TranslationRoutePlan } from "./plan-translation-route";
 
 const logger = createLogger("translation-execution");
 
@@ -25,7 +24,7 @@ export interface PendingTranslationCacheWrite {
 }
 
 export interface TranslationExecutionTextsResult {
-  selectedCandidate: TranslationRouteCandidatePlan;
+  selectedCandidate: TranslationFallbackRouteCandidate;
   translations: Map<string, string>;
   cacheHits: number;
   cacheMisses: number;
@@ -44,29 +43,25 @@ export interface TranslationExecutionCacheContext {
   maxEntries: number;
 }
 
-function markSelectedAttempt(
+function markFailedAttempt(
   attempts: LatestRouteTraceAttempt[],
-  outcome: "failed" | "fallback-selected",
-  detail?: string,
+  detail: string,
 ): LatestRouteTraceAttempt[] {
   return attempts.map((attempt) =>
     attempt.reasonCode === "selected"
       ? {
           ...attempt,
           stage: "fallback",
-          reasonCode: outcome,
-          reason:
-            outcome === "failed"
-              ? `${attempt.reason} Provider execution failed: ${detail ?? "Unknown error"}.`
-              : `${attempt.reason} Selected as fast fallback after an earlier provider failed.`,
+          reasonCode: "failed",
+          reason: `${attempt.reason} Provider execution failed: ${detail}.`,
         }
-      : { ...attempt, stage: attempt.stage ?? "fallback" },
+      : { ...attempt },
   );
 }
 
 async function executeCandidateTexts(
   plan: TranslationRoutePlan,
-  candidate: TranslationRouteCandidatePlan,
+  candidate: TranslationFallbackRouteCandidate,
   uniqueTexts: string[],
   cacheContext: TranslationExecutionCacheContext,
 ): Promise<{
@@ -113,37 +108,12 @@ async function executeCandidateTexts(
   }
 
   const provider = getTranslationProviderById(candidate.providerId);
-  if (!provider && !candidate.aiGatewayCandidate) {
+  if (!provider) {
     throw new Error(`Missing translation provider ${candidate.providerId}`);
   }
 
   let executionResult: ExecutionDispatchResult | undefined;
-  if (candidate.aiGatewayCandidate) {
-    const result = await translateTextsWithAiGatewayCandidate(
-      candidate.aiGatewayCandidate,
-      {
-        sourceLanguage: plan.request.sourceLanguage,
-        targetLanguage: plan.request.targetLanguage,
-        texts: pendingTexts,
-      },
-      {
-        retryCount: plan.settings.ai.retryCount,
-      },
-    );
-    pendingTexts.forEach((text, index) => {
-      translations.set(text, result.texts[index] ?? text);
-    });
-
-    executionResult = {
-      texts: result.texts,
-      providerId: candidate.providerId,
-      transport: candidate.providerContext.transport ?? "http-api",
-      executionHost: candidate.providerId === "webllm" ? "offscreen" : "background",
-      executionMode: "single",
-      model: candidate.providerContext.model,
-      baseUrl: candidate.providerContext.baseUrl,
-    };
-  } else if (provider?.translateBatch && pendingTexts.length > 1) {
+  if (provider.translateBatch && pendingTexts.length > 1) {
     executionResult = await dispatchExecutionTranslateBatch(
       {
         providerId: candidate.providerId,
@@ -201,6 +171,19 @@ async function executeCandidateTexts(
   };
 }
 
+function createEmptyExecutionResult(plan: TranslationRoutePlan): TranslationExecutionTextsResult {
+  return {
+    selectedCandidate: plan.primary,
+    translations: new Map(),
+    cacheHits: 0,
+    cacheMisses: 0,
+    attemptedProviders: plan.primary.attempts.map((attempt) => ({ ...attempt })),
+    selectionReason: plan.primary.selectionReason,
+    fallbackTriggered: false,
+    pendingCacheWrites: [],
+  };
+}
+
 export async function executeTranslationTexts(
   plan: TranslationRoutePlan,
   texts: string[],
@@ -210,30 +193,45 @@ export async function executeTranslationTexts(
     new Set(texts.map((text) => normalizeWhitespace(text)).filter(Boolean)),
   );
   if (uniqueTexts.length === 0) {
-    return {
-      selectedCandidate: plan.primary,
-      translations: new Map(),
-      cacheHits: 0,
-      cacheMisses: 0,
-      attemptedProviders: plan.primary.attempts.map((attempt) => ({ ...attempt })),
-      selectionReason: plan.primary.selectionReason,
-      fallbackTriggered: false,
-      pendingCacheWrites: [],
-    };
+    return createEmptyExecutionResult(plan);
   }
 
-  let attempts = plan.primary.attempts.map((attempt) => ({ ...attempt }));
-  let lastError: Error | null = null;
-  let primaryFailureReason: string | undefined;
+  const result = await executeCandidateTexts(plan, plan.primary, uniqueTexts, cacheContext);
 
-  for (const [index, candidate] of plan.candidates.entries()) {
+  return {
+    selectedCandidate: plan.primary,
+    translations: result.translations,
+    cacheHits: result.cacheHits,
+    cacheMisses: result.cacheMisses,
+    attemptedProviders: plan.primary.attempts.map((attempt) => ({ ...attempt })),
+    selectionReason: plan.primary.selectionReason,
+    fallbackTriggered: false,
+    executionHost: result.executionHost,
+    executionMode: result.executionMode,
+    pendingCacheWrites: result.pendingCacheWrites,
+  };
+}
+
+export async function executeAutoFallbackTranslationTexts(
+  plan: TranslationRoutePlan,
+  texts: string[],
+  cacheContext: TranslationExecutionCacheContext,
+): Promise<TranslationExecutionTextsResult> {
+  const uniqueTexts = Array.from(
+    new Set(texts.map((text) => normalizeWhitespace(text)).filter(Boolean)),
+  );
+  if (uniqueTexts.length === 0) {
+    return createEmptyExecutionResult(plan);
+  }
+
+  const candidates = [plan.primary, ...plan.fallbacks];
+  let attempts: LatestRouteTraceAttempt[] = [];
+  let primaryFailureReason: string | undefined;
+  let lastError: Error | undefined;
+
+  for (const [index, candidate] of candidates.entries()) {
     try {
       const result = await executeCandidateTexts(plan, candidate, uniqueTexts, cacheContext);
-      const selectionReason =
-        index === 0
-          ? candidate.selectionReason
-          : `${plan.primary.selectionReason} Fast fallback engaged after ${primaryFailureReason ?? "an earlier provider failed"}. ${candidate.selectionReason}`;
-
       return {
         selectedCandidate: candidate,
         translations: result.translations,
@@ -241,9 +239,9 @@ export async function executeTranslationTexts(
         cacheMisses: result.cacheMisses,
         attemptedProviders:
           index === 0
-            ? attempts
-            : [...attempts, ...markSelectedAttempt(candidate.attempts, "fallback-selected")],
-        selectionReason,
+            ? candidate.attempts.map((attempt) => ({ ...attempt }))
+            : [...attempts, ...candidate.attempts.map((attempt) => ({ ...attempt }))],
+        selectionReason: candidate.selectionReason,
         fallbackTriggered: index > 0,
         primaryFailureReason,
         executionHost: result.executionHost,
@@ -252,24 +250,19 @@ export async function executeTranslationTexts(
       };
     } catch (error: unknown) {
       const failureReason = error instanceof Error ? error.message : String(error);
-      lastError = error instanceof Error ? error : new Error(failureReason);
-
       logger.warn("Translation provider execution failed", {
         providerId: candidate.providerId,
         error: failureReason,
       });
-      incrementMetric("translation.provider.fast-fallback", 1);
 
       if (index === 0) {
         primaryFailureReason = failureReason;
       }
 
-      attempts =
-        index === 0
-          ? markSelectedAttempt(candidate.attempts, "failed", failureReason)
-          : [...attempts, ...markSelectedAttempt(candidate.attempts, "failed", failureReason)];
+      attempts = [...attempts, ...markFailedAttempt(candidate.attempts, failureReason)];
+      lastError = error instanceof Error ? error : new Error(failureReason);
     }
   }
 
-  throw lastError ?? new Error("No translation provider could execute the request.");
+  throw lastError ?? new Error("No provider in the explicit auto-fallback route could execute.");
 }

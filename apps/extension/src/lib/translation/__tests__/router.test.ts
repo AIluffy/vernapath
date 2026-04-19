@@ -44,46 +44,6 @@ const providerState = vi.hoisted(() => ({
         capabilities: {},
       },
     },
-    libretranslate: {
-      id: "libretranslate",
-      kind: "remote-service",
-      meta: {
-        label: "LibreTranslate",
-        description: "Remote provider.",
-        transport: "browser-direct",
-        supportedTransports: ["browser-direct", "http-api"],
-        capabilities: {
-          providerFamily: "anylang",
-        },
-      },
-    },
-    lmstudio: {
-      id: "lmstudio",
-      kind: "local-server",
-      meta: {
-        label: "LM Studio",
-        description: "Local OpenAI-compatible provider.",
-        transport: "http-api",
-        supportedTransports: ["http-api"],
-        capabilities: {
-          localServer: true,
-          defaultEnabled: false,
-        },
-      },
-    },
-    gateway: {
-      id: "gateway",
-      kind: "remote-service",
-      meta: {
-        label: "AI Gateway",
-        description: "Remote gateway provider.",
-        transport: "http-api",
-        supportedTransports: ["http-api"],
-        capabilities: {
-          defaultEnabled: false,
-        },
-      },
-    },
   },
 }));
 
@@ -92,102 +52,39 @@ const routeTestState = vi.hoisted(() => {
 
   return {
     statuses,
-    getManagedTranslationProviderStatus: vi.fn(
-      async (providerId: string, _settings: unknown, context: { transport?: string } = {}) => {
-        const status = statuses.get(providerId);
-        if (!status) {
-          throw new Error(`Missing mock status for ${providerId}`);
-        }
+    getManagedTranslationProviderStatus: vi.fn(async (providerId: string) => {
+      const status = statuses.get(providerId);
+      if (!status) {
+        throw new Error(`Missing mock status for ${providerId}`);
+      }
 
-        return {
-          ...status,
-          transport: context.transport ?? status.transport,
-        };
-      },
-    ),
+      return status;
+    }),
   };
 });
-
-const BASE_PROVIDER_SETTINGS: Record<string, Record<string, unknown>> = {
-  ollama: { enabled: true, transport: "http-api", baseUrl: "http://127.0.0.1:11434" },
-  "wasm-nmt": { enabled: true, transport: "local-runtime" },
-  webllm: { enabled: true, transport: "browser-direct" },
-  libretranslate: { enabled: false, transport: "browser-direct" },
-  lmstudio: {
-    enabled: false,
-    transport: "http-api",
-    baseUrl: "http://localhost:1234/v1",
-    model: "",
-  },
-  gateway: { enabled: false, transport: "http-api", baseUrl: "", model: "" },
-};
 
 function createSettings(
   overrides: Partial<{
     nativeFirst: boolean;
-    startupMode: "auto" | "lite" | "enhanced";
-    fallbackTranslationMode: "strict-selected-provider" | "auto-fallback";
     selectedProviderId: string;
+    fallbackMode: "strict-selected-provider" | "auto-fallback";
     providerConfigs: Record<string, Record<string, unknown>>;
   }> = {},
 ): any {
-  const {
-    providerConfigs: providerConfigsOverride,
-    selectedProviderId: selectedProviderIdOverride,
-    fallbackTranslationMode: fallbackTranslationModeOverride,
-    ...restOverrides
-  } = overrides;
-  const providerConfigs: Record<string, Record<string, unknown>> = {
-    ...BASE_PROVIDER_SETTINGS,
-    ...providerConfigsOverride,
+  const providerConfigs = {
+    ollama: { enabled: true, transport: "http-api", baseUrl: "http://127.0.0.1:11434" },
+    "wasm-nmt": { enabled: true, transport: "local-runtime" },
+    webllm: { enabled: true, transport: "browser-direct" },
+    ...overrides.providerConfigs,
   };
-  const selectedProviderId = selectedProviderIdOverride ?? "ollama";
 
   return {
-    nativeFirst: true,
-    startupMode: "auto",
-    themePreference: "system",
-    sourceLanguage: "auto",
-    defaultTargetLanguage: "zh-CN",
-    defaultMode: "balanced",
-    autoSwitchToDefaultLanguage: true,
-    defaultPageBehavior: "unavailable-only",
-    showFloatingSwitcher: true,
-    disabledRecipeHosts: [],
-    debug: false,
-    debugEnabledActions: [],
-    ollamaBaseUrl: "http://127.0.0.1:11434",
-    preferredOllamaModel: "",
-    ollamaAutoDetect: true,
-    enableSiteRecipeCache: true,
-    webllmEnabled: true,
-    webllmAutoWarmup: false,
-    preferredWebllmModel: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-    wasmNmtEnabled: true,
-    wasmNmtAutoInitialize: true,
-    detectionStrictness: "balanced",
-    localeNormalizationStrategy: "smart",
-    llmRecipeAssistEnabled: true,
-    recipeCacheEnabled: true,
-    recipeCacheTtlHours: 168,
-    minConfidenceForSkippingLlm: 0.74,
-    autoVerify: false,
-    autoFallback: true,
-    qualityStrategy: "balanced",
-    maxRetry: 2,
-    allowRecipeAutoPromote: true,
-    diagnosticsEnabled: true,
-    performanceTracingEnabled: true,
-    cacheEnabled: true,
-    translationCacheEnabled: true,
-    ollamaHealthCheckIntervalMinutes: 5,
-    maxRecentLogs: 20,
-    maxCacheEntries: 200,
-    ...restOverrides,
+    nativeFirst: overrides.nativeFirst ?? true,
+    startupMode: "enhanced",
     fallbackTranslation: {
-      mode: fallbackTranslationModeOverride ?? "auto-fallback",
+      mode: overrides.fallbackMode ?? "strict-selected-provider",
       selection: {
-        selectedProviderId,
+        selectedProviderId: overrides.selectedProviderId ?? "ollama",
       },
       providerConfigs,
     },
@@ -202,7 +99,7 @@ function createStatus(
     kind: "local-server",
     label: "Provider",
     description: "",
-    transport: "local-runtime",
+    transport: "http-api",
     state: "ready",
     available: true,
     detail: "Provider is ready.",
@@ -221,33 +118,12 @@ vi.mock("~/lib/language/normalization/locale-matcher", () => ({
   }),
 }));
 
-vi.mock("~/lib/translation/providers/base", () => ({
-  getTranslationProviderById: vi.fn(
-    (providerId: keyof typeof providerState.providers) =>
-      providerState.providers[providerId] ?? null,
-  ),
-  getTranslationProviderSelectionLabel: vi.fn(
-    (providerId: keyof typeof providerState.providers) =>
-      providerState.providers[providerId]?.meta.label,
-  ),
-  listRegisteredTranslationProviderIds: vi.fn(() => Object.keys(providerState.providers)),
-}));
-
-vi.mock("~/lib/runtime/feature-flags", () => ({
-  filterRuntimeProviderIds: vi.fn((providerIds: string[]) => providerIds),
-  isRuntimeProviderEnabled: vi.fn((providerId: string) => providerId in providerState.providers),
-}));
-
 vi.mock("~/lib/storage/settings", () => ({
-  getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) =>
-    [
-      settings.fallbackTranslation.selection.selectedProviderId,
-      ...Object.keys(settings.fallbackTranslation.providerConfigs),
-    ].filter(
-      (providerId: string) =>
-        settings.fallbackTranslation.providerConfigs[providerId]?.enabled !== false,
-    ),
-  ),
+  getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
+    settings.fallbackTranslation.selection.selectedProviderId,
+    "wasm-nmt",
+    "webllm",
+  ]),
   getSelectedFallbackProviderId: vi.fn(
     (settings: ReturnType<typeof createSettings>) =>
       settings.fallbackTranslation.selection.selectedProviderId,
@@ -265,23 +141,30 @@ vi.mock("~/lib/shared/metrics", () => ({
   recordProviderSelection: vi.fn(),
 }));
 
+vi.mock("~/lib/translation/providers/base", () => ({
+  getTranslationProviderById: vi.fn(
+    (providerId: keyof typeof providerState.providers) =>
+      providerState.providers[providerId] ?? null,
+  ),
+  getTranslationProviderSelectionLabel: vi.fn(
+    (providerId: keyof typeof providerState.providers) =>
+      providerState.providers[providerId]?.meta.label,
+  ),
+}));
+
 vi.mock("~/lib/translation/provider-status", () => ({
   buildTranslationProviderContext: vi.fn(
-    (settings: ReturnType<typeof createSettings>, overrides: Record<string, unknown> = {}) => ({
+    (_settings: ReturnType<typeof createSettings>, overrides: Record<string, unknown> = {}) => ({
       transport: overrides.transport,
       baseUrl: overrides.baseUrl,
       model: overrides.model,
       enabled: overrides.enabled,
-      autoWarmup: overrides.autoWarmup ?? false,
-      eagerLifecycle: overrides.eagerLifecycle ?? true,
-      translationTask: overrides.translationTask ?? "page-fallback",
-      allowBrowserRuntimeTranslation:
-        overrides.allowBrowserRuntimeTranslation ??
-        (overrides.currentMode ?? "enhanced") === "enhanced",
+      eagerLifecycle: false,
+      translationTask: "page-fallback",
+      allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
       sourceLanguage: overrides.sourceLanguage,
       targetLanguage: overrides.targetLanguage,
-      currentMode: overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced"),
-      timeoutMs: overrides.timeoutMs,
+      currentMode: overrides.currentMode ?? "enhanced",
     }),
   ),
   buildProviderScopedTranslationProviderContext: vi.fn(
@@ -297,16 +180,12 @@ vi.mock("~/lib/translation/provider-status", () => ({
       model: overrides.model ?? settings.fallbackTranslation.providerConfigs[providerId]?.model,
       enabled:
         overrides.enabled ?? settings.fallbackTranslation.providerConfigs[providerId]?.enabled,
-      autoWarmup: overrides.autoWarmup ?? false,
-      eagerLifecycle: overrides.eagerLifecycle ?? true,
-      translationTask: overrides.translationTask ?? "page-fallback",
-      allowBrowserRuntimeTranslation:
-        overrides.allowBrowserRuntimeTranslation ??
-        (overrides.currentMode ?? "enhanced") === "enhanced",
+      eagerLifecycle: false,
+      translationTask: "page-fallback",
+      allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
       sourceLanguage: overrides.sourceLanguage,
       targetLanguage: overrides.targetLanguage,
-      currentMode: overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced"),
-      timeoutMs: overrides.timeoutMs,
+      currentMode: overrides.currentMode ?? "enhanced",
     }),
   ),
   getManagedTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
@@ -318,56 +197,16 @@ vi.mock("~/lib/translation/provider-status", () => ({
 }));
 
 vi.mock("~/lib/translation/providers/anylang/transport-policy", () => ({
-  resolveAnylangTransportPolicy: vi.fn(
-    ({
-      meta,
-      context,
-    }: {
-      meta: {
-        label: string;
-        transport: string;
-        supportedTransports?: string[];
-        capabilities?: Record<string, unknown>;
-      };
-      context: { baseUrl?: string; allowBrowserRuntimeTranslation?: boolean; transport?: string };
-    }) => {
-      const transport =
-        context.transport && meta.supportedTransports?.includes(context.transport)
-          ? context.transport
-          : meta.transport === "browser-direct" && context.baseUrl
-            ? "http-api"
-            : meta.transport;
-
-      if (meta.capabilities?.requiresConfiguredBaseUrl && !context.baseUrl) {
-        return {
-          allowed: false,
-          transport,
-          reasonCode: "setup-required",
-          reason: `${meta.label} requires configured http-api base URL.`,
-        };
-      }
-
-      if (transport === "browser-direct" && context.allowBrowserRuntimeTranslation === false) {
-        return {
-          allowed: false,
-          transport,
-          reasonCode: "blocked-by-transport",
-          reason: `${meta.label} browser-direct transport is not allowed for this request.`,
-        };
-      }
-
-      return {
-        allowed: true,
-        transport,
-      };
-    },
-  ),
+  resolveAnylangTransportPolicy: vi.fn(({ meta }: { meta: { transport: string } }) => ({
+    allowed: true,
+    transport: meta.transport,
+  })),
 }));
 
 import {
-  buildProviderPriority,
   inspectTranslationProviderRoute,
   resolveNativeFirstRoute,
+  resolveTranslationProviderRoute,
 } from "../router";
 
 describe("translation router", () => {
@@ -392,77 +231,47 @@ describe("translation router", () => {
     );
 
     expect(decision?.providerId).toBe("native-site-switch");
-    expect(decision?.reason).toContain("native-site-switch");
   });
 
-  it("reports blocked-by-mode when webllm is evaluated in lite mode", async () => {
-    routeTestState.statuses.set(
-      "webllm",
-      createStatus({
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        transport: "browser-direct",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "zh-CN",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "webllm",
-        }),
-        currentMode: "lite",
-        allowedProviderIds: ["webllm"],
-      },
-    );
-
-    expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts).toHaveLength(1);
-    expect(inspection.attempts[0]?.providerId).toBe("webllm");
-    expect(inspection.attempts[0]?.reasonCode).toBe("blocked-by-mode");
-  });
-
-  it("reports blocked-by-policy when browser runtime translation is disabled", async () => {
-    routeTestState.statuses.set(
-      "webllm",
-      createStatus({
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        transport: "browser-direct",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "zh-CN",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "webllm",
-        }),
-        currentMode: "enhanced",
-        allowBrowserRuntimeTranslation: false,
-        allowedProviderIds: ["webllm"],
-      },
-    );
-
-    expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts[0]?.reasonCode).toBe("blocked-by-policy");
-    expect(inspection.attempts[0]?.transport).toBe("browser-direct");
-  });
-
-  it("selects wasm-nmt when ollama is unavailable and webllm is blocked-by-policy", async () => {
+  it("checks only the selected provider in strict mode", async () => {
     routeTestState.statuses.set(
       "ollama",
       createStatus({
         id: "ollama",
-        kind: "local-server",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "ollama",
+        }),
+      },
+    );
+
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(1);
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledWith(
+      "ollama",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]?.providerId).toBe("ollama");
+    expect(inspection.decision?.providerId).toBe("ollama");
+    expect(inspection.decision?.reason).toContain("configured fallback provider");
+  });
+
+  it("fails immediately when the selected provider is unavailable", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
         label: "Ollama",
         transport: "http-api",
         state: "offline",
@@ -470,23 +279,21 @@ describe("translation router", () => {
         detail: "Local Ollama endpoint is unavailable.",
       }),
     );
-    routeTestState.statuses.set(
-      "webllm",
-      createStatus({
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        transport: "browser-direct",
-      }),
-    );
-    routeTestState.statuses.set(
-      "wasm-nmt",
-      createStatus({
-        id: "wasm-nmt",
-        kind: "wasm-runtime",
-        label: "WASM NMT",
-        transport: "local-runtime",
-      }),
+
+    await expect(
+      resolveTranslationProviderRoute(
+        {
+          sourceLanguage: "en",
+          targetLanguage: "fr",
+        },
+        {
+          settings: createSettings({
+            selectedProviderId: "ollama",
+          }),
+        },
+      ),
+    ).rejects.toThrow(
+      "The selected fallback provider is not ready or compatible with the requested language pair.",
     );
 
     const inspection = await inspectTranslationProviderRoute(
@@ -498,367 +305,12 @@ describe("translation router", () => {
         settings: createSettings({
           selectedProviderId: "ollama",
         }),
-        currentMode: "enhanced",
-        allowBrowserRuntimeTranslation: false,
-        allowedProviderIds: ["ollama", "webllm", "wasm-nmt"],
       },
     );
 
-    expect(inspection.decision?.providerId).toBe("wasm-nmt");
+    expect(inspection.attempts).toHaveLength(1);
     expect(inspection.attempts[0]?.providerId).toBe("ollama");
     expect(inspection.attempts[0]?.reasonCode).toBe("not-ready");
-    expect(inspection.attempts[1]?.providerId).toBe("webllm");
-    expect(inspection.attempts[1]?.reasonCode).toBe("blocked-by-policy");
-  });
-
-  it("selects wasm-nmt when ollama is disabled in lite mode", async () => {
-    routeTestState.statuses.set(
-      "ollama",
-      createStatus({
-        id: "ollama",
-        kind: "local-server",
-        label: "Ollama",
-        transport: "http-api",
-      }),
-    );
-    routeTestState.statuses.set(
-      "webllm",
-      createStatus({
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        transport: "browser-direct",
-      }),
-    );
-    routeTestState.statuses.set(
-      "wasm-nmt",
-      createStatus({
-        id: "wasm-nmt",
-        kind: "wasm-runtime",
-        label: "WASM NMT",
-        transport: "local-runtime",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "de",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "ollama",
-          providerConfigs: {
-            ollama: { enabled: false, transport: "http-api" },
-            webllm: { enabled: true, transport: "browser-direct" },
-            "wasm-nmt": { enabled: true, transport: "local-runtime" },
-          },
-        }),
-        currentMode: "lite",
-        allowedProviderIds: ["ollama", "webllm", "wasm-nmt"],
-      },
-    );
-
-    expect(inspection.decision?.providerId).toBe("wasm-nmt");
-    expect(inspection.attempts[0]?.providerId).toBe("ollama");
-    expect(inspection.attempts[0]?.reasonCode).toBe("disabled");
-    expect(inspection.attempts[1]?.providerId).toBe("wasm-nmt");
-    expect(inspection.attempts[1]?.reasonCode).toBe("selected");
-  });
-
-  it("reports blocked-by-transport for browser-direct remote providers", async () => {
-    routeTestState.statuses.set(
-      "libretranslate",
-      createStatus({
-        id: "libretranslate",
-        kind: "remote-service",
-        label: "LibreTranslate",
-        transport: "browser-direct",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "fr",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "libretranslate",
-          providerConfigs: {
-            libretranslate: {
-              enabled: true,
-              transport: "browser-direct",
-            },
-          },
-        }),
-        currentMode: "enhanced",
-        allowBrowserRuntimeTranslation: false,
-        allowedProviderIds: ["libretranslate"],
-      },
-    );
-
     expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts[0]?.providerId).toBe("libretranslate");
-    expect(inspection.attempts[0]?.reasonCode).toBe("blocked-by-transport");
-    expect(inspection.attempts[0]?.transport).toBe("browser-direct");
-  });
-
-  it("reports setup-required for remote providers that need a configured base url", async () => {
-    routeTestState.statuses.set(
-      "gateway",
-      createStatus({
-        id: "gateway",
-        kind: "remote-service",
-        label: "AI Gateway",
-        transport: "http-api",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "zh-CN",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "gateway",
-          providerConfigs: {
-            gateway: {
-              enabled: true,
-              transport: "http-api",
-            },
-          },
-        }),
-        currentMode: "enhanced",
-        allowedProviderIds: ["gateway"],
-      },
-    );
-
-    expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts[0]?.providerId).toBe("gateway");
-    expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
-    expect(inspection.attempts[0]?.transport).toBe("http-api");
-  });
-
-  it("reports setup-required for gateway when base url or model is missing", async () => {
-    routeTestState.statuses.set(
-      "gateway",
-      createStatus({
-        id: "gateway",
-        kind: "remote-service",
-        label: "AI Gateway",
-        transport: "http-api",
-        state: "offline",
-        available: false,
-        detail: "Configure a gateway base URL and model before enabling remote fallback.",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "zh-CN",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "gateway",
-          providerConfigs: {
-            gateway: {
-              enabled: true,
-              transport: "http-api",
-              baseUrl: "",
-              model: "",
-            },
-          },
-        }),
-        currentMode: "enhanced",
-        allowedProviderIds: ["gateway"],
-      },
-    );
-
-    expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts[0]?.providerId).toBe("gateway");
-    expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
-    expect(inspection.attempts[0]?.reason).toContain("Configure a gateway base URL and model");
-  });
-
-  it("reports setup-required for lmstudio when endpoint or model is missing", async () => {
-    routeTestState.statuses.set(
-      "lmstudio",
-      createStatus({
-        id: "lmstudio",
-        kind: "local-server",
-        label: "LM Studio",
-        transport: "http-api",
-        state: "offline",
-        available: false,
-        detail: "Set the LM Studio endpoint and model before using the local server fallback.",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "zh-CN",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "lmstudio",
-          providerConfigs: {
-            lmstudio: {
-              enabled: true,
-              transport: "http-api",
-              baseUrl: "",
-              model: "",
-            },
-          },
-        }),
-        currentMode: "enhanced",
-        allowedProviderIds: ["lmstudio"],
-      },
-    );
-
-    expect(inspection.decision).toBeUndefined();
-    expect(inspection.attempts[0]?.providerId).toBe("lmstudio");
-    expect(inspection.attempts[0]?.reasonCode).toBe("setup-required");
-    expect(inspection.attempts[0]?.reason).toContain("LM Studio endpoint and model");
-  });
-
-  it("explains when gateway is selected through explicit provider priority", async () => {
-    routeTestState.statuses.set(
-      "gateway",
-      createStatus({
-        id: "gateway",
-        kind: "remote-service",
-        label: "AI Gateway",
-        transport: "http-api",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "fr",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "gateway",
-          providerConfigs: {
-            gateway: {
-              enabled: true,
-              transport: "http-api",
-              baseUrl: "https://gateway.example.com",
-              model: "gpt-4.1-mini",
-            },
-          },
-        }),
-        currentMode: "enhanced",
-        allowedProviderIds: ["gateway"],
-      },
-    );
-
-    expect(inspection.decision?.providerId).toBe("gateway");
-    expect(inspection.decision?.reason).toContain("AI Gateway");
-    expect(inspection.decision?.reason).toContain("ranked highest");
-  });
-
-  it("explains when lmstudio is selected from the default local-first fallback order", async () => {
-    routeTestState.statuses.set(
-      "ollama",
-      createStatus({
-        id: "ollama",
-        kind: "local-server",
-        label: "Ollama",
-        transport: "http-api",
-      }),
-    );
-    routeTestState.statuses.set(
-      "wasm-nmt",
-      createStatus({
-        id: "wasm-nmt",
-        kind: "wasm-runtime",
-        label: "WASM NMT",
-        transport: "local-runtime",
-      }),
-    );
-    routeTestState.statuses.set(
-      "webllm",
-      createStatus({
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        transport: "browser-direct",
-      }),
-    );
-    routeTestState.statuses.set(
-      "lmstudio",
-      createStatus({
-        id: "lmstudio",
-        kind: "local-server",
-        label: "LM Studio",
-        transport: "http-api",
-      }),
-    );
-
-    const inspection = await inspectTranslationProviderRoute(
-      {
-        sourceLanguage: "en",
-        targetLanguage: "fr",
-      },
-      {
-        settings: createSettings({
-          selectedProviderId: "ollama",
-          providerConfigs: {
-            ollama: { enabled: false, transport: "http-api" },
-            "wasm-nmt": { enabled: false, transport: "local-runtime" },
-            webllm: { enabled: false, transport: "browser-direct" },
-            lmstudio: {
-              enabled: true,
-              transport: "http-api",
-              baseUrl: "http://localhost:1234/v1",
-              model: "qwen2.5-7b-instruct",
-            },
-          },
-        }),
-        currentMode: "enhanced",
-        allowedProviderIds: ["ollama", "wasm-nmt", "webllm", "lmstudio"],
-      },
-    );
-
-    expect(inspection.decision?.providerId).toBe("lmstudio");
-    expect(inspection.decision?.reason).toContain("LM Studio");
-    expect(inspection.decision?.reason).toContain("local-first fallback order");
-  });
-
-  it("keeps gateway and lmstudio behind the existing defaults until users reorder them", async () => {
-    const priority = await buildProviderPriority(
-      createSettings({
-        selectedProviderId: "ollama",
-        providerConfigs: {
-          ollama: { enabled: true, transport: "http-api" },
-          "wasm-nmt": { enabled: true, transport: "local-runtime" },
-          webllm: { enabled: true, transport: "browser-direct" },
-          lmstudio: {
-            enabled: true,
-            transport: "http-api",
-            baseUrl: "http://localhost:1234/v1",
-            model: "llama-3.1-8b",
-          },
-          gateway: {
-            enabled: true,
-            transport: "http-api",
-            baseUrl: "https://gateway.example.com",
-            model: "gpt-4.1-mini",
-          },
-        },
-      }),
-      "enhanced",
-    );
-
-    expect(priority.indexOf("ollama")).toBeLessThan(priority.indexOf("lmstudio"));
-    expect(priority.indexOf("webllm")).toBeLessThan(priority.indexOf("gateway"));
-    expect(priority.at(-2)).toBe("lmstudio");
-    expect(priority.at(-1)).toBe("gateway");
   });
 });

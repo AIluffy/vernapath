@@ -1,17 +1,6 @@
 import { matchLocaleLoose } from "~/lib/language/normalization/locale-matcher";
 import type { SiteLanguageCapability } from "~/lib/language/types";
 import {
-  getTranslationProviderById,
-  getTranslationProviderSelectionLabel,
-  listRegisteredTranslationProviderIds,
-  type ProviderPairSupportResult,
-  type TranslationProviderContext,
-  type TranslationProviderId,
-  type TranslationRouteAttemptReasonCode,
-  type TranslationProviderStatus,
-} from "~/lib/translation/providers/base";
-import { filterRuntimeProviderIds, isRuntimeProviderEnabled } from "~/lib/runtime/feature-flags";
-import {
   getFallbackTranslationProviderIds,
   getSettings,
   getSelectedFallbackProviderId,
@@ -27,7 +16,16 @@ import {
   getTranslationProviderEnabled,
 } from "~/lib/translation/provider-status";
 import { resolveAnylangTransportPolicy } from "~/lib/translation/providers/anylang/transport-policy";
-import type { LatestRouteTraceAttempt, TranslationRequest } from "~/lib/translation/types";
+import {
+  getTranslationProviderById,
+  getTranslationProviderSelectionLabel,
+  type ProviderPairSupportResult,
+  type TranslationProviderContext,
+  type TranslationProviderId,
+  type TranslationProviderStatus,
+  type TranslationRouteAttemptReasonCode,
+} from "~/lib/translation/providers/base";
+import type { TranslationRequest } from "~/lib/translation/types";
 
 export interface TranslationRouterContext extends TranslationProviderContext {
   settings?: ExtensionSettings;
@@ -35,7 +33,18 @@ export interface TranslationRouterContext extends TranslationProviderContext {
   allowedProviderIds?: TranslationProviderId[];
 }
 
-export interface ProviderAttemptTrace extends LatestRouteTraceAttempt {}
+export interface ProviderAttemptTrace {
+  providerId: TranslationProviderId;
+  modelRef?: string;
+  providerVariant?: string;
+  transport?: TranslationProviderStatus["transport"];
+  state: string;
+  available: boolean;
+  pairSupported: boolean;
+  reasonCode?: TranslationRouteAttemptReasonCode;
+  stage?: "route" | "fallback";
+  reason: string;
+}
 
 export interface TranslationRouteDecision {
   providerId: TranslationProviderId;
@@ -47,6 +56,11 @@ export interface TranslationRouteDecision {
 export interface TranslationRouteInspection {
   attempts: ProviderAttemptTrace[];
   decision?: TranslationRouteDecision;
+}
+
+export interface NativeFirstRouteDecision {
+  providerId: "native-site-switch";
+  reason: string;
 }
 
 interface ProviderCandidateEvaluation {
@@ -61,44 +75,6 @@ interface ProviderCandidateEvaluation {
   policyReason?: string;
 }
 
-export interface NativeFirstRouteDecision {
-  providerId: "native-site-switch";
-  reason: string;
-}
-
-const DEFAULT_PROVIDER_PRIORITY: TranslationProviderId[] = filterRuntimeProviderIds(
-  listRegisteredTranslationProviderIds(),
-) as TranslationProviderId[];
-
-function dedupeProviderIds(providerIds: readonly TranslationProviderId[]): TranslationProviderId[] {
-  return providerIds.filter(
-    (providerId, index, collection) => collection.indexOf(providerId) === index,
-  );
-}
-
-function moveToFront(
-  providerIds: TranslationProviderId[],
-  providerId: TranslationProviderId,
-): TranslationProviderId[] {
-  return dedupeProviderIds([providerId, ...providerIds]);
-}
-
-function moveBefore(
-  providerIds: TranslationProviderId[],
-  providerId: TranslationProviderId,
-  beforeProviderId: TranslationProviderId,
-): TranslationProviderId[] {
-  const filtered = providerIds.filter((candidate) => candidate !== providerId);
-  const beforeIndex = filtered.indexOf(beforeProviderId);
-  if (beforeIndex === -1) {
-    filtered.push(providerId);
-    return filtered;
-  }
-
-  filtered.splice(beforeIndex, 0, providerId);
-  return filtered;
-}
-
 async function resolveCurrentMode(settings: ExtensionSettings): Promise<"lite" | "enhanced"> {
   const extensionState = await getExtensionState();
   if (extensionState.lightweightMode || settings.startupMode === "lite") {
@@ -108,27 +84,32 @@ async function resolveCurrentMode(settings: ExtensionSettings): Promise<"lite" |
   return "enhanced";
 }
 
-export async function buildProviderPriority(
-  settings: ExtensionSettings,
-  currentMode: "lite" | "enhanced",
-): Promise<TranslationProviderId[]> {
-  let priority = dedupeProviderIds([
-    ...getFallbackTranslationProviderIds(settings),
-    ...DEFAULT_PROVIDER_PRIORITY,
-  ]);
-  const preferredProviderId = getSelectedFallbackProviderId(settings);
+async function buildResolvedProviderContext(
+  input: TranslationRequest,
+  context?: TranslationRouterContext,
+): Promise<{
+  settings: ExtensionSettings;
+  currentMode: "lite" | "enhanced";
+  providerContext: TranslationProviderContext;
+}> {
+  const settings = context?.settings ?? (await getSettings());
+  const currentMode = context?.currentMode ?? (await resolveCurrentMode(settings));
+  const providerContext = buildTranslationProviderContext(settings, {
+    ...context,
+    sourceLanguage: input.sourceLanguage,
+    targetLanguage: input.targetLanguage,
+    currentMode,
+    eagerLifecycle: false,
+    translationTask: context?.translationTask ?? "page-fallback",
+    allowBrowserRuntimeTranslation:
+      context?.allowBrowserRuntimeTranslation ?? currentMode === "enhanced",
+  });
 
-  priority = moveToFront(priority, preferredProviderId);
-
-  if (currentMode === "lite" && preferredProviderId !== "webllm") {
-    priority = moveBefore(priority, "wasm-nmt", "webllm");
-  }
-
-  if (currentMode === "lite" && isRuntimeProviderEnabled("mock")) {
-    priority = moveBefore(priority, "mock", "webllm");
-  }
-
-  return dedupeProviderIds(priority);
+  return {
+    settings,
+    currentMode,
+    providerContext,
+  };
 }
 
 export function resolveNativeFirstRoute(
@@ -161,6 +142,34 @@ export function resolveNativeFirstRoute(
   };
 }
 
+export function resolveSelectedFallbackProvider(
+  settings: Pick<ExtensionSettings, "fallbackTranslation">,
+  context?: Pick<TranslationRouterContext, "excludedProviderIds" | "allowedProviderIds">,
+): TranslationProviderId | null {
+  const providerId = getSelectedFallbackProviderId(settings);
+
+  if (context?.excludedProviderIds?.includes(providerId)) {
+    return null;
+  }
+
+  if (context?.allowedProviderIds && !context.allowedProviderIds.includes(providerId)) {
+    return null;
+  }
+
+  return providerId;
+}
+
+function resolveAutoFallbackProviderIds(
+  settings: ExtensionSettings,
+  context?: Pick<TranslationRouterContext, "excludedProviderIds" | "allowedProviderIds">,
+): TranslationProviderId[] {
+  return getFallbackTranslationProviderIds(settings).filter(
+    (providerId) =>
+      !context?.excludedProviderIds?.includes(providerId) &&
+      (!context?.allowedProviderIds || context.allowedProviderIds.includes(providerId)),
+  );
+}
+
 async function getPairSupport(
   providerId: TranslationProviderId,
   sourceLanguage: string | undefined,
@@ -181,39 +190,8 @@ async function getPairSupport(
 
   return {
     supported: true,
-    reason:
-      providerId === "mock"
-        ? "Mock translation accepts every language pair as a deterministic last resort."
-        : `${provider.meta.label} is treated as broadly capable when the provider is ready.`,
+    reason: `${provider.meta.label} is treated as broadly capable when the provider is ready.`,
   };
-}
-
-function getAttemptReason(
-  evaluation: ProviderCandidateEvaluation,
-  currentMode: "lite" | "enhanced",
-  setupRequiredReason?: string,
-): string {
-  if (!evaluation.enabled) {
-    return `${evaluation.status.label} is disabled in settings.`;
-  }
-
-  if (!evaluation.policyAllowed) {
-    return evaluation.policyReason ?? `${evaluation.status.label} is blocked by routing policy.`;
-  }
-
-  if (setupRequiredReason) {
-    return setupRequiredReason;
-  }
-
-  if (!evaluation.status.available) {
-    return `${evaluation.status.label} is not ready: ${evaluation.status.detail}`;
-  }
-
-  if (!evaluation.pairSupport.supported) {
-    return evaluation.pairSupport.reason;
-  }
-
-  return `${evaluation.status.label} is selected for ${currentMode} mode.`;
 }
 
 function hasConfiguredProviderValue(value: string | undefined): boolean {
@@ -237,53 +215,59 @@ function getSetupRequiredReason(
     return (
       evaluation.status.detail ||
       (evaluation.providerId === "gateway"
-        ? "Configure a gateway base URL and model before enabling remote fallback."
-        : "Set the LM Studio endpoint and model before using the local server fallback.")
+        ? "Configure a gateway base URL and model before using the selected fallback provider."
+        : "Set the LM Studio endpoint and model before using the selected fallback provider.")
     );
   }
 
   return undefined;
 }
 
-function getSelectionReason(
-  providerId: TranslationProviderId,
-  settings: ExtensionSettings,
-  priority: readonly TranslationProviderId[],
+function getSelectedProviderAttemptReason(
+  evaluation: ProviderCandidateEvaluation,
+  routeMode: "strict-selected-provider" | "auto-fallback",
+  setupRequiredReason?: string,
 ): string {
-  const provider = getTranslationProviderById(providerId);
+  if (!evaluation.enabled) {
+    return `${evaluation.status.label} is disabled in settings.`;
+  }
+
+  if (!evaluation.policyAllowed) {
+    return evaluation.policyReason ?? `${evaluation.status.label} is blocked by routing policy.`;
+  }
+
+  if (setupRequiredReason) {
+    return setupRequiredReason;
+  }
+
+  if (!evaluation.status.available) {
+    return `${evaluation.status.label} is not ready: ${evaluation.status.detail}`;
+  }
+
+  if (!evaluation.pairSupport.supported) {
+    return evaluation.pairSupport.reason;
+  }
+
+  return routeMode === "strict-selected-provider"
+    ? `${evaluation.status.label} is the selected fallback provider and is ready for this request.`
+    : `${evaluation.status.label} is ready for explicit auto-fallback routing.`;
+}
+
+function getStrictSelectionReason(
+  providerId: TranslationProviderId,
+  settings: Pick<ExtensionSettings, "fallbackTranslation">,
+): string {
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
-  const rankedHighest = priority[0] === providerId;
-  const explicitlyPreferred = getSelectedFallbackProviderId(settings) === providerId;
+  const selectedProviderId = getSelectedFallbackProviderId(settings);
 
-  if (providerId === "wasm-nmt") {
-    return "Selected WASM NMT because an offline deterministic fallback is available.";
-  }
+  return selectedProviderId === providerId
+    ? `Selected ${label} because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.`
+    : `Selected ${label} because strict selected-provider routing was scoped directly to this provider.`;
+}
 
-  if (providerId === "ollama") {
-    return "Selected Ollama because the local provider is reachable and ranked highest.";
-  }
-
-  if (providerId === "webllm") {
-    return "Selected WebLLM because it is ready and allowed by the current startup mode and translation policy.";
-  }
-
-  if (providerId === "gateway") {
-    return rankedHighest && explicitlyPreferred
-      ? `Selected ${label} because it is ready and ranked highest in your configured fallback priority.`
-      : `Selected ${label} because earlier providers were skipped and it is the first ready provider remaining in your fallback priority.`;
-  }
-
-  if (providerId === "lmstudio") {
-    return rankedHighest && explicitlyPreferred
-      ? `Selected ${label} because it is ready and ranked highest in your configured fallback priority.`
-      : `Selected ${label} because it is the first ready provider remaining in the local-first fallback order.`;
-  }
-
-  if (provider && provider.meta.capabilities?.providerFamily === "anylang") {
-    return `Selected ${label} because the curated adapter is ready and allowed by the current transport policy.`;
-  }
-
-  return "Selected mock translation as the final deterministic fallback during tests.";
+function getAutoFallbackSelectionReason(providerId: TranslationProviderId): string {
+  const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
+  return `Selected ${label} because it is the first ready provider in explicit auto-fallback mode.`;
 }
 
 function evaluateProviderPolicy(
@@ -376,76 +360,137 @@ async function evaluateProviderCandidate(
   };
 }
 
+async function inspectProviderRouteById(
+  providerId: TranslationProviderId,
+  input: TranslationRequest,
+  settings: ExtensionSettings,
+  currentMode: "lite" | "enhanced",
+  providerContext: TranslationProviderContext,
+  routeMode: "strict-selected-provider" | "auto-fallback",
+  selectionReason: string,
+): Promise<TranslationRouteInspection> {
+  const evaluation = await evaluateProviderCandidate(providerId, input, settings, providerContext);
+  const setupRequiredReason = getSetupRequiredReason(evaluation);
+  const attempt: ProviderAttemptTrace = {
+    providerId,
+    transport: evaluation.resolvedTransport,
+    state: evaluation.status.state,
+    available: evaluation.status.available,
+    pairSupported: evaluation.pairSupport.supported,
+    reasonCode: !evaluation.enabled
+      ? "disabled"
+      : !evaluation.policyAllowed
+        ? (evaluation.policyReasonCode ?? "blocked-by-policy")
+        : setupRequiredReason
+          ? "setup-required"
+          : !evaluation.status.available
+            ? "not-ready"
+            : !evaluation.pairSupport.supported
+              ? "pair-unsupported"
+              : "selected",
+    stage: "route",
+    reason: getSelectedProviderAttemptReason(evaluation, routeMode, setupRequiredReason),
+  };
+
+  if (
+    !evaluation.enabled ||
+    !evaluation.policyAllowed ||
+    setupRequiredReason ||
+    !evaluation.status.available ||
+    !evaluation.pairSupport.supported
+  ) {
+    return {
+      attempts: [attempt],
+    };
+  }
+
+  recordProviderSelection(providerId, selectionReason);
+  return {
+    attempts: [attempt],
+    decision: {
+      providerId,
+      providerContext: evaluation.context,
+      attempts: [attempt],
+      reason: selectionReason,
+    },
+  };
+}
+
+export async function inspectTranslationProviderCandidate(
+  providerId: TranslationProviderId,
+  input: TranslationRequest,
+  context?: TranslationRouterContext,
+): Promise<TranslationRouteInspection> {
+  const { settings, currentMode, providerContext } = await buildResolvedProviderContext(
+    input,
+    context,
+  );
+
+  return inspectProviderRouteById(
+    providerId,
+    input,
+    settings,
+    currentMode,
+    providerContext,
+    "strict-selected-provider",
+    getStrictSelectionReason(providerId, settings),
+  );
+}
+
 export async function inspectTranslationProviderRoute(
   input: TranslationRequest,
   context?: TranslationRouterContext,
 ): Promise<TranslationRouteInspection> {
-  const settings = context?.settings ?? (await getSettings());
-  const currentMode = context?.currentMode ?? (await resolveCurrentMode(settings));
-  const providerContext = buildTranslationProviderContext(settings, {
-    ...context,
-    sourceLanguage: input.sourceLanguage,
-    targetLanguage: input.targetLanguage,
-    currentMode,
-    eagerLifecycle: false,
-    translationTask: context?.translationTask ?? "page-fallback",
-    allowBrowserRuntimeTranslation:
-      context?.allowBrowserRuntimeTranslation ?? currentMode === "enhanced",
-  });
-
-  const priority = (await buildProviderPriority(settings, currentMode)).filter(
-    (providerId) =>
-      !context?.excludedProviderIds?.includes(providerId) &&
-      (!context?.allowedProviderIds || context.allowedProviderIds.includes(providerId)),
+  const { settings, currentMode, providerContext } = await buildResolvedProviderContext(
+    input,
+    context,
   );
+  const selectedProviderId = resolveSelectedFallbackProvider(settings, context);
+  if (!selectedProviderId) {
+    return {
+      attempts: [],
+    };
+  }
+
+  return inspectProviderRouteById(
+    selectedProviderId,
+    input,
+    settings,
+    currentMode,
+    providerContext,
+    "strict-selected-provider",
+    getStrictSelectionReason(selectedProviderId, settings),
+  );
+}
+
+export async function inspectAutoFallbackTranslationProviderRoute(
+  input: TranslationRequest,
+  context?: TranslationRouterContext,
+): Promise<TranslationRouteInspection> {
+  const { settings, currentMode, providerContext } = await buildResolvedProviderContext(
+    input,
+    context,
+  );
+  const providerIds = resolveAutoFallbackProviderIds(settings, context);
   const attempts: ProviderAttemptTrace[] = [];
 
-  for (const providerId of priority) {
-    const evaluation = await evaluateProviderCandidate(
+  for (const providerId of providerIds) {
+    const inspection = await inspectProviderRouteById(
       providerId,
       input,
       settings,
+      currentMode,
       providerContext,
+      "auto-fallback",
+      getAutoFallbackSelectionReason(providerId),
     );
-    const setupRequiredReason = getSetupRequiredReason(evaluation);
-
-    attempts.push({
-      providerId,
-      transport: evaluation.resolvedTransport,
-      state: evaluation.status.state,
-      available: evaluation.status.available,
-      pairSupported: evaluation.pairSupport.supported,
-      reasonCode: !evaluation.enabled
-        ? "disabled"
-        : !evaluation.policyAllowed
-          ? (evaluation.policyReasonCode ?? "blocked-by-policy")
-          : setupRequiredReason
-            ? "setup-required"
-            : !evaluation.status.available
-              ? "not-ready"
-              : !evaluation.pairSupport.supported
-                ? "pair-unsupported"
-                : "selected",
-      stage: "route",
-      reason: getAttemptReason(evaluation, currentMode, setupRequiredReason),
-    });
-
-    if (
-      evaluation.enabled &&
-      evaluation.policyAllowed &&
-      !setupRequiredReason &&
-      evaluation.status.available &&
-      evaluation.pairSupport.supported
-    ) {
-      const reason = getSelectionReason(providerId, settings, priority);
-      recordProviderSelection(providerId, reason);
+    attempts.push(...inspection.attempts);
+    if (inspection.decision) {
       return {
         attempts,
         decision: {
-          providerId,
-          providerContext: evaluation.context,
+          ...inspection.decision,
           attempts,
-          reason,
         },
       };
     }
@@ -466,20 +511,43 @@ export async function resolveTranslationProviderRoute(
   }
 
   throw new Error(
-    "No translation provider is currently ready and compatible with the requested language pair.",
+    "The selected fallback provider is not ready or compatible with the requested language pair.",
+  );
+}
+
+export async function resolveAutoFallbackTranslationProviderRoute(
+  input: TranslationRequest,
+  context?: TranslationRouterContext,
+): Promise<TranslationRouteDecision> {
+  const inspection = await inspectAutoFallbackTranslationProviderRoute(input, context);
+  if (inspection.decision) {
+    return inspection.decision;
+  }
+
+  throw new Error(
+    "No provider in the explicit auto-fallback route is ready or compatible with the requested language pair.",
   );
 }
 
 export async function getFallbackProvider(
   context?: TranslationRouterContext,
 ): Promise<TranslationProviderId> {
+  const settings = context?.settings ?? (await getSettings());
+  const resolver =
+    settings.fallbackTranslation.mode === "auto-fallback"
+      ? resolveAutoFallbackTranslationProviderRoute
+      : resolveTranslationProviderRoute;
+
   return (
-    await resolveTranslationProviderRoute(
+    await resolver(
       {
         sourceLanguage: context?.sourceLanguage,
         targetLanguage: context?.targetLanguage ?? "en",
       },
-      context,
+      {
+        ...context,
+        settings,
+      },
     )
   ).providerId;
 }
@@ -491,21 +559,28 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
   }>
 > {
   const settings = context?.settings ?? (await getSettings());
-  const currentMode = context?.currentMode ?? (await resolveCurrentMode(settings));
-  const providerContext = buildTranslationProviderContext(settings, {
-    ...context,
-    currentMode,
-    eagerLifecycle: false,
-  });
-  const providerIds = dedupeProviderIds([
-    ...getFallbackTranslationProviderIds(settings),
-    ...DEFAULT_PROVIDER_PRIORITY,
-  ]).filter((providerId) => isRuntimeProviderEnabled(providerId));
+  const { currentMode, providerContext } = await buildResolvedProviderContext(
+    {
+      sourceLanguage: context?.sourceLanguage,
+      targetLanguage: context?.targetLanguage ?? "en",
+    },
+    {
+      ...context,
+      settings,
+    },
+  );
+  const providerIds =
+    settings.fallbackTranslation.mode === "auto-fallback"
+      ? resolveAutoFallbackProviderIds(settings, context)
+      : resolveSelectedFallbackProvider(settings, context)
+        ? [resolveSelectedFallbackProvider(settings, context)!]
+        : [];
 
   return Promise.all(
     providerIds.map(async (providerId) => {
       const status = await getPassiveTranslationProviderStatus(providerId, settings, {
         ...providerContext,
+        currentMode,
         enabled: getTranslationProviderEnabled(providerId, settings),
       });
       return {
@@ -519,13 +594,5 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
 export async function getTranslationProvider(
   context?: TranslationRouterContext,
 ): Promise<TranslationProviderId> {
-  return (
-    await resolveTranslationProviderRoute(
-      {
-        sourceLanguage: context?.sourceLanguage,
-        targetLanguage: context?.targetLanguage ?? "en",
-      },
-      context,
-    )
-  ).providerId;
+  return getFallbackProvider(context);
 }
