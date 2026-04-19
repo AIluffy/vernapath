@@ -317,8 +317,15 @@ export interface AiHealthStore {
   providers: Record<string, AiProviderHealthSnapshot>;
 }
 
+export interface AiResolvedProviderInput {
+  providerId: AiProviderId;
+  modelId: string;
+  baseUrl?: string;
+  transport: TranslationTransport;
+}
+
 export interface ResolvedAiExecutionConfig {
-  providerId: string;
+  providerId: AiProviderId;
   providerLabel: string;
   modelRef: AiModelRef;
   modelId: string;

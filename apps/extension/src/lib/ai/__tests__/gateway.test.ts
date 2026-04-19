@@ -14,6 +14,11 @@ const mocks = vi.hoisted(() => ({
   translateWithOpenAiCompatibleProvider: vi.fn(),
   setStoredAiProviderState: vi.fn(),
   inspectOllamaEndpoint: vi.fn(),
+  ollamaGenerate: vi.fn(),
+  ollamaTranslate: vi.fn(),
+  webllmGenerate: vi.fn(),
+  webllmTranslate: vi.fn(),
+  webllmGetStatus: vi.fn(),
 }));
 
 vi.mock("~/lib/storage/settings", () => ({
@@ -49,17 +54,17 @@ vi.mock("~/lib/ai/runtime/model-state", () => ({
 
 vi.mock("~/lib/ai/providers/ollama", () => ({
   ollamaAiProvider: {
-    generate: vi.fn(),
-    translate: vi.fn(),
+    generate: mocks.ollamaGenerate,
+    translate: mocks.ollamaTranslate,
   },
   inspectOllamaEndpoint: mocks.inspectOllamaEndpoint,
 }));
 
 vi.mock("~/lib/ai/providers/webllm", () => ({
   webLlmAiProvider: {
-    getStatus: vi.fn(),
-    generate: vi.fn(),
-    translate: vi.fn(),
+    getStatus: mocks.webllmGetStatus,
+    generate: mocks.webllmGenerate,
+    translate: mocks.webllmTranslate,
   },
 }));
 
@@ -82,7 +87,7 @@ vi.mock("~/lib/ai/model-ref", () => ({
   },
 }));
 
-import { inspectAiGatewayCandidates } from "../gateway";
+import { resolveAiProviderExecutionConfig, translateWithResolvedAiProvider } from "../gateway";
 
 function createProvider(providerId: string, modelIds: string[]): AiCatalogProvider {
   return {
@@ -125,6 +130,13 @@ function createSettings(ai: Partial<AiSettings>): ExtensionSettings {
       catalogMaxAgeHours: 24,
       ...ai,
     },
+    fallbackTranslation: {
+      mode: "strict-selected-provider",
+      selection: {
+        selectedProviderId: "ollama",
+      },
+      providerConfigs: {},
+    },
   } as ExtensionSettings;
 }
 
@@ -142,13 +154,15 @@ function createReadyHealthStore(providerIds: string[]): AiHealthStore["providers
   );
 }
 
-describe("ai gateway candidate resolution", () => {
+describe("ai gateway resolved execution", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getAiProviderCredentials.mockResolvedValue(null);
     mocks.getAiProviderHealthSnapshot.mockImplementation(async (providerId: string) => {
       return (
-        createReadyHealthStore(["openai", "anthropic", "ollama", "webllm"])[providerId] ?? null
+        createReadyHealthStore(["openai", "anthropic", "ollama", "webllm", "lmstudio"])[
+          providerId
+        ] ?? null
       );
     });
     mocks.getAiCatalogSnapshot.mockResolvedValue({
@@ -159,39 +173,153 @@ describe("ai gateway candidate resolution", () => {
         anthropic: createProvider("anthropic", ["claude-3.5-haiku"]),
         ollama: createProvider("ollama", ["llama3.2:3b"]),
         webllm: createProvider("webllm", ["Llama-3.2-1B-Instruct-q4f16_1-MLC"]),
+        lmstudio: createProvider("lmstudio", ["qwen2.5-7b-instruct"]),
       },
     });
   });
 
-  it("uses smallModel first for structured detection and then falls back to the default model chain", async () => {
-    const settings = createSettings({
-      smallModel: "anthropic/claude-3.5-haiku",
-      enabledProviders: ["openai", "anthropic", "ollama"],
+  it("translates successfully with a single resolved provider and model", async () => {
+    const settings = createSettings({});
+    const resolved = await resolveAiProviderExecutionConfig(
+      {
+        providerId: "openai",
+        modelId: "gpt-4.1-mini",
+        baseUrl: "https://api.openai.example/v1",
+        transport: "http-api",
+      },
+      {
+        task: "translation",
+        settings,
+      },
+    );
+
+    mocks.translateWithOpenAiCompatibleProvider.mockResolvedValue({
+      text: "你好",
+      providerId: "openai",
+      model: "gpt-4.1-mini",
     });
 
-    const candidates = await inspectAiGatewayCandidates({
-      task: "structured-detection",
-      settings,
-    });
+    const result = await translateWithResolvedAiProvider(
+      {
+        sourceLang: "en",
+        targetLang: "zh",
+        text: "hello",
+      },
+      resolved,
+    );
 
-    expect(candidates.map((candidate) => candidate.modelRef)).toEqual([
-      "anthropic/claude-3.5-haiku",
-      "openai/gpt-4.1-mini",
-      "ollama/llama3.2:3b",
-    ]);
+    expect(mocks.translateWithOpenAiCompatibleProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerId: "openai",
+        modelId: "gpt-4.1-mini",
+        baseUrl: "https://api.openai.example/v1",
+        transport: "http-api",
+      }),
+      expect.objectContaining({
+        text: "hello",
+        targetLang: "zh",
+        model: "gpt-4.1-mini",
+      }),
+    );
+    expect(result).toEqual({
+      providerId: "openai",
+      modelRef: "openai/gpt-4.1-mini",
+      modelId: "gpt-4.1-mini",
+      text: "你好",
+      raw: undefined,
+    });
   });
 
-  it("lets disabled providers override the enabled allowlist", async () => {
+  it("applies retryCount only to the current resolved candidate", async () => {
+    const settings = createSettings({});
+    const resolved = await resolveAiProviderExecutionConfig(
+      {
+        providerId: "openai",
+        modelId: "gpt-4.1-mini",
+        baseUrl: "https://api.openai.example/v1",
+        transport: "http-api",
+      },
+      {
+        task: "translation",
+        settings,
+      },
+    );
+
+    mocks.translateWithOpenAiCompatibleProvider
+      .mockRejectedValueOnce(new Error("network timeout"))
+      .mockResolvedValueOnce({
+        text: "你好",
+        providerId: "openai",
+        model: "gpt-4.1-mini",
+      });
+
+    const result = await translateWithResolvedAiProvider(
+      {
+        sourceLang: "en",
+        targetLang: "zh",
+        text: "hello",
+      },
+      resolved,
+      {
+        retryCount: 1,
+      },
+    );
+
+    expect(mocks.translateWithOpenAiCompatibleProvider).toHaveBeenCalledTimes(2);
+    expect(result.providerId).toBe("openai");
+    expect(result.modelId).toBe("gpt-4.1-mini");
+  });
+
+  it("resolves and executes the explicit selected provider without relying on any implicit chain", async () => {
     const settings = createSettings({
-      enabledProviders: ["anthropic", "openai"],
-      disabledProviders: ["anthropic"],
+      smallModel: "anthropic/claude-3.5-haiku",
+      enabledProviders: ["anthropic"],
+      disabledProviders: ["ollama"],
+      retryCount: 0,
+    });
+    const resolved = await resolveAiProviderExecutionConfig(
+      {
+        providerId: "ollama",
+        modelId: "llama3.2:3b",
+        baseUrl: "http://127.0.0.1:11434",
+        transport: "http-api",
+      },
+      {
+        task: "translation",
+        settings,
+      },
+    );
+    mocks.ollamaTranslate.mockResolvedValue({
+      text: "你好",
+      providerId: "ollama",
+      model: "llama3.2:3b",
     });
 
-    const candidates = await inspectAiGatewayCandidates({
-      task: "translation",
-      settings,
-    });
+    const result = await translateWithResolvedAiProvider(
+      {
+        sourceLang: "en",
+        targetLang: "zh",
+        text: "hello",
+      },
+      resolved,
+      {
+        retryCount: settings.ai.retryCount,
+      },
+    );
 
-    expect(candidates.map((candidate) => candidate.modelRef)).toEqual(["openai/gpt-4.1-mini"]);
+    expect(mocks.ollamaTranslate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "llama3.2:3b",
+        baseUrl: "http://127.0.0.1:11434",
+        targetLang: "zh",
+      }),
+    );
+    expect(mocks.translateWithOpenAiCompatibleProvider).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      text: "你好",
+      providerId: "ollama",
+      modelRef: "ollama/llama3.2:3b",
+      modelId: "llama3.2:3b",
+    });
   });
 });

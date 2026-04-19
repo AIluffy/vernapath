@@ -36,61 +36,127 @@ vi.mock("~/lib/ai/model-ref", () => ({
   normalizeAiModelRef: (value: string | undefined) => value,
 }));
 
-vi.mock("~/lib/translation/providers/base", () => ({
-  getRegisteredTranslationProviders: () => [
-    {
-      id: "ollama",
-      meta: {
-        transport: "http-api",
-        capabilities: {
-          defaultEnabled: true,
-        },
-      },
+vi.mock("~/lib/translation/selection", () => ({
+  DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
+    mode: "strict-selected-provider",
+    selection: {
+      selectedProviderId: "ollama",
+      selectedModel: undefined,
     },
-    {
-      id: "wasm-nmt",
-      meta: {
+    providerConfigs: {
+      ollama: {
+        enabled: true,
+        transport: "http-api",
+        baseUrl: "http://127.0.0.1:11434",
+        model: "",
+        loadPolicy: "on-select",
+      },
+      "wasm-nmt": {
+        enabled: true,
         transport: "local-runtime",
-        capabilities: {
-          defaultEnabled: true,
-        },
+        loadPolicy: "on-select",
+        registryUrl: "https://bergamot.s3.amazonaws.com/models/index.json",
       },
-    },
-    {
-      id: "webllm",
-      meta: {
+      webllm: {
+        enabled: true,
         transport: "browser-direct",
-        capabilities: {
-          defaultEnabled: true,
-        },
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        loadPolicy: "manual",
       },
-    },
-    {
-      id: "lmstudio",
-      meta: {
+      lmstudio: {
+        enabled: false,
         transport: "http-api",
-        capabilities: {
-          defaultEnabled: false,
-        },
+        baseUrl: "http://localhost:1234/v1",
+        model: "",
       },
-    },
-    {
-      id: "gateway",
-      meta: {
+      gateway: {
+        enabled: false,
         transport: "http-api",
-        capabilities: {
-          defaultEnabled: false,
+        baseUrl: "",
+        model: "",
+      },
+    },
+  },
+  DEFAULT_LM_STUDIO_BASE_URL: "http://localhost:1234/v1",
+  DEFAULT_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+  DEFAULT_WEBLLM_MODEL: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+  getFallbackProviderConfig: (
+    settings: {
+      selection: { selectedProviderId: string; selectedModel?: string };
+      providerConfigs: Record<string, Record<string, unknown>>;
+    },
+    providerId: string,
+  ) => {
+    const config = settings.providerConfigs[providerId] ?? {};
+    if (
+      settings.selection.selectedProviderId === providerId &&
+      settings.selection.selectedModel !== undefined
+    ) {
+      return {
+        ...config,
+        model: settings.selection.selectedModel,
+      };
+    }
+
+    return config;
+  },
+  getFallbackProviderPriority: (settings: {
+    selection: { selectedProviderId: string };
+    providerConfigs: Record<string, { enabled?: boolean }>;
+  }) => {
+    const selected = settings.selection.selectedProviderId;
+    const enabled = Object.entries(settings.providerConfigs)
+      .filter(([, config]) => config.enabled !== false)
+      .map(([providerId]) => providerId);
+    return [selected, ...enabled].filter(
+      (providerId, index, collection) => collection.indexOf(providerId) === index,
+    );
+  },
+  normalizeFallbackTranslationSettings: (settings: Record<string, unknown> | undefined) =>
+    settings ?? {
+      mode: "strict-selected-provider",
+      selection: {
+        selectedProviderId: "ollama",
+        selectedModel: undefined,
+      },
+      providerConfigs: {
+        ollama: {
+          enabled: true,
+          transport: "http-api",
+          baseUrl: "http://127.0.0.1:11434",
+          model: "",
+          loadPolicy: "on-select",
+        },
+        "wasm-nmt": {
+          enabled: true,
+          transport: "local-runtime",
+          loadPolicy: "on-select",
+          registryUrl: "https://bergamot.s3.amazonaws.com/models/index.json",
+        },
+        webllm: {
+          enabled: true,
+          transport: "browser-direct",
+          model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          loadPolicy: "manual",
+        },
+        lmstudio: {
+          enabled: false,
+          transport: "http-api",
+          baseUrl: "http://localhost:1234/v1",
+          model: "",
+        },
+        gateway: {
+          enabled: false,
+          transport: "http-api",
+          baseUrl: "",
+          model: "",
         },
       },
     },
-  ],
-  listRegisteredTranslationProviderIds: () => [
-    "ollama",
-    "wasm-nmt",
-    "webllm",
-    "lmstudio",
-    "gateway",
-  ],
+  normalizeRegisteredTranslationProviderId: (providerId: string | undefined) => providerId,
+}));
+
+vi.mock("~/lib/translation/providers/base", () => ({
   normalizeRegisteredTranslationProviderId: (providerId: string | undefined) => providerId,
 }));
 
@@ -113,7 +179,7 @@ describe("fallback translation settings", () => {
     const settings = await getSettings();
 
     expect(settings.fallbackTranslation).toEqual({
-      mode: "auto-fallback",
+      mode: "strict-selected-provider",
       selection: {
         selectedProviderId: "ollama",
         selectedModel: undefined,

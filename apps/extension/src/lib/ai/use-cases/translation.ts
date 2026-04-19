@@ -1,8 +1,41 @@
-import { translateWithAiGateway } from "~/lib/ai/gateway";
+import {
+  resolveAiProviderExecutionConfig,
+  translateWithResolvedAiProvider,
+} from "~/lib/ai/gateway";
 import type { AiTranslateInput, AiTranslateResult } from "~/lib/ai/types";
+import { getSettings } from "~/lib/storage/settings";
+import { getFallbackProviderConfig } from "~/lib/translation/selection";
+import { isManagedAiTranslationProviderId } from "~/lib/translation/providers/base";
 
 export async function translateWithAiUseCase(input: AiTranslateInput): Promise<AiTranslateResult> {
-  const result = await translateWithAiGateway(input);
+  const settings = await getSettings();
+  const providerId = settings.fallbackTranslation.selection.selectedProviderId;
+  if (!isManagedAiTranslationProviderId(providerId)) {
+    throw new Error(`Selected provider ${providerId} is not an AI translation provider.`);
+  }
+
+  const providerConfig = getFallbackProviderConfig(settings.fallbackTranslation, providerId);
+  if (!providerConfig.model) {
+    throw new Error(`Selected AI provider ${providerId} requires an explicit model.`);
+  }
+
+  const resolvedConfig = await resolveAiProviderExecutionConfig(
+    {
+      providerId,
+      modelId: providerConfig.model,
+      baseUrl: providerConfig.baseUrl,
+      transport: providerConfig.transport ?? "http-api",
+    },
+    {
+      task: "translation",
+      settings,
+    },
+  );
+
+  const result = await translateWithResolvedAiProvider(input, resolvedConfig, {
+    retryCount: settings.ai.retryCount,
+  });
+
   return {
     text: result.text,
     providerId: result.providerId,

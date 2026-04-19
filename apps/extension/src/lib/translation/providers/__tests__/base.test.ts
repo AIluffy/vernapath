@@ -116,16 +116,16 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../../execution-providers/catalog", () => ({
+vi.mock("~/lib/execution-providers/catalog", () => ({
   toExecutionProviderStatusFromAiState: mocks.toExecutionProviderStatusFromAiState,
 }));
 
-vi.mock("../../../execution-providers/dispatcher", () => ({
+vi.mock("~/lib/execution-providers/dispatcher", () => ({
   dispatchExecutionTranslate: mocks.dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch: mocks.dispatchExecutionTranslateBatch,
 }));
 
-vi.mock("../../../execution-providers/registry", () => ({
+vi.mock("~/lib/execution-providers/registry", () => ({
   getExecutionProviderById: vi.fn(
     (providerId: string) => mocks.providers.find((provider) => provider.id === providerId) ?? null,
   ),

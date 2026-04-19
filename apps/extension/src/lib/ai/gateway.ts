@@ -1,5 +1,3 @@
-import { webLlmAiProvider } from "~/lib/ai/providers/webllm";
-import { ollamaAiProvider, inspectOllamaEndpoint } from "~/lib/ai/providers/ollama";
 import { getAiCatalogSnapshot } from "~/lib/ai/catalog";
 import { getAiProviderCredentials } from "~/lib/ai/credentials";
 import { getAiProviderHealthSnapshot, setAiProviderHealthSnapshot } from "~/lib/ai/health";
@@ -8,7 +6,10 @@ import {
   generateWithOpenAiCompatibleProvider,
   translateWithOpenAiCompatibleProvider,
 } from "~/lib/ai/openai-compatible";
+import { ollamaAiProvider, inspectOllamaEndpoint } from "~/lib/ai/providers/ollama";
+import { webLlmAiProvider } from "~/lib/ai/providers/webllm";
 import { fetchWithTimeout, probeHttpEndpoint } from "~/lib/ai/runtime/healthcheck";
+import { setStoredAiProviderState } from "~/lib/ai/runtime/model-state";
 import type {
   AiCatalogProvider,
   AiGatewayCandidate,
@@ -18,13 +19,13 @@ import type {
   AiHealthStore,
   AiModelRef,
   AiProviderHealthSnapshot,
+  AiResolvedProviderInput,
   AiSettings,
   AiTranslateInput,
   AiTranslateResult,
   ResolvedAiExecutionConfig,
 } from "~/lib/ai/types";
 import { getSettings } from "~/lib/storage/settings";
-import { setStoredAiProviderState } from "~/lib/ai/runtime/model-state";
 
 const RETRYABLE_ERROR_PATTERN = /timeout|timed out|fetch|network|offline|ECONN|abort|not ready/i;
 
@@ -101,7 +102,6 @@ async function resolveExecutionConfig(
     return null;
   }
 
-  const model = provider.models[parsed.modelId];
   const providerOverride = settings.providerOverrides[provider.id];
   const customProvider = settings.customProviders[provider.id];
   const modelOptions = {
@@ -136,6 +136,80 @@ async function resolveExecutionConfig(
     transport: provider.transport,
     baseUrl,
     headers,
+    timeoutMs:
+      providerOverride?.options?.timeoutMs ??
+      customProvider?.options?.timeoutMs ??
+      settings.timeoutMs,
+    chunkTimeoutMs:
+      providerOverride?.options?.chunkTimeoutMs ?? customProvider?.options?.chunkTimeoutMs,
+    healthcheckPath:
+      providerOverride?.options?.healthcheckPath ??
+      customProvider?.options?.healthcheckPath ??
+      "/models",
+    loadPolicy: providerOverride?.options?.loadPolicy ?? customProvider?.options?.loadPolicy,
+    generation:
+      task === "translation"
+        ? modelOptions
+        : {
+            ...modelOptions,
+          },
+  };
+}
+
+function getSyntheticProviderLabel(providerId: string): string {
+  if (providerId === "gateway") {
+    return "AI Gateway";
+  }
+
+  if (providerId === "lmstudio") {
+    return "LM Studio";
+  }
+
+  if (providerId === "mock") {
+    return "Mock AI";
+  }
+
+  return providerId;
+}
+
+async function resolveSyntheticExecutionConfig(
+  input: AiResolvedProviderInput,
+  settings: AiSettings,
+  task: "translation" | "structured-detection" | "general",
+): Promise<ResolvedAiExecutionConfig> {
+  const providerOverride = settings.providerOverrides[input.providerId];
+  const customProvider = settings.customProviders[input.providerId];
+  const modelOptions = {
+    ...customProvider?.models?.[input.modelId],
+    ...providerOverride?.modelOptions?.[input.modelId],
+  };
+  if (modelOptions?.disabled) {
+    throw new Error(`${input.providerId} model ${input.modelId} is disabled.`);
+  }
+
+  const credentials = await getAiProviderCredentials(input.providerId);
+  const baseUrl =
+    input.baseUrl ??
+    providerOverride?.options?.baseUrl ??
+    customProvider?.options?.baseUrl ??
+    customProvider?.baseUrl ??
+    providerOverride?.apiUrl;
+
+  return {
+    providerId: input.providerId,
+    providerLabel: customProvider?.label ?? getSyntheticProviderLabel(input.providerId),
+    modelRef: createAiModelRef(input.providerId, input.modelId),
+    modelId: input.modelId,
+    catalogSource: customProvider ? "custom-provider" : "local-overlay",
+    transport: input.transport,
+    baseUrl,
+    headers: mergeHeaders(
+      customProvider?.headers,
+      customProvider?.options?.defaultHeaders,
+      providerOverride?.options?.defaultHeaders,
+      credentials?.headers,
+      credentials?.apiKey ? { Authorization: `Bearer ${credentials.apiKey}` } : undefined,
+    ),
     timeoutMs:
       providerOverride?.options?.timeoutMs ??
       customProvider?.options?.timeoutMs ??
@@ -409,6 +483,25 @@ async function executeResolvedTranslationCandidate(
   });
 }
 
+type GatewayExecutionCandidate = ResolvedAiExecutionConfig & {
+  health?: AiProviderHealthSnapshot | null;
+};
+
+function createGatewayExecutionResult(
+  config: ResolvedAiExecutionConfig,
+  result: { providerId: string; model?: string; text: string; raw?: unknown },
+): AiGatewayExecutionResult {
+  const modelId = result.model ?? config.modelId;
+
+  return {
+    providerId: result.providerId,
+    modelRef: createAiModelRef(result.providerId, modelId),
+    modelId,
+    text: result.text,
+    raw: result.raw,
+  };
+}
+
 export async function translateTextsWithAiGatewayCandidate(
   candidate: AiGatewayCandidate,
   input: {
@@ -507,10 +600,44 @@ export async function inspectAiGatewayCandidates(options: {
   return candidates;
 }
 
+export async function resolveAiProviderExecutionConfig(
+  input: AiResolvedProviderInput,
+  options: {
+    task?: "translation" | "structured-detection" | "general";
+    settings?: Awaited<ReturnType<typeof getSettings>>;
+    forceCatalogRefresh?: boolean;
+  } = {},
+): Promise<ResolvedAiExecutionConfig> {
+  const settings = options.settings ?? (await getSettings());
+  const task = options.task ?? "general";
+  const modelRef = createAiModelRef(input.providerId, input.modelId);
+  const catalog = await getAiCatalogSnapshot(settings.ai, {
+    forceRefresh: options.forceCatalogRefresh,
+  });
+  const provider = catalog.providers[input.providerId];
+
+  if (!provider) {
+    return resolveSyntheticExecutionConfig(input, settings.ai, task);
+  }
+
+  const resolved = await resolveExecutionConfig(provider, settings.ai, modelRef, task);
+  if (!resolved) {
+    throw new Error(`Unable to resolve AI execution config for ${modelRef}.`);
+  }
+
+  return {
+    ...resolved,
+    modelRef,
+    modelId: input.modelId,
+    baseUrl: input.baseUrl ?? resolved.baseUrl,
+    transport: input.transport,
+  };
+}
+
 async function executeWithGatewayFallback<T>(
-  candidates: AiGatewayCandidate[],
+  candidates: GatewayExecutionCandidate[],
   retryCount: number,
-  executeCandidate: (candidate: AiGatewayCandidate) => Promise<T>,
+  executeCandidate: (candidate: GatewayExecutionCandidate) => Promise<T>,
 ): Promise<T> {
   let lastError: unknown;
 
@@ -541,22 +668,47 @@ async function executeWithGatewayFallback<T>(
     : new Error("No AI gateway candidate could complete the request.");
 }
 
-export async function generateWithAiGateway(
+async function executeResolvedProviderWithRetry<T>(
+  candidate: ResolvedAiExecutionConfig,
+  retryCount: number,
+  executeCandidate: (candidate: ResolvedAiExecutionConfig) => Promise<T>,
+): Promise<T> {
+  const health = await getFreshHealthSnapshot(candidate);
+  if (health.status !== "ready") {
+    throw new Error(
+      health.error ?? `${candidate.providerLabel} is not ready for ${candidate.modelRef}.`,
+    );
+  }
+
+  const attempts = Math.max(1, retryCount + 1);
+  let lastError: unknown;
+
+  for (let attemptIndex = 0; attemptIndex < attempts; attemptIndex += 1) {
+    try {
+      return await withTimeout(candidate.timeoutMs, () => executeCandidate(candidate));
+    } catch (error: unknown) {
+      lastError = error;
+      if (!isRetryableError(error) || attemptIndex >= attempts - 1) {
+        break;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("The resolved AI provider could not complete the request.");
+}
+
+export async function generateWithResolvedAiProvider(
   input: AiGenerateInput,
+  resolvedConfig: ResolvedAiExecutionConfig,
   options: {
-    task?: "translation" | "structured-detection" | "general";
-    settings?: Awaited<ReturnType<typeof getSettings>>;
+    retryCount?: number;
   } = {},
 ): Promise<AiGatewayExecutionResult> {
-  const settings = options.settings ?? (await getSettings());
-  const candidates = await inspectAiGatewayCandidates({
-    task: options.task ?? input.generation?.kind ?? "general",
-    settings,
-  });
-
-  const result = await executeWithGatewayFallback(
-    candidates,
-    settings.ai.retryCount,
+  const result = await executeResolvedProviderWithRetry(
+    resolvedConfig,
+    options.retryCount ?? 0,
     async (candidate) =>
       executeResolvedGenerationCandidate(candidate, {
         ...input,
@@ -564,34 +716,19 @@ export async function generateWithAiGateway(
       }),
   );
 
-  const parsed = parseAiModelRef(
-    createAiModelRef(result.providerId, result.model ?? candidates[0]?.modelId ?? "unknown"),
-  );
-
-  return {
-    providerId: result.providerId,
-    modelRef: createAiModelRef(result.providerId, parsed?.modelId ?? result.model ?? "unknown"),
-    modelId: parsed?.modelId ?? result.model ?? "unknown",
-    text: result.text,
-    raw: result.raw,
-  };
+  return createGatewayExecutionResult(resolvedConfig, result);
 }
 
-export async function translateWithAiGateway(
+export async function translateWithResolvedAiProvider(
   input: AiTranslateInput,
+  resolvedConfig: ResolvedAiExecutionConfig,
   options: {
-    settings?: Awaited<ReturnType<typeof getSettings>>;
+    retryCount?: number;
   } = {},
 ): Promise<AiGatewayExecutionResult> {
-  const settings = options.settings ?? (await getSettings());
-  const candidates = await inspectAiGatewayCandidates({
-    task: "translation",
-    settings,
-  });
-
-  const result = await executeWithGatewayFallback(
-    candidates,
-    settings.ai.retryCount,
+  const result = await executeResolvedProviderWithRetry(
+    resolvedConfig,
+    options.retryCount ?? 0,
     async (candidate) =>
       executeResolvedTranslationCandidate(candidate, {
         ...input,
@@ -599,13 +736,5 @@ export async function translateWithAiGateway(
       }),
   );
 
-  return {
-    providerId: result.providerId,
-    modelRef: createAiModelRef(
-      result.providerId,
-      result.model ?? candidates[0]?.modelId ?? "unknown",
-    ),
-    modelId: result.model ?? candidates[0]?.modelId ?? "unknown",
-    text: result.text,
-  };
+  return createGatewayExecutionResult(resolvedConfig, result);
 }

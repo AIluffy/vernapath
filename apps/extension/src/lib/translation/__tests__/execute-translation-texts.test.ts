@@ -11,6 +11,19 @@ vi.mock("~/lib/translation/cache", () => ({
   getCachedTranslationResult: mocks.getCachedTranslationResult,
 }));
 
+vi.mock("~/lib/shared/logger", () => ({
+  createLogger: () => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  }),
+}));
+
+vi.mock("~/utils", () => ({
+  normalizeWhitespace: (value: string) => value.trim().replace(/\s+/g, " "),
+}));
+
 vi.mock("~/lib/translation/providers/base", () => ({
   getTranslationProviderById: mocks.getTranslationProviderById,
 }));

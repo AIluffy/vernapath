@@ -10,6 +10,70 @@ vi.mock("~/lib/ai/dispatcher", () => ({
   dispatchAiTranslateBatch: mocks.dispatchAiTranslateBatch,
 }));
 
+vi.mock("../base", () => {
+  return {
+    TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED: "defaultEnabled",
+    TRANSLATION_PROVIDER_CAPABILITY_EXPERIMENTAL: "experimental",
+    TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL: "requiresConfiguredBaseUrl",
+    TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT: "requiresExplicitEnablement",
+    createAnylangTranslationProvider: (input: {
+      id: string;
+      label: string;
+      description: string;
+      transport: string;
+      createTranslator: (context?: { baseUrl?: string; model?: string; transport?: string }) => {
+        translate: (
+          text: string,
+          sourceLanguage: string,
+          targetLanguage: string,
+        ) => Promise<string>;
+        translateBatch: (
+          texts: string[],
+          sourceLanguage: string,
+          targetLanguage: string,
+        ) => Promise<string[]>;
+      };
+      getStatusDetail?: (context?: { baseUrl?: string; model?: string }) => string;
+      supportsPair?: (
+        sourceLanguage: string | undefined,
+        targetLanguage: string,
+      ) => { supported: boolean; reason: string };
+    }) => ({
+      id: input.id,
+      meta: {
+        id: input.id,
+        label: input.label,
+        description: input.description,
+        transport: input.transport,
+      },
+      async translate(
+        request: { sourceLanguage?: string; targetLanguage: string; text: string },
+        context?: { baseUrl?: string; model?: string; transport?: string },
+      ) {
+        const translator = input.createTranslator(context);
+        return translator.translate(
+          request.text,
+          request.sourceLanguage ?? "auto",
+          request.targetLanguage,
+        );
+      },
+      async translateBatch(
+        request: { sourceLanguage?: string; targetLanguage: string; texts: string[] },
+        context?: { baseUrl?: string; model?: string; transport?: string },
+      ) {
+        const translator = input.createTranslator(context);
+        return translator.translateBatch(
+          request.texts,
+          request.sourceLanguage ?? "auto",
+          request.targetLanguage,
+        );
+      },
+      supportsPair: input.supportsPair,
+      getStatusDetail: input.getStatusDetail,
+    }),
+  };
+});
+
 import { chatgptTranslationProvider } from "../chatgpt";
 
 describe("chatgptTranslationProvider", () => {

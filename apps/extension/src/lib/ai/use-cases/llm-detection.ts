@@ -7,7 +7,7 @@ import { normalizeLlmDetectorOutput } from "~/lib/language/inference/schema";
 import { clamp, uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/ai/types";
 import type { ExtensionSettings } from "~/lib/storage/settings";
-import { generateWithAiGateway, inspectAiGatewayCandidates } from "~/lib/ai/gateway";
+import { generateWithResolvedAiProvider, inspectAiGatewayCandidates } from "~/lib/ai/gateway";
 
 export interface LlmDetectionUseCaseResult {
   enabled: boolean;
@@ -160,15 +160,15 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
   }
 
   try {
-    const response = await generateWithAiGateway(
+    const response = await generateWithResolvedAiProvider(
       {
         system: buildLlmDetectorSystemPrompt(),
         prompt: buildLlmDetectorUserPrompt(options.summary),
         generation: DETECTOR_GENERATION_CONFIG,
       },
+      provider,
       {
-        task: "structured-detection",
-        settings: options.settings,
+        retryCount: options.settings.ai.retryCount,
       },
     );
     const parsed = JSON.parse(stripJsonFences(response.text));
