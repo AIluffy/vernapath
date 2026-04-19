@@ -11,6 +11,32 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/storage/local", () => ({
   sendStorageProxyMessage: mocks.sendStorageProxyMessage,
+  upsertCapabilityCacheViaProxy: async (url: string, capability: unknown, probes: unknown[] = []) =>
+    mocks.sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "capability-cache.upsert",
+        url,
+        capability,
+        probes,
+      },
+    }),
+  upsertRecipeCacheViaProxy: async (
+    url: string,
+    capability: unknown,
+    probes: unknown[],
+    options?: Record<string, unknown>,
+  ) =>
+    mocks.sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "recipe-cache.upsert",
+        url,
+        capability,
+        probes,
+        options,
+      },
+    }),
 }));
 
 vi.mock("~/lib/storage/state", () => ({

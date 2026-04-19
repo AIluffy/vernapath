@@ -23,6 +23,7 @@ import { getStoredRecipeCache, setStoredRecipeCache } from "~/lib/storage/state"
 const RECIPE_CACHE_VERSION = 2;
 const DEFAULT_RECIPE_TTL_HOURS = 24 * 7;
 const DEFAULT_MIN_RECIPE_CONFIDENCE = 0.78;
+const VERIFIED_RECIPE_MIN_CONFIDENCE = 0.86;
 
 const recipeCache = new Map<string, SiteLanguageRecipe>();
 
@@ -89,6 +90,51 @@ function buildLocaleMap(
   return Object.fromEntries([...baseEntries, ...metadataEntries]);
 }
 
+function pickStableRecipeHints(
+  capability: SiteLanguageCapability,
+  metadata?: DomLanguageMenuMetadata,
+  existingRecipe?: SiteLanguageRecipe,
+): Pick<
+  SiteLanguageRecipe,
+  | "triggerSelectorHint"
+  | "itemSelectorHint"
+  | "containerSelectorHint"
+  | "activeItemHint"
+  | "localeMap"
+  | "languageElementMap"
+> {
+  const stableLocaleMap = {
+    ...existingRecipe?.localeMap,
+    ...buildLocaleMap(capability, metadata),
+  };
+  const stableLanguageElementMap =
+    capability.switchMode === "dom-click"
+      ? {
+          ...existingRecipe?.languageElementMap,
+          ...metadata?.languageElementMap,
+        }
+      : (existingRecipe?.languageElementMap ?? {});
+
+  return {
+    triggerSelectorHint:
+      capability.triggerSelectorHint ??
+      metadata?.triggerSelectorHint ??
+      existingRecipe?.triggerSelectorHint,
+    itemSelectorHint:
+      capability.itemSelectorHint ?? metadata?.itemSelectorHint ?? existingRecipe?.itemSelectorHint,
+    containerSelectorHint:
+      capability.switchMode === "dom-click"
+        ? (metadata?.containerSelectorHint ?? existingRecipe?.containerSelectorHint)
+        : existingRecipe?.containerSelectorHint,
+    activeItemHint:
+      capability.switchMode === "dom-click"
+        ? (metadata?.activeItemHint ?? existingRecipe?.activeItemHint)
+        : existingRecipe?.activeItemHint,
+    localeMap: stableLocaleMap,
+    languageElementMap: stableLanguageElementMap,
+  };
+}
+
 function buildSupportedLanguages(recipe: SiteLanguageRecipe): LanguageOption[] {
   return recipe.detectedLanguages.map((code) => ({
     code,
@@ -118,6 +164,14 @@ export function recipeToCapability(recipe: SiteLanguageRecipe): RecipeCapability
       lastRecipeVerification: recipe.source === "verified" ? "success" : "none",
     },
   };
+}
+
+export function shouldPromoteRecipeToVerified(capability: SiteLanguageCapability): boolean {
+  return (
+    capability.switchMode !== "unknown" &&
+    capability.confidence >= VERIFIED_RECIPE_MIN_CONFIDENCE &&
+    capability.supportedLanguages.some((language) => language.available)
+  );
 }
 
 export function getCachedRecipe(
@@ -233,6 +287,8 @@ function buildRecipeEntry(
       ? "verified"
       : incomingSource;
 
+  const stableHints = pickStableRecipeHints(capability, domMetadata, existingRecipe);
+
   const recipe: SiteLanguageRecipe = {
     version: RECIPE_CACHE_VERSION,
     host: parsedUrl.host,
@@ -243,25 +299,12 @@ function buildRecipeEntry(
     ),
     currentLanguage: capability.pageLang,
     switchMode: capability.switchMode,
-    triggerSelectorHint:
-      capability.triggerSelectorHint ??
-      domMetadata?.triggerSelectorHint ??
-      existingRecipe?.triggerSelectorHint,
-    itemSelectorHint:
-      capability.itemSelectorHint ??
-      domMetadata?.itemSelectorHint ??
-      existingRecipe?.itemSelectorHint,
-    containerSelectorHint:
-      domMetadata?.containerSelectorHint ?? existingRecipe?.containerSelectorHint,
-    activeItemHint: domMetadata?.activeItemHint ?? existingRecipe?.activeItemHint,
-    localeMap: {
-      ...existingRecipe?.localeMap,
-      ...buildLocaleMap(capability, domMetadata),
-    },
-    languageElementMap: {
-      ...existingRecipe?.languageElementMap,
-      ...domMetadata?.languageElementMap,
-    },
+    triggerSelectorHint: stableHints.triggerSelectorHint,
+    itemSelectorHint: stableHints.itemSelectorHint,
+    containerSelectorHint: stableHints.containerSelectorHint,
+    activeItemHint: stableHints.activeItemHint,
+    localeMap: stableHints.localeMap,
+    languageElementMap: stableHints.languageElementMap,
     confidence: clamp(
       source === "verified"
         ? Math.max(capability.confidence, existingRecipe?.confidence ?? 0, 0.92)
@@ -293,17 +336,10 @@ function buildRecipeEntry(
 
 async function setCachedRecipeDirect(
   url: string,
-  capability: SiteLanguageCapability,
-  probes: DetectionProbeResult[],
-  options: RecipeCacheOptions & { source?: SiteRecipeSource } = {},
+  recipe: SiteLanguageRecipe,
 ): Promise<SiteLanguageRecipe | null> {
   const cacheKey = createRecipeCacheKey(url);
   if (!cacheKey) {
-    return null;
-  }
-
-  const recipe = buildRecipeEntry(url, capability, probes, options);
-  if (!recipe) {
     return null;
   }
 
@@ -339,7 +375,7 @@ export async function setCachedRecipe(
     return recipe;
   }
 
-  return setCachedRecipeDirect(url, capability, probes, options);
+  return setCachedRecipeDirect(url, recipe);
 }
 
 export async function promoteRecipeToVerified(
@@ -348,6 +384,10 @@ export async function promoteRecipeToVerified(
   probes: DetectionProbeResult[],
   options: RecipeCacheOptions = {},
 ): Promise<SiteLanguageRecipe | null> {
+  if (!shouldPromoteRecipeToVerified(capability)) {
+    return null;
+  }
+
   return setCachedRecipe(url, capability, probes, {
     ...options,
     source: "verified",

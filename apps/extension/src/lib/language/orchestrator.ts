@@ -1,13 +1,15 @@
 import type {
-  DetectionProbeResult,
-  LanguageSnapshot,
   NativeSwitchAttemptResult,
   ResolvedLanguageEntry,
   SiteLanguageCapability,
 } from "~/lib/language/types";
 import { sleep } from "~/utils";
-import { collectDetectionProbes, resolveSiteLanguageCapability } from "~/lib/language/resolver";
-import { getCachedRecipe, promoteRecipeToVerified } from "~/lib/language/recipe-cache";
+import { resolveSiteLanguageCapability } from "~/lib/language/resolver";
+import {
+  getCachedRecipe,
+  invalidateRecipe,
+  promoteRecipeToVerified,
+} from "~/lib/language/recipe-cache";
 import type { ExtensionSettings } from "~/lib/storage/settings";
 import {
   areLocalesEquivalent,
@@ -15,13 +17,17 @@ import {
   matchLocaleLoose,
 } from "~/lib/language/normalization/locale-matcher";
 import { isRecipeSiteDisabled } from "~/lib/storage/settings";
-import { DomClickSwitcher } from "~/lib/language/switching/dom-click-switcher";
-import { QuerySwitcher } from "~/lib/language/switching/query-switcher";
 import {
   captureLanguageSnapshot,
   verifyLanguageSwitch,
 } from "~/lib/language/switching/switch-verify";
-import { UrlSwitcher } from "~/lib/language/switching/url-switcher";
+import { buildNativeSwitchAttempts } from "~/lib/language/switch-attempts";
+import { buildUnsupportedSwitchResult, resolveNativeSwitchPlan } from "~/lib/language/switch-plan";
+import {
+  buildFailedSwitchResult,
+  shouldPromoteRecipeAfterSwitch,
+} from "~/lib/language/switch-result";
+import { collectDetectionProbes } from "~/lib/language/probe-collection";
 import { createLogger } from "~/lib/shared/logger";
 import { incrementMetric, recordDuration, recordProviderSelection } from "~/lib/shared/metrics";
 
@@ -29,74 +35,6 @@ const logger = createLogger("language-orchestrator");
 const inFlightSwitches = new Map<string, number>();
 
 export const DEFAULT_FALLBACK_LANGUAGE_CODES = ["en", "zh-CN", "ja", "de", "fr", "es"] as const;
-
-interface SwitchAttempt {
-  mode: SiteLanguageCapability["switchMode"];
-  navigation: boolean;
-  canSwitchTo(lang: string): Promise<boolean> | boolean;
-  switchTo(lang: string): Promise<void>;
-  resolveTargetUrl?: (lang: string) => string | undefined;
-}
-
-function buildUnsupportedResult(
-  capability: SiteLanguageCapability,
-  targetLanguage: string,
-  before: LanguageSnapshot,
-): NativeSwitchAttemptResult {
-  return {
-    status: "unsupported",
-    targetLanguage,
-    switchMode: capability.switchMode,
-    capability,
-    verification: verifyLanguageSwitch({
-      before,
-      targetLanguage,
-      capability,
-    }),
-  };
-}
-
-function buildSwitchAttempts(
-  probes: DetectionProbeResult[],
-  documentRef: Document,
-  url: string,
-  useRecipeHints: boolean,
-): SwitchAttempt[] {
-  const domSwitcher = new DomClickSwitcher({ documentRef, probes, url, useRecipeHints });
-  const urlSwitcher = new UrlSwitcher({ probes, url, preferAlternates: false });
-  const querySwitcher = new QuerySwitcher({ probes, url });
-  const hreflangSwitcher = new UrlSwitcher({ probes, url, preferAlternates: true });
-
-  return [
-    {
-      mode: "dom-click",
-      navigation: false,
-      canSwitchTo: (lang) => domSwitcher.canSwitchTo(lang),
-      switchTo: (lang) => domSwitcher.switchTo(lang),
-    },
-    {
-      mode: "url-path",
-      navigation: true,
-      canSwitchTo: (lang) => urlSwitcher.canSwitchTo(lang),
-      switchTo: (lang) => urlSwitcher.switchTo(lang),
-      resolveTargetUrl: (lang) => urlSwitcher.resolveTargetUrl(lang),
-    },
-    {
-      mode: "query-param",
-      navigation: true,
-      canSwitchTo: (lang) => querySwitcher.canSwitchTo(lang),
-      switchTo: (lang) => querySwitcher.switchTo(lang),
-      resolveTargetUrl: (lang) => querySwitcher.resolveTargetUrl(lang),
-    },
-    {
-      mode: "hreflang",
-      navigation: true,
-      canSwitchTo: (lang) => hreflangSwitcher.canSwitchTo(lang),
-      switchTo: (lang) => hreflangSwitcher.switchTo(lang),
-      resolveTargetUrl: (lang) => hreflangSwitcher.resolveTargetUrl(lang),
-    },
-  ];
-}
 
 export function resolveLanguageEntries(
   capability: SiteLanguageCapability,
@@ -176,87 +114,82 @@ export async function switchPageLanguage(
   const startedAt = performance.now();
   incrementMetric("switch.native.started", 1);
   const recipeCacheAllowed = useRecipeCache && !(settings && isRecipeSiteDisabled(url, settings));
-  const probes = collectDetectionProbes(
-    url,
-    documentRef,
-    recipeCacheAllowed ? getCachedRecipe(url) : null,
-  );
+  const cachedRecipe = recipeCacheAllowed ? getCachedRecipe(url) : null;
+  const probes = collectDetectionProbes(url, documentRef, cachedRecipe);
   const capability = await resolveSiteLanguageCapability(documentRef, url, {
     useRecipeCache: recipeCacheAllowed,
     settings,
   });
   const before = captureLanguageSnapshot(documentRef, url);
-  const matchedSiteLanguage = matchLocaleLoose(
-    targetLanguage,
-    capability.supportedLanguages.map((option) => option.code),
-  );
-
-  if (!matchedSiteLanguage) {
-    return buildUnsupportedResult(capability, targetLanguage, before);
+  const plan = resolveNativeSwitchPlan(capability, targetLanguage);
+  if (!plan.matchedSiteLanguage) {
+    return buildUnsupportedSwitchResult(capability, targetLanguage, before);
   }
 
-  const matchedOption = capability.supportedLanguages.find((option) =>
-    areLocalesEquivalent(option.code, matchedSiteLanguage),
-  );
-
-  if (!matchedOption?.available) {
-    return buildUnsupportedResult(capability, matchedSiteLanguage, before);
+  if (!plan.matchedOptionAvailable) {
+    return buildUnsupportedSwitchResult(capability, plan.matchedSiteLanguage, before);
   }
 
-  const attempts = buildSwitchAttempts(probes, documentRef, url, recipeCacheAllowed);
+  const attempts = buildNativeSwitchAttempts(probes, documentRef, url, recipeCacheAllowed);
 
   try {
     for (const attempt of attempts) {
-      if (!(await attempt.canSwitchTo(matchedSiteLanguage))) {
+      if (!(await attempt.canSwitchTo(plan.matchedSiteLanguage))) {
         continue;
       }
 
       if (attempt.navigation) {
-        const targetUrl = attempt.resolveTargetUrl?.(matchedSiteLanguage);
+        const targetUrl = attempt.resolveTargetUrl?.(plan.matchedSiteLanguage);
         if (!targetUrl) {
           continue;
         }
 
         const verification = verifyLanguageSwitch({
           before,
-          targetLanguage: matchedSiteLanguage,
+          targetLanguage: plan.matchedSiteLanguage,
           capability,
           after: { url: targetUrl },
           navigationTriggered: true,
         });
 
-        await attempt.switchTo(matchedSiteLanguage);
+        await attempt.switchTo(plan.matchedSiteLanguage);
 
         recordDuration("native.switch.duration", performance.now() - startedAt);
         incrementMetric("switch.native.success", 1);
         recordProviderSelection("native-site-switch", `Selected native ${attempt.mode} switch.`);
         logger.info("Native navigation switch succeeded", {
           url,
-          targetLanguage: matchedSiteLanguage,
+          targetLanguage: plan.matchedSiteLanguage,
           mode: attempt.mode,
         });
         return {
           status: verification.status,
-          targetLanguage: matchedSiteLanguage,
+          targetLanguage: plan.matchedSiteLanguage,
           switchMode: attempt.mode,
           capability,
           verification,
         };
       }
 
-      await attempt.switchTo(matchedSiteLanguage);
+      await attempt.switchTo(plan.matchedSiteLanguage);
       await sleep(700);
 
       const verification = verifyLanguageSwitch({
         before,
-        targetLanguage: matchedSiteLanguage,
+        targetLanguage: plan.matchedSiteLanguage,
         capability,
         after: captureLanguageSnapshot(documentRef),
       });
 
       if (verification.status === "success" || verification.status === "partial") {
+        const promotionDecision = shouldPromoteRecipeAfterSwitch({
+          verification,
+          capability,
+          attemptedMode: attempt.mode,
+        });
+
         if (
-          verification.status === "success" &&
+          promotionDecision.promote &&
           recipeCacheAllowed &&
           settings?.allowRecipeAutoPromote !== false
         ) {
@@ -264,12 +197,17 @@ export async function switchPageLanguage(
             url,
             {
               ...capability,
-              pageLang: matchedSiteLanguage,
+              pageLang: plan.matchedSiteLanguage,
               switchMode: attempt.mode,
               lastRecipeVerification: "success",
             },
             probes,
           );
+        } else if (
+          promotionDecision.invalidateMatchedRecipe &&
+          cachedRecipe?.source === "verified"
+        ) {
+          await invalidateRecipe(url);
         }
 
         recordDuration("native.switch.duration", performance.now() - startedAt);
@@ -280,13 +218,13 @@ export async function switchPageLanguage(
         recordProviderSelection("native-site-switch", `Selected native ${attempt.mode} switch.`);
         logger.info("Native DOM switch completed", {
           url,
-          targetLanguage: matchedSiteLanguage,
+          targetLanguage: plan.matchedSiteLanguage,
           mode: attempt.mode,
           status: verification.status,
         });
         return {
           status: verification.status,
-          targetLanguage: matchedSiteLanguage,
+          targetLanguage: plan.matchedSiteLanguage,
           switchMode: attempt.mode,
           capability,
           verification,
@@ -294,21 +232,12 @@ export async function switchPageLanguage(
       }
     }
 
-    const failedVerification = verifyLanguageSwitch({
-      before,
-      targetLanguage: matchedSiteLanguage,
-      capability,
-    });
+    if (cachedRecipe?.source === "verified") {
+      await invalidateRecipe(url);
+    }
 
     incrementMetric("switch.native.failed", 1);
-    return {
-      status: failedVerification.status === "unsupported" ? "failed" : failedVerification.status,
-      targetLanguage: matchedSiteLanguage,
-      switchMode: capability.switchMode,
-      capability,
-      verification: failedVerification,
-      failureReason: "No native switcher could complete a verified language transition.",
-    };
+    return buildFailedSwitchResult(capability, plan.matchedSiteLanguage, before);
   } finally {
     recordDuration("native.switch.duration", performance.now() - startedAt);
     if (!inFlightSwitches.delete(url)) {
