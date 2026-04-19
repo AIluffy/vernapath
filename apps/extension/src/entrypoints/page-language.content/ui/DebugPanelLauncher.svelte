@@ -21,27 +21,27 @@
   import { ScrollArea } from "~/components/ui/scroll-area/index.js";
   import * as Sheet from "~/components/ui/sheet/index.js";
   import * as Tabs from "~/components/ui/tabs/index.js";
-  import type { NativeSwitchAttemptResult, SiteLanguageCapability } from "~/lib/language/types";
-  import type { LanguageUiStatus, ResolvedLanguageEntry } from "~/lib/language/types";
-  import { subscribeLanguageStatus } from "~/lib/messaging/content-handlers";
-  import type { PageDebugPanelSnapshot } from "~/lib/messaging/protocol";
+  import type { NativeSwitchAttemptResult, SiteLanguageCapability } from "~/lib/domains/language/types";
+  import type { LanguageUiStatus, ResolvedLanguageEntry } from "~/lib/domains/language/types";
+  import { subscribeLanguageStatus } from "~/lib/platform/messaging/content-handlers";
+  import type { PageDebugPanelSnapshot } from "~/lib/platform/messaging/protocol";
   import {
     requestClearPageDebugCaches,
     requestDebugPanelSnapshot,
     requestLanguageSwitch,
     requestOpenDashboard,
     requestTranslationFallback,
-  } from "~/lib/messaging/rpc";
+  } from "~/lib/platform/messaging/rpc";
   import {
     DEBUG_ACTION_DEFINITIONS,
     DEBUG_ACTION_PROVIDER_GROUPS,
     getDebugTranslationProviderIds,
     normalizeDebugActionIds,
     type DebugActionId,
-  } from "~/lib/debug/actions";
-  import { STORAGE_KEYS } from "~/lib/storage/keys";
-  import { setDebugEnabledActions } from "~/lib/storage/settings";
-  import type { TranslationResult } from "~/lib/translation/types";
+  } from "~/lib/support/debug/actions";
+  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import { setDebugEnabledActions } from "~/lib/platform/storage/settings";
+  import type { TranslationResult } from "~/lib/domains/translation/types";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 

@@ -4,8 +4,8 @@
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { FallbackSettingsModel } from "../../lib/settings-page-model";
-  import type { FallbackTranslationMode } from "~/lib/translation/selection";
-  import type { TranslationProviderId } from "~/lib/translation/providers/base";
+  import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
   interface Props {
     value: FallbackSettingsModel;

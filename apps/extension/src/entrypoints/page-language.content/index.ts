@@ -1,15 +1,15 @@
 import { mount, unmount, type Component } from "svelte";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import "~/assets/styles/app.css";
-import { hydrateCapabilityCache } from "~/lib/language/capability-cache";
-import type { LanguageResolvePayload } from "~/lib/messaging/protocol";
-import { hydrateRecipeCache } from "~/lib/language/recipe-cache";
-import { registerContentHandlers } from "~/lib/messaging/content-handlers";
-import { requestLanguageResolve } from "~/lib/messaging/rpc";
-import type { SiteLanguageCapability } from "~/lib/language/types";
-import { createLogger } from "~/lib/shared/logger";
-import { STORAGE_KEYS } from "~/lib/storage/keys";
-import { getSettings, type ExtensionSettings } from "~/lib/storage/settings";
+import { hydrateCapabilityCache } from "~/lib/domains/language/capability-cache";
+import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
+import { hydrateRecipeCache } from "~/lib/domains/language/recipe-cache";
+import { registerContentHandlers } from "~/lib/platform/messaging/content-handlers";
+import { requestLanguageResolve } from "~/lib/platform/messaging/rpc";
+import type { SiteLanguageCapability } from "~/lib/domains/language/types";
+import { createLogger } from "~/lib/support/shared/logger";
+import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
 import "./style.css";
 
 const logger = createLogger("page-language.content");

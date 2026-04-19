@@ -3,9 +3,9 @@ import {
   type DefaultMode,
   type DefaultPageBehavior,
   type ExtensionSettings,
-} from "~/lib/storage/settings";
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
-import type { FallbackTranslationMode } from "~/lib/translation/selection";
+} from "~/lib/platform/storage/settings";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
 
 export const ONBOARDING_STEPS = [
   { id: 1, label: "Welcome" },

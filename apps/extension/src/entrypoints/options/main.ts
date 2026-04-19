@@ -1,4 +1,4 @@
-import { getDashboardPageUrl } from "~/lib/browser/dashboard-page";
+import { getDashboardPageUrl } from "~/lib/platform/browser/dashboard-page";
 
 const app = document.getElementById("app");
 

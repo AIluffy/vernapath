@@ -1,22 +1,22 @@
-import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/ai/providers/ollama";
+import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import {
   getAiCatalogSnapshot,
   listAiCatalogModels,
   listAiCatalogProviders,
   refreshAiCatalog,
-} from "~/lib/ai/catalog";
+} from "~/lib/domains/ai/catalog";
 import {
   clearAiProviderCredentials,
   getAiCredentialStore,
   getMaskedAiCredentialState,
   setAiProviderCredentials,
-} from "~/lib/ai/credentials";
-import { refreshAiGatewayProviderHealth } from "~/lib/ai/gateway";
-import { getAiHealthStore } from "~/lib/ai/health";
+} from "~/lib/domains/ai/credentials";
+import { refreshAiGatewayProviderHealth } from "~/lib/domains/ai/gateway";
+import { getAiHealthStore } from "~/lib/domains/ai/health";
 import {
   buildDiagnosticsSummary,
   type DashboardDiagnosticsSummary,
-} from "~/lib/diagnostics/diagnostics-contract";
+} from "~/lib/support/diagnostics/diagnostics-contract";
 import {
   getRuntimeSummary,
   clearWasmNmtCaches,
@@ -33,9 +33,9 @@ import {
   warmupWebLlm,
   type ProviderSummary,
   type RuntimeSummary,
-} from "~/lib/observability/runtime-summary";
-import { openCurrentPageLanguageSwitcherHint } from "~/lib/observability/runtime-summary";
-import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/runtime/mode-manager";
+} from "~/lib/support/observability/runtime-summary";
+import { openCurrentPageLanguageSwitcherHint } from "~/lib/support/observability/runtime-summary";
+import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/platform/runtime/mode-manager";
 import { getStrategyOption, type OnboardingStrategyId } from "./onboarding";
 import {
   getProviderSettingsEntry,
@@ -98,22 +98,22 @@ import {
   type QualityStrategy,
   type StartupMode,
   type ThemePreference,
-} from "~/lib/storage/settings";
-import { resolveRuntimePolicy } from "~/lib/settings/index";
-import { setLightweightMode } from "~/lib/storage/state";
-import type { AiCatalogProvider, OpenAiCompatibleProviderConfig } from "~/lib/ai/types";
-import { inferTranslationProviderDefinition } from "~/lib/translation/provider-definitions";
-import type { TranslationProviderConfigField } from "~/lib/translation/provider-config-schema";
+} from "~/lib/platform/storage/settings";
+import { resolveRuntimePolicy } from "~/lib/domains/settings/index";
+import { setLightweightMode } from "~/lib/platform/storage/state";
+import type { AiCatalogProvider, OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
+import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
+import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import {
   getRegisteredTranslationProviders,
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,
-} from "~/lib/translation/providers/base";
+} from "~/lib/domains/translation/providers/base";
 import {
   getFallbackProviderConfig,
   type FallbackTranslationMode,
-} from "~/lib/translation/selection";
-export { COMMON_LANGUAGE_OPTIONS } from "~/lib/language/common-language-options";
+} from "~/lib/domains/translation/selection";
+export { COMMON_LANGUAGE_OPTIONS } from "~/lib/domains/language/common-language-options";
 
 export interface LanguageOption {
   code: string;

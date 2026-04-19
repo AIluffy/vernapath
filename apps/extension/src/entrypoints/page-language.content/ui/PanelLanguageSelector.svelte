@@ -3,7 +3,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import SearchIcon from "@lucide/svelte/icons/search";
-  import { getLocaleNativeLabel } from "~/lib/language/normalization/locale-matcher";
+  import { getLocaleNativeLabel } from "~/lib/domains/language/normalization/locale-matcher";
 
   export interface PanelLanguageSelectorOption {
     code: string;

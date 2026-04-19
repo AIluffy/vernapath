@@ -1,0 +1,220 @@
+import {
+  dispatchExecutionProviderTask,
+  dispatchExecutionTranslate,
+  dispatchExecutionTranslateBatch,
+} from "~/lib/support/execution-providers/dispatcher";
+import { isRuntimeProviderEnabled } from "~/lib/platform/runtime/feature-flags";
+import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import {
+  getTranslationProviderById,
+  getTranslationProviderTransport,
+  type TranslationProviderContext,
+  type TranslationProviderId,
+  type TranslationProviderStatus,
+} from "~/lib/domains/translation/providers/base";
+import type { TranslationTextRequest } from "~/lib/domains/translation/types";
+import type { TranslationBatchRequest } from "~/lib/domains/translation-runtime/index.js";
+
+type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsEntry> & {
+  loadPolicy?: TranslationProviderContext["loadPolicy"];
+  registryUrl?: string;
+};
+
+export function getTranslationProviderEnabled(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+): boolean {
+  if (!isRuntimeProviderEnabled(providerId)) {
+    return false;
+  }
+
+  const provider = getTranslationProviderById(providerId);
+  const providerSettings = getProviderSettingsEntry(settings, providerId);
+  if (typeof providerSettings.enabled === "boolean") {
+    return providerSettings.enabled;
+  }
+
+  if (provider?.meta.capabilities?.defaultEnabled === false) {
+    return false;
+  }
+
+  return true;
+}
+
+export function buildTranslationProviderContext(
+  settings: ExtensionSettings,
+  overrides: Partial<TranslationProviderContext> = {},
+): TranslationProviderContext {
+  const currentMode =
+    overrides.currentMode ?? (settings.startupMode === "lite" ? "lite" : "enhanced");
+
+  return {
+    transport: overrides.transport,
+    baseUrl: overrides.baseUrl,
+    model: overrides.model,
+    registryUrl: overrides.registryUrl,
+    enabled: overrides.enabled,
+    loadPolicy: overrides.loadPolicy,
+    eagerLifecycle: overrides.eagerLifecycle ?? true,
+    translationTask: overrides.translationTask ?? "page-fallback",
+    allowBrowserRuntimeTranslation:
+      overrides.allowBrowserRuntimeTranslation ?? currentMode === "enhanced",
+    sourceLanguage: overrides.sourceLanguage,
+    targetLanguage: overrides.targetLanguage,
+    currentMode,
+    timeoutMs: overrides.timeoutMs,
+  };
+}
+
+export function buildProviderScopedTranslationProviderContext(
+  settings: ExtensionSettings,
+  providerId: TranslationProviderId,
+  overrides: Partial<TranslationProviderContext> = {},
+): TranslationProviderContext {
+  const providerSettings = getProviderSettingsEntry(
+    settings,
+    providerId,
+  ) as ProviderSettingsWithExecutionHints;
+
+  return buildTranslationProviderContext(settings, {
+    ...overrides,
+    transport: overrides.transport ?? providerSettings.transport,
+    baseUrl: overrides.baseUrl ?? providerSettings.baseUrl,
+    model: overrides.model ?? providerSettings.model,
+    registryUrl: overrides.registryUrl ?? providerSettings.registryUrl,
+    loadPolicy: overrides.loadPolicy ?? providerSettings.loadPolicy,
+    enabled: overrides.enabled ?? providerSettings.enabled,
+  });
+}
+
+function resolveProviderEnabled(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): boolean {
+  return context.enabled ?? getTranslationProviderEnabled(providerId, settings);
+}
+
+function createDisabledTranslationProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): TranslationProviderStatus {
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing translation provider ${providerId}`);
+  }
+
+  return {
+    id: provider.id,
+    kind: provider.kind,
+    label: provider.meta.label,
+    description: provider.meta.description,
+    transport: getTranslationProviderTransport(providerId, context) ?? provider.meta.transport,
+    state: "disabled",
+    available: false,
+    detail: `${provider.meta.label} is disabled in settings.`,
+    checkedAt: new Date().toISOString(),
+    supportedLanguagePairs: provider.meta.supportedLanguagePairs,
+    setupRequirements: provider.meta.setupRequirements,
+    capabilities: provider.meta.capabilities,
+  };
+}
+
+async function getLiveTranslationProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  const enabled = resolveProviderEnabled(providerId, settings, context);
+  if (!enabled) {
+    return createDisabledTranslationProviderStatus(providerId, settings, context);
+  }
+
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing translation provider ${providerId}`);
+  }
+
+  const result = await dispatchExecutionProviderTask("provider.get-status", providerId, {
+    ...context,
+    enabled,
+  });
+
+  return result.status;
+}
+
+export async function getManagedTranslationProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  return getLiveTranslationProviderStatus(providerId, settings, context);
+}
+
+export async function getPassiveTranslationProviderStatus(
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  return getLiveTranslationProviderStatus(providerId, settings, context);
+}
+
+export async function runManagedTranslationProviderTask(
+  task: "provider.get-status" | "provider.initialize" | "provider.warmup",
+  providerId: TranslationProviderId,
+  settings: ExtensionSettings,
+  context: TranslationProviderContext,
+): Promise<TranslationProviderStatus> {
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    throw new Error(`Missing translation provider ${providerId}`);
+  }
+
+  const resolvedContext = {
+    ...context,
+    enabled: resolveProviderEnabled(providerId, settings, context),
+  };
+  if (resolvedContext.enabled === false) {
+    return createDisabledTranslationProviderStatus(providerId, settings, resolvedContext);
+  }
+
+  const result = await dispatchExecutionProviderTask(task, providerId, resolvedContext);
+  return result.status;
+}
+
+export async function translateWithManagedTranslationProvider(
+  providerId: TranslationProviderId,
+  request: TranslationTextRequest,
+  context?: TranslationProviderContext,
+): Promise<string> {
+  const result = await dispatchExecutionTranslate(
+    {
+      providerId,
+      sourceLanguage: request.sourceLanguage,
+      targetLanguage: request.targetLanguage,
+      text: request.text,
+    },
+    context,
+  );
+
+  return result.texts[0] ?? request.text;
+}
+
+export async function translateBatchWithManagedTranslationProvider(
+  providerId: TranslationProviderId,
+  request: TranslationBatchRequest,
+  context?: TranslationProviderContext,
+): Promise<string[]> {
+  const result = await dispatchExecutionTranslateBatch(
+    {
+      providerId,
+      sourceLanguage: request.sourceLanguage,
+      targetLanguage: request.targetLanguage,
+      texts: request.texts,
+    },
+    context,
+  );
+
+  return result.texts;
+}

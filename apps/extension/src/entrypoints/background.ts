@@ -1,12 +1,13 @@
-import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/language/orchestrator";
-import { openOrFocusDashboardPage } from "~/lib/browser/dashboard-page";
-import { captureDashboardTargetTab } from "~/lib/runtime/dashboard-target";
-import { createLogger } from "~/lib/shared/logger";
+import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/domains/language/orchestrator";
+import { openOrFocusDashboardPage } from "~/lib/platform/browser/dashboard-page";
+import { captureDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
+import { createLogger } from "~/lib/support/shared/logger";
 
 const logger = createLogger("background");
 
 async function registerHandlers(): Promise<void> {
-  const { registerBackgroundHandlers } = await import("~/lib/messaging/background-handlers");
+  const { registerBackgroundHandlers } =
+    await import("~/lib/platform/messaging/background-handlers");
   registerBackgroundHandlers();
 }
 

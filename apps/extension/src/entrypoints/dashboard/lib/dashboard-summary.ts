@@ -1,28 +1,38 @@
 import {
   getPermissionStatusSummary,
   type PermissionStatusSummary,
-} from "~/lib/browser/permissions";
-import { getBrowserTargetCapabilities } from "~/lib/browser/target";
+} from "~/lib/platform/browser/permissions";
+import { getBrowserTargetCapabilities } from "~/lib/platform/browser/target";
 import {
   getCapabilityCacheSnapshot,
   removeCachedCapability,
-} from "~/lib/language/capability-cache";
+} from "~/lib/domains/language/capability-cache";
 import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
   resolveLanguageEntries,
-} from "~/lib/language/orchestrator";
-import { getRecipeCacheSnapshot, invalidateRecipe } from "~/lib/language/recipe-cache";
-import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/language/types";
-import type { LanguageResolvePayload } from "~/lib/messaging/protocol";
-import { sendTabMessage } from "~/lib/messaging/rpc";
-import { resolveLanguageForTab, switchLanguageForTab } from "~/lib/messaging/tab-language-runtime";
-import { filterRuntimeLogsForScope } from "~/lib/diagnostics/runtime-log-filter";
-import { clearRuntimeModeOverride, resolveRuntimeMode } from "~/lib/runtime/mode-manager";
-import { getLiveDashboardTargetTab } from "~/lib/runtime/dashboard-target";
-import { getTabSessionState, updateTabSessionState } from "~/lib/runtime/session-state";
-import { createLogger, getRecentLogEvents, type RuntimeLogEvent } from "~/lib/shared/logger";
-import { getMetricsSnapshot } from "~/lib/shared/metrics";
-import { buildProviderSummaries, type ProviderSummary } from "~/lib/observability/provider-summary";
+} from "~/lib/domains/language/orchestrator";
+import { getRecipeCacheSnapshot, invalidateRecipe } from "~/lib/domains/language/recipe-cache";
+import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
+import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
+import { sendTabMessage } from "~/lib/platform/messaging/rpc";
+import {
+  resolveLanguageForTab,
+  switchLanguageForTab,
+} from "~/lib/platform/messaging/tab-language-runtime";
+import { filterRuntimeLogsForScope } from "~/lib/support/diagnostics/runtime-log-filter";
+import { clearRuntimeModeOverride, resolveRuntimeMode } from "~/lib/platform/runtime/mode-manager";
+import { getLiveDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
+import { getTabSessionState, updateTabSessionState } from "~/lib/platform/runtime/session-state";
+import {
+  createLogger,
+  getRecentLogEvents,
+  type RuntimeLogEvent,
+} from "~/lib/support/shared/logger";
+import { getMetricsSnapshot } from "~/lib/support/shared/metrics";
+import {
+  buildProviderSummaries,
+  type ProviderSummary,
+} from "~/lib/support/observability/provider-summary";
 import {
   dismissDashboardNotice as persistDismissedDashboardNotice,
   getDismissedDashboardNoticeIds,
@@ -30,7 +40,7 @@ import {
   pruneDismissedDashboardNotices,
   setLightweightMode,
   type DashboardTargetTabState,
-} from "~/lib/storage/state";
+} from "~/lib/platform/storage/state";
 import {
   createRecipeSiteHost,
   disableRecipeForHost,
@@ -41,8 +51,11 @@ import {
   setSelectedFallbackProvider,
   setStartupMode,
   updateSettings,
-} from "~/lib/storage/settings";
-import { clearTranslationCacheScope, getTranslationCacheSnapshot } from "~/lib/translation/cache";
+} from "~/lib/platform/storage/settings";
+import {
+  clearTranslationCacheScope,
+  getTranslationCacheSnapshot,
+} from "~/lib/domains/translation/cache";
 
 const logger = createLogger("dashboard-summary");
 

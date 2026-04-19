@@ -8,8 +8,11 @@ This file applies specifically to [apps/extension](/Users/zhangxueai/Projects/id
 - WXT entrypoints live under [src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints).
 - The canonical tab-based extension page lives under [src/entrypoints/dashboard](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard) and owns the dashboard/settings/onboarding route shell.
 - Shared extension logic lives under [src/lib](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib).
-- Diagnostics-specific logic should live under [src/lib/diagnostics](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/diagnostics).
-- Runtime observability and summary-building logic should live under [src/lib/observability](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/observability).
+- Domain logic lives under [src/lib/domains](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/domains), grouped by user-facing capability such as AI, language, settings, and translation.
+- Platform runtime and browser integration code lives under [src/lib/platform](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/platform), including browser adapters, messaging, runtime state, and storage.
+- Shared support modules live under [src/lib/support](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/support), including debug tooling, diagnostics, observability, execution-provider plumbing, and shared helpers.
+- Diagnostics-specific logic should live under [src/lib/support/diagnostics](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/support/diagnostics).
+- Runtime observability and summary-building logic should live under [src/lib/support/observability](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/support/observability).
 - Shared base UI components live under [src/components/ui](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/components/ui).
 - Feature-specific Svelte components should live close to their owning entrypoint, such as [src/entrypoints/dashboard/components](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard/components).
 - Feature-specific view-models and page orchestration helpers should also live close to their owning entrypoint, such as [src/entrypoints/dashboard/lib](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard/lib).
@@ -21,9 +24,10 @@ This file applies specifically to [apps/extension](/Users/zhangxueai/Projects/id
 ## Import Conventions
 
 - Inside shared source directories, use `~/*` imports consistently.
-- Shared business code should import from `~/lib/*`.
-- Diagnostics modules should import from `~/lib/diagnostics/*`.
-- Observability modules should import from `~/lib/observability/*`.
+- Shared business code should import from `~/lib/domains/*`, `~/lib/platform/*`, or `~/lib/support/*` based on ownership.
+- Domain modules should import from `~/lib/domains/*`.
+- Platform modules should import from `~/lib/platform/*`.
+- Support modules should import from `~/lib/support/*`.
 - Shared base UI components should import from `~/components/ui/*`.
 - Feature-local components should prefer relative imports within the owning entrypoint tree.
 - Generic helpers should import from `~/utils`.
@@ -50,7 +54,7 @@ Current expectations:
 - Preserve `Native First`: resolve native site capability before attempting fallback translation.
 - Preserve `Translation Fallback`: translation providers are fallback only, not the primary path.
 - Preserve `LLM as enhancer`: LLM-assisted detection supplements heuristic evidence and must not replace the resolver pipeline.
-- Keep browser capability and permission checks inside [src/lib/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/browser).
+- Keep browser capability and permission checks inside [src/lib/platform/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/platform/browser).
 - Keep UI surfaces focused on display and user actions. Heavy logic belongs in `lib`, `background`, or `offscreen`.
 
 ## Verification Expectations

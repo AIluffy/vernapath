@@ -7,8 +7,8 @@
   import type { Snippet } from "svelte";
   import appConfig from "~/app.config";
   import { ScrollArea } from "~/components/ui/scroll-area/index.js";
-  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
-  import type { ThemePreference } from "~/lib/storage/settings";
+  import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
+  import type { ThemePreference } from "~/lib/platform/storage/settings";
   import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {

@@ -3,7 +3,7 @@
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
   import { COMMON_LANGUAGE_OPTIONS } from "../lib/app-settings-summary";
-  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
+  import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import {
     dismissDashboardNotice,
     getDashboardSummary,

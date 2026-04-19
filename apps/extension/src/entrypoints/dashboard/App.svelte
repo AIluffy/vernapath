@@ -6,14 +6,14 @@
     getDashboardPageHash,
     resolveDashboardPageRouteFromHash,
     type DashboardPageRoute,
-  } from "~/lib/browser/dashboard-page";
-  import { STORAGE_KEYS } from "~/lib/storage/keys";
-  import { getSettings, setThemePreference, type ThemePreference } from "~/lib/storage/settings";
+  } from "~/lib/platform/browser/dashboard-page";
+  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import { getSettings, setThemePreference, type ThemePreference } from "~/lib/platform/storage/settings";
   import {
     applyDocumentTheme,
     coerceThemePreference,
     resolveThemeMode,
-  } from "~/lib/shared/theme";
+  } from "~/lib/support/shared/theme";
   import DashboardPage from "./routes/DashboardPage.svelte";
   import OnboardingPage from "./routes/OnboardingPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";

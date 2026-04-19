@@ -13,7 +13,7 @@
   import LanguageBehaviorSection from "../components/settings/LanguageBehaviorSection.svelte";
   import SettingsContent from "../components/SettingsContent.svelte";
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
-  import { STORAGE_KEYS } from "~/lib/storage/keys";
+  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import {
     applyModePreset,
     clearAiProviderApiKeyAction,
@@ -81,7 +81,7 @@
     buildSettingsPageModel,
     type SettingsPageModel,
   } from "../lib/settings-page-model";
-  import { MOCK_TRANSLATION_ENABLED } from "~/lib/runtime/feature-flags";
+  import { MOCK_TRANSLATION_ENABLED } from "~/lib/platform/runtime/feature-flags";
   import type {
     DefaultMode,
     DefaultPageBehavior,
@@ -89,10 +89,10 @@
     LocaleNormalizationStrategy,
     StartupMode,
     ThemePreference,
-  } from "~/lib/storage/settings";
-  import type { OpenAiCompatibleProviderConfig } from "~/lib/ai/types";
-  import type { FallbackTranslationMode } from "~/lib/translation/selection";
-  import type { TranslationProviderId } from "~/lib/translation/providers/base";
+  } from "~/lib/platform/storage/settings";
+  import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
+  import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import { SETTINGS_SECTIONS, type SettingsSectionId } from "../settings-sections";
 
   const sectionIcons = {

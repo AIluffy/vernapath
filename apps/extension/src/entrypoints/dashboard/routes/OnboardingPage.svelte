@@ -16,7 +16,7 @@
   import StrategyOptionCard from "../components/onboarding/StrategyOptionCard.svelte";
   import SummaryCard from "../components/onboarding/SummaryCard.svelte";
   import Toggle from "../components/onboarding/Toggle.svelte";
-  import type { DashboardPageRoute } from "~/lib/browser/dashboard-page";
+  import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import {
     COMMON_LANGUAGE_OPTIONS,
     applyOnboardingDraft,
@@ -34,7 +34,7 @@
     type EnvironmentCheckStatus,
     type OnboardingStrategyId,
   } from "../lib/onboarding";
-  import type { DefaultPageBehavior } from "~/lib/storage/settings";
+  import type { DefaultPageBehavior } from "~/lib/platform/storage/settings";
 
   interface Props {
     navigate: (route: DashboardPageRoute) => void;

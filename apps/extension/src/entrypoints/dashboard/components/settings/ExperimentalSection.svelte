@@ -7,8 +7,8 @@
     CacheExperimentalModel,
     ProvidersExperimentalModel,
   } from "../../lib/settings-page-model";
-  import type { OpenAiCompatibleProviderConfig } from "~/lib/ai/types";
-  import type { TranslationProviderId } from "~/lib/translation/providers/base";
+  import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
   interface Props {
     variant: "providers" | "cache";

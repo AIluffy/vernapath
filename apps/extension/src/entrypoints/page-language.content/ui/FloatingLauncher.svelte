@@ -13,31 +13,31 @@
     CardHeader,
     CardTitle,
   } from "~/components/ui/card/index.js";
-  import { COMMON_LANGUAGE_OPTIONS } from "~/lib/language/common-language-options";
+  import { COMMON_LANGUAGE_OPTIONS } from "~/lib/domains/language/common-language-options";
   import type {
     LanguageUiStatus,
     ResolvedLanguageEntry,
     SiteLanguageCapability,
-  } from "~/lib/language/types";
+  } from "~/lib/domains/language/types";
   import {
     DEBUG_ACTION_DEFINITIONS,
     DEBUG_ACTION_PROVIDER_GROUPS,
     getDebugTranslationProviderIds,
     normalizeDebugActionIds,
     type DebugActionId,
-  } from "~/lib/debug/actions";
-  import { subscribeLanguageStatus } from "~/lib/messaging/content-handlers";
+  } from "~/lib/support/debug/actions";
+  import { subscribeLanguageStatus } from "~/lib/platform/messaging/content-handlers";
   import {
     requestLanguageSwitch,
     requestOpenDashboard,
     requestTranslationFallback,
-  } from "~/lib/messaging/rpc";
-  import { STORAGE_KEYS } from "~/lib/storage/keys";
+  } from "~/lib/platform/messaging/rpc";
+  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import {
     getSettings,
     setDebugEnabledActions,
     type ExtensionSettings,
-  } from "~/lib/storage/settings";
+  } from "~/lib/platform/storage/settings";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 

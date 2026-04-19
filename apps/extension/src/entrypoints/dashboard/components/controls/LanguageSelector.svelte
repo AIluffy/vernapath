@@ -2,7 +2,7 @@
   import SearchableSelect, {
     type SearchableSelectOption,
   } from "./SearchableSelect.svelte";
-  import { getLocaleNativeLabel } from "~/lib/language/normalization/locale-matcher";
+  import { getLocaleNativeLabel } from "~/lib/domains/language/normalization/locale-matcher";
 
   export interface LanguageSelectorOption {
     code: string;

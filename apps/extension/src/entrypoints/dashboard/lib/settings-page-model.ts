@@ -14,9 +14,9 @@ import type {
   LocaleNormalizationStrategy,
   StartupMode,
   ThemePreference,
-} from "~/lib/storage/settings";
-import type { FallbackTranslationMode } from "~/lib/translation/selection";
-import type { TranslationProviderId } from "~/lib/translation/providers/base";
+} from "~/lib/platform/storage/settings";
+import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
 export interface SettingsPageModel {
   readinessLabel?: string;

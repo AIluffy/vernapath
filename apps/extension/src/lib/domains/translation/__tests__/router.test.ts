@@ -1,0 +1,387 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+interface TestTranslationProviderStatus {
+  id: string;
+  kind: string;
+  label: string;
+  description: string;
+  transport: string;
+  state: string;
+  available: boolean;
+  detail: string;
+  checkedAt: string;
+}
+
+const providerState = vi.hoisted(() => ({
+  providers: {
+    ollama: {
+      id: "ollama",
+      kind: "local-server",
+      meta: {
+        label: "Ollama",
+        description: "Local server provider.",
+        transport: "http-api",
+        capabilities: {},
+      },
+    },
+    "wasm-nmt": {
+      id: "wasm-nmt",
+      kind: "wasm-runtime",
+      meta: {
+        label: "WASM NMT",
+        description: "Offline provider.",
+        transport: "local-runtime",
+        capabilities: {},
+      },
+    },
+    webllm: {
+      id: "webllm",
+      kind: "browser-runtime",
+      meta: {
+        label: "WebLLM",
+        description: "Browser runtime provider.",
+        transport: "browser-direct",
+        capabilities: {},
+      },
+    },
+  },
+}));
+
+const routeTestState = vi.hoisted(() => {
+  const statuses = new Map<string, TestTranslationProviderStatus>();
+
+  return {
+    statuses,
+    getManagedTranslationProviderStatus: vi.fn(async (providerId: string) => {
+      const status = statuses.get(providerId);
+      if (!status) {
+        throw new Error(`Missing mock status for ${providerId}`);
+      }
+
+      return status;
+    }),
+  };
+});
+
+function createSettings(
+  overrides: Partial<{
+    nativeFirst: boolean;
+    selectedProviderId: string;
+    fallbackMode: "strict-selected-provider" | "auto-fallback";
+    providerConfigs: Record<string, Record<string, unknown>>;
+  }> = {},
+): any {
+  const providerConfigs = {
+    ollama: { enabled: true, transport: "http-api", baseUrl: "http://127.0.0.1:11434" },
+    "wasm-nmt": { enabled: true, transport: "local-runtime" },
+    webllm: { enabled: true, transport: "browser-direct" },
+    ...overrides.providerConfigs,
+  };
+
+  return {
+    nativeFirst: overrides.nativeFirst ?? true,
+    startupMode: "enhanced",
+    fallbackTranslation: {
+      mode: overrides.fallbackMode ?? "strict-selected-provider",
+      selection: {
+        selectedProviderId: overrides.selectedProviderId ?? "ollama",
+      },
+      providerConfigs,
+    },
+  };
+}
+
+function createStatus(
+  overrides: Partial<TestTranslationProviderStatus>,
+): TestTranslationProviderStatus {
+  return {
+    id: "ollama",
+    kind: "local-server",
+    label: "Provider",
+    description: "",
+    transport: "http-api",
+    state: "ready",
+    available: true,
+    detail: "Provider is ready.",
+    checkedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+vi.mock("~/lib/domains/language/normalization/locale-matcher", () => ({
+  matchLocaleLoose: vi.fn((targetLanguage: string, candidates: string[]) => {
+    const normalizedTarget = targetLanguage.toLowerCase();
+    return (
+      candidates.find((candidate) => candidate.toLowerCase() === normalizedTarget) ??
+      candidates.find((candidate) => candidate.toLowerCase().split("-")[0] === normalizedTarget)
+    );
+  }),
+}));
+
+vi.mock("~/app.config", () => ({
+  default: {
+    defaultSourceLanguage: "auto",
+    defaultTargetLanguage: "en",
+  },
+}));
+
+vi.mock("~/lib/support/debug/actions", () => ({
+  normalizeDebugActionIds: (actionIds: string[] | undefined) => actionIds ?? [],
+}));
+
+vi.mock("~/lib/domains/ai/model-ref", () => ({
+  createAiModelRef: (providerId: string, modelId: string) => `${providerId}/${modelId}`,
+  normalizeAiModelRef: (value: string | undefined) => value,
+}));
+
+vi.mock("~/lib/domains/translation/provider-definitions", () => ({
+  DEFAULT_LM_STUDIO_BASE_URL: "http://localhost:1234/v1",
+  DEFAULT_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+  DEFAULT_WEBLLM_MODEL: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+  inferTranslationProviderDefinition: (provider: {
+    id: string;
+    kind?: string;
+    meta?: { capabilities?: Record<string, unknown> };
+  }) => ({
+    id: provider.id,
+    capabilities: {
+      requiresConfiguredBaseUrl: provider.id === "gateway" || provider.id === "lmstudio",
+      requiresConfiguredModel: provider.id === "gateway" || provider.id === "lmstudio",
+    },
+  }),
+}));
+
+vi.mock("~/lib/domains/translation/selection", () => ({
+  DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
+    mode: "strict-selected-provider",
+    selection: {
+      selectedProviderId: "ollama",
+      selectedModel: undefined,
+    },
+    providerConfigs: {
+      ollama: {
+        enabled: true,
+        transport: "http-api",
+        baseUrl: "http://127.0.0.1:11434",
+        model: "",
+        loadPolicy: "on-select",
+      },
+      webllm: {
+        enabled: true,
+        transport: "browser-direct",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        loadPolicy: "manual",
+      },
+      "wasm-nmt": {
+        enabled: true,
+        transport: "local-runtime",
+        loadPolicy: "on-select",
+      },
+    },
+  },
+  getFallbackProviderConfig: (settings: any, providerId: string) =>
+    settings.providerConfigs[providerId] ?? {},
+  getFallbackProviderPriority: (settings: any) =>
+    [settings.selection.selectedProviderId, ...Object.keys(settings.providerConfigs)].filter(
+      (providerId, index, values) => values.indexOf(providerId) === index,
+    ),
+  normalizeFallbackTranslationSettings: (settings: any) => settings,
+}));
+
+vi.mock("~/lib/platform/storage/settings", () => ({
+  DEFAULT_SETTINGS: createSettings(),
+  getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
+    settings.fallbackTranslation.selection.selectedProviderId,
+    "wasm-nmt",
+    "webllm",
+  ]),
+  getSelectedFallbackProviderId: vi.fn(
+    (settings: ReturnType<typeof createSettings>) =>
+      settings.fallbackTranslation.selection.selectedProviderId,
+  ),
+  getSettings: vi.fn(async () => createSettings()),
+}));
+
+vi.mock("~/lib/platform/storage/state", () => ({
+  getExtensionState: vi.fn(async () => ({
+    lightweightMode: false,
+  })),
+}));
+
+vi.mock("~/lib/support/shared/metrics", () => ({
+  recordProviderSelection: vi.fn(),
+}));
+
+vi.mock("~/lib/domains/translation/providers/base", () => ({
+  getTranslationProviderById: vi.fn(
+    (providerId: keyof typeof providerState.providers) =>
+      providerState.providers[providerId] ?? null,
+  ),
+  getTranslationProviderSelectionLabel: vi.fn(
+    (providerId: keyof typeof providerState.providers) =>
+      providerState.providers[providerId]?.meta.label,
+  ),
+}));
+
+vi.mock("~/lib/domains/translation/provider-status", () => ({
+  buildTranslationProviderContext: vi.fn(
+    (_settings: ReturnType<typeof createSettings>, overrides: Record<string, unknown> = {}) => ({
+      transport: overrides.transport,
+      baseUrl: overrides.baseUrl,
+      model: overrides.model,
+      enabled: overrides.enabled,
+      eagerLifecycle: false,
+      translationTask: "page-fallback",
+      allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
+      sourceLanguage: overrides.sourceLanguage,
+      targetLanguage: overrides.targetLanguage,
+      currentMode: overrides.currentMode ?? "enhanced",
+    }),
+  ),
+  buildProviderScopedTranslationProviderContext: vi.fn(
+    (
+      settings: ReturnType<typeof createSettings>,
+      providerId: string,
+      overrides: Record<string, unknown> = {},
+    ) => ({
+      transport:
+        overrides.transport ?? settings.fallbackTranslation.providerConfigs[providerId]?.transport,
+      baseUrl:
+        overrides.baseUrl ?? settings.fallbackTranslation.providerConfigs[providerId]?.baseUrl,
+      model: overrides.model ?? settings.fallbackTranslation.providerConfigs[providerId]?.model,
+      enabled:
+        overrides.enabled ?? settings.fallbackTranslation.providerConfigs[providerId]?.enabled,
+      eagerLifecycle: false,
+      translationTask: "page-fallback",
+      allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
+      sourceLanguage: overrides.sourceLanguage,
+      targetLanguage: overrides.targetLanguage,
+      currentMode: overrides.currentMode ?? "enhanced",
+    }),
+  ),
+  getManagedTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
+  getPassiveTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
+  getTranslationProviderEnabled: vi.fn(
+    (providerId: string, settings: ReturnType<typeof createSettings>) =>
+      settings.fallbackTranslation.providerConfigs[providerId]?.enabled !== false,
+  ),
+}));
+
+vi.mock("~/lib/domains/translation/providers/anylang/transport-policy", () => ({
+  resolveAnylangTransportPolicy: vi.fn(({ meta }: { meta: { transport: string } }) => ({
+    allowed: true,
+    transport: meta.transport,
+  })),
+}));
+
+import {
+  inspectTranslationProviderRoute,
+  resolveNativeFirstRoute,
+  resolveTranslationProviderRoute,
+} from "../router";
+
+describe("translation router", () => {
+  beforeEach(() => {
+    routeTestState.statuses.clear();
+    vi.clearAllMocks();
+  });
+
+  it("preserves native-site-switch when Native First is available", () => {
+    const decision = resolveNativeFirstRoute(
+      {
+        pageLang: "en",
+        supportedLanguages: [
+          { code: "en", label: "English", source: "site", available: true, active: true },
+          { code: "zh-CN", label: "Chinese", source: "site", available: true },
+        ],
+        switchMode: "dom-click",
+        confidence: 0.92,
+      },
+      "zh-CN",
+      { nativeFirst: true },
+    );
+
+    expect(decision?.providerId).toBe("native-site-switch");
+  });
+
+  it("checks only the selected provider in strict mode", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "ollama",
+        }),
+      },
+    );
+
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(1);
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledWith(
+      "ollama",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]?.providerId).toBe("ollama");
+    expect(inspection.decision?.providerId).toBe("ollama");
+    expect(inspection.decision?.reason).toContain("configured fallback provider");
+  });
+
+  it("fails immediately when the selected provider is unavailable", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        label: "Ollama",
+        transport: "http-api",
+        state: "offline",
+        available: false,
+        detail: "Local Ollama endpoint is unavailable.",
+      }),
+    );
+
+    await expect(
+      resolveTranslationProviderRoute(
+        {
+          sourceLanguage: "en",
+          targetLanguage: "fr",
+        },
+        {
+          settings: createSettings({
+            selectedProviderId: "ollama",
+          }),
+        },
+      ),
+    ).rejects.toThrow(
+      "The selected fallback provider is not ready or compatible with the requested language pair.",
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "ollama",
+        }),
+      },
+    );
+
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]?.providerId).toBe("ollama");
+    expect(inspection.attempts[0]?.reasonCode).toBe("not-ready");
+    expect(inspection.decision).toBeUndefined();
+  });
+});

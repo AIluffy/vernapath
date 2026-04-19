@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Badge } from "~/components/ui/badge/index.js";
-  import type { LanguageUiStatus } from "~/lib/language/types";
+  import type { LanguageUiStatus } from "~/lib/domains/language/types";
 
   interface Props {
     status?: LanguageUiStatus;
