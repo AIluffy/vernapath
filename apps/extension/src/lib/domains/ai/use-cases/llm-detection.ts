@@ -22,6 +22,8 @@ export interface LlmDetectionUseCaseResult {
   reason: string;
 }
 
+const BACKGROUND_HOSTED_AI_PROVIDER_IDS = new Set<AiProviderId>(["gateway", "lmstudio", "ollama"]);
+
 const DETECTOR_GENERATION_CONFIG = {
   kind: "structured-detection",
   temperature: 0,
@@ -152,16 +154,24 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
     await inspectAiGatewayCandidates({
       task: "structured-detection",
       settings: options.settings,
+      excludeBackgroundHosts: true,
     })
   ).filter((candidate) => allowedProviderIds.includes(candidate.providerId));
   const provider = candidates[0];
   if (!provider) {
+    const excludedBackgroundProviders = allowedProviderIds.filter((providerId) =>
+      BACKGROUND_HOSTED_AI_PROVIDER_IDS.has(providerId),
+    );
+    const backgroundHostReason =
+      excludedBackgroundProviders.length > 0
+        ? ` Page-side structured detection skips background-hosted providers (${excludedBackgroundProviders.join(", ")}) to avoid page-origin CORS failures, so heuristic resolution stayed active.`
+        : "";
     return {
       enabled: false,
       reason:
         options.allowedProviderIds !== undefined
-          ? `No eligible LLM-backed provider is ready in the debug whitelist (${allowedProviderIds.join(", ")}). Falling back to heuristic resolution.`
-          : "No eligible LLM-backed provider is ready. Falling back to heuristic resolution.",
+          ? `No eligible LLM-backed provider is ready in the debug whitelist (${allowedProviderIds.join(", ")}). Falling back to heuristic resolution.${backgroundHostReason}`
+          : `No eligible LLM-backed provider is ready. Falling back to heuristic resolution.${backgroundHostReason}`,
     };
   }
 

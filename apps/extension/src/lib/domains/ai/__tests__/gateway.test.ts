@@ -87,7 +87,11 @@ vi.mock("~/lib/domains/ai/model-ref", () => ({
   },
 }));
 
-import { resolveAiProviderExecutionConfig, translateWithResolvedAiProvider } from "../gateway";
+import {
+  inspectAiGatewayCandidates,
+  resolveAiProviderExecutionConfig,
+  translateWithResolvedAiProvider,
+} from "../gateway";
 
 function createProvider(providerId: string, modelIds: string[]): AiCatalogProvider {
   return {
@@ -321,5 +325,20 @@ describe("ai gateway resolved execution", () => {
       modelRef: "ollama/llama3.2:3b",
       modelId: "llama3.2:3b",
     });
+  });
+
+  it("excludes background-hosted providers from page-side structured detection candidates", async () => {
+    const settings = createSettings({
+      enabledProviders: ["ollama", "webllm", "lmstudio"],
+    });
+
+    const candidates = await inspectAiGatewayCandidates({
+      task: "structured-detection",
+      settings,
+      excludeBackgroundHosts: true,
+    });
+
+    expect(candidates.map((candidate) => candidate.providerId)).toEqual(["webllm"]);
+    expect(mocks.inspectOllamaEndpoint).not.toHaveBeenCalled();
   });
 });

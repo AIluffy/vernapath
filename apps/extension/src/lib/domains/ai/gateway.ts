@@ -32,6 +32,7 @@ import type {
 import { getSettings } from "~/lib/platform/storage/settings";
 
 const RETRYABLE_ERROR_PATTERN = /timeout|timed out|fetch|network|offline|ECONN|abort|not ready/i;
+const BACKGROUND_HOSTED_AI_PROVIDER_IDS = new Set(["gateway", "lmstudio", "ollama"]);
 
 function normalizeProviderIds(providerIds: readonly string[]): string[] {
   return providerIds.filter(
@@ -549,6 +550,7 @@ export async function inspectAiGatewayCandidates(options: {
   task: "translation" | "structured-detection" | "general";
   settings?: Awaited<ReturnType<typeof getSettings>>;
   forceCatalogRefresh?: boolean;
+  excludeBackgroundHosts?: boolean;
 }): Promise<AiGatewayCandidate[]> {
   const settings = options.settings ?? (await getSettings());
   const catalog = await getAiCatalogSnapshot(settings.ai, {
@@ -581,6 +583,10 @@ export async function inspectAiGatewayCandidates(options: {
 
     const provider = catalog.providers[parsed.providerId];
     if (!provider || !isProviderEnabled(provider.id, settings.ai)) {
+      continue;
+    }
+
+    if (options.excludeBackgroundHosts && BACKGROUND_HOSTED_AI_PROVIDER_IDS.has(provider.id)) {
       continue;
     }
 
