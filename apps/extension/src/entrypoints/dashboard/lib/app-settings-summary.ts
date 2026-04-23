@@ -36,7 +36,6 @@ import {
 } from "~/lib/support/observability/runtime-summary";
 import { openCurrentPageLanguageSwitcherHint } from "~/lib/support/observability/runtime-summary";
 import { clearRuntimeModeOverride, type RuntimeMode } from "~/lib/platform/runtime/mode-manager";
-import { getStrategyOption, type OnboardingStrategyId } from "./onboarding";
 import {
   getProviderSettingsEntry,
   getSettings,
@@ -157,12 +156,6 @@ export interface AppSettingsSummary {
     selectedModel: string;
     detectedModel?: string;
     message: string;
-  };
-  onboarding: {
-    currentMode: DefaultMode;
-    connectedProviders: string[];
-    webllmOptional: boolean;
-    completion: number;
   };
   diagnostics: {
     recentErrors: DashboardDiagnosticsSummary["recentErrors"];
@@ -324,12 +317,6 @@ function buildOllamaBaseUrl(baseUrl: string, port: string): string {
   }
 }
 
-function getConnectedProviderNames(providers: ProviderSummary[]): string[] {
-  return providers
-    .filter((provider) => provider.state === "ready")
-    .map((provider) => provider.name);
-}
-
 function dedupeStrings(values: readonly string[]): string[] {
   return values.filter(
     (value, index, collection) => Boolean(value) && collection.indexOf(value) === index,
@@ -451,21 +438,6 @@ function buildAiSummary(input: {
     modelOptions: input.modelOptions,
     providers,
   };
-}
-
-function calculateOnboardingCompletion(
-  policy: ReturnType<typeof resolveRuntimePolicy>,
-  runtime: RuntimeSummary,
-  ollamaReachable: boolean,
-): number {
-  const steps = [
-    Boolean(policy.user.defaultTargetLanguage),
-    Boolean(policy.user.defaultMode),
-    ollamaReachable || runtime.webllmRuntimeState?.state === "ready",
-    true,
-  ];
-  const completed = steps.filter(Boolean).length;
-  return Math.round((completed / steps.length) * 100);
 }
 
 function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnostics"] {
@@ -626,12 +598,6 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       detectedModel: ollamaInspection.detectedModel,
       message: ollamaInspection.message,
     },
-    onboarding: {
-      currentMode: policy.user.defaultMode,
-      connectedProviders: getConnectedProviderNames(providers),
-      webllmOptional: true,
-      completion: calculateOnboardingCompletion(policy, runtime, ollamaInspection.available),
-    },
     diagnostics: createDiagnostics(runtime),
   };
 }
@@ -727,84 +693,6 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
       await setLightweightMode(false);
     }
 
-    await clearRuntimeModeOverride();
-  });
-}
-
-function getBehaviorPatch(defaultPageBehavior: DefaultPageBehavior): Partial<ExtensionSettings> {
-  if (defaultPageBehavior === "ask-first") {
-    return {
-      autoSwitchToDefaultLanguage: false,
-      autoFallback: false,
-      nativeFirst: true,
-    };
-  }
-
-  if (defaultPageBehavior === "manual-only") {
-    return {
-      autoSwitchToDefaultLanguage: false,
-      autoFallback: false,
-      nativeFirst: true,
-    };
-  }
-
-  return {
-    autoSwitchToDefaultLanguage: true,
-    autoFallback: true,
-    nativeFirst: true,
-  };
-}
-
-export async function applyStrategySelection(
-  strategyId: OnboardingStrategyId,
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    const strategy = getStrategyOption(strategyId);
-    await updateSettings(strategy.settingsPatch);
-    await setLightweightMode(strategy.mode === "lite");
-    await clearRuntimeModeOverride();
-  });
-}
-
-export async function applyOnboardingDraft(input: {
-  strategyId: OnboardingStrategyId;
-  defaultTargetLanguage: string;
-  sourceLanguage: string;
-  defaultPageBehavior: DefaultPageBehavior;
-  showFloatingSwitcher: boolean;
-  translationCacheEnabled: boolean;
-  ollamaBaseUrl: string;
-  ollamaPort: string;
-  preferredOllamaModel: string;
-  maxCacheEntries: number;
-  maxRetry: number;
-}): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    const strategy = getStrategyOption(input.strategyId);
-    await updateSettings({
-      ...strategy.settingsPatch,
-      ...getBehaviorPatch(input.defaultPageBehavior),
-      defaultTargetLanguage: input.defaultTargetLanguage,
-      sourceLanguage: input.sourceLanguage,
-      defaultPageBehavior: input.defaultPageBehavior,
-      showFloatingSwitcher: input.showFloatingSwitcher,
-      translationCacheEnabled: input.translationCacheEnabled,
-      cacheEnabled: input.translationCacheEnabled,
-      fallbackTranslation: {
-        ...strategy.settingsPatch.fallbackTranslation,
-        providerConfigs: {
-          ...strategy.settingsPatch.fallbackTranslation?.providerConfigs,
-          ollama: {
-            ...strategy.settingsPatch.fallbackTranslation?.providerConfigs?.ollama,
-            baseUrl: buildOllamaBaseUrl(input.ollamaBaseUrl, input.ollamaPort),
-            model: input.preferredOllamaModel,
-          },
-        },
-      },
-      maxCacheEntries: input.maxCacheEntries,
-      maxRetry: input.maxRetry,
-    });
-    await setLightweightMode(strategy.mode === "lite");
     await clearRuntimeModeOverride();
   });
 }

@@ -1,4 +1,5 @@
 import { runOffscreenTask } from "~/lib/platform/browser/offscreen";
+import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/messaging/protocol";
 import { getSettings, getProviderSettingsEntry } from "~/lib/platform/storage/settings";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getExecutionProviderById, hasExecutionCapability } from "./registry";
@@ -11,6 +12,24 @@ import type {
   ExecutionProviderTaskResult,
 } from "./types";
 
+type ProviderTaskPayload = Extract<OffscreenTaskPayload, { task: "execution.provider-task" }>;
+type ProviderTaskResult = Extract<OffscreenTaskResult, { task: "execution.provider-task" }>;
+type TranslateTaskPayload = Extract<OffscreenTaskPayload, { task: "execution.translate" }>;
+type TranslateTaskResult = {
+  task: "execution.translate";
+  providerId: ExecutionProviderId;
+  result: ExecutionDispatchResult;
+};
+type TranslateBatchTaskPayload = Extract<
+  OffscreenTaskPayload,
+  { task: "execution.translate-batch" }
+>;
+type TranslateBatchTaskResult = {
+  task: "execution.translate-batch";
+  providerId: ExecutionProviderId;
+  result: ExecutionDispatchResult;
+};
+
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalized = value?.trim();
   return normalized ? normalized : undefined;
@@ -20,6 +39,21 @@ function normalizeDeclaredExecutionHost(
   value: unknown,
 ): ExecutionDispatchResult["executionHost"] | undefined {
   return value === "background" || value === "offscreen" ? value : undefined;
+}
+
+async function runBackgroundTask<TTaskResult extends OffscreenTaskResult>(
+  payload: ProviderTaskPayload | TranslateTaskPayload | TranslateBatchTaskPayload,
+): Promise<TTaskResult> {
+  const response = await browser.runtime.sendMessage({
+    type: "offscreen.task",
+    payload,
+  });
+
+  if (!response?.ok) {
+    throw new Error(response?.error ?? "Background task failed");
+  }
+
+  return response.data as TTaskResult;
 }
 
 async function resolveExecutionContext(
@@ -150,6 +184,54 @@ async function runTranslateBatchLocally(
   };
 }
 
+async function dispatchProviderTaskToExecutionHost(
+  executionHost: ExecutionDispatchResult["executionHost"],
+  payload: ProviderTaskPayload,
+  currentHost: ExecutionProviderContext["currentHost"],
+): Promise<ProviderTaskResult | null> {
+  if (executionHost === "background" && currentHost !== "background") {
+    return await runBackgroundTask<ProviderTaskResult>(payload);
+  }
+
+  if (executionHost === "offscreen" && currentHost !== "offscreen") {
+    return (await runOffscreenTask(payload)) as ProviderTaskResult;
+  }
+
+  return null;
+}
+
+async function dispatchTranslateTaskToExecutionHost(
+  executionHost: ExecutionDispatchResult["executionHost"],
+  payload: TranslateTaskPayload,
+  currentHost: ExecutionProviderContext["currentHost"],
+): Promise<TranslateTaskResult | null> {
+  if (executionHost === "background" && currentHost !== "background") {
+    return await runBackgroundTask<TranslateTaskResult>(payload);
+  }
+
+  if (executionHost === "offscreen" && currentHost !== "offscreen") {
+    return (await runOffscreenTask(payload)) as TranslateTaskResult;
+  }
+
+  return null;
+}
+
+async function dispatchTranslateBatchTaskToExecutionHost(
+  executionHost: ExecutionDispatchResult["executionHost"],
+  payload: TranslateBatchTaskPayload,
+  currentHost: ExecutionProviderContext["currentHost"],
+): Promise<TranslateBatchTaskResult | null> {
+  if (executionHost === "background" && currentHost !== "background") {
+    return await runBackgroundTask<TranslateBatchTaskResult>(payload);
+  }
+
+  if (executionHost === "offscreen" && currentHost !== "offscreen") {
+    return (await runOffscreenTask(payload)) as TranslateBatchTaskResult;
+  }
+
+  return null;
+}
+
 export async function dispatchExecutionProviderTask(
   task: ExecutionProviderTask,
   providerId: ExecutionProviderId,
@@ -163,21 +245,25 @@ export async function dispatchExecutionProviderTask(
   const resolvedContext = await resolveExecutionContext(providerId, context);
   const executionHost = resolveExecutionHost(providerId, provider.meta);
 
-  if (executionHost === "offscreen" && resolvedContext.currentHost !== "offscreen") {
-    const result = await runOffscreenTask({
+  const delegatedResult = await dispatchProviderTaskToExecutionHost(
+    executionHost,
+    {
       task: "execution.provider-task",
       providerId,
       providerTask: task,
       providerContext: resolvedContext,
-    });
+    },
+    resolvedContext.currentHost,
+  );
 
-    if (result.task !== "execution.provider-task") {
+  if (delegatedResult) {
+    if (delegatedResult.task !== "execution.provider-task") {
       throw new Error(`Unexpected offscreen task response for ${task}.`);
     }
 
     return {
       providerId,
-      status: result.status,
+      status: delegatedResult.status,
       executionHost,
       model: resolvedContext.model,
       baseUrl: resolvedContext.baseUrl,
@@ -215,21 +301,25 @@ export async function dispatchExecutionTranslate(
   const provider = assertExecutionCapability(input.providerId, "translate-text");
   const executionHost = resolveExecutionHost(input.providerId, provider.meta);
 
-  if (executionHost === "offscreen" && resolvedContext.currentHost !== "offscreen") {
-    const result = await runOffscreenTask({
+  const delegatedResult = await dispatchTranslateTaskToExecutionHost(
+    executionHost,
+    {
       task: "execution.translate",
       providerId: input.providerId,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       text: input.text,
       providerContext: resolvedContext,
-    });
+    },
+    resolvedContext.currentHost,
+  );
 
-    if (result.task !== "execution.translate") {
+  if (delegatedResult) {
+    if (delegatedResult.task !== "execution.translate") {
       throw new Error(`Unexpected offscreen translate response for ${input.providerId}.`);
     }
 
-    return result.result;
+    return delegatedResult.result;
   }
 
   return runTranslateLocally(
@@ -254,21 +344,25 @@ export async function dispatchExecutionTranslateBatch(
   const provider = assertExecutionCapability(input.providerId, "translate-batch");
   const executionHost = resolveExecutionHost(input.providerId, provider.meta);
 
-  if (executionHost === "offscreen" && resolvedContext.currentHost !== "offscreen") {
-    const result = await runOffscreenTask({
+  const delegatedResult = await dispatchTranslateBatchTaskToExecutionHost(
+    executionHost,
+    {
       task: "execution.translate-batch",
       providerId: input.providerId,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       texts: input.texts,
       providerContext: resolvedContext,
-    });
+    },
+    resolvedContext.currentHost,
+  );
 
-    if (result.task !== "execution.translate-batch") {
+  if (delegatedResult) {
+    if (delegatedResult.task !== "execution.translate-batch") {
       throw new Error(`Unexpected offscreen batch response for ${input.providerId}.`);
     }
 
-    return result.result;
+    return delegatedResult.result;
   }
 
   return runTranslateBatchLocally(

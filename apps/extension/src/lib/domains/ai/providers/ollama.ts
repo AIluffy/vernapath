@@ -1,8 +1,8 @@
 import { generateText } from "ai";
 import { createOllama } from "ollama-ai-provider-v2";
 import {
+  fetchWithTimeout,
   normalizeBaseUrl,
-  probeHttpEndpoint,
   readJsonWithTimeout,
 } from "~/lib/domains/ai/runtime/healthcheck";
 import { setStoredAiProviderState } from "~/lib/domains/ai/runtime/model-state";
@@ -29,6 +29,7 @@ interface ResolvedOllamaEndpoint {
   available: boolean;
   baseUrl: string;
   path?: "/api/tags" | "/v1/models" | "/models";
+  failureStatus?: number;
 }
 
 export interface OllamaEndpointInspection {
@@ -41,14 +42,53 @@ export interface OllamaEndpointInspection {
 
 const OLLAMA_API_PATH_SUFFIX = "/api";
 
+function getExtensionOrigin(): string | null {
+  try {
+    return browser.runtime.getURL("").replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function createForbiddenOriginMessage(baseUrl: string): string {
+  const extensionOrigin = getExtensionOrigin();
+  const originDetail = extensionOrigin ? ` for ${extensionOrigin}` : "";
+
+  return [
+    `Ollama rejected the extension origin${originDetail} with 403 Forbidden at ${baseUrl}.`,
+    "Allow browser extensions in Ollama with OLLAMA_ORIGINS and restart Ollama.",
+    "Example: OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*,safari-web-extension://* ollama serve",
+  ].join(" ");
+}
+
 async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint> {
   for (const path of ["/api/tags", "/v1/models", "/models"] as const) {
-    if (await probeHttpEndpoint(baseUrl, path, DEFAULT_TIMEOUT_MS)) {
-      return {
-        available: true,
-        baseUrl,
-        path,
-      };
+    try {
+      const response = await fetchWithTimeout(
+        `${baseUrl}${path}`,
+        {
+          method: "GET",
+        },
+        DEFAULT_TIMEOUT_MS,
+      );
+
+      if (response.ok) {
+        return {
+          available: true,
+          baseUrl,
+          path,
+        };
+      }
+
+      if (response.status === 403) {
+        return {
+          available: false,
+          baseUrl,
+          failureStatus: response.status,
+        };
+      }
+    } catch {
+      continue;
     }
   }
 
@@ -148,7 +188,10 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
       available: false,
       baseUrl: normalizedBaseUrl,
       models: [],
-      message: `No reachable Ollama service detected at ${normalizedBaseUrl}.`,
+      message:
+        endpoint.failureStatus === 403
+          ? createForbiddenOriginMessage(normalizedBaseUrl)
+          : `No reachable Ollama service detected at ${normalizedBaseUrl}.`,
     };
   }
 

@@ -157,9 +157,6 @@ describe("settings page model", () => {
       selectedModel: "",
       message: "Ready",
     },
-    onboarding: {
-      completion: 75,
-    },
     diagnostics: {
       providerSummary: [],
       runtimeSummary: {
@@ -186,6 +183,7 @@ describe("settings page model", () => {
     const model = buildSettingsPageModel(summary);
 
     expect(model.general.defaultTargetLanguage).toBe("en");
+    expect(model.readinessLabel).toBe("1 environment issue need attention");
     expect(model.language.sourceLanguage).toBe("auto");
     expect(model.fallback.fallbackProviderDefinition?.id).toBe("ollama");
     expect(model.providersExperimental.customProviders.mygateway.baseUrl).toBe(

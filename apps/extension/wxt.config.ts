@@ -13,6 +13,9 @@ export default defineConfig({
   manifestVersion: 3,
   modules: ["@wxt-dev/module-svelte"],
   vite: extensionViteConfig,
+  webExt: {
+    chromiumArgs: ["https://doc.rust-lang.org/book/foreword.html"],
+  },
   manifest: {
     name: appConfig.name,
     short_name: appConfig.shortName,

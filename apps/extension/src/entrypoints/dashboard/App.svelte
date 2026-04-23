@@ -15,14 +15,12 @@
     resolveThemeMode,
   } from "~/lib/support/shared/theme";
   import DashboardPage from "./routes/DashboardPage.svelte";
-  import OnboardingPage from "./routes/OnboardingPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
   import AppShell from "./components/AppShell.svelte";
 
   const routeTitleMap: Record<DashboardPageRoute, string> = {
     dashboard: appConfig.pageTitles.dashboard,
     settings: appConfig.pageTitles.settings,
-    onboarding: appConfig.pageTitles.onboarding,
   };
 
   let route = $state<DashboardPageRoute>(DEFAULT_DASHBOARD_PAGE_ROUTE);
@@ -44,6 +42,7 @@
   };
 
   const pageTitle = $derived(`${routeTitleMap[route]} | ${appConfig.shortName}`);
+  const shellProps = $derived(workspaceShellMap[route]);
 
   function syncTheme(nextPreference: ThemePreference, nextPrefersDark = prefersDark) {
     themePreference = nextPreference;
@@ -130,24 +129,19 @@
   <title>{pageTitle}</title>
 </svelte:head>
 
-{#if route === "onboarding"}
-  <OnboardingPage {navigate} />
-{:else}
-  {@const shellProps = workspaceShellMap[route]}
-  <AppShell
-    activeRoute={route}
-    title={shellProps.title}
-    copy={shellProps.copy}
-    routeLabel={shellProps.routeLabel}
-    routeTone={shellProps.routeTone}
-    onNavigate={navigate}
-    {themePreference}
-    onThemePreferenceChange={handleThemePreferenceChange}
-  >
-    {#if route === "dashboard"}
-      <DashboardPage {navigate} />
-    {:else}
-      <SettingsPage />
-    {/if}
-  </AppShell>
-{/if}
+<AppShell
+  activeRoute={route}
+  title={shellProps.title}
+  copy={shellProps.copy}
+  routeLabel={shellProps.routeLabel}
+  routeTone={shellProps.routeTone}
+  onNavigate={navigate}
+  {themePreference}
+  onThemePreferenceChange={handleThemePreferenceChange}
+>
+  {#if route === "dashboard"}
+    <DashboardPage {navigate} />
+  {:else}
+    <SettingsPage />
+  {/if}
+</AppShell>

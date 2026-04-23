@@ -29,7 +29,7 @@
 - [apps/extension/src/entrypoints](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints)
   - 扩展入口层，包含 `dashboard / options / background / offscreen / page-language.content`。
 - [apps/extension/src/entrypoints/dashboard](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/entrypoints/dashboard)
-  - 扩展主页面入口，拥有 `routes`、dashboard 私有 `components`、feature-local `lib`，以及首屏 onboarding/settings 组合逻辑。
+  - 扩展主页面入口，拥有 `routes`、dashboard 私有 `components`、feature-local `lib`，以及 dashboard/settings 组合逻辑。
 - [apps/extension/src/lib/language](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/language)
   - 原生多语言识别、resolver、orchestrator、detector、switcher、recipe 类型与缓存。
 - [apps/extension/src/lib/translation](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/translation)
@@ -131,7 +131,7 @@ vp run extension#smoke
 - `options`
   - 主设置页，包含 provider、mode、cache、diagnostics、reset、release checklist。
 - `dashboard`
-  - 主 tab 页面，承担 onboarding、settings、diagnostics 汇总和日常控制。
+  - 主 tab 页面，承担 dashboard、settings、diagnostics 汇总和日常控制。
 - `page-language.content`
   - 页面内悬浮入口与轻量诊断控件，服务当前标签页的即时切换与调试。
 - `logs / metrics / cache`

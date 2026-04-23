@@ -195,6 +195,27 @@ function getProviderConfigFieldPlaceholder(
   return field.type === "url" ? "https://example.com" : "";
 }
 
+function getReadinessLabel(summary: AppSettingsSummary): string | undefined {
+  const blockedCount = summary.runtime.releaseChecklist.filter(
+    (item) => item.status === "blocked",
+  ).length;
+  if (blockedCount > 0) {
+    return `${blockedCount} environment issue${blockedCount > 1 ? "s" : ""} need attention`;
+  }
+
+  const reviewCount = summary.runtime.releaseChecklist.filter(
+    (item) => item.status === "needs-review",
+  ).length;
+  if (reviewCount > 0) {
+    return `${reviewCount} runtime check${reviewCount > 1 ? "s" : ""} waiting for review`;
+  }
+
+  const readyProviders = summary.providers.filter((provider) => provider.state === "ready").length;
+  return readyProviders > 0
+    ? `${readyProviders} provider${readyProviders > 1 ? "s" : ""} ready`
+    : undefined;
+}
+
 export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPageModel {
   const themeOptions: SearchableSelectOption[] = THEME_OPTIONS.map((option) => ({
     value: option.value,
@@ -283,7 +304,7 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
   );
 
   return {
-    readinessLabel: `${summary.onboarding.completion}% environment ready`,
+    readinessLabel: getReadinessLabel(summary),
     general: {
       defaultTargetLanguage: summary.settings.defaultTargetLanguage,
       themePreference: summary.settings.themePreference,

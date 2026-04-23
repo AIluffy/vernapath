@@ -112,6 +112,7 @@
   let currentEntries = $state<ResolvedLanguageEntry[]>(initialState.entries);
   let selectedLanguage = $state(initialState.selectedLanguage);
   let status = $state<LanguageUiStatus>(initialState.status);
+  let statusDetail = $state("");
   let enabledDebugActions = $state<DebugActionId[]>([]);
   let launcherElement = $state<HTMLDivElement | null>(null);
   let launcherX = $state(0);
@@ -150,11 +151,13 @@
     nextCapability: SiteLanguageCapability,
     nextEntries: ResolvedLanguageEntry[],
     nextStatus: LanguageUiStatus = getInitialStatus(nextEntries),
+    nextDetail = "",
   ) {
     currentCapability = nextCapability;
     currentEntries = nextEntries;
     selectedLanguage = getConfiguredSelection(selectedLanguage);
     status = nextStatus;
+    statusDetail = nextDetail;
   }
 
   function syncSettings(settings: ExtensionSettings): void {
@@ -315,6 +318,7 @@
   onMount(() => {
     const unsubscribe = subscribeLanguageStatus((payload) => {
       status = payload.status;
+      statusDetail = payload.detail ?? "";
       if (payload.status !== "switching") {
         isApplying = false;
         isTestingNative = false;
@@ -382,11 +386,20 @@
     }
 
     isApplying = true;
-    const result = await requestLanguageSwitch(selectedLanguage);
-    applyLanguageState(result.capability, result.entries, result.status);
-    isApplying = false;
-    if (result.status === "success" || result.status === "fallback") {
-      await setExpanded(false);
+    try {
+      const result = await requestLanguageSwitch(selectedLanguage);
+      applyLanguageState(result.capability, result.entries, result.status);
+      if (result.status === "success" || result.status === "fallback") {
+        await setExpanded(false);
+      }
+    } catch (error: unknown) {
+      status = "failed";
+      statusDetail =
+        error instanceof Error
+          ? error.message
+          : "Unable to switch language with the current route and provider setup.";
+    } finally {
+      isApplying = false;
     }
   }
 
@@ -415,6 +428,10 @@
         debugAllowedActions: enabledDebugActions,
       });
       applyLanguageState(result.capability, result.entries, result.status);
+    } catch (error: unknown) {
+      status = "failed";
+      statusDetail =
+        error instanceof Error ? error.message : "Native switch test failed.";
     } finally {
       isTestingNative = false;
     }
@@ -433,6 +450,10 @@
         debugAllowedActions: enabledDebugActions,
       });
       applyLanguageState(result.capability, result.entries, result.status);
+    } catch (error: unknown) {
+      status = "failed";
+      statusDetail =
+        error instanceof Error ? error.message : "Fallback translation test failed.";
     } finally {
       isTestingFallback = false;
     }
@@ -566,6 +587,12 @@
             options={COMMON_LANGUAGE_OPTIONS}
             placeholder="Choose a language"
           />
+
+          {#if statusDetail}
+            <p class="text-[12px] leading-5 text-muted-foreground">
+              {statusDetail}
+            </p>
+          {/if}
         </section>
 
         <section class="launcher-control" aria-label="Quick test whitelist">

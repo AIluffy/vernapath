@@ -9,7 +9,6 @@ export interface ExtensionAppConfig {
     app: string;
     dashboard: string;
     settings: string;
-    onboarding: string;
     offscreen: string;
   };
 }
@@ -26,7 +25,6 @@ const appConfig: ExtensionAppConfig = {
     app: "Language Switcher App",
     dashboard: "Language Dashboard",
     settings: "Language Settings",
-    onboarding: "Welcome to Language Switcher",
     offscreen: "Language Switcher Offscreen",
   },
 };
