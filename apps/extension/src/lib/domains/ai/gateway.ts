@@ -278,7 +278,7 @@ async function createHealthSnapshot(
   const startedAt = Date.now();
 
   if (config.providerId === "ollama") {
-    const inspection = await inspectOllamaEndpoint(config.baseUrl ?? "http://127.0.0.1:11434");
+    const inspection = await inspectOllamaEndpoint(config.baseUrl ?? "http://localhost:11434");
     const snapshot: AiProviderHealthSnapshot = {
       providerId: config.providerId,
       status: inspection.available ? "ready" : "offline",

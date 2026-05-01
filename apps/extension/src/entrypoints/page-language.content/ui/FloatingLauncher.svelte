@@ -30,12 +30,14 @@
   import {
     requestLanguageSwitch,
     requestOpenDashboard,
+    requestProviderModels,
     requestTranslationFallback,
   } from "~/lib/platform/messaging/rpc";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import {
     getSettings,
     setDebugEnabledActions,
+    setPreferredOllamaModel,
     type ExtensionSettings,
   } from "~/lib/platform/storage/settings";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
@@ -114,6 +116,9 @@
   let status = $state<LanguageUiStatus>(initialState.status);
   let statusDetail = $state("");
   let enabledDebugActions = $state<DebugActionId[]>([]);
+  let ollamaModels = $state<string[]>([]);
+  let selectedOllamaModel = $state<string>("");
+  let ollamaModelsLoading = $state(false);
   let launcherElement = $state<HTMLDivElement | null>(null);
   let launcherX = $state(0);
   let launcherY = $state(0);
@@ -162,6 +167,32 @@
 
   function syncSettings(settings: ExtensionSettings): void {
     enabledDebugActions = normalizeDebugActionIds(settings.debugEnabledActions);
+    selectedOllamaModel = settings.preferredOllamaModel || settings.ollamaBaseUrl ? '' : '';
+  }
+
+  async function loadOllamaModels(): Promise<void> {
+    if (ollamaModelsLoading) {
+      return;
+    }
+
+    ollamaModelsLoading = true;
+    try {
+      const settings = await getSettings();
+      const result = await requestProviderModels("ollama", settings.ollamaBaseUrl);
+      ollamaModels = result.models;
+      if (!selectedOllamaModel) {
+        selectedOllamaModel = settings.preferredOllamaModel || result.detectedModel || '';
+      }
+    } catch {
+      ollamaModels = [];
+    } finally {
+      ollamaModelsLoading = false;
+    }
+  }
+
+  async function handleOllamaModelChange(model: string): Promise<void> {
+    selectedOllamaModel = model;
+    await setPreferredOllamaModel(model);
   }
 
   function getGroupSelectionState(actionIds: DebugActionId[]): {
@@ -346,6 +377,7 @@
     document.addEventListener("pointercancel", releaseDrag);
     window.addEventListener("resize", syncLauncherPositionToViewport);
     void getSettings().then(syncSettings);
+    void loadOllamaModels();
     void initializeLauncherPosition();
 
     const handleStorageChange = (
@@ -652,6 +684,37 @@
                     </label>
                   {/each}
                 </div>
+
+                {#if group.id === "ollama"}
+                  <div class="launcher-test-model-select">
+                    <label class="launcher-test-model-label" for="ollama-model-select">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Model</span>
+                    </label>
+                    <div class="launcher-test-model-control">
+                      {#if ollamaModelsLoading}
+                        <span class="text-[11px] text-muted-foreground">Loading models…</span>
+                      {:else if ollamaModels.length > 0}
+                        <select
+                          id="ollama-model-select"
+                          class="launcher-model-dropdown"
+                          value={selectedOllamaModel}
+                          onchange={(event) => void handleOllamaModelChange((event.target as HTMLSelectElement).value)}
+                        >
+                          <option value="">Auto-detect</option>
+                          {#each ollamaModels as model (model)}
+                            <option value={model} selected={model === selectedOllamaModel}>
+                              {model}
+                            </option>
+                          {/each}
+                        </select>
+                      {:else}
+                        <span class="text-[11px] text-muted-foreground">
+                          {selectedOllamaModel || "No models detected"}
+                        </span>
+                      {/if}
+                    </div>
+                  </div>
+                {/if}
               </div>
             {/each}
           </div>
@@ -1004,6 +1067,34 @@
     font-size: 0.7rem;
     line-height: 1.45;
     color: hsl(var(--muted-foreground));
+  }
+
+  .launcher-test-model-select {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.4rem 0.5rem 0.25rem 0.75rem;
+    margin-top: 0.25rem;
+    border-top: 1px solid hsl(var(--border) / 0.5);
+  }
+
+  .launcher-test-model-label {
+    display: block;
+  }
+
+  .launcher-test-model-control {
+    display: flex;
+    align-items: center;
+  }
+
+  .launcher-model-dropdown {
+    width: 100%;
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.8rem;
+    line-height: 1.4;
   }
 
   .floating-launcher-hint {

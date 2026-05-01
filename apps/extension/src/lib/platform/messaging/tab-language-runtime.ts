@@ -148,6 +148,7 @@ export async function switchLanguageForTab(
 ): Promise<LanguageOperationPayload> {
   await markFallbackTranslationRestoring(target);
   await restoreFallbackInTab(target);
+  logger.info("Language switch started", { tabId: target.tabId, targetLanguage });
   await notifyStatus(target.tabId, {
     status: "switching",
     targetLanguage,
@@ -249,6 +250,10 @@ export async function switchLanguageForTab(
   }
 
   if (nativeResult.status === "success" || nativeResult.status === "partial") {
+    logger.info("Native switch succeeded", {
+      tabId: target.tabId,
+      status: nativeResult.status,
+    });
     const capability = {
       ...nativeResult.capability,
       pageLang: targetLanguage,
@@ -291,6 +296,11 @@ export async function switchLanguageForTab(
     };
   }
 
+  logger.info("Native switch failed, starting translation fallback", {
+    tabId: target.tabId,
+    targetLanguage,
+    failureReason: nativeResult.failureReason,
+  });
   await notifyStatus(target.tabId, {
     status: "fallback",
     targetLanguage,
@@ -305,6 +315,10 @@ export async function switchLanguageForTab(
   );
 
   if (fallbackResult.translationResult?.status === "success") {
+    logger.info("Translation fallback succeeded", {
+      tabId: target.tabId,
+      provider: fallbackResult.translationResult.provider,
+    });
     incrementMetric("switch.end-to-end.translation-fallback-success", 1);
     await updateTabSessionState(target.tabId, {
       url: target.url,
@@ -330,6 +344,11 @@ export async function switchLanguageForTab(
     return fallbackResult;
   }
 
+  logger.warn("Translation fallback failed", {
+    tabId: target.tabId,
+    targetLanguage,
+    status: fallbackResult.translationResult?.status,
+  });
   await notifyStatus(target.tabId, {
     status: "failed",
     targetLanguage,

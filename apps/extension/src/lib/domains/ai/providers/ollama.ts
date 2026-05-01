@@ -16,10 +16,13 @@ import type {
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
 import { getSettings } from "~/lib/platform/storage/settings";
+import { createLogger } from "~/lib/support/shared/logger";
 
-export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 const DEFAULT_TIMEOUT_MS = 1_500;
 export const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
+
+const logger = createLogger("ollama-provider");
 
 interface OllamaModelListResponse {
   models?: Array<{ name?: string; id?: string; model?: string }>;
@@ -146,10 +149,32 @@ function normalizeOllamaProviderBaseUrl(baseUrl: string): string {
     : `${normalizedBaseUrl}${OLLAMA_API_PATH_SUFFIX}`;
 }
 
+function createOllamaFetch(baseUrl: string): typeof fetch {
+  const normalizedBase = normalizeOllamaProviderBaseUrl(baseUrl);
+
+  return async (input, init) => {
+    const response = await fetch(input, init);
+
+    if (response.status === 403) {
+      logger.error("Ollama returned 403 Forbidden", {
+        url: typeof input === "string" ? input : input instanceof URL ? input.href : String(input),
+      });
+      throw new Error(createForbiddenOriginMessage(normalizedBase));
+    }
+
+    return response;
+  };
+}
+
 function createOllamaModel(rootBaseUrl: string, modelId: string) {
+  const baseURL = normalizeOllamaProviderBaseUrl(rootBaseUrl);
+
+  logger.info("Creating Ollama model instance", { modelId, baseURL });
+
   const provider = createOllama({
-    baseURL: normalizeOllamaProviderBaseUrl(rootBaseUrl),
+    baseURL,
     compatibility: "strict",
+    fetch: createOllamaFetch(rootBaseUrl),
   });
 
   return provider.chat(modelId);
@@ -179,6 +204,24 @@ function createSystemPrompt(input: AiGenerateInput): string | undefined {
   return [input.system, jsonInstruction].filter(Boolean).join("\n\n") || undefined;
 }
 
+async function isChatEndpointBlocked(baseUrl: string): Promise<boolean> {
+  try {
+    const response = await fetchWithTimeout(
+      `${baseUrl}/api/chat`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stream: false }),
+      },
+      DEFAULT_TIMEOUT_MS,
+    );
+
+    return response.status === 403;
+  } catch {
+    return false;
+  }
+}
+
 export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndpointInspection> {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
   const endpoint = await resolveEndpoint(normalizedBaseUrl);
@@ -198,14 +241,33 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
   const models = await listOllamaModels(normalizedBaseUrl);
   const detectedModel = models[0];
 
+  if (!detectedModel) {
+    return {
+      available: false,
+      baseUrl: normalizedBaseUrl,
+      models,
+      message: `Ollama is reachable at ${normalizedBaseUrl} but no models are available. Pull a model first.`,
+    };
+  }
+
+  const chatBlocked = await isChatEndpointBlocked(normalizedBaseUrl);
+  if (chatBlocked) {
+    logger.error("Ollama chat endpoint blocked by origin check", { baseUrl: normalizedBaseUrl });
+    return {
+      available: false,
+      baseUrl: normalizedBaseUrl,
+      detectedModel,
+      models,
+      message: createForbiddenOriginMessage(normalizedBaseUrl),
+    };
+  }
+
   return {
     available: true,
     baseUrl: normalizedBaseUrl,
     detectedModel,
     models,
-    message: detectedModel
-      ? `Detected local Ollama service at ${normalizedBaseUrl} with model ${detectedModel}.`
-      : `Detected local Ollama service at ${normalizedBaseUrl}, but no models were returned yet.`,
+    message: `Detected local Ollama service at ${normalizedBaseUrl} with model ${detectedModel}.`,
   };
 }
 
@@ -213,10 +275,18 @@ async function getResolvedConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<{ baseUrl: string; modelId: string }> {
   const settings = await getSettings();
-  return {
-    baseUrl: normalizeBaseUrl(overrides.baseUrl ?? settings.ollamaBaseUrl, DEFAULT_OLLAMA_BASE_URL),
-    modelId: overrides.model ?? (settings.preferredOllamaModel || DEFAULT_OLLAMA_MODEL),
-  };
+  const baseUrl = normalizeBaseUrl(
+    overrides.baseUrl ?? settings.ollamaBaseUrl,
+    DEFAULT_OLLAMA_BASE_URL,
+  );
+  const configuredModel = overrides.model || settings.preferredOllamaModel || "";
+  const modelId = configuredModel || (await getFirstModelId(baseUrl)) || "";
+  logger.info("Ollama config resolved", {
+    baseUrl,
+    modelId: modelId || "(none)",
+    source: configuredModel ? "configured" : modelId ? "auto-detected" : "missing",
+  });
+  return { baseUrl, modelId };
 }
 
 async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiProviderState> {
@@ -233,26 +303,64 @@ async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiP
   };
 
   await setStoredAiProviderState(state);
+  logger.info("Ollama status checked", {
+    available: state.available,
+    status: state.status,
+    modelId: state.modelId || "(none)",
+    message: state.message,
+  });
   return state;
 }
 
 async function generateViaAiSdk(input: AiGenerateInput, modelId: string, baseUrl: string) {
   const requestedModel = input.model ?? modelId;
-  const result = await generateText({
-    model: createOllamaModel(baseUrl, requestedModel),
-    system: createSystemPrompt(input),
-    messages: createOllamaMessages(input),
+  const ollamaModel = createOllamaModel(baseUrl, requestedModel);
+  const params = {
+    model: requestedModel,
+    baseUrl,
+    hasSystem: Boolean(createSystemPrompt(input)),
+    messageCount: createOllamaMessages(input).length,
     temperature: input.generation?.temperature,
-    topP: input.generation?.topP,
     maxOutputTokens: input.generation?.maxTokens,
-    stopSequences: input.generation?.stop,
-  });
-
-  return {
-    text: result.text.trim(),
-    model: result.response.modelId ?? requestedModel,
-    raw: result.response,
   };
+  logger.info("Ollama API request sending", params);
+
+  try {
+    const result = await generateText({
+      model: ollamaModel,
+      system: createSystemPrompt(input),
+      messages: createOllamaMessages(input),
+      temperature: input.generation?.temperature,
+      topP: input.generation?.topP,
+      maxOutputTokens: input.generation?.maxTokens,
+      stopSequences: input.generation?.stop,
+    });
+
+    logger.info("Ollama API response received", {
+      model: result.response.modelId ?? requestedModel,
+      textLength: result.text.trim().length,
+    });
+
+    return {
+      text: result.text.trim(),
+      model: result.response.modelId ?? requestedModel,
+      raw: result.response,
+    };
+  } catch (error: unknown) {
+    logger.error("Ollama API request failed", {
+      model: requestedModel,
+      baseUrl,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    if (
+      error instanceof Error &&
+      "statusCode" in error &&
+      (error as Error & { statusCode: number }).statusCode === 403
+    ) {
+      throw new Error(createForbiddenOriginMessage(baseUrl));
+    }
+    throw error;
+  }
 }
 
 export const ollamaAiProvider: AiProvider = {
@@ -272,6 +380,7 @@ export const ollamaAiProvider: AiProvider = {
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
     const { baseUrl, modelId } = await getResolvedConfig(input);
+    logger.info("Ollama generate starting", { model: modelId, baseUrl });
     await this.ensureReady?.(input);
 
     const result = await generateViaAiSdk(input, modelId, baseUrl);
@@ -279,6 +388,10 @@ export const ollamaAiProvider: AiProvider = {
       throw new Error("Ollama request failed to return content.");
     }
 
+    logger.info("Ollama generate completed", {
+      model: result.model,
+      textLength: result.text.length,
+    });
     return {
       text: result.text,
       providerId: "ollama",
@@ -287,6 +400,11 @@ export const ollamaAiProvider: AiProvider = {
     };
   },
   async translate(input: AiTranslateInput): Promise<AiTranslateResult> {
+    logger.info("Ollama translate starting", {
+      targetLang: input.targetLang,
+      sourceLang: input.sourceLang,
+      textLength: input.text.length,
+    });
     const result = await this.generate({
       system: "You translate text. Return only the translated text.",
       prompt: [

@@ -1,6 +1,6 @@
 const DEFAULT_TIMEOUT_MS = 1_500;
 
-export function normalizeBaseUrl(baseUrl?: string, fallback = "http://127.0.0.1:11434"): string {
+export function normalizeBaseUrl(baseUrl?: string, fallback = "http://localhost:11434"): string {
   return (baseUrl || fallback).replace(/\/+$/, "");
 }
 

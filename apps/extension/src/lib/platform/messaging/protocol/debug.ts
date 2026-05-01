@@ -23,6 +23,30 @@ export interface DebugPanelClearPageCachesResponse {
   data: PageDebugPanelSnapshot;
 }
 
-export type DebugMessage = DebugPanelSnapshotMessage | DebugPanelClearPageCachesMessage;
+export interface DebugProviderModelsMessage {
+  type: "debug.provider-models";
+  payload: {
+    providerId: string;
+    baseUrl?: string;
+  };
+}
 
-export type DebugResponse = DebugPanelSnapshotResponse | DebugPanelClearPageCachesResponse;
+export interface DebugProviderModelsResponse {
+  ok: true;
+  type: "debug.provider-models";
+  data: {
+    providerId: string;
+    models: string[];
+    detectedModel?: string;
+  };
+}
+
+export type DebugMessage =
+  | DebugPanelSnapshotMessage
+  | DebugPanelClearPageCachesMessage
+  | DebugProviderModelsMessage;
+
+export type DebugResponse =
+  | DebugPanelSnapshotResponse
+  | DebugPanelClearPageCachesResponse
+  | DebugProviderModelsResponse;

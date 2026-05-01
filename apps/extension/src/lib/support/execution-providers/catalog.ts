@@ -178,6 +178,7 @@ function createExecutionProviderStatus(
     available: boolean;
     detail: string;
     checkedAt?: string;
+    modelId?: string;
     supportedLanguagePairs?: ExecutionProviderStatus["supportedLanguagePairs"];
     setupRequirements?: ExecutionProviderStatus["setupRequirements"];
     capabilities?: ExecutionProviderStatus["capabilities"];
@@ -198,6 +199,7 @@ function createExecutionProviderStatus(
     available: input.available,
     detail: input.detail,
     checkedAt: input.checkedAt ?? new Date().toISOString(),
+    modelId: input.modelId,
     supportedLanguagePairs: input.supportedLanguagePairs,
     setupRequirements: input.setupRequirements ?? meta.setupRequirements,
     capabilities: input.capabilities ?? meta.capabilities,
@@ -236,6 +238,7 @@ export function toExecutionProviderStatusFromAiState(
     available: state.available,
     detail: state.message ?? `${meta.meta.label} diagnostics are unavailable.`,
     checkedAt: new Date(state.updatedAt).toISOString(),
+    modelId: state.modelId,
     supportedLanguagePairs: [{ source: "any", target: "any" }],
   });
 }

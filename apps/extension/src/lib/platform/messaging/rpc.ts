@@ -2,6 +2,7 @@ import type {
   DashboardOpenResponse,
   DebugPanelClearPageCachesResponse,
   DebugPanelSnapshotResponse,
+  DebugProviderModelsResponse,
   ExtensionMessage,
   ExtensionResponse,
   LanguageResolvePayload,
@@ -126,4 +127,16 @@ export async function requestOffscreenTask(
   });
   assertSuccess(response);
   return response.data as OffscreenTaskResult;
+}
+
+export async function requestProviderModels(
+  providerId: string,
+  baseUrl?: string,
+): Promise<DebugProviderModelsResponse["data"]> {
+  const response = await sendExtensionMessage({
+    type: "debug.provider-models",
+    payload: { providerId, baseUrl },
+  });
+  assertSuccess(response);
+  return response.data as DebugProviderModelsResponse["data"];
 }

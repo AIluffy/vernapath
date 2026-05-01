@@ -55,7 +55,7 @@ export interface TranslationProviderDefinition {
   };
 }
 
-export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 export const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
@@ -86,7 +86,6 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     },
     capabilities: {
       requiresConfiguredBaseUrl: true,
-      requiresConfiguredModel: true,
     },
   },
   webllm: {

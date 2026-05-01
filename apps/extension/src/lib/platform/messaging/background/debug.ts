@@ -2,6 +2,8 @@ import {
   clearPageDebugPanelCaches,
   getPageDebugPanelSnapshot,
 } from "~/lib/support/diagnostics/page-debug-panel";
+import { inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
+import { getSettings } from "~/lib/platform/storage/settings";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
 
 type BackgroundSender = {
@@ -11,6 +13,11 @@ type BackgroundSender = {
     title?: string;
   };
 };
+
+type DebugMessage = Extract<
+  ExtensionMessage,
+  { type: "debug.panel.snapshot" | "debug.panel.clear-page-caches" | "debug.provider-models" }
+>;
 
 function requireTabContext(sender: BackgroundSender): {
   tabId: number;
@@ -31,22 +38,34 @@ function requireTabContext(sender: BackgroundSender): {
 
 export function canHandleDebugBackgroundMessage(
   message: ExtensionMessage,
-): message is Extract<
-  ExtensionMessage,
-  { type: "debug.panel.snapshot" | "debug.panel.clear-page-caches" }
-> {
+): message is DebugMessage {
   return (
-    message.type === "debug.panel.snapshot" || message.type === "debug.panel.clear-page-caches"
+    message.type === "debug.panel.snapshot" ||
+    message.type === "debug.panel.clear-page-caches" ||
+    message.type === "debug.provider-models"
   );
 }
 
 export async function handleDebugBackgroundMessage(
-  message: Extract<
-    ExtensionMessage,
-    { type: "debug.panel.snapshot" | "debug.panel.clear-page-caches" }
-  >,
+  message: DebugMessage,
   sender: BackgroundSender,
 ): Promise<ExtensionResponse> {
+  if (message.type === "debug.provider-models") {
+    const settings = await getSettings();
+    const baseUrl = message.payload.baseUrl ?? settings.ollamaBaseUrl;
+    const inspection = await inspectOllamaEndpoint(baseUrl);
+
+    return {
+      ok: true,
+      type: "debug.provider-models",
+      data: {
+        providerId: message.payload.providerId,
+        models: inspection.models,
+        detectedModel: inspection.detectedModel,
+      },
+    };
+  }
+
   const target = requireTabContext(sender);
 
   if (message.type === "debug.panel.snapshot") {

@@ -1,4 +1,4 @@
-import type { DebugMessage, DebugResponse } from "./debug";
+import type { DebugMessage, DebugProviderModelsResponse, DebugResponse } from "./debug";
 import type {
   DashboardOpenResponse,
   LanguageMessage,
@@ -11,6 +11,7 @@ import type { OffscreenMessage, OffscreenTaskResponse } from "./offscreen";
 import type { StorageLocalProxyMessage, StorageLocalProxyResponse } from "./storage";
 import type { TranslationMessage, TranslationResponse } from "./translation";
 
+export type { DebugProviderModelsResponse } from "./debug";
 export * from "./debug";
 export * from "./language";
 export * from "./offscreen";
@@ -38,6 +39,7 @@ export type ExtensionResponse =
   | RecipePromoteLocalResponse
   | TranslationResponse
   | DebugResponse
+  | DebugProviderModelsResponse
   | OffscreenTaskResponse
   | StorageLocalProxyResponse
   | MessageErrorResponse;

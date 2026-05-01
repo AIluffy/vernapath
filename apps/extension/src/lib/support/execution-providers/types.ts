@@ -34,6 +34,7 @@ export interface ExecutionProviderContext extends TranslationProviderContext {
 
 export interface ExecutionProviderStatus extends TranslationProviderStatus {
   kind: ExecutionProviderKind;
+  modelId?: string;
   activePair?: TranslationLanguagePair;
   cachedLanguagePairs?: TranslationLanguagePair[];
   registryUrl?: string;

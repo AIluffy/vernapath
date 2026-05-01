@@ -3,6 +3,7 @@ import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/m
 import { getSettings, getProviderSettingsEntry } from "~/lib/platform/storage/settings";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getExecutionProviderById, hasExecutionCapability } from "./registry";
+import { createLogger } from "~/lib/support/shared/logger";
 import type {
   ExecutionCapability,
   ExecutionDispatchResult,
@@ -11,6 +12,8 @@ import type {
   ExecutionProviderTask,
   ExecutionProviderTaskResult,
 } from "./types";
+
+const logger = createLogger("execution-dispatcher");
 
 type ProviderTaskPayload = Extract<OffscreenTaskPayload, { task: "execution.provider-task" }>;
 type ProviderTaskResult = Extract<OffscreenTaskResult, { task: "execution.provider-task" }>;
@@ -301,6 +304,14 @@ export async function dispatchExecutionTranslate(
   const provider = assertExecutionCapability(input.providerId, "translate-text");
   const executionHost = resolveExecutionHost(input.providerId, provider.meta);
 
+  logger.info("Translation execution dispatch", {
+    providerId: input.providerId,
+    executionHost,
+    currentHost: resolvedContext.currentHost ?? "content-script",
+    targetLanguage: input.targetLanguage,
+    textLength: input.text.length,
+  });
+
   const delegatedResult = await dispatchTranslateTaskToExecutionHost(
     executionHost,
     {
@@ -319,9 +330,17 @@ export async function dispatchExecutionTranslate(
       throw new Error(`Unexpected offscreen translate response for ${input.providerId}.`);
     }
 
+    logger.info("Translation delegated to host", {
+      providerId: input.providerId,
+      executionHost,
+    });
     return delegatedResult.result;
   }
 
+  logger.info("Translation running locally", {
+    providerId: input.providerId,
+    executionHost,
+  });
   return runTranslateLocally(
     input.providerId,
     input.text,

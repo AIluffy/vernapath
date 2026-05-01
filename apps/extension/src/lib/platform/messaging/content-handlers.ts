@@ -150,6 +150,10 @@ export function registerContentHandlers(): void {
       if (message.type === "translation.fallback.local") {
         void (async () => {
           try {
+            logger.info("Translation fallback started in content script", {
+              targetLanguage: message.payload.targetLanguage,
+              sourceLanguage: message.payload.sourceLanguage,
+            });
             await restoreActiveTranslationSession();
             const settings = await getSettings();
             const { resolveSiteLanguageCapability } = await loadLanguageResolver();
@@ -188,6 +192,11 @@ export function registerContentHandlers(): void {
               pageLang: message.payload.targetLanguage,
             };
 
+            logger.info("Translation fallback completed", {
+              status: translationResult.status,
+              provider: translationResult.provider,
+              translatedNodes: translationResult.translatedNodes,
+            });
             sendResponse({
               ok: true,
               type: "translation.fallback.local",

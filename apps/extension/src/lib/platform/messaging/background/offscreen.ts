@@ -5,7 +5,10 @@ import {
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
+import { createLogger } from "~/lib/support/shared/logger";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
+
+const logger = createLogger("background-offscreen");
 
 export function canHandleOffscreenBackgroundMessage(
   message: ExtensionMessage,
@@ -19,6 +22,11 @@ export async function handleOffscreenBackgroundMessage(
   try {
     const data = await (async () => {
       if (message.payload.task === "execution.provider-task") {
+        logger.info("Provider task received in background", {
+          providerId: message.payload.providerId,
+          task: message.payload.providerTask,
+          transport: message.payload.providerContext?.transport,
+        });
         const result = await dispatchExecutionProviderTask(
           message.payload.providerTask,
           message.payload.providerId,
@@ -36,6 +44,11 @@ export async function handleOffscreenBackgroundMessage(
       }
 
       if (message.payload.task === "execution.translate") {
+        logger.info("Translate task received in background", {
+          providerId: message.payload.providerId,
+          targetLanguage: message.payload.targetLanguage,
+          textLength: message.payload.text.length,
+        });
         const result = await dispatchExecutionTranslate(
           {
             providerId: message.payload.providerId,
@@ -57,6 +70,11 @@ export async function handleOffscreenBackgroundMessage(
       }
 
       if (message.payload.task === "execution.translate-batch") {
+        logger.info("Batch translate task received in background", {
+          providerId: message.payload.providerId,
+          targetLanguage: message.payload.targetLanguage,
+          textCount: message.payload.texts.length,
+        });
         const result = await dispatchExecutionTranslateBatch(
           {
             providerId: message.payload.providerId,

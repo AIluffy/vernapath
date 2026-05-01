@@ -32,6 +32,15 @@ vi.mock("~/lib/domains/ai/runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
 }));
 
+vi.mock("~/lib/support/shared/logger", () => ({
+  createLogger: () => ({
+    info: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    debug: vi.fn(),
+  }),
+}));
+
 import { DEFAULT_OLLAMA_BASE_URL, inspectOllamaEndpoint, ollamaAiProvider } from "../ollama";
 
 describe("ollama ai provider", () => {
@@ -48,6 +57,17 @@ describe("ollama ai provider", () => {
     });
     mocks.readJsonWithTimeout.mockResolvedValue(null);
   });
+
+  function mockFetchForUrls(responses: Record<string, { ok: boolean; status: number }>) {
+    return (input: string, init?: RequestInit) => {
+      for (const [urlPattern, resp] of Object.entries(responses)) {
+        if (typeof input === "string" && input.includes(urlPattern)) {
+          return Promise.resolve(resp);
+        }
+      }
+      return Promise.resolve({ ok: true, status: 200 });
+    };
+  }
 
   it("reports a clear message when Ollama blocks the extension origin", async () => {
     mocks.fetchWithTimeout.mockResolvedValue({
@@ -70,5 +90,23 @@ describe("ollama ai provider", () => {
     });
 
     await expect(ollamaAiProvider.ensureReady?.()).rejects.toThrow(/OLLAMA_ORIGINS/);
+  });
+
+  it("reports origin blocked when GET endpoints succeed but chat API returns 403", async () => {
+    mocks.fetchWithTimeout.mockImplementation(
+      mockFetchForUrls({
+        "/api/chat": { ok: false, status: 403 },
+        "/api/tags": { ok: true, status: 200 },
+      }),
+    );
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [{ name: "test-model" }],
+    });
+
+    const inspection = await inspectOllamaEndpoint(DEFAULT_OLLAMA_BASE_URL);
+
+    expect(inspection.available).toBe(false);
+    expect(inspection.message).toContain("OLLAMA_ORIGINS");
+    expect(inspection.message).toContain("chrome-extension://test-extension-id");
   });
 });

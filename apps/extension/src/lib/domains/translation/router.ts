@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from "~/lib/platform/storage/settings";
 import { resolveRuntimePolicy } from "~/lib/domains/settings/index";
 import { getExtensionState } from "~/lib/platform/storage/state";
 import { recordProviderSelection } from "~/lib/support/shared/metrics";
+import { createLogger } from "~/lib/support/shared/logger";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import {
   buildProviderScopedTranslationProviderContext,
@@ -28,6 +29,8 @@ import {
   type TranslationRouteAttemptReasonCode,
 } from "~/lib/domains/translation/providers/base";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
+
+const logger = createLogger("translation-router");
 
 export interface TranslationRouterContext extends TranslationProviderContext {
   settings?: ExtensionSettings;
@@ -237,10 +240,18 @@ function getSetupRequiredReason(
       .filter(Boolean)
       .join(" and ");
 
-    return (
+    const reason =
       evaluation.status.detail ||
-      `Configure ${missingRequirements} before using the selected fallback provider.`
-    );
+      `Configure ${missingRequirements} before using the selected fallback provider.`;
+
+    logger.info("Provider blocked by setup requirements", {
+      providerId: evaluation.providerId,
+      missingRequirements,
+      baseUrl: evaluation.context.baseUrl || "(empty)",
+      model: evaluation.context.model || "(empty)",
+    });
+
+    return reason;
   }
 
   return undefined;
@@ -363,6 +374,15 @@ async function evaluateProviderCandidate(
     ...providerContext,
     enabled,
   });
+  logger.info("Evaluating provider candidate", {
+    providerId,
+    sourceLanguage: input.sourceLanguage,
+    targetLanguage: input.targetLanguage,
+    enabled,
+    configuredModel: evaluationContext.model || "(none)",
+    baseUrl: evaluationContext.baseUrl,
+  });
+
   const [status, pairSupport] = await Promise.all([
     getManagedTranslationProviderStatus(providerId, settings, evaluationContext),
     getPairSupport(providerId, input.sourceLanguage, input.targetLanguage, evaluationContext),
@@ -371,7 +391,18 @@ async function evaluateProviderCandidate(
   const resolvedContext = {
     ...evaluationContext,
     transport: policy.transport,
+    model: evaluationContext.model || status.modelId,
   };
+
+  logger.info("Provider candidate evaluated", {
+    providerId,
+    state: status.state,
+    available: status.available,
+    modelId: resolvedContext.model || "(none)",
+    pairSupported: pairSupport.supported,
+    policyAllowed: policy.allowed,
+    policyReason: policy.reason,
+  });
 
   return {
     providerId,
@@ -425,11 +456,25 @@ async function inspectProviderRouteById(
     !evaluation.status.available ||
     !evaluation.pairSupport.supported
   ) {
+    logger.info("Provider route rejected", {
+      providerId,
+      reasonCode: attempt.reasonCode,
+      reason: attempt.reason,
+      state: evaluation.status.state,
+      available: evaluation.status.available,
+      detail: evaluation.status.detail,
+    });
     return {
       attempts: [attempt],
     };
   }
 
+  logger.info("Provider route selected", {
+    providerId,
+    transport: evaluation.resolvedTransport,
+    model: evaluation.context.model,
+    baseUrl: evaluation.context.baseUrl,
+  });
   recordProviderSelection(providerId, selectionReason);
   return {
     attempts: [attempt],

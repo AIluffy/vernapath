@@ -13,6 +13,9 @@ import type {
   TranslationResult,
 } from "~/lib/domains/translation/types";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import { createLogger } from "~/lib/support/shared/logger";
+
+const logger = createLogger("translation-pipeline");
 
 export async function runTranslationPipeline(
   input: TranslationRequest,
@@ -31,9 +34,19 @@ export async function runTranslationPipeline(
   const routePlan = await planTranslationRoute(input, {
     allowedProviderIds: options.allowedProviderIds,
   });
+  logger.info("Translation route planned", {
+    primaryProvider: routePlan.primary.providerId,
+    primaryTransport: routePlan.primary.providerContext.transport,
+    primaryModel: routePlan.primary.providerContext.model || "(none)",
+    fallbackMode: routePlan.fallbackPolicy.mode,
+    fallbackCount: routePlan.fallbacks.length,
+    targetLanguage: input.targetLanguage,
+    sourceLanguage: input.sourceLanguage,
+  });
   const rootElement = documentRef.body ?? documentRef.documentElement;
 
   if (!rootElement) {
+    logger.warn("Translation pipeline aborted: no root element");
     const latestRouteTrace: LatestRouteTrace = {
       requestedSourceLanguage: input.sourceLanguage,
       requestedTargetLanguage: input.targetLanguage,
@@ -76,6 +89,10 @@ export async function runTranslationPipeline(
         routePlan.fallbackPolicy.mode === "auto-fallback"
           ? executeAutoFallbackTranslationTexts
           : executeTranslationTexts;
+      logger.info("Translating extracted texts", {
+        textCount: texts.length,
+        texts: texts.map((t) => t.slice(0, 80)),
+      });
       executionResult = await executeTexts(routePlan, texts, {
         url: window.location.href,
         enabled: routePlan.settings.cacheEnabled && routePlan.settings.translationCacheEnabled,
@@ -104,13 +121,29 @@ export async function runTranslationPipeline(
       pendingCacheWrites: [],
     } satisfies TranslationExecutionTextsResult);
 
-  return assembleTranslationResult(routePlan, finalizedExecutionResult, domTranslationResult, {
-    persistent: options.persistent,
-    translationStartedAt,
-    cacheContext: {
-      url: window.location.href,
-      enabled: routePlan.settings.cacheEnabled && routePlan.settings.translationCacheEnabled,
-      maxEntries: routePlan.settings.maxCacheEntries,
+  const result = await assembleTranslationResult(
+    routePlan,
+    finalizedExecutionResult,
+    domTranslationResult,
+    {
+      persistent: options.persistent,
+      translationStartedAt,
+      cacheContext: {
+        url: window.location.href,
+        enabled: routePlan.settings.cacheEnabled && routePlan.settings.translationCacheEnabled,
+        maxEntries: routePlan.settings.maxCacheEntries,
+      },
     },
+  );
+
+  logger.info("Translation pipeline completed", {
+    status: result.status,
+    provider: result.provider,
+    translatedNodes: result.translatedNodes,
+    cacheHits: result.cacheHits,
+    cacheMisses: result.cacheMisses,
+    durationMs: Math.round(performance.now() - translationStartedAt),
   });
+
+  return result;
 }
