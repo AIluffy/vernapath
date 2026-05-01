@@ -1,4 +1,5 @@
 import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/domains/language/orchestrator";
+import { registerOllamaCorsBypassRule } from "~/lib/platform/browser/ollama-cors";
 import { captureDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
 import { createLogger } from "~/lib/support/shared/logger";
 
@@ -11,6 +12,8 @@ async function registerHandlers(): Promise<void> {
 }
 
 export default defineBackground(() => {
+  void registerOllamaCorsBypassRule();
+
   browser.runtime.onInstalled.addListener((details) => {
     logger.info("Extension installed", {
       id: browser.runtime.id,

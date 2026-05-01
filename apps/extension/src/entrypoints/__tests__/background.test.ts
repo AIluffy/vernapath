@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   captureDashboardTargetTab: vi.fn(),
   openOrFocusDashboardPage: vi.fn(),
+  registerOllamaCorsBypassRule: vi.fn(),
   registerBackgroundHandlers: vi.fn(),
   logger: {
     info: vi.fn(),
@@ -24,6 +25,10 @@ vi.mock("~/lib/platform/browser/dashboard-page", () => ({
   openOrFocusDashboardPage: mocks.openOrFocusDashboardPage,
 }));
 
+vi.mock("~/lib/platform/browser/ollama-cors", () => ({
+  registerOllamaCorsBypassRule: mocks.registerOllamaCorsBypassRule,
+}));
+
 vi.mock("~/lib/platform/messaging/background-handlers", () => ({
   registerBackgroundHandlers: mocks.registerBackgroundHandlers,
 }));
@@ -40,6 +45,7 @@ describe("background entrypoint", () => {
     mocks.actionListener = null;
     mocks.captureDashboardTargetTab.mockResolvedValue(undefined);
     mocks.openOrFocusDashboardPage.mockResolvedValue(undefined);
+    mocks.registerOllamaCorsBypassRule.mockResolvedValue(undefined);
     mocks.registerBackgroundHandlers.mockReturnValue(undefined);
 
     vi.stubGlobal("defineBackground", (setup: () => void) => {
@@ -68,6 +74,7 @@ describe("background entrypoint", () => {
   it("does not open the dashboard when the extension is installed", async () => {
     await import("../background");
 
+    expect(mocks.registerOllamaCorsBypassRule).toHaveBeenCalledTimes(1);
     expect(mocks.installedListener).not.toBeNull();
     mocks.installedListener?.({ reason: "install" });
 
