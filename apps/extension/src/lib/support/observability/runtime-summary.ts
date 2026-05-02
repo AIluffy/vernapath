@@ -85,6 +85,7 @@ import {
 } from "~/lib/platform/storage/settings";
 import {
   getExtensionState,
+  getStoredWebLlmCachedModels,
   getStoredWebLlmRuntimeState,
   setLightweightMode,
   storeRecentProviderSummary,
@@ -188,6 +189,7 @@ export interface RuntimeSummary {
   providers: ProviderSummary[];
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
   webllmRuntimeNote: string | null;
+  webllmCachedModels: string[];
   webllmDiagnostics: {
     model?: string;
     state?: StoredWebLlmRuntimeState["state"];
@@ -476,6 +478,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     recentSessions,
     runtimeModeState,
     webllmRuntimeState,
+    webllmCachedModels,
   ] = await Promise.all([
     getExtensionState(),
     resolveCapabilityFromActiveTab(),
@@ -483,6 +486,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     listTabSessionStates(),
     resolveRuntimeMode(settings),
     getStoredWebLlmRuntimeState(),
+    getStoredWebLlmCachedModels(),
   ]);
 
   const requestedMode =
@@ -614,6 +618,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     providers,
     webllmRuntimeState,
     webllmRuntimeNote: getWebLlmRuntimeNote(webllmRuntimeState),
+    webllmCachedModels,
     webllmDiagnostics: getWebLlmDiagnostics(webllmRuntimeState, browserTarget),
     recentProviderSummary: extensionState.recentProviderSummary,
   };

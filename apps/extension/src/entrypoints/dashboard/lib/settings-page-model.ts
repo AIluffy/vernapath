@@ -27,6 +27,7 @@ export interface SettingsPageModel {
   general: GeneralSettingsModel;
   language: LanguageBehaviorModel;
   fallback: FallbackSettingsModel;
+  webllm: WebLlmSettingsModel;
   diagnostics: DiagnosticsSettingsModel;
   providersExperimental: ProvidersExperimentalModel;
   cacheExperimental: CacheExperimentalModel;
@@ -88,6 +89,16 @@ export interface DiagnosticsSettingsModel {
   reviewChecklistItems: AppSettingsSummary["runtime"]["releaseChecklist"];
 }
 
+export interface WebLlmSettingsModel {
+  enabled: boolean;
+  selectedAsFallback: boolean;
+  autoWarmup: boolean;
+  model: string;
+  modelOptions: WebLlmModelOption[];
+  state: StoredWebLlmRuntimeState;
+  cachedModels: string[];
+}
+
 export interface ProvidersExperimentalModel {
   nativeFirst: boolean;
   systemProviders: AppSettingsSummary["providers"];
@@ -103,10 +114,6 @@ export interface CacheExperimentalModel {
   cacheEnabled: boolean;
   recipeCacheEnabled: boolean;
   translationCacheEnabled: boolean;
-  webllmAutoWarmup: boolean;
-  webllmModel: string;
-  webllmModelOptions: WebLlmModelOption[];
-  webllmState: StoredWebLlmRuntimeState;
   recipeCacheTtlHours: number;
   maxCacheEntries: number;
   ollamaHealthCheckIntervalMinutes: number;
@@ -118,6 +125,7 @@ export type SettingsLogicalSection =
   | "general"
   | "language"
   | "fallback"
+  | "webllm"
   | "diagnostics"
   | "experimental";
 
@@ -140,12 +148,12 @@ const SECTION_FIELD_ALLOWLIST = {
     "llmRecipeAssistEnabled",
   ],
   fallback: ["nativeFirst", "fallbackTranslation"],
+  webllm: ["webllmEnabled", "webllmAutoWarmup", "preferredWebllmModel", "fallbackTranslation"],
   diagnostics: ["debug", "diagnosticsEnabled", "performanceTracingEnabled", "maxRecentLogs"],
   experimental: [
     "cacheEnabled",
     "recipeCacheEnabled",
     "translationCacheEnabled",
-    "webllmAutoWarmup",
     "recipeCacheTtlHours",
     "maxCacheEntries",
     "ollamaHealthCheckIntervalMinutes",
@@ -155,8 +163,6 @@ const SECTION_FIELD_ALLOWLIST = {
     "ollamaBaseUrl",
     "preferredOllamaModel",
     "ollamaAutoDetect",
-    "preferredWebllmModel",
-    "webllmEnabled",
   ],
 } satisfies Record<SettingsLogicalSection, readonly (keyof ExtensionSettings)[]>;
 
@@ -364,6 +370,16 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
         placeholder: getProviderConfigFieldPlaceholder(field),
       })),
     },
+    webllm: {
+      enabled: summary.settings.webllmEnabled,
+      selectedAsFallback:
+        summary.settings.fallbackTranslation.selection.selectedProviderId === "webllm",
+      autoWarmup: summary.settings.webllmAutoWarmup,
+      model: webllmModel,
+      modelOptions: webllmModelOptions,
+      state: summary.runtime.webllmRuntimeState ?? createWebLlmRuntimeStateFallback(webllmModel),
+      cachedModels: summary.webllmCachedModels,
+    },
     diagnostics: {
       debug: summary.settings.debug,
       diagnosticsEnabled: summary.settings.diagnosticsEnabled,
@@ -390,11 +406,6 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
       cacheEnabled: summary.settings.cacheEnabled,
       recipeCacheEnabled: summary.settings.recipeCacheEnabled,
       translationCacheEnabled: summary.settings.translationCacheEnabled,
-      webllmAutoWarmup: summary.settings.webllmAutoWarmup,
-      webllmModel,
-      webllmModelOptions,
-      webllmState:
-        summary.runtime.webllmRuntimeState ?? createWebLlmRuntimeStateFallback(webllmModel),
       recipeCacheTtlHours: summary.settings.recipeCacheTtlHours,
       maxCacheEntries: summary.settings.maxCacheEntries,
       ollamaHealthCheckIntervalMinutes: summary.settings.ollamaHealthCheckIntervalMinutes,

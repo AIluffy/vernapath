@@ -88,6 +88,7 @@ import {
   setWasmNmtAutoInitialize,
   setWasmNmtEnabled,
   setWebllmAutoWarmup,
+  setWebllmEnabled,
   updateSettings,
   type DefaultMode,
   type DefaultPageBehavior,
@@ -157,6 +158,7 @@ export interface AppSettingsSummary {
     detectedModel?: string;
     message: string;
   };
+  webllmCachedModels: string[];
   diagnostics: {
     recentErrors: DashboardDiagnosticsSummary["recentErrors"];
     providerSummary: DashboardDiagnosticsSummary["providerSummary"];
@@ -598,6 +600,7 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       detectedModel: ollamaInspection.detectedModel,
       message: ollamaInspection.message,
     },
+    webllmCachedModels: runtime.webllmCachedModels,
     diagnostics: createDiagnostics(runtime),
   };
 }
@@ -1086,6 +1089,12 @@ export async function saveWebllmAutoWarmupValue(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setWebllmAutoWarmup(webllmAutoWarmup);
+  });
+}
+
+export async function saveWebllmEnabledValue(webllmEnabled: boolean): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setWebllmEnabled(webllmEnabled);
   });
 }
 

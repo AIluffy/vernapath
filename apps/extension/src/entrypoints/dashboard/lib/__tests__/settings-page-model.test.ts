@@ -83,6 +83,7 @@ describe("settings page model", () => {
       cacheEnabled: true,
       recipeCacheEnabled: true,
       translationCacheEnabled: true,
+      webllmEnabled: true,
       webllmAutoWarmup: false,
       preferredWebllmModel: "SmolLM2-360M-Instruct-q4f16_1-MLC",
       recipeCacheTtlHours: 168,
@@ -171,6 +172,7 @@ describe("settings page model", () => {
       selectedModel: "",
       message: "Ready",
     },
+    webllmCachedModels: ["SmolLM2-360M-Instruct-q4f16_1-MLC"],
     diagnostics: {
       providerSummary: [],
       runtimeSummary: {
@@ -212,8 +214,10 @@ describe("settings page model", () => {
       "https://example.com/v1",
     );
     expect(model.cacheExperimental.recipeCacheTtlHours).toBe(168);
-    expect(model.cacheExperimental.webllmModelOptions[0].lowResource).toBe(true);
-    expect(model.cacheExperimental.webllmState.state).toBe("download-required");
+    expect(model.webllm.modelOptions[0].lowResource).toBe(true);
+    expect(model.webllm.state.state).toBe("download-required");
+    expect(model.webllm.enabled).toBe(true);
+    expect(model.webllm.cachedModels).toContain("SmolLM2-360M-Instruct-q4f16_1-MLC");
   });
 
   it("classifies experimental items into provider and cache groups", () => {

@@ -48,6 +48,7 @@ export interface ExtensionState {
   dismissedDashboardNoticeIds?: string[];
   aiProviderStates?: Partial<Record<AiProviderId, AiProviderState>>;
   webllmRuntimeState?: StoredWebLlmRuntimeState;
+  webllmCachedModels?: string[];
   wasmNmtRuntimeState?: StoredWasmNmtRuntimeState;
   runtimeModeState?: RuntimeModeState;
 }
@@ -341,6 +342,17 @@ export async function setStoredWebLlmRuntimeState(
   return updateExtensionState({
     webllmRuntimeState: normalizeStoredWebLlmRuntimeState(webllmRuntimeState) ?? webllmRuntimeState,
   });
+}
+
+export async function getStoredWebLlmCachedModels(): Promise<string[]> {
+  return (await getExtensionState()).webllmCachedModels ?? [];
+}
+
+export async function addWebLlmCachedModel(modelId: string): Promise<ExtensionState> {
+  const state = await getExtensionState();
+  const cached = new Set(state.webllmCachedModels ?? []);
+  cached.add(modelId);
+  return updateExtensionState({ webllmCachedModels: [...cached] });
 }
 
 export async function getStoredWasmNmtRuntimeState(): Promise<StoredWasmNmtRuntimeState | null> {

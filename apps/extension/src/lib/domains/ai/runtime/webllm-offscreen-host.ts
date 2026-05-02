@@ -15,6 +15,7 @@ import type {
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
 import {
+  addWebLlmCachedModel,
   getStoredWebLlmRuntimeState,
   setStoredWebLlmRuntimeState,
 } from "~/lib/platform/storage/state";
@@ -265,6 +266,7 @@ export async function initializeWebLlmHost(
 
     try {
       await initializeBrowserAiWebLlmModel(model);
+      await addWebLlmCachedModel(preferredModel);
 
       return await persistRuntimeState({
         state: "ready",

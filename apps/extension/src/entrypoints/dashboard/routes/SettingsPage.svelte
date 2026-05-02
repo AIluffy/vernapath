@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Activity from "@lucide/svelte/icons/activity";
   import Bot from "@lucide/svelte/icons/bot";
+  import Cpu from "@lucide/svelte/icons/cpu";
   import Database from "@lucide/svelte/icons/database";
   import Languages from "@lucide/svelte/icons/languages";
   import Route from "@lucide/svelte/icons/route";
@@ -11,6 +12,7 @@
   import FallbackSection from "../components/settings/FallbackSection.svelte";
   import GeneralSettingsSection from "../components/settings/GeneralSettingsSection.svelte";
   import LanguageBehaviorSection from "../components/settings/LanguageBehaviorSection.svelte";
+  import WebLlmSection from "../components/settings/WebLlmSection.svelte";
   import SettingsContent from "../components/SettingsContent.svelte";
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
@@ -74,6 +76,7 @@
     saveWasmNmtAutoInitializeValue,
     saveWasmNmtEnabledValue,
     saveWebllmAutoWarmupValue,
+    saveWebllmEnabledValue,
     testOllamaConnection,
     warmupWebLlmProvider,
     type AppSettingsSummary,
@@ -99,6 +102,7 @@
   const sectionIcons = {
     general: SlidersHorizontal,
     providers: Bot,
+    webllm: Cpu,
     language: Languages,
     fallback: Route,
     cache: Database,
@@ -214,8 +218,7 @@
         (STORAGE_KEYS.settings in changes ||
           STORAGE_KEYS.aiCatalog in changes ||
           STORAGE_KEYS.aiCredentials in changes ||
-          STORAGE_KEYS.aiHealth in changes ||
-          STORAGE_KEYS.state in changes)
+          STORAGE_KEYS.aiHealth in changes)
       ) {
         void loadSummary();
       }
@@ -332,6 +335,24 @@
         onOllamaAutoDetectChange={(value) =>
           runAction("Ollama auto detect", () => saveOllamaAutoDetectValue(value), "Ollama auto detect updated.")}
       />
+    {:else if activeSection === "webllm"}
+      <WebLlmSection
+        value={pageModel.webllm}
+        onEnabledChange={(value) =>
+          runAction("WebLLM enable", () => saveWebllmEnabledValue(value), "WebLLM enabled state updated.")}
+        onAutoWarmupChange={(value) =>
+          runAction("WebLLM auto warmup", () => saveWebllmAutoWarmupValue(value), "WebLLM auto warmup updated.")}
+        onModelChange={(value) =>
+          runAction("WebLLM model", () => savePreferredWebllmModelValue(value), "WebLLM model updated.")}
+        onUseAsFallback={() =>
+          runAction("WebLLM fallback", () => saveSelectedFallbackProviderValue("webllm"), "WebLLM selected for fallback translation.")}
+        onInitialize={() =>
+          runAction("WebLLM download", () => initializeWebLlmProvider(), "WebLLM model download triggered.")}
+        onWarmup={() =>
+          runAction("WebLLM warmup", () => warmupWebLlmProvider(), "WebLLM warmup triggered.")}
+        onRetry={() =>
+          runAction("WebLLM retry", () => retryWebLlmProvider(), "WebLLM retry triggered.")}
+      />
     {:else if activeSection === "language"}
       <LanguageBehaviorSection
         value={pageModel.language}
@@ -376,10 +397,6 @@
           runAction("Recipe cache", () => saveRecipeCacheEnabledValue(value), "Recipe cache updated.")}
         onTranslationCacheEnabledChange={(value) =>
           runAction("Translation cache", () => saveTranslationCacheEnabledValue(value), "Translation cache updated.")}
-        onWebllmAutoWarmupChange={(value) =>
-          runAction("WebLLM auto warmup", () => saveWebllmAutoWarmupValue(value), "WebLLM auto warmup updated.")}
-        onWebllmModelChange={(value) =>
-          runAction("WebLLM model", () => savePreferredWebllmModelValue(value), "WebLLM model updated.")}
         onRecipeCacheTtlChange={(value) =>
           runAction("Cache TTL", () => saveRecipeCacheTtlValue(value), "Cache TTL updated.")}
         onMaxCacheEntriesChange={(value) =>
