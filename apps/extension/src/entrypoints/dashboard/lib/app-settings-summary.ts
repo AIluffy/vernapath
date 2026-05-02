@@ -29,7 +29,7 @@ import {
   runResetProviderStates,
   runResetRecipeCache,
   runResetTranslationCache,
-  savePreferredWebllmModel,
+  switchPreferredWebllmModel,
   warmupWebLlm,
   type ProviderSummary,
   type RuntimeSummary,
@@ -259,13 +259,13 @@ export const WEBLLM_MODEL_PRESETS: WebLlmModelPreset[] = [
   {
     id: "lite",
     label: "Lite",
-    model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
     description: "Lowest startup cost and smallest local footprint.",
   },
   {
     id: "balanced",
     label: "Balanced",
-    model: "Llama-3.2-3B-Instruct-q4f16_1-MLC",
+    model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
     description: "Recommended default for local quality and responsiveness.",
   },
   {
@@ -1170,7 +1170,7 @@ export async function savePreferredWebllmModelValue(
   preferredWebllmModel: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await savePreferredWebllmModel(preferredWebllmModel);
+    await switchPreferredWebllmModel(preferredWebllmModel);
   });
 }
 

@@ -10,7 +10,7 @@ import type {
   AiTranslateResult,
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings, setPreferredWebllmModel } from "~/lib/platform/storage/settings";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
 type WebLlmOffscreenHostModule = typeof import("~/lib/domains/ai/runtime/webllm-offscreen-host");
@@ -233,7 +233,9 @@ export async function runWebLlmOffscreenTask(
   };
 }
 
-export const webLlmAiProvider: AiProvider = {
+export const webLlmAiProvider: AiProvider & {
+  switchModel(newModelId: string, input?: AiProviderExecutionContext): Promise<void>;
+} = {
   id: "webllm",
   async isAvailable() {
     const state = await this.getStatus();
@@ -281,6 +283,37 @@ export const webLlmAiProvider: AiProvider = {
     }
 
     await (await loadWebLlmRuntime()).unloadWebLlmRuntime(model);
+  },
+  async switchModel(newModelId, input) {
+    const { enabled, model: currentModel } = await resolveWebLlmConfig(input);
+    if (!enabled) {
+      return;
+    }
+
+    if (isOffscreenHost(input)) {
+      const host = await loadWebLlmOffscreenHost();
+      await host.unloadWebLlmHost(currentModel);
+      await setPreferredWebllmModel(newModelId);
+
+      if ((await getSettings()).webllmAutoWarmup) {
+        await this.ensureReady?.({ ...input, model: newModelId });
+        return;
+      }
+
+      await host.unloadWebLlmHost(newModelId);
+      return;
+    }
+
+    const runtime = await loadWebLlmRuntime();
+    await runtime.unloadWebLlmRuntime(currentModel);
+    await setPreferredWebllmModel(newModelId);
+
+    if ((await getSettings()).webllmAutoWarmup) {
+      await this.ensureReady?.({ ...input, model: newModelId });
+      return;
+    }
+
+    await runtime.unloadWebLlmRuntime(newModelId);
   },
   async runTask(input) {
     const { enabled, model } = await resolveWebLlmConfig(input);

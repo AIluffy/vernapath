@@ -742,6 +742,15 @@ export async function savePreferredWebllmModel(
   });
 }
 
+export async function switchPreferredWebllmModel(
+  preferredWebllmModel: string,
+): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    const { webLlmAiProvider } = await import("~/lib/domains/ai/providers/webllm");
+    await webLlmAiProvider.switchModel(preferredWebllmModel);
+  });
+}
+
 export async function saveStartupMode(startupMode: StartupMode): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await setStartupMode(startupMode);

@@ -6,6 +6,8 @@ import {
   type AppSettingsSummary,
 } from "./app-settings-summary";
 import type { SearchableSelectOption } from "../components/controls/SearchableSelect.types";
+import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
+import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type {
   DefaultMode,
   DefaultPageBehavior,
@@ -17,6 +19,8 @@ import type {
 } from "~/lib/platform/storage/settings";
 import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+
+const DEFAULT_SETTINGS_WEBLLM_MODEL = "SmolLM2-360M-Instruct-q4f16_1-MLC";
 
 export interface SettingsPageModel {
   readinessLabel?: string;
@@ -100,6 +104,9 @@ export interface CacheExperimentalModel {
   recipeCacheEnabled: boolean;
   translationCacheEnabled: boolean;
   webllmAutoWarmup: boolean;
+  webllmModel: string;
+  webllmModelOptions: WebLlmModelOption[];
+  webllmState: StoredWebLlmRuntimeState;
   recipeCacheTtlHours: number;
   maxCacheEntries: number;
   ollamaHealthCheckIntervalMinutes: number;
@@ -216,6 +223,17 @@ function getReadinessLabel(summary: AppSettingsSummary): string | undefined {
     : undefined;
 }
 
+function createWebLlmRuntimeStateFallback(model: string): StoredWebLlmRuntimeState {
+  return {
+    state: "checking",
+    model: model || DEFAULT_SETTINGS_WEBLLM_MODEL,
+    supported: true,
+    host: "none",
+    transport: "none",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPageModel {
   const themeOptions: SearchableSelectOption[] = THEME_OPTIONS.map((option) => ({
     value: option.value,
@@ -302,6 +320,8 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
   const reviewChecklistItems = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "needs-review",
   );
+  const webllmModelOptions = getWebLlmModelOptions();
+  const webllmModel = summary.settings.preferredWebllmModel || DEFAULT_SETTINGS_WEBLLM_MODEL;
 
   return {
     readinessLabel: getReadinessLabel(summary),
@@ -371,6 +391,10 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
       recipeCacheEnabled: summary.settings.recipeCacheEnabled,
       translationCacheEnabled: summary.settings.translationCacheEnabled,
       webllmAutoWarmup: summary.settings.webllmAutoWarmup,
+      webllmModel,
+      webllmModelOptions,
+      webllmState:
+        summary.runtime.webllmRuntimeState ?? createWebLlmRuntimeStateFallback(webllmModel),
       recipeCacheTtlHours: summary.settings.recipeCacheTtlHours,
       maxCacheEntries: summary.settings.maxCacheEntries,
       ollamaHealthCheckIntervalMinutes: summary.settings.ollamaHealthCheckIntervalMinutes,

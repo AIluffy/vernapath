@@ -47,6 +47,7 @@
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onTranslationCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onWebllmAutoWarmupChange?: (value: boolean) => void | Promise<void>;
+    onWebllmModelChange?: (value: string) => void | Promise<void>;
     onRecipeCacheTtlChange?: (value: number) => void | Promise<void>;
     onMaxCacheEntriesChange?: (value: number) => void | Promise<void>;
     onOllamaHealthCheckIntervalChange?: (value: number) => void | Promise<void>;
@@ -96,6 +97,7 @@
     onRecipeCacheEnabledChange,
     onTranslationCacheEnabledChange,
     onWebllmAutoWarmupChange,
+    onWebllmModelChange,
     onRecipeCacheTtlChange,
     onMaxCacheEntriesChange,
     onOllamaHealthCheckIntervalChange,
@@ -166,6 +168,34 @@
     }
 
     return "neutral";
+  }
+
+  function formatVram(vram: number): string {
+    if (vram <= 0) {
+      return "VRAM unknown";
+    }
+
+    return vram >= 1024 ? `${(vram / 1024).toFixed(1)} GB VRAM` : `${Math.round(vram)} MB VRAM`;
+  }
+
+  function formatElapsed(milliseconds: number | undefined): string {
+    if (!milliseconds || milliseconds < 1000) {
+      return "";
+    }
+
+    return `${Math.round(milliseconds / 1000)}s elapsed`;
+  }
+
+  function getWebllmProgressPercent(progress: number | undefined): number {
+    if (typeof progress !== "number" || !Number.isFinite(progress)) {
+      return 0;
+    }
+
+    return Math.max(0, Math.min(100, Math.round(progress * 100)));
+  }
+
+  function getSelectedWebllmModel() {
+    return cacheValue?.webllmModelOptions.find((option) => option.value === cacheValue.webllmModel);
   }
 
   function formatStoredAt(value: string | undefined): string {
@@ -745,16 +775,121 @@
           />
         </div>
       </SettingRow>
-
-      <SettingRow label="WebLLM auto warmup" hint="Automatically warm WebLLM when the enhanced path becomes active.">
-        <div class="settings-toggle-cell">
-          <ToggleSwitch
-            checked={cacheValue.webllmAutoWarmup}
-            onToggle={(value) => onWebllmAutoWarmupChange?.(value)}
-          />
-        </div>
-      </SettingRow>
     </div>
+  </div>
+
+  <div class="settings-group">
+    <SettingsSectionHeader
+      title="WebLLM Runtime"
+      description="Choose a prebuilt WebLLM model, watch model loading progress, and control eager warmup."
+    />
+
+    <article class="settings-status-panel">
+      <div class="settings-status-header">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="settings-status-title">Browser model</p>
+            {#if getSelectedWebllmModel()?.lowResource}
+              <span class="settings-status-role">Lightweight</span>
+            {/if}
+            {#if cacheValue.webllmModel === "SmolLM2-360M-Instruct-q4f16_1-MLC"}
+              <span class="settings-status-role">Recommended</span>
+            {/if}
+          </div>
+          <p class="settings-status-copy">
+            Current model: {cacheValue.webllmModel}
+          </p>
+        </div>
+
+        <StatusBadge
+          label={cacheValue.webllmState.state.replace(/-/g, " ")}
+          tone={aiStatusTone(cacheValue.webllmState.state)}
+        />
+      </div>
+
+      <div class="settings-status-kv">
+        <div class="settings-status-kv-row">
+          <span>Runtime model</span>
+          <strong>{cacheValue.webllmState.model}</strong>
+        </div>
+        <div class="settings-status-kv-row">
+          <span>Host</span>
+          <strong>{cacheValue.webllmState.host}</strong>
+        </div>
+        <div class="settings-status-kv-row">
+          <span>Transport</span>
+          <strong>{cacheValue.webllmState.transport}</strong>
+        </div>
+        <div class="settings-status-kv-row">
+          <span>Updated</span>
+          <strong>{formatStoredAt(cacheValue.webllmState.updatedAt)}</strong>
+        </div>
+      </div>
+
+      {#if cacheValue.webllmState.state === "initializing" || cacheValue.webllmState.state === "warming-up"}
+        <div class="settings-progress">
+          <div class="settings-progress-header">
+            <span>{cacheValue.webllmState.progressLabel ?? "Loading WebLLM model..."}</span>
+            <strong>{getWebllmProgressPercent(cacheValue.webllmState.progress)}%</strong>
+          </div>
+          <div class="settings-progress-track" aria-hidden="true">
+            <div
+              class="settings-progress-bar"
+              style={`width: ${getWebllmProgressPercent(cacheValue.webllmState.progress)}%`}
+            ></div>
+          </div>
+          {#if formatElapsed(cacheValue.webllmState.progressElapsedMs)}
+            <p class="settings-status-detail">
+              {formatElapsed(cacheValue.webllmState.progressElapsedMs)}
+            </p>
+          {/if}
+        </div>
+      {:else if cacheValue.webllmState.state === "error" && cacheValue.webllmState.lastError}
+        <p class="settings-status-detail">{cacheValue.webllmState.lastError}</p>
+      {/if}
+
+      <div class="settings-list mt-4">
+        <SettingRow
+          label="Model"
+          hint="Options are generated from WebLLM prebuiltAppConfig and sorted by VRAM requirement."
+        >
+          <select
+            class="settings-select"
+            value={cacheValue.webllmModel}
+            onchange={(event) => onWebllmModelChange?.((event.currentTarget as HTMLSelectElement).value)}
+          >
+            {#each cacheValue.webllmModelOptions as option (option.value)}
+              <option value={option.value}>
+                {option.label} - {formatVram(option.vram)} - {option.contextWindow} ctx{option.lowResource ? " - low resource" : ""}
+              </option>
+            {/each}
+          </select>
+        </SettingRow>
+
+        <SettingRow label="Auto warmup" hint="Unload and initialize the selected model automatically when eager warmup is enabled.">
+          <div class="settings-toggle-cell">
+            <ToggleSwitch
+              checked={cacheValue.webllmAutoWarmup}
+              onToggle={(value) => onWebllmAutoWarmupChange?.(value)}
+            />
+          </div>
+        </SettingRow>
+      </div>
+
+      <div class="settings-status-actions">
+        <button class="settings-action-button" type="button" onclick={() => onInitializeWebLlm?.()}>
+          Initialize
+        </button>
+        <button class="settings-action-button" type="button" onclick={() => onWarmupWebLlm?.()}>
+          Warmup
+        </button>
+        {#if cacheValue.webllmState.state === "error"}
+          <button class="settings-action-button" type="button" onclick={() => onRetryWebLlm?.()}>
+            Retry
+          </button>
+        {/if}
+      </div>
+    </article>
   </div>
 
   <div class="settings-group">

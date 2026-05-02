@@ -40,6 +40,19 @@ vi.mock("../app-settings-summary", () => ({
   ],
 }));
 
+vi.mock("~/lib/domains/ai/webllm-catalog", () => ({
+  getWebLlmModelOptions: () => [
+    {
+      value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+      label: "SmolLM2 360M Instruct q4f16_1",
+      vram: 376.06,
+      contextWindow: 4096,
+      lowResource: true,
+      family: "SmolLM2",
+    },
+  ],
+}));
+
 import { applySettingsSectionPatch, buildSettingsPageModel } from "../settings-page-model";
 
 describe("settings page model", () => {
@@ -71,6 +84,7 @@ describe("settings page model", () => {
       recipeCacheEnabled: true,
       translationCacheEnabled: true,
       webllmAutoWarmup: false,
+      preferredWebllmModel: "SmolLM2-360M-Instruct-q4f16_1-MLC",
       recipeCacheTtlHours: 168,
       maxCacheEntries: 200,
       ollamaHealthCheckIntervalMinutes: 5,
@@ -172,6 +186,14 @@ describe("settings page model", () => {
       cacheStats: [],
     },
     runtime: {
+      webllmRuntimeState: {
+        state: "download-required",
+        model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        supported: true,
+        host: "none",
+        transport: "none",
+        updatedAt: new Date().toISOString(),
+      },
       releaseChecklist: [
         { id: "blocked-1", status: "blocked", title: "Blocked", severity: "high" },
         { id: "review-1", status: "needs-review", title: "Review", severity: "medium" },
@@ -190,6 +212,8 @@ describe("settings page model", () => {
       "https://example.com/v1",
     );
     expect(model.cacheExperimental.recipeCacheTtlHours).toBe(168);
+    expect(model.cacheExperimental.webllmModelOptions[0].lowResource).toBe(true);
+    expect(model.cacheExperimental.webllmState.state).toBe("download-required");
   });
 
   it("classifies experimental items into provider and cache groups", () => {

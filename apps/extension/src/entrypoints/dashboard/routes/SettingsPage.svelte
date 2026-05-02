@@ -62,6 +62,7 @@
     saveOllamaAutoDetectValue,
     saveOllamaHealthCheckIntervalValue,
     savePerformanceTracingEnabledValue,
+    savePreferredWebllmModelValue,
     saveRecipeCacheEnabledValue,
     saveRecipeCacheTtlValue,
     saveSelectedFallbackProviderConfigFieldValue,
@@ -213,7 +214,8 @@
         (STORAGE_KEYS.settings in changes ||
           STORAGE_KEYS.aiCatalog in changes ||
           STORAGE_KEYS.aiCredentials in changes ||
-          STORAGE_KEYS.aiHealth in changes)
+          STORAGE_KEYS.aiHealth in changes ||
+          STORAGE_KEYS.state in changes)
       ) {
         void loadSummary();
       }
@@ -376,6 +378,8 @@
           runAction("Translation cache", () => saveTranslationCacheEnabledValue(value), "Translation cache updated.")}
         onWebllmAutoWarmupChange={(value) =>
           runAction("WebLLM auto warmup", () => saveWebllmAutoWarmupValue(value), "WebLLM auto warmup updated.")}
+        onWebllmModelChange={(value) =>
+          runAction("WebLLM model", () => savePreferredWebllmModelValue(value), "WebLLM model updated.")}
         onRecipeCacheTtlChange={(value) =>
           runAction("Cache TTL", () => saveRecipeCacheTtlValue(value), "Cache TTL updated.")}
         onMaxCacheEntriesChange={(value) =>
