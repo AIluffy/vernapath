@@ -304,7 +304,6 @@ async function createHealthSnapshot(
   if (config.providerId === "webllm") {
     const status = await webLlmAiProvider.getStatus({
       model: config.modelId,
-      currentHost: "offscreen",
     });
     return {
       providerId: config.providerId,
@@ -443,7 +442,6 @@ async function executeResolvedGenerationCandidate(
       ...input,
       model: candidate.modelId,
       timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-      currentHost: "offscreen",
     });
   }
 
@@ -475,7 +473,6 @@ async function executeResolvedTranslationCandidate(
       ...input,
       model: candidate.modelId,
       timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-      currentHost: "offscreen",
     });
   }
 

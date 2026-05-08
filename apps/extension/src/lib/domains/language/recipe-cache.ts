@@ -192,10 +192,18 @@ export function getCachedRecipe(
   const entry = recipeCache.get(cacheKey);
   const minConfidence = options.minConfidence ?? DEFAULT_MIN_RECIPE_CONFIDENCE;
 
-  if (!entry || !isFreshRecipe(entry) || entry.confidence < minConfidence) {
-    if (entry) {
-      recipeCache.delete(cacheKey);
-    }
+  if (!entry) {
+    incrementMetric("cache.recipe.miss", 1);
+    return null;
+  }
+
+  if (!isFreshRecipe(entry)) {
+    recipeCache.delete(cacheKey);
+    incrementMetric("cache.recipe.miss", 1);
+    return null;
+  }
+
+  if (entry.confidence < minConfidence) {
     incrementMetric("cache.recipe.miss", 1);
     return null;
   }

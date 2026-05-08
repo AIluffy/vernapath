@@ -119,27 +119,27 @@ export async function switchPageLanguage(
 
   inFlightSwitches.set(url, Date.now());
   const startedAt = performance.now();
-  incrementMetric("switch.native.started", 1);
-  const recipeCacheAllowed = useRecipeCache && !(settings && isRecipeSiteDisabled(url, settings));
-  const cachedRecipe = recipeCacheAllowed ? getCachedRecipe(url) : null;
-  const probes = collectDetectionProbes(url, documentRef, cachedRecipe);
-  const capability = await resolveSiteLanguageCapability(documentRef, url, {
-    useRecipeCache: recipeCacheAllowed,
-    settings,
-  });
-  const before = captureLanguageSnapshot(documentRef, url);
-  const plan = resolveNativeSwitchPlan(capability, targetLanguage);
-  if (!plan.matchedSiteLanguage) {
-    return buildUnsupportedSwitchResult(capability, targetLanguage, before);
-  }
-
-  if (!plan.matchedOptionAvailable) {
-    return buildUnsupportedSwitchResult(capability, plan.matchedSiteLanguage, before);
-  }
-
-  const attempts = buildNativeSwitchAttempts(probes, documentRef, url, recipeCacheAllowed);
-
   try {
+    incrementMetric("switch.native.started", 1);
+    const recipeCacheAllowed = useRecipeCache && !(settings && isRecipeSiteDisabled(url, settings));
+    const cachedRecipe = recipeCacheAllowed ? getCachedRecipe(url) : null;
+    const probes = collectDetectionProbes(url, documentRef, cachedRecipe);
+    const capability = await resolveSiteLanguageCapability(documentRef, url, {
+      useRecipeCache: recipeCacheAllowed,
+      settings,
+    });
+    const before = captureLanguageSnapshot(documentRef, url);
+    const plan = resolveNativeSwitchPlan(capability, targetLanguage);
+    if (!plan.matchedSiteLanguage) {
+      return buildUnsupportedSwitchResult(capability, targetLanguage, before);
+    }
+
+    if (!plan.matchedOptionAvailable) {
+      return buildUnsupportedSwitchResult(capability, plan.matchedSiteLanguage, before);
+    }
+
+    const attempts = buildNativeSwitchAttempts(probes, documentRef, url, recipeCacheAllowed);
+
     for (const attempt of attempts) {
       if (!(await attempt.canSwitchTo(plan.matchedSiteLanguage))) {
         continue;

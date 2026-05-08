@@ -20,8 +20,6 @@ import type {
 import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
-const DEFAULT_SETTINGS_WEBLLM_MODEL = "SmolLM2-360M-Instruct-q4f16_1-MLC";
-
 export interface SettingsPageModel {
   readinessLabel?: string;
   general: GeneralSettingsModel;
@@ -232,7 +230,7 @@ function getReadinessLabel(summary: AppSettingsSummary): string | undefined {
 function createWebLlmRuntimeStateFallback(model: string): StoredWebLlmRuntimeState {
   return {
     state: "checking",
-    model: model || DEFAULT_SETTINGS_WEBLLM_MODEL,
+    model,
     supported: true,
     host: "none",
     transport: "none",
@@ -327,7 +325,7 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
     (item) => item.status === "needs-review",
   );
   const webllmModelOptions = getWebLlmModelOptions();
-  const webllmModel = summary.settings.preferredWebllmModel || DEFAULT_SETTINGS_WEBLLM_MODEL;
+  const webllmModel = summary.settings.preferredWebllmModel || webllmModelOptions[0]?.value || "";
 
   return {
     readinessLabel: getReadinessLabel(summary),

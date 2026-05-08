@@ -16,8 +16,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/domains/language/resolver", () => ({
-  collectDetectionProbes: mocks.collectDetectionProbes,
   resolveSiteLanguageCapability: mocks.resolveSiteLanguageCapability,
+}));
+
+vi.mock("~/lib/domains/language/probe-collection", () => ({
+  collectDetectionProbes: mocks.collectDetectionProbes,
 }));
 
 vi.mock("~/lib/domains/language/recipe-cache", () => ({
@@ -60,6 +63,18 @@ vi.mock("~/lib/platform/storage/settings", async () => {
 
 vi.mock("~/utils", () => ({
   sleep: mocks.sleep,
+  uniqueBy: <T, TValue>(items: T[], getValue: (item: T) => TValue) => {
+    const seen = new Set<TValue>();
+    return items.filter((item) => {
+      const value = getValue(item);
+      if (seen.has(value)) {
+        return false;
+      }
+
+      seen.add(value);
+      return true;
+    });
+  },
 }));
 
 vi.mock("~/lib/domains/language/normalization/locale-matcher", () => ({

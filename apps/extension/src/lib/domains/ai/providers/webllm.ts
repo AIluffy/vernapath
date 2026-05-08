@@ -23,6 +23,10 @@ async function loadWebLlmOffscreenHost(): Promise<WebLlmOffscreenHostModule> {
   return import("~/lib/domains/ai/runtime/webllm-offscreen-host");
 }
 
+function isOffscreenHost(input?: AiProviderExecutionContext): boolean {
+  return input?.currentHost === "offscreen";
+}
+
 export type WebLlmOffscreenTaskInput =
   | {
       task: "webllm.get-state";
@@ -57,10 +61,6 @@ export type WebLlmOffscreenTaskResult =
       state: StoredWebLlmRuntimeState;
       result: AiGenerateResult;
     };
-
-function isOffscreenHost(input?: AiProviderExecutionContext): boolean {
-  return input?.currentHost === "offscreen";
-}
 
 async function toWebLlmProviderState(state: StoredWebLlmRuntimeState): Promise<AiProviderState> {
   return {
@@ -127,7 +127,7 @@ async function runBackgroundProviderTask(
   input: AiProviderTaskInput,
   model: string,
 ): Promise<StoredWebLlmRuntimeState> {
-  const { ensureWebLlmInitialized, getWebLlmRuntimeState, warmupWebLlmRuntime } =
+  const { getWebLlmRuntimeState, ensureWebLlmInitialized, warmupWebLlmRuntime } =
     await loadWebLlmRuntime();
 
   if (input.task === "provider.get-status") {
@@ -141,31 +141,36 @@ async function runBackgroundProviderTask(
   return warmupWebLlmRuntime(model);
 }
 
-async function translateWithProviderRuntime(
+async function translateWithOffscreenHost(
   input: AiTranslateInput,
   model: string,
 ): Promise<AiTranslateResult> {
-  const result = await webLlmAiProvider.generate({
-    system: "Translate the provided text and return only the translated result.",
-    prompt: [
-      `Target language: ${input.targetLang}`,
-      input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
-      input.text,
-    ]
-      .filter(Boolean)
-      .join("\n"),
+  const { generateWithWebLlmHost } = await loadWebLlmOffscreenHost();
+  const generated = await generateWithWebLlmHost(
+    {
+      system: "Translate the provided text and return only the translated result.",
+      prompt: [
+        `Target language: ${input.targetLang}`,
+        input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
+        input.text,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      model,
+    },
     model,
-    currentHost: input.currentHost,
-  });
+  );
 
-  if (!result.text.trim()) {
+  if (!generated.text.trim()) {
     throw new Error("WebLLM returned an empty translation result.");
   }
 
+  await persistWebLlmProviderState(generated.state);
+
   return {
-    text: result.text,
+    text: generated.text,
     providerId: "webllm",
-    model: result.model,
+    model: generated.model,
   };
 }
 
@@ -250,8 +255,9 @@ export const webLlmAiProvider: AiProvider & {
     }
 
     if (isOffscreenHost(input)) {
-      const { getWebLlmHostState } = await loadWebLlmOffscreenHost();
-      return persistWebLlmProviderState(await getWebLlmHostState(model));
+      return persistWebLlmProviderState(
+        await (await loadWebLlmOffscreenHost()).getWebLlmHostState(model),
+      );
     }
 
     const { getWebLlmProviderState } = await loadWebLlmRuntime();
@@ -336,8 +342,9 @@ export const webLlmAiProvider: AiProvider & {
     }
 
     if (isOffscreenHost(input)) {
-      const { generateWithWebLlmHost } = await loadWebLlmOffscreenHost();
-      const generated = await generateWithWebLlmHost(input, model);
+      const generated = await (
+        await loadWebLlmOffscreenHost()
+      ).generateWithWebLlmHost(input, model);
       await persistWebLlmProviderState(generated.state);
 
       return {
@@ -357,7 +364,7 @@ export const webLlmAiProvider: AiProvider & {
     }
 
     if (isOffscreenHost(input)) {
-      return translateWithProviderRuntime(input, model);
+      return translateWithOffscreenHost(input, model);
     }
 
     return (await loadWebLlmRuntime()).translateWithWebLlmRuntime(input, model);

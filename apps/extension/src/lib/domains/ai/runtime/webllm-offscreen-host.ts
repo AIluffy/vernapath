@@ -14,13 +14,13 @@ import type {
   WebLlmRuntimeLoadSource,
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
+import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import {
   addWebLlmCachedModel,
   getStoredWebLlmRuntimeState,
+  removeWebLlmCachedModel,
   setStoredWebLlmRuntimeState,
 } from "~/lib/platform/storage/state";
-
-const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 const WARMUP_PROMPT = "warmup";
 const HOST_SESSION_ID = createHostSessionId();
 
@@ -283,6 +283,7 @@ export async function initializeWebLlmHost(
         diagnostics: await captureDiagnostics(),
       });
     } catch (error: unknown) {
+      await removeWebLlmCachedModel(preferredModel).catch(() => undefined);
       return resetRuntimeAfterFailure(
         error instanceof Error ? error.message : "Unknown WebLLM error",
         {
@@ -374,6 +375,10 @@ export async function unloadWebLlmHost(
 
   await unloadBrowserAiWebLlmModel(runtimeModel);
   runtimeModel = null;
+
+  // TODO: The offscreen document is shared with WASM-NMT and potentially other
+  // runtimes. Do not close it here without reference counting. A shared idle
+  // timer or reference-counted close policy should be implemented separately.
 
   const supported = supportsWebGpu();
   return persistRuntimeState({

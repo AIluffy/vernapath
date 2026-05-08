@@ -8,6 +8,17 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/platform/storage/local", () => ({
   sendStorageProxyMessage: mocks.sendStorageProxyMessage,
+  updateTabSessionViaProxy: (tabId: number, patch: unknown) =>
+    mocks
+      .sendStorageProxyMessage({
+        type: "storage.local.proxy",
+        payload: {
+          operation: "tab-session.update",
+          tabId,
+          patch,
+        },
+      })
+      .then((response: { data: unknown }) => response.data),
 }));
 
 vi.mock("~/lib/platform/storage/state", () => ({

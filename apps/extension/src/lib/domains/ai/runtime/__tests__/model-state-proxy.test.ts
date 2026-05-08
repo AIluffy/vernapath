@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/platform/storage/local", () => ({
   sendStorageProxyMessage: mocks.sendStorageProxyMessage,
+  upsertAiProviderStateViaProxy: (state: unknown) =>
+    mocks.sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "ai-provider-state.upsert",
+        state,
+      },
+    }),
 }));
 
 vi.mock("~/lib/platform/storage/state", () => ({

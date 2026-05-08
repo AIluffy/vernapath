@@ -18,14 +18,22 @@ type BrowserAiWebLlmEngineLike = MLCEngineInterface & {
 
 export type BrowserAiWebLlmModel = WebLLMLanguageModel;
 
-function getUnsafeModelRecord(model: BrowserAiWebLlmModel): Record<string, unknown> {
-  return model as unknown as Record<string, unknown>;
+// Workaround: @browser-ai/web-llm does not expose a public cleanup API.
+// We need access to internal fields to properly reset engine state after unload.
+interface WebLlmModelInternals {
+  engine?: BrowserAiWebLlmEngineLike;
+  initializationPromise?: Promise<unknown>;
+  isInitialized?: boolean;
+}
+
+function getModelInternals(model: BrowserAiWebLlmModel): WebLlmModelInternals {
+  return model as unknown as WebLlmModelInternals;
 }
 
 function getBrowserAiWebLlmEngine(
   model: BrowserAiWebLlmModel,
 ): BrowserAiWebLlmEngineLike | undefined {
-  return getUnsafeModelRecord(model).engine as BrowserAiWebLlmEngineLike | undefined;
+  return getModelInternals(model).engine;
 }
 
 function createBrowserAiMessages(input: AiGenerateInput) {
@@ -99,13 +107,13 @@ export async function unloadBrowserAiWebLlmModel(
     return;
   }
 
-  const unsafeModel = getUnsafeModelRecord(model);
+  const internals = getModelInternals(model);
   await getBrowserAiWebLlmEngine(model)
     ?.unload()
     .catch(() => undefined);
-  unsafeModel.engine = undefined;
-  unsafeModel.initializationPromise = undefined;
-  unsafeModel.isInitialized = false;
+  internals.engine = undefined;
+  internals.initializationPromise = undefined;
+  internals.isInitialized = false;
 }
 
 export async function captureBrowserAiWebLlmDiagnostics(

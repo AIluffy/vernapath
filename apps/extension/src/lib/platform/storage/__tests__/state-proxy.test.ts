@@ -12,6 +12,16 @@ vi.mock("~/lib/platform/storage/local", () => ({
   storageLocalSet: mocks.storageLocalSet,
   storageLocalRemove: mocks.storageLocalRemove,
   sendStorageProxyMessage: mocks.sendStorageProxyMessage,
+  updateExtensionStateViaProxy: (patch: unknown) =>
+    mocks
+      .sendStorageProxyMessage({
+        type: "storage.local.proxy",
+        payload: {
+          operation: "extension-state.update",
+          patch,
+        },
+      })
+      .then((response: { data: unknown }) => response.data),
 }));
 
 vi.mock("~/lib/platform/storage/keys", () => ({

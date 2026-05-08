@@ -355,6 +355,12 @@ export async function addWebLlmCachedModel(modelId: string): Promise<ExtensionSt
   return updateExtensionState({ webllmCachedModels: [...cached] });
 }
 
+export async function removeWebLlmCachedModel(modelId: string): Promise<ExtensionState> {
+  const state = await getExtensionState();
+  const cached = state.webllmCachedModels ?? [];
+  return updateExtensionState({ webllmCachedModels: cached.filter((m) => m !== modelId) });
+}
+
 export async function getStoredWasmNmtRuntimeState(): Promise<StoredWasmNmtRuntimeState | null> {
   return (await getExtensionState()).wasmNmtRuntimeState ?? null;
 }

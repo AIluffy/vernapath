@@ -59,6 +59,15 @@ vi.mock("~/lib/domains/translation/provider-definitions", () => ({
   getTranslationProviderDefinition: mocks.getTranslationProviderDefinition,
 }));
 
+vi.mock("~/lib/support/shared/logger", () => ({
+  createLogger: () => ({
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  }),
+}));
+
 vi.mock("../registry", () => ({
   getExecutionProviderById: mocks.getExecutionProviderById,
   hasExecutionCapability: mocks.hasExecutionCapability,

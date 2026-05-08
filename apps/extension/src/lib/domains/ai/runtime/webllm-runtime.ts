@@ -8,13 +8,12 @@ import type {
   StoredWebLlmRuntimeState,
   WebLlmRuntimeStatus,
 } from "~/lib/domains/ai/types";
+import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
 import {
   getStoredWebLlmRuntimeState,
   setStoredWebLlmRuntimeState,
 } from "~/lib/platform/storage/state";
-
-const DEFAULT_WEBLLM_MODEL = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 
 let runtimeState = createDefaultRuntimeState(DEFAULT_WEBLLM_MODEL);
 let initializationTask: Promise<StoredWebLlmRuntimeState> | null = null;
@@ -87,29 +86,25 @@ async function syncRuntimeState(
     });
   }
 
-  if (
-    runtimeState.state === "ready" ||
-    runtimeState.state === "warming-up" ||
-    runtimeState.state === "initializing" ||
-    runtimeState.state === "checking"
-  ) {
+  try {
+    const hostState = await requestWebLlmStateFromHost(preferredModel);
     return persistRuntimeState({
+      ...hostState,
       model: preferredModel,
       supported,
+    });
+  } catch (error: unknown) {
+    return persistRuntimeState({
       state: "download-required",
+      model: preferredModel,
+      supported,
       transport: "none",
       progress: undefined,
       progressLabel: undefined,
       progressElapsedMs: undefined,
+      lastError: error instanceof Error ? error.message : "Failed to query WebLLM offscreen host.",
     });
   }
-
-  return persistRuntimeState({
-    ...(storedState ?? createDefaultRuntimeState(preferredModel)),
-    model: preferredModel,
-    supported,
-    state: runtimeState.state === "unsupported" ? "download-required" : runtimeState.state,
-  });
 }
 
 function getProgressDetail(progress?: number): string | undefined {
