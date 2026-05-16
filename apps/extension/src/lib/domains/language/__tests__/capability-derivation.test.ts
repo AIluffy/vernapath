@@ -31,7 +31,7 @@ vi.mock("~/lib/domains/language/normalization/locale-normalizer", () => ({
 import { deriveCapabilityFromProbes } from "../capability-derivation";
 
 describe("deriveCapabilityFromProbes", () => {
-  it("prefers html lang as the page language when it is a strong signal", () => {
+  it("uses explicit locale URL evidence as the page language when html lang conflicts", () => {
     const capability = deriveCapabilityFromProbes([
       {
         detector: "html-lang",
@@ -46,9 +46,9 @@ describe("deriveCapabilityFromProbes", () => {
       },
     ]);
 
-    expect(capability.pageLang).toBe("en");
+    expect(capability.pageLang).toBe("fr");
     expect(capability.switchMode).toBe("url-path");
-    expect(capability.supportedLanguages.map((language) => language.code)).toEqual(["en", "fr"]);
+    expect(capability.supportedLanguages.map((language) => language.code)).toEqual(["fr", "en"]);
     expect(
       capability.supportedLanguages.find((language) => language.code === "fr")?.available,
     ).toBe(true);

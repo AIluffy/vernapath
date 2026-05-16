@@ -8,6 +8,7 @@ import {
   hasLowConfidenceDomSwitch,
 } from "./detection/scoring";
 import { getLocaleLabel } from "~/lib/domains/language/normalization/locale-matcher";
+import { normalizeLocaleCode } from "~/lib/domains/language/normalization/locale-normalizer";
 
 export interface LlmEscalationPolicy {
   enabled: boolean;
@@ -38,19 +39,19 @@ export function decideLlmEscalation(
     };
   }
 
-  if (capability.confidence >= policy.minConfidenceForSkippingLlm) {
+  if (conflictingDetectors.length > 1) {
     return {
-      shouldEscalate: false,
-      reason: "High-confidence heuristic signals keep LLM assist in enhancer-only mode.",
+      shouldEscalate: true,
+      reason: "Conflicting detector signals require LLM assistance.",
       conflictingDetectors,
       actionableSwitchModes,
     };
   }
 
-  if (conflictingDetectors.length > 1) {
+  if (capability.confidence >= policy.minConfidenceForSkippingLlm) {
     return {
-      shouldEscalate: true,
-      reason: "Conflicting detector signals require LLM assistance.",
+      shouldEscalate: false,
+      reason: "High-confidence heuristic signals keep LLM assist in enhancer-only mode.",
       conflictingDetectors,
       actionableSwitchModes,
     };
@@ -92,43 +93,92 @@ export function decideLlmEscalation(
 }
 
 export function createLlmProbe(output: LlmDetectorOutput | undefined): DetectionProbeResult | null {
-  if (!output || !output.hasLanguageSwitcher || output.supportedLanguages.length < 2) {
+  const supportedLanguages = normalizeLlmSupportedLanguages(output?.supportedLanguages ?? []);
+  if (!output || !output.hasLanguageSwitcher || supportedLanguages.length < 2) {
     return null;
   }
 
   return {
     detector: "llm-detector",
-    languages: output.supportedLanguages,
+    languages: supportedLanguages,
     switchMode: output.switchMode,
     confidence: output.confidence,
     metadata: output as unknown as Record<string, unknown>,
   };
 }
 
+function normalizeLlmSupportedLanguages(languages: string[]): string[] {
+  return uniqueBy(
+    languages.map((language) => normalizeLocaleCode(language)).filter(Boolean) as string[],
+    (language) => language,
+  );
+}
+
+function normalizeLlmLocaleMap(localeMap: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(localeMap)
+      .map(([language, selector]) => {
+        const normalizedLanguage = normalizeLocaleCode(language);
+        return normalizedLanguage ? ([normalizedLanguage, selector] as const) : null;
+      })
+      .filter((entry): entry is readonly [string, string] => Boolean(entry)),
+  );
+}
+
+function ensurePageLanguageOption(
+  languages: SiteLanguageCapability["supportedLanguages"],
+  pageLang: string | undefined,
+): SiteLanguageCapability["supportedLanguages"] {
+  if (!pageLang || languages.some((language) => language.code === pageLang)) {
+    return languages;
+  }
+
+  return [
+    ...languages,
+    {
+      code: pageLang,
+      label: getLocaleLabel(pageLang),
+      source: "site",
+      available: false,
+      active: true,
+    },
+  ];
+}
+
 export function reconcileCapabilityWithLlm(
   heuristicCapability: SiteLanguageCapability,
   llmOutput: LlmDetectorOutput,
 ): SiteLanguageCapability {
+  const llmSupportedLanguages = normalizeLlmSupportedLanguages(llmOutput.supportedLanguages);
+  const llmCurrentLanguage = normalizeLocaleCode(llmOutput.currentLanguage);
+  const llmLocaleMap = normalizeLlmLocaleMap(llmOutput.localeMap);
   const shouldMergeSwitcherSignals =
-    llmOutput.hasLanguageSwitcher && llmOutput.supportedLanguages.length > 1;
-  const pageLang =
-    heuristicCapability.pageLang && heuristicCapability.confidence >= 0.62
-      ? heuristicCapability.pageLang
-      : (llmOutput.currentLanguage ?? heuristicCapability.pageLang);
-  const supportedLanguages = uniqueBy(
-    [
-      ...heuristicCapability.supportedLanguages,
-      ...(shouldMergeSwitcherSignals
-        ? llmOutput.supportedLanguages.map((code) => ({
-            code,
-            label: getLocaleLabel(code),
-            source: "site" as const,
-            available: true,
-            active: pageLang === code,
-          }))
-        : []),
-    ],
-    (language) => language.code,
+    llmOutput.hasLanguageSwitcher && llmSupportedLanguages.length > 1;
+  const shouldUseLlmCurrentLanguage =
+    Boolean(llmCurrentLanguage) && llmOutput.confidence >= heuristicCapability.confidence;
+  const pageLang = shouldUseLlmCurrentLanguage
+    ? llmCurrentLanguage
+    : (heuristicCapability.pageLang ?? llmCurrentLanguage);
+  const supportedLanguages = ensurePageLanguageOption(
+    uniqueBy(
+      [
+        ...heuristicCapability.supportedLanguages,
+        ...(shouldMergeSwitcherSignals
+          ? llmSupportedLanguages.map((code) => ({
+              code,
+              label: getLocaleLabel(code),
+              source: "site" as const,
+              available: true,
+              active: pageLang === code,
+            }))
+          : []),
+      ],
+      (language) => language.code,
+    ).map((language) => ({
+      ...language,
+      active: pageLang === language.code,
+    })),
+    pageLang,
   );
   const switchMode =
     heuristicCapability.switchMode && heuristicCapability.switchMode !== "unknown"
@@ -154,7 +204,7 @@ export function reconcileCapabilityWithLlm(
       (shouldMergeSwitcherSignals ? llmOutput.itemSelectorHint : undefined),
     localeMap: {
       ...heuristicCapability.localeMap,
-      ...(shouldMergeSwitcherSignals ? llmOutput.localeMap : {}),
+      ...(shouldMergeSwitcherSignals ? llmLocaleMap : {}),
     },
     evidence: [...(heuristicCapability.evidence ?? []), ...llmOutput.reasoning],
   };

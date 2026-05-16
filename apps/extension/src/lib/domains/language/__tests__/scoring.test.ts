@@ -19,6 +19,12 @@ vi.mock("~/utils", () => ({
 }));
 
 vi.mock("../normalization/locale-map", () => ({
+  CANONICAL_LOCALE_CODES: ["en", "fr", "zh"],
+  LOCALE_ALIAS_MAP: {
+    en: "en",
+    fr: "fr",
+    zh: "zh",
+  },
   LANGUAGE_SWITCH_PRIORITY: ["dom-click", "url-path", "query-param", "hreflang", "unknown"],
 }));
 
@@ -29,12 +35,12 @@ import {
 } from "../detection/scoring";
 
 describe("language scoring", () => {
-  it("uses the configured page language priority when detectors conflict", () => {
+  it("prefers visible page text over conflicting html lang when the text signal is strong", () => {
     const pageLanguage = inferPageLanguage([
       {
         detector: "text-sampling",
-        languages: ["ja"],
-        confidence: 0.46,
+        languages: ["zh"],
+        confidence: 0.78,
       },
       {
         detector: "locale-url",
@@ -49,7 +55,38 @@ describe("language scoring", () => {
       },
     ]);
 
-    expect(pageLanguage).toBe("en");
+    expect(pageLanguage).toBe("zh");
+  });
+
+  it("prefers explicit locale URL evidence over conflicting html lang", () => {
+    const pageLanguage = inferPageLanguage([
+      {
+        detector: "locale-url",
+        languages: ["fr"],
+        switchMode: "url-path",
+        confidence: 0.78,
+      },
+      {
+        detector: "html-lang",
+        languages: ["en"],
+        confidence: 0.92,
+      },
+    ]);
+
+    expect(pageLanguage).toBe("fr");
+  });
+
+  it("does not infer page language from switcher-only detector languages", () => {
+    const pageLanguage = inferPageLanguage([
+      {
+        detector: "dom-language-menu",
+        languages: ["fr", "de"],
+        switchMode: "dom-click",
+        confidence: 0.92,
+      },
+    ]);
+
+    expect(pageLanguage).toBeUndefined();
   });
 
   it("keeps native switch ordering stable with dom-click ahead of url and query paths", () => {

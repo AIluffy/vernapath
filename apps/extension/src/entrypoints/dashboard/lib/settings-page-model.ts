@@ -6,7 +6,7 @@ import {
   type AppSettingsSummary,
 } from "./app-settings-summary";
 import type { SearchableSelectOption } from "../components/controls/SearchableSelect.types";
-import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
+import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type {
   DefaultMode,
@@ -127,6 +127,12 @@ export type SettingsLogicalSection =
   | "diagnostics"
   | "experimental";
 
+export interface BuildSettingsPageModelOptions {
+  webllmModelOptions?: WebLlmModelOption[];
+}
+
+type ProviderConfigField = AppSettingsSummary["fallbackProviderConfigFields"][number];
+
 const SECTION_FIELD_ALLOWLIST = {
   general: [
     "defaultTargetLanguage",
@@ -186,15 +192,11 @@ function getFallbackModeDescription(mode: FallbackTranslationMode): string {
     : "Keep native-first behavior, then lock fallback translation to the provider you selected.";
 }
 
-function getProviderConfigFieldHint(
-  field: AppSettingsSummary["fallbackProviderConfigFields"][number],
-): string {
+function getProviderConfigFieldHint(field: ProviderConfigField): string {
   return field.required ? `${field.description} Required.` : field.description;
 }
 
-function getProviderConfigFieldPlaceholder(
-  field: AppSettingsSummary["fallbackProviderConfigFields"][number],
-): string {
+function getProviderConfigFieldPlaceholder(field: ProviderConfigField): string {
   if (field.placeholder) {
     return field.placeholder;
   }
@@ -238,7 +240,50 @@ function createWebLlmRuntimeStateFallback(model: string): StoredWebLlmRuntimeSta
   };
 }
 
-export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPageModel {
+function createFallbackWebLlmModelOption(model: string): WebLlmModelOption {
+  return {
+    value: model,
+    label: model,
+    vram: 0,
+    contextWindow: 4096,
+    lowResource: false,
+    family: "Other",
+  };
+}
+
+function resolveWebLlmModelOptions(
+  model: string,
+  options: BuildSettingsPageModelOptions,
+): WebLlmModelOption[] {
+  if (options.webllmModelOptions && options.webllmModelOptions.length > 0) {
+    return options.webllmModelOptions;
+  }
+
+  return model ? [createFallbackWebLlmModelOption(model)] : [];
+}
+
+function createWebLlmSettingsModel(
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+): WebLlmSettingsModel {
+  const model = summary.settings.preferredWebllmModel || "";
+
+  return {
+    enabled: summary.settings.webllmEnabled,
+    selectedAsFallback:
+      summary.settings.fallbackTranslation.selection.selectedProviderId === "webllm",
+    autoWarmup: summary.settings.webllmAutoWarmup,
+    model,
+    modelOptions: resolveWebLlmModelOptions(model, options),
+    state: summary.runtime.webllmRuntimeState ?? createWebLlmRuntimeStateFallback(model),
+    cachedModels: summary.webllmCachedModels,
+  };
+}
+
+export function buildSettingsPageModel(
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions = {},
+): SettingsPageModel {
   const themeOptions: SearchableSelectOption[] = THEME_OPTIONS.map((option) => ({
     value: option.value,
     label: option.label,
@@ -324,8 +369,6 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
   const reviewChecklistItems = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "needs-review",
   );
-  const webllmModelOptions = getWebLlmModelOptions();
-  const webllmModel = summary.settings.preferredWebllmModel || webllmModelOptions[0]?.value || "";
 
   return {
     readinessLabel: getReadinessLabel(summary),
@@ -368,16 +411,7 @@ export function buildSettingsPageModel(summary: AppSettingsSummary): SettingsPag
         placeholder: getProviderConfigFieldPlaceholder(field),
       })),
     },
-    webllm: {
-      enabled: summary.settings.webllmEnabled,
-      selectedAsFallback:
-        summary.settings.fallbackTranslation.selection.selectedProviderId === "webllm",
-      autoWarmup: summary.settings.webllmAutoWarmup,
-      model: webllmModel,
-      modelOptions: webllmModelOptions,
-      state: summary.runtime.webllmRuntimeState ?? createWebLlmRuntimeStateFallback(webllmModel),
-      cachedModels: summary.webllmCachedModels,
-    },
+    webllm: createWebLlmSettingsModel(summary, options),
     diagnostics: {
       debug: summary.settings.debug,
       diagnosticsEnabled: summary.settings.diagnosticsEnabled,

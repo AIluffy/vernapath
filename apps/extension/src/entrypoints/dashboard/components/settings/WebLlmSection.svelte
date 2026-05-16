@@ -7,6 +7,7 @@
 
   interface Props {
     value: WebLlmSettingsModel;
+    busy?: boolean;
     onEnabledChange?: (value: boolean) => void | Promise<void>;
     onAutoWarmupChange?: (value: boolean) => void | Promise<void>;
     onModelChange?: (value: string) => void | Promise<void>;
@@ -18,6 +19,7 @@
 
   let {
     value,
+    busy = false,
     onEnabledChange,
     onAutoWarmupChange,
     onModelChange,
@@ -27,18 +29,56 @@
     onRetry,
   }: Props = $props();
 
-  function aiStatusTone(status: string): "neutral" | "accent" | "success" {
+  type StatusTone = "neutral" | "accent" | "success";
+
+  const activeRuntimeStates = new Set([
+    "checking",
+    "initializing",
+    "warming-up",
+    "downloading",
+    "download-required",
+  ]);
+
+  const runtimeStatus = $derived(value.state.state);
+  const selectedModel = $derived(
+    value.modelOptions.find((option) => option.value === value.model),
+  );
+  const selectedModelCached = $derived(isModelCached(value.model));
+  const runtimeBusy = $derived(runtimeStatus === "initializing" || runtimeStatus === "warming-up");
+  const progressPercent = $derived(getProgressPercent(value.state.progress));
+  const elapsedLabel = $derived(formatElapsed(value.state.progressElapsedMs));
+  const modelStatusLabel = $derived.by(() => {
+    if (runtimeStatus === "ready") {
+      return "ready";
+    }
+
+    if (runtimeBusy) {
+      return runtimeStatus;
+    }
+
+    if (selectedModelCached) {
+      return "cached";
+    }
+
+    return runtimeStatus;
+  });
+  const canUseAsFallback = $derived(
+    value.enabled && value.state.supported && !value.selectedAsFallback && !busy,
+  );
+  const canInitialize = $derived(value.enabled && value.state.supported && !runtimeBusy && !busy);
+  const canWarmup = $derived(
+    value.enabled && value.state.supported && runtimeStatus === "ready" && !busy,
+  );
+  const canRetry = $derived(
+    value.enabled && value.state.supported && runtimeStatus === "error" && !busy,
+  );
+
+  function aiStatusTone(status: string): StatusTone {
     if (status === "ready") {
       return "success";
     }
 
-    if (
-      status === "checking" ||
-      status === "initializing" ||
-      status === "warming-up" ||
-      status === "downloading" ||
-      status === "download-required"
-    ) {
+    if (activeRuntimeStates.has(status)) {
       return "accent";
     }
 
@@ -82,34 +122,21 @@
     return Math.max(0, Math.min(100, Math.round(progress * 100)));
   }
 
-  function getSelectedModel() {
-    return value.modelOptions.find((option) => option.value === value.model);
-  }
-
   function isModelCached(modelId: string): boolean {
     return value.cachedModels.includes(modelId);
   }
 
-  function getSelectedModelCached(): boolean {
-    return isModelCached(value.model);
-  }
-
-  function getModelStatusLabel(): string {
-    const state = value.state.state;
-
-    if (state === "ready") {
-      return "ready";
+  function formatModelOption(option: WebLlmSettingsModel["modelOptions"][number]): string {
+    const labels = [option.label, formatVram(option.vram), `${option.contextWindow} ctx`];
+    if (option.lowResource) {
+      labels.push("low resource");
     }
 
-    if (state === "initializing" || state === "warming-up") {
-      return state;
+    if (isModelCached(option.value)) {
+      labels.push("cached");
     }
 
-    if (getSelectedModelCached()) {
-      return "cached";
-    }
-
-    return state;
+    return labels.join(" - ");
   }
 </script>
 
@@ -124,7 +151,7 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <p class="settings-status-title">Browser model</p>
-          {#if getSelectedModel()?.lowResource}
+          {#if selectedModel?.lowResource}
             <span class="settings-status-role">Lightweight</span>
           {/if}
           {#if value.selectedAsFallback}
@@ -133,14 +160,14 @@
           {#if !value.enabled}
             <span class="settings-status-role">Disabled</span>
           {/if}
-          {#if getSelectedModelCached() && value.state.state !== "ready"}
+          {#if selectedModelCached && runtimeStatus !== "ready"}
             <span class="settings-status-role">Cached</span>
           {/if}
         </div>
         <p class="settings-status-copy">Current model: {value.model}</p>
       </div>
 
-      <StatusBadge label={getModelStatusLabel().replace(/-/g, " ")} tone={aiStatusTone(value.state.state)} />
+      <StatusBadge label={modelStatusLabel.replace(/-/g, " ")} tone={aiStatusTone(runtimeStatus)} />
     </div>
 
     <div class="settings-status-kv">
@@ -166,27 +193,27 @@
       </div>
     </div>
 
-    {#if value.state.state === "initializing" || value.state.state === "warming-up"}
+    {#if runtimeBusy}
       <div class="settings-progress">
         <div class="settings-progress-header">
           <span>{value.state.progressLabel ?? "Loading WebLLM model..."}</span>
-          <strong>{getProgressPercent(value.state.progress)}%</strong>
+          <strong>{progressPercent}%</strong>
         </div>
         <div class="settings-progress-track" aria-hidden="true">
           <div
             class="settings-progress-bar"
-            style={`width: ${getProgressPercent(value.state.progress)}%`}
+            style={`width: ${progressPercent}%`}
           ></div>
         </div>
-        {#if formatElapsed(value.state.progressElapsedMs)}
-          <p class="settings-status-detail">{formatElapsed(value.state.progressElapsedMs)}</p>
+        {#if elapsedLabel}
+          <p class="settings-status-detail">{elapsedLabel}</p>
         {/if}
       </div>
-    {:else if value.state.state === "error" && value.state.lastError}
+    {:else if runtimeStatus === "error" && value.state.lastError}
       <p class="settings-status-detail">{value.state.lastError}</p>
-    {:else if value.state.state === "download-required" && getSelectedModelCached()}
+    {:else if runtimeStatus === "download-required" && selectedModelCached}
       <p class="settings-status-detail">Model is cached and ready to load.</p>
-    {:else if value.state.state === "download-required"}
+    {:else if runtimeStatus === "download-required"}
       <p class="settings-status-detail">Model needs to be downloaded before use.</p>
     {/if}
   </article>
@@ -204,7 +231,11 @@
       hint="Allow WebLLM to participate as a local browser fallback provider."
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.enabled} onToggle={(nextValue) => onEnabledChange?.(nextValue)} />
+        <ToggleSwitch
+          checked={value.enabled}
+          disabled={busy}
+          onToggle={(nextValue) => onEnabledChange?.(nextValue)}
+        />
       </div>
     </SettingRow>
 
@@ -215,12 +246,11 @@
       <select
         class="settings-select"
         value={value.model}
+        disabled={busy || runtimeBusy}
         onchange={(event) => onModelChange?.((event.currentTarget as HTMLSelectElement).value)}
       >
         {#each value.modelOptions as option (option.value)}
-          <option value={option.value}>
-            {option.label} - {formatVram(option.vram)} - {option.contextWindow} ctx{option.lowResource ? " - low resource" : ""}{isModelCached(option.value) ? " - cached" : ""}
-          </option>
+          <option value={option.value}>{formatModelOption(option)}</option>
         {/each}
       </select>
     </SettingRow>
@@ -230,7 +260,11 @@
       hint="Initialize the selected model automatically when eager runtime warmup is enabled."
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.autoWarmup} onToggle={(nextValue) => onAutoWarmupChange?.(nextValue)} />
+        <ToggleSwitch
+          checked={value.autoWarmup}
+          disabled={busy}
+          onToggle={(nextValue) => onAutoWarmupChange?.(nextValue)}
+        />
       </div>
     </SettingRow>
   </div>
@@ -240,19 +274,34 @@
       <button
         class="settings-action-button"
         type="button"
-        disabled={value.selectedAsFallback}
+        disabled={!canUseAsFallback}
         onclick={() => onUseAsFallback?.()}
       >
         Use for fallback
       </button>
-      <button class="settings-action-button" type="button" onclick={() => onInitialize?.()}>
-        {getSelectedModelCached() ? "Load model" : "Download model"}
+      <button
+        class="settings-action-button"
+        type="button"
+        disabled={!canInitialize}
+        onclick={() => onInitialize?.()}
+      >
+        {selectedModelCached ? "Load model" : "Download model"}
       </button>
-      <button class="settings-action-button" type="button" onclick={() => onWarmup?.()}>
+      <button
+        class="settings-action-button"
+        type="button"
+        disabled={!canWarmup}
+        onclick={() => onWarmup?.()}
+      >
         Warmup
       </button>
-      {#if value.state.state === "error"}
-        <button class="settings-action-button" type="button" onclick={() => onRetry?.()}>
+      {#if runtimeStatus === "error"}
+        <button
+          class="settings-action-button"
+          type="button"
+          disabled={!canRetry}
+          onclick={() => onRetry?.()}
+        >
           Retry
         </button>
       {/if}

@@ -293,6 +293,7 @@ export const webLlmAiProvider: AiProvider & {
   async switchModel(newModelId, input) {
     const { enabled, model: currentModel } = await resolveWebLlmConfig(input);
     if (!enabled) {
+      await setPreferredWebllmModel(newModelId);
       return;
     }
 

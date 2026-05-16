@@ -50,6 +50,13 @@ export const LOCALE_DEFINITIONS: LocaleDefinition[] = [
     family: "cjk",
   },
   {
+    code: "ko",
+    label: "Korean",
+    aliases: ["ko-kr", "ko_kr", "kr", "korean", "한국어"],
+    names: ["korean", "한국어"],
+    family: "cjk",
+  },
+  {
     code: "pt-BR",
     label: "Portuguese (Brazil)",
     aliases: ["pt-br", "pt_br", "portuguese brazil", "brazilian portuguese"],
@@ -127,6 +134,7 @@ export const LOCALE_NATIVE_LABELS: Record<string, string> = {
   es: "Español",
   fr: "Français",
   ja: "日本語",
+  ko: "한국어",
   "pt-BR": "Português do Brasil",
   "pt-PT": "Português",
   zh: "中文",

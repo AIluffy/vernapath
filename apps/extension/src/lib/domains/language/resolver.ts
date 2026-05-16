@@ -1,4 +1,4 @@
-import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/domains/language/types";
+import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import { getCapabilityCacheSnapshot } from "~/lib/domains/language/capability-cache";
 import {
   getResolvedRuntimePolicy,
@@ -56,7 +56,9 @@ export async function resolveSiteLanguageCapability(
   url = window.location.href,
   options: ResolverOptions | boolean = true,
 ): Promise<SiteLanguageCapability> {
-  const existingResolve = inFlightCapabilityResolves.get(url);
+  const forceFresh = typeof options === "object" ? Boolean(options.forceFresh) : false;
+  const shouldReuseInFlight = !forceFresh;
+  const existingResolve = shouldReuseInFlight ? inFlightCapabilityResolves.get(url) : undefined;
   if (existingResolve) {
     incrementMetric("resolver.inflight.reused", 1);
     return existingResolve;
@@ -83,9 +85,9 @@ export async function resolveSiteLanguageCapability(
       : typeof options === "boolean"
         ? options
         : (options.useRecipeCache ?? policy.translation.recipeCacheEnabled);
-    const forceFresh = typeof options === "object" ? Boolean(options.forceFresh) : false;
     const cacheEnabled = suppressPersistence ? false : policy.diagnostics.cacheEnabled;
-    const recipeCacheAllowed = useRecipeCache && !isRecipeSiteDisabledByPolicy(url, policy);
+    const recipeCacheAllowed =
+      !forceFresh && useRecipeCache && !isRecipeSiteDisabledByPolicy(url, policy);
     const persistencePolicy: CapabilityPersistencePolicy = {
       cacheEnabled,
       recipeCacheAllowed,
@@ -113,7 +115,9 @@ export async function resolveSiteLanguageCapability(
     }
     incrementMetric("cache.session.miss", 1);
 
-    const recipeCapability = await hydrateCapabilityFromRecipeCache(url, persistencePolicy);
+    const recipeCapability = recipeCacheAllowed
+      ? await hydrateCapabilityFromRecipeCache(url, persistencePolicy)
+      : null;
     if (recipeCapability) {
       logger.info("Resolved capability from recipe cache", {
         url,
@@ -235,11 +239,15 @@ export async function resolveSiteLanguageCapability(
     return reconciledCapability;
   })();
 
-  inFlightCapabilityResolves.set(url, resolveTask);
+  if (shouldReuseInFlight) {
+    inFlightCapabilityResolves.set(url, resolveTask);
+  }
 
   try {
     return await resolveTask;
   } finally {
-    inFlightCapabilityResolves.delete(url);
+    if (shouldReuseInFlight) {
+      inFlightCapabilityResolves.delete(url);
+    }
   }
 }

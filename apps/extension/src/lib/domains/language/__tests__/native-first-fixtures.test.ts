@@ -123,7 +123,7 @@ describe("native first fixtures", () => {
     expect(capability.supportedLanguages.some((language) => language.code === "fr")).toBe(true);
   });
 
-  it("keeps strong html lang ahead of weaker conflicting fixture probes", () => {
+  it("uses explicit locale URL and query evidence ahead of conflicting html lang", () => {
     const capability = deriveCapabilityFromProbes([
       {
         detector: "html-lang",
@@ -144,6 +144,6 @@ describe("native first fixtures", () => {
       },
     ]);
 
-    expect(capability.pageLang).toBe("en");
+    expect(capability.pageLang).toBe("fr");
   });
 });

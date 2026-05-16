@@ -40,19 +40,6 @@ vi.mock("../app-settings-summary", () => ({
   ],
 }));
 
-vi.mock("~/lib/domains/ai/webllm-catalog", () => ({
-  getWebLlmModelOptions: () => [
-    {
-      value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
-      label: "SmolLM2 360M Instruct q4f16_1",
-      vram: 376.06,
-      contextWindow: 4096,
-      lowResource: true,
-      family: "SmolLM2",
-    },
-  ],
-}));
-
 import { applySettingsSectionPatch, buildSettingsPageModel } from "../settings-page-model";
 
 describe("settings page model", () => {
@@ -204,7 +191,18 @@ describe("settings page model", () => {
   };
 
   it("builds section models with grouped data", () => {
-    const model = buildSettingsPageModel(summary);
+    const model = buildSettingsPageModel(summary, {
+      webllmModelOptions: [
+        {
+          value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          label: "SmolLM2 360M Instruct q4f16_1",
+          vram: 376.06,
+          contextWindow: 4096,
+          lowResource: true,
+          family: "SmolLM2",
+        },
+      ],
+    });
 
     expect(model.general.defaultTargetLanguage).toBe("en");
     expect(model.readinessLabel).toBe("1 environment issue need attention");
@@ -226,6 +224,18 @@ describe("settings page model", () => {
     expect(model.providersExperimental.systemProviders).toHaveLength(1);
     expect(model.providersExperimental.managedProviders).toHaveLength(1);
     expect(model.cacheExperimental.wasmNmtEnabled).toBe(true);
+  });
+
+  it("uses the preferred WebLLM model while catalog options are still loading", () => {
+    const model = buildSettingsPageModel(summary);
+
+    expect(model.webllm.model).toBe("SmolLM2-360M-Instruct-q4f16_1-MLC");
+    expect(model.webllm.modelOptions).toEqual([
+      expect.objectContaining({
+        value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        label: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+      }),
+    ]);
   });
 
   it("filters unrelated fields when applying a section patch", () => {

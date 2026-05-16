@@ -103,6 +103,7 @@ import {
   buildPageRouteExplanation,
   type RouteTraceSummary,
 } from "~/lib/domains/translation/route-trace";
+import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-actions";
 
 const logger = createLogger("runtime-summary");
 
@@ -860,7 +861,7 @@ export async function warmupWebLlm(): Promise<RuntimeSummary> {
 }
 
 export async function retryWebLlm(): Promise<RuntimeSummary> {
-  return initializeWebLlm();
+  return refreshRuntimeSummaryAfter(retryWebLlmOffscreenRuntime);
 }
 
 export async function initializeWasmNmt(): Promise<RuntimeSummary> {

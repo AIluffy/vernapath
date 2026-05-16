@@ -16,6 +16,7 @@
   import SettingsContent from "../components/SettingsContent.svelte";
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
   import {
     applyModePreset,
     clearAiProviderApiKeyAction,
@@ -99,6 +100,9 @@
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import { SETTINGS_SECTIONS, type SettingsSectionId } from "../settings-sections";
 
+  type StorageChangeMap = Record<string, { oldValue?: unknown; newValue?: unknown }>;
+  type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
+
   const sectionIcons = {
     general: SlidersHorizontal,
     providers: Bot,
@@ -113,6 +117,9 @@
   let busyAction = $state("");
   let notice = $state("");
   let activeSection = $state<SettingsSectionId>("general");
+  let summaryRefreshTimer: number | undefined;
+  let webllmModelOptions = $state<WebLlmModelOption[]>([]);
+  let webllmModelCatalogStatus = $state<WebLlmModelCatalogStatus>("idle");
 
   const sectionItems = $derived(
     SETTINGS_SECTIONS.map((section) => ({
@@ -130,11 +137,80 @@
     ),
   );
   const pageModel = $derived<SettingsPageModel | null>(
-    summary ? buildSettingsPageModel(summary) : null,
+    summary ? buildSettingsPageModel(summary, { webllmModelOptions }) : null,
   );
 
   async function loadSummary() {
     summary = await getAppSettingsSummary();
+  }
+
+  async function loadWebLlmModelOptions() {
+    if (webllmModelCatalogStatus !== "idle") {
+      return;
+    }
+
+    webllmModelCatalogStatus = "loading";
+    try {
+      webllmModelOptions = await getWebLlmModelOptions();
+      webllmModelCatalogStatus = "loaded";
+    } catch (error) {
+      webllmModelCatalogStatus = "idle";
+      notice =
+        error instanceof Error
+          ? error.message
+          : "WebLLM model catalog could not be loaded.";
+    }
+  }
+
+  function setActiveSection(sectionId: SettingsSectionId) {
+    activeSection = sectionId;
+    if (sectionId === "webllm") {
+      void loadWebLlmModelOptions();
+    }
+  }
+
+  function scheduleSummaryLoad() {
+    if (summaryRefreshTimer) {
+      window.clearTimeout(summaryRefreshTimer);
+    }
+
+    summaryRefreshTimer = window.setTimeout(() => {
+      summaryRefreshTimer = undefined;
+      void loadSummary();
+    }, 100);
+  }
+
+  function getWebLlmStateFingerprint(value: unknown): string {
+    if (!value || typeof value !== "object") {
+      return "";
+    }
+
+    const state = value as {
+      webllmCachedModels?: unknown;
+      webllmRuntimeState?: unknown;
+    };
+
+    return JSON.stringify({
+      webllmRuntimeState: state.webllmRuntimeState ?? null,
+      webllmCachedModels: state.webllmCachedModels ?? null,
+    });
+  }
+
+  function hasSummaryStorageChange(changes: StorageChangeMap) {
+    if (
+      STORAGE_KEYS.settings in changes ||
+      STORAGE_KEYS.aiCatalog in changes ||
+      STORAGE_KEYS.aiCredentials in changes ||
+      STORAGE_KEYS.aiHealth in changes
+    ) {
+      return true;
+    }
+
+    const stateChange = changes[STORAGE_KEYS.state];
+    return (
+      getWebLlmStateFingerprint(stateChange?.oldValue) !==
+      getWebLlmStateFingerprint(stateChange?.newValue)
+    );
   }
 
   async function runAction(
@@ -210,33 +286,32 @@
     void loadSummary();
 
     const handleStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
+      changes: StorageChangeMap,
       areaName: string,
     ) => {
-      if (
-        areaName === "local" &&
-        (STORAGE_KEYS.settings in changes ||
-          STORAGE_KEYS.aiCatalog in changes ||
-          STORAGE_KEYS.aiCredentials in changes ||
-          STORAGE_KEYS.aiHealth in changes)
-      ) {
-        void loadSummary();
+      if (areaName === "local" && hasSummaryStorageChange(changes)) {
+        scheduleSummaryLoad();
       }
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);
 
     return () => {
+      if (summaryRefreshTimer) {
+        window.clearTimeout(summaryRefreshTimer);
+      }
+
       browser.storage.onChanged.removeListener(handleStorageChange);
     };
   });
+
 </script>
 
 <div class="settings-shell">
   <SettingsSidebar
     items={sectionItems}
     activeId={activeSection}
-    onSelect={(sectionId) => (activeSection = sectionId)}
+    onSelect={setActiveSection}
   />
 
   <SettingsContent
@@ -288,12 +363,7 @@
           runAction("Ollama connection", () => testOllamaConnection(), "Ollama connection status refreshed.")}
         onRefreshOllamaModels={() =>
           runAction("Ollama models", () => refreshOllamaModels(), "Ollama model list refreshed.")}
-        onInitializeWebLlm={() =>
-          runAction("WebLLM initialize", () => initializeWebLlmProvider(), "WebLLM initialization triggered.")}
-        onWarmupWebLlm={() =>
-          runAction("WebLLM warmup", () => warmupWebLlmProvider(), "WebLLM warmup triggered.")}
-        onRetryWebLlm={() =>
-          runAction("WebLLM retry", () => retryWebLlmProvider(), "WebLLM retry triggered.")}
+        onOpenWebLlmSettings={() => setActiveSection("webllm")}
         onInitializeWasm={() =>
           runAction("WASM initialize", () => initializeWasmNmtProvider(), "WASM NMT initialization triggered.")}
         onRetryWasm={() =>
@@ -338,6 +408,7 @@
     {:else if activeSection === "webllm"}
       <WebLlmSection
         value={pageModel.webllm}
+        busy={busyAction.startsWith("WebLLM")}
         onEnabledChange={(value) =>
           runAction("WebLLM enable", () => saveWebllmEnabledValue(value), "WebLLM enabled state updated.")}
         onAutoWarmupChange={(value) =>

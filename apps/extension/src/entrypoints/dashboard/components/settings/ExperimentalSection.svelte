@@ -20,9 +20,7 @@
     onApplyLitePreset?: () => void | Promise<void>;
     onTestOllamaConnection?: () => void | Promise<void>;
     onRefreshOllamaModels?: () => void | Promise<void>;
-    onInitializeWebLlm?: () => void | Promise<void>;
-    onWarmupWebLlm?: () => void | Promise<void>;
-    onRetryWebLlm?: () => void | Promise<void>;
+    onOpenWebLlmSettings?: () => void | Promise<void>;
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
@@ -68,9 +66,7 @@
     onApplyLitePreset,
     onTestOllamaConnection,
     onRefreshOllamaModels,
-    onInitializeWebLlm,
-    onWarmupWebLlm,
-    onRetryWebLlm,
+    onOpenWebLlmSettings,
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
@@ -327,14 +323,8 @@
               Refresh models
             </button>
           {:else if providersValue.selectedFallbackProvider.id === "webllm"}
-            <button class="settings-action-button" type="button" onclick={() => onInitializeWebLlm?.()}>
-              Initialize
-            </button>
-            <button class="settings-action-button" type="button" onclick={() => onWarmupWebLlm?.()}>
-              Warmup
-            </button>
-            <button class="settings-action-button" type="button" onclick={() => onRetryWebLlm?.()}>
-              Retry
+            <button class="settings-action-button" type="button" onclick={() => onOpenWebLlmSettings?.()}>
+              Open WebLLM settings
             </button>
           {:else if providersValue.selectedFallbackProvider.id === "wasm-nmt"}
             <button class="settings-action-button" type="button" onclick={() => onInitializeWasm?.()}>

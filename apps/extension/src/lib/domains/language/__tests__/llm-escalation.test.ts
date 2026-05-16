@@ -35,7 +35,7 @@ describe("llm escalation", () => {
         },
         {
           detector: "locale-url",
-          languages: ["fr"],
+          languages: ["en"],
           switchMode: "url-path",
           confidence: 0.78,
         },
@@ -54,6 +54,37 @@ describe("llm escalation", () => {
 
     expect(decision.shouldEscalate).toBe(false);
     expect(decision.reason).toContain("High-confidence heuristic");
+  });
+
+  it("escalates when high-confidence heuristic signals conflict", () => {
+    const decision = decideLlmEscalation(
+      [
+        {
+          detector: "html-lang",
+          languages: ["en"],
+          confidence: 0.92,
+        },
+        {
+          detector: "locale-url",
+          languages: ["fr"],
+          switchMode: "url-path",
+          confidence: 0.78,
+        },
+      ],
+      {
+        pageLang: "fr",
+        supportedLanguages: [],
+        switchMode: "url-path",
+        confidence: 0.82,
+      },
+      {
+        enabled: true,
+        minConfidenceForSkippingLlm: 0.74,
+      },
+    );
+
+    expect(decision.shouldEscalate).toBe(true);
+    expect(decision.reason).toContain("Conflicting detector");
   });
 
   it("escalates only when low-confidence probes conflict or look ambiguous", () => {
@@ -119,5 +150,78 @@ describe("llm escalation", () => {
     expect(reconciled.pageLang).toBe("en");
     expect(reconciled.switchMode).toBe("url-path");
     expect(reconciled.supportedLanguages.map((language) => language.code)).toEqual(["en", "fr"]);
+  });
+
+  it("uses LLM current language when it is at least as confident as the heuristic", () => {
+    const reconciled = reconcileCapabilityWithLlm(
+      {
+        pageLang: "en",
+        supportedLanguages: [
+          {
+            code: "en",
+            label: "English",
+            source: "site",
+            available: true,
+            active: true,
+          },
+        ],
+        switchMode: "url-path",
+        confidence: 0.8,
+        capabilitySource: "heuristic",
+      },
+      {
+        hasLanguageSwitcher: true,
+        currentLanguage: "fr",
+        supportedLanguages: ["en", "fr"],
+        switchMode: "dom-click",
+        localeMap: { en: "en", fr: "fr" },
+        confidence: 0.82,
+        reasoning: ["Conflicting URL and DOM evidence favored French."],
+      },
+    );
+
+    expect(reconciled.pageLang).toBe("fr");
+    expect(reconciled.supportedLanguages.find((language) => language.code === "fr")?.active).toBe(
+      true,
+    );
+  });
+
+  it("normalizes LLM languages before reconciling them with heuristic capability", () => {
+    const reconciled = reconcileCapabilityWithLlm(
+      {
+        pageLang: "en",
+        supportedLanguages: [
+          {
+            code: "en",
+            label: "English",
+            source: "site",
+            available: true,
+            active: true,
+          },
+        ],
+        switchMode: "url-path",
+        confidence: 0.62,
+        capabilitySource: "heuristic",
+      },
+      {
+        hasLanguageSwitcher: true,
+        currentLanguage: "French",
+        supportedLanguages: ["English", "French"],
+        switchMode: "dom-click",
+        localeMap: { English: "a[href='/en']", French: "a[href='/fr']" },
+        confidence: 0.82,
+        reasoning: ["LLM normalized language names from menu labels."],
+      },
+    );
+
+    expect(reconciled.pageLang).toBe("fr");
+    expect(reconciled.supportedLanguages.map((language) => language.code)).toEqual(["en", "fr"]);
+    expect(reconciled.supportedLanguages.find((language) => language.code === "fr")?.active).toBe(
+      true,
+    );
+    expect(reconciled.localeMap).toEqual({
+      en: "a[href='/en']",
+      fr: "a[href='/fr']",
+    });
   });
 });
