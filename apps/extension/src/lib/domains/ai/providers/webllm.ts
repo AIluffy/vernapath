@@ -222,7 +222,8 @@ export async function runWebLlmOffscreenTask(
   }
 
   if (payload.task !== "webllm.generate") {
-    throw new Error(`Unsupported WebLLM offscreen task: ${payload.task}`);
+    const unsupportedTask = (payload as { task: string }).task;
+    throw new Error(`Unsupported WebLLM offscreen task: ${unsupportedTask}`);
   }
 
   const generated = await generateWithWebLlmHost(payload.input, payload.model);

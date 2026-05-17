@@ -38,7 +38,7 @@ export interface LatestRouteTraceAttempt {
 export interface LatestRouteTrace {
   requestedSourceLanguage?: string;
   requestedTargetLanguage: string;
-  selectedProvider?: TranslationProviderId | "native-site-switch";
+  selectedProvider?: TranslationProviderId;
   selectedTransport?: TranslationTransport;
   selectedProviderVariant?: string;
   selectionReason?: string;

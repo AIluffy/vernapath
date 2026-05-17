@@ -2,10 +2,6 @@ import type { AiHealthStore, AiProviderHealthSnapshot } from "~/lib/domains/ai/t
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
 
-const DEFAULT_AI_HEALTH_STORE: AiHealthStore = {
-  providers: {},
-};
-
 function normalizeHealthSnapshot(
   snapshot: AiProviderHealthSnapshot | undefined,
 ): AiProviderHealthSnapshot | undefined {

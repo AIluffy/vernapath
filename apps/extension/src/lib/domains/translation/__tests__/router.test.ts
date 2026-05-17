@@ -338,6 +338,42 @@ describe("translation router", () => {
     expect(inspection.decision?.reason).toContain("configured fallback provider");
   });
 
+  it("routes directly to a single debug-allowed provider when it differs from the selected provider", async () => {
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "ollama",
+        }),
+        allowedProviderIds: ["webllm"],
+      },
+    );
+
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(1);
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledWith(
+      "webllm",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]?.providerId).toBe("webllm");
+    expect(inspection.decision?.providerId).toBe("webllm");
+    expect(inspection.decision?.reason).toContain("scoped directly to this provider");
+  });
+
   it("fails immediately when the selected provider is unavailable", async () => {
     routeTestState.statuses.set(
       "ollama",

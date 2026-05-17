@@ -20,7 +20,6 @@ import type {
   AiGatewayExecutionResult,
   AiGenerateInput,
   AiGenerateResult,
-  AiHealthStore,
   AiModelRef,
   AiProviderHealthSnapshot,
   AiResolvedProviderInput,

@@ -162,16 +162,26 @@ export function resolveSelectedFallbackProvider(
     ...DEFAULT_ROUTER_POLICY_SETTINGS,
     ...settings,
   }).translation.selectedProviderId;
+  const allowedProviderIds = context?.allowedProviderIds;
+  const excludedProviderIds = context?.excludedProviderIds ?? [];
 
-  if (context?.excludedProviderIds?.includes(providerId)) {
+  if (excludedProviderIds.includes(providerId)) {
     return null;
   }
 
-  if (context?.allowedProviderIds && !context.allowedProviderIds.includes(providerId)) {
-    return null;
+  if (!allowedProviderIds) {
+    return providerId;
   }
 
-  return providerId;
+  if (allowedProviderIds.includes(providerId)) {
+    return providerId;
+  }
+
+  if (allowedProviderIds.length === 1 && !excludedProviderIds.includes(allowedProviderIds[0]!)) {
+    return allowedProviderIds[0]!;
+  }
+
+  return null;
 }
 
 function resolveAutoFallbackProviderIds(

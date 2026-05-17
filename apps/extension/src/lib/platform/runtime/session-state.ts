@@ -17,7 +17,7 @@ export interface TabRuntimeSessionState {
   lastSwitchStatus?: SwitchStatus;
   lastSwitchTarget?: string;
   lastSwitchAt?: string;
-  activeProvider?: TranslationProviderId | "native-site-switch";
+  activeProvider?: TranslationProviderId;
   providerSelectionReason?: string;
   latestRouteTrace?: LatestRouteTrace;
   uiStatus?: LanguageUiStatus;

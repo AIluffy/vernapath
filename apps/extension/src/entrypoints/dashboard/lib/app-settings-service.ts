@@ -815,6 +815,30 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
           },
         });
       });
+    case "apiKeyRef":
+      return refreshAfter(async () => {
+        await updateSettings({
+          fallbackTranslation: {
+            providerConfigs: {
+              [providerId]: {
+                apiKeyRef: String(value) || undefined,
+              },
+            },
+          },
+        });
+      });
+    case "region":
+      return refreshAfter(async () => {
+        await updateSettings({
+          fallbackTranslation: {
+            providerConfigs: {
+              [providerId]: {
+                region: String(value) || undefined,
+              },
+            },
+          },
+        });
+      });
     default:
       return getAppSettingsSummary();
   }

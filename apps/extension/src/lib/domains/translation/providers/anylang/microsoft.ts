@@ -9,6 +9,7 @@ import {
   TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED,
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY,
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT,
+  TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION,
 } from "./base";
 import { createAnylangFetcher } from "./fetcher";
 import { createAnylangSchedulerBatchExecutor } from "./scheduler";
@@ -141,6 +142,7 @@ export const microsoftTranslationProvider = createAnylangTranslationProvider({
     [TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED]: false,
     [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY]: true,
     [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT]: true,
+    [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION]: true,
   },
   createTranslator(context) {
     const apiKeyRef = requireApiKeyRef(context);

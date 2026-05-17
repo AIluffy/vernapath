@@ -13,6 +13,7 @@ import {
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
+import { getSettings } from "~/lib/platform/storage/settings";
 import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
   resolveLanguageEntries,
@@ -139,6 +140,80 @@ async function restoreFallbackInTab(
   return response.data as TranslationRestoreResponse["data"];
 }
 
+async function finishFallbackSwitch(
+  target: TargetTabContext,
+  targetLanguage: string,
+  fallbackResult: TranslationFallbackResponse["data"],
+): Promise<LanguageOperationPayload> {
+  if (fallbackResult.translationResult?.status === "success") {
+    logger.info("Translation fallback succeeded", {
+      tabId: target.tabId,
+      provider: fallbackResult.translationResult.provider,
+    });
+    incrementMetric("switch.end-to-end.translation-fallback-success", 1);
+    await updateTabSessionState(target.tabId, {
+      url: target.url,
+      title: target.title,
+      lastCapability: fallbackResult.capability,
+      lastCapabilityAt: new Date().toISOString(),
+      lastSwitchStatus: "success",
+      lastSwitchTarget: targetLanguage,
+      lastSwitchAt: new Date().toISOString(),
+      activeProvider: fallbackResult.translationResult
+        .provider as TabRuntimeSessionState["activeProvider"],
+      providerSelectionReason: getTranslationResultSelectionReason(
+        fallbackResult.translationResult,
+      ),
+      latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
+      uiStatus: "fallback",
+      fallbackTranslationState: "translated",
+    });
+    if (fallbackResult.translationResult?.latestRouteTrace) {
+      recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
+    }
+    await recordRuntimeSuccess("provider");
+    return fallbackResult;
+  }
+
+  logger.warn("Translation fallback failed", {
+    tabId: target.tabId,
+    targetLanguage,
+    status: fallbackResult.translationResult?.status,
+  });
+  await notifyStatus(target.tabId, {
+    status: "failed",
+    targetLanguage,
+  });
+  incrementMetric("switch.end-to-end.failed", 1);
+  await updateTabSessionState(target.tabId, {
+    url: target.url,
+    title: target.title,
+    lastCapability: fallbackResult.capability,
+    lastCapabilityAt: new Date().toISOString(),
+    lastSwitchStatus: "failed",
+    lastSwitchTarget: targetLanguage,
+    lastSwitchAt: new Date().toISOString(),
+    activeProvider: fallbackResult.translationResult
+      ?.provider as TabRuntimeSessionState["activeProvider"],
+    providerSelectionReason: getTranslationResultSelectionReason(fallbackResult.translationResult),
+    latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
+    uiStatus: "failed",
+    fallbackTranslationState: "idle",
+  });
+  if (fallbackResult.translationResult?.latestRouteTrace) {
+    recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
+  }
+  await recordRuntimeFailure(
+    "provider",
+    "Fallback translation failed after native switching failed.",
+  );
+
+  return {
+    ...fallbackResult,
+    status: "failed",
+  };
+}
+
 export async function switchLanguageForTab(
   target: TargetTabContext,
   targetLanguage: string,
@@ -153,6 +228,28 @@ export async function switchLanguageForTab(
     status: "switching",
     targetLanguage,
   });
+
+  const settings = await getSettings();
+  if (!settings.nativeFirst && !options.debugAllowedActions) {
+    logger.info("Native First disabled, starting translation fallback", {
+      tabId: target.tabId,
+      targetLanguage,
+    });
+    await notifyStatus(target.tabId, {
+      status: "fallback",
+      targetLanguage,
+      detail: "Native First is disabled, using translation fallback.",
+    });
+
+    const fallbackResult = await fallbackInTab(
+      target,
+      targetLanguage,
+      undefined,
+      options.debugAllowedActions,
+    );
+
+    return finishFallbackSwitch(target, targetLanguage, fallbackResult);
+  }
 
   const nativeResponse = await sendTabMessage(target.tabId, {
     type: "language.switch.local",
@@ -314,71 +411,5 @@ export async function switchLanguageForTab(
     options.debugAllowedActions,
   );
 
-  if (fallbackResult.translationResult?.status === "success") {
-    logger.info("Translation fallback succeeded", {
-      tabId: target.tabId,
-      provider: fallbackResult.translationResult.provider,
-    });
-    incrementMetric("switch.end-to-end.translation-fallback-success", 1);
-    await updateTabSessionState(target.tabId, {
-      url: target.url,
-      title: target.title,
-      lastCapability: fallbackResult.capability,
-      lastCapabilityAt: new Date().toISOString(),
-      lastSwitchStatus: "success",
-      lastSwitchTarget: targetLanguage,
-      lastSwitchAt: new Date().toISOString(),
-      activeProvider: fallbackResult.translationResult
-        .provider as TabRuntimeSessionState["activeProvider"],
-      providerSelectionReason: getTranslationResultSelectionReason(
-        fallbackResult.translationResult,
-      ),
-      latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
-      uiStatus: "fallback",
-      fallbackTranslationState: "translated",
-    });
-    if (fallbackResult.translationResult?.latestRouteTrace) {
-      recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
-    }
-    await recordRuntimeSuccess("provider");
-    return fallbackResult;
-  }
-
-  logger.warn("Translation fallback failed", {
-    tabId: target.tabId,
-    targetLanguage,
-    status: fallbackResult.translationResult?.status,
-  });
-  await notifyStatus(target.tabId, {
-    status: "failed",
-    targetLanguage,
-  });
-  incrementMetric("switch.end-to-end.failed", 1);
-  await updateTabSessionState(target.tabId, {
-    url: target.url,
-    title: target.title,
-    lastCapability: fallbackResult.capability,
-    lastCapabilityAt: new Date().toISOString(),
-    lastSwitchStatus: "failed",
-    lastSwitchTarget: targetLanguage,
-    lastSwitchAt: new Date().toISOString(),
-    activeProvider: fallbackResult.translationResult
-      ?.provider as TabRuntimeSessionState["activeProvider"],
-    providerSelectionReason: getTranslationResultSelectionReason(fallbackResult.translationResult),
-    latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
-    uiStatus: "failed",
-    fallbackTranslationState: "idle",
-  });
-  if (fallbackResult.translationResult?.latestRouteTrace) {
-    recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
-  }
-  await recordRuntimeFailure(
-    "provider",
-    "Fallback translation failed after native switching failed.",
-  );
-
-  return {
-    ...fallbackResult,
-    status: "failed",
-  };
+  return finishFallbackSwitch(target, targetLanguage, fallbackResult);
 }

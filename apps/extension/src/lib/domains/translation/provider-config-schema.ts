@@ -15,7 +15,7 @@ export interface TranslationProviderConfigFieldOption<T extends string = string>
 }
 
 export interface TranslationProviderConfigField {
-  key: "enabled" | "transport" | "baseUrl" | "model" | "loadPolicy" | "registryUrl" | string;
+  key: string;
   type: TranslationProviderConfigFieldType;
   label: string;
   description: string;

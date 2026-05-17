@@ -21,6 +21,7 @@ export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL =
 export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT =
   "requiresExplicitEnablement";
 export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY = "requiresApiKey";
+export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION = "requiresRegion";
 export const TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL = "useHttpApiWithBaseUrl";
 
 type AnylangBatchExecutor = (
@@ -75,6 +76,8 @@ function createAnylangCapabilities(
       capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT] ?? false,
     [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY]:
       capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY] ?? false,
+    [TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION]:
+      capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION] ?? false,
     [TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL]:
       capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL] ?? false,
     ...capabilities,
@@ -132,6 +135,39 @@ export function getTranslationProviderBooleanCapability(
   return typeof value === "boolean" ? value : fallback;
 }
 
+function hasConfiguredContextValue(value: string | undefined): boolean {
+  return Boolean(value?.trim());
+}
+
+function getMissingRequiredContextDetail(
+  meta: TranslationProviderMeta,
+  context?: TranslationProviderContext,
+): string | undefined {
+  if (
+    getTranslationProviderBooleanCapability(
+      meta,
+      TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY,
+      false,
+    ) &&
+    !hasConfiguredContextValue(context?.apiKeyRef)
+  ) {
+    return `${meta.label} requires a configured apiKeyRef before it can execute.`;
+  }
+
+  if (
+    getTranslationProviderBooleanCapability(
+      meta,
+      TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION,
+      false,
+    ) &&
+    !hasConfiguredContextValue(context?.region)
+  ) {
+    return `${meta.label} requires a configured region before it can execute.`;
+  }
+
+  return undefined;
+}
+
 export function createAnylangTranslationProvider(
   input: CreateAnylangTranslationProviderInput,
 ): TranslationProvider {
@@ -157,6 +193,15 @@ export function createAnylangTranslationProvider(
           state: "disabled",
           available: false,
           detail: `${meta.label} is disabled by current provider policy.`,
+        });
+      }
+
+      const missingRequiredContextDetail = getMissingRequiredContextDetail(meta, context);
+      if (missingRequiredContextDetail) {
+        return createTranslationProviderStatus(meta, {
+          state: "unavailable",
+          available: false,
+          detail: missingRequiredContextDetail,
         });
       }
 

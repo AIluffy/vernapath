@@ -42,7 +42,7 @@ vi.mock("../fetcher", () => ({
         headers: {
           ...options.headers,
           ...fetcherOptions.headers,
-          ...((override?.init?.headers as Record<string, string> | undefined) ?? {}),
+          ...(override?.init?.headers as Record<string, string> | undefined),
         },
         body:
           override && "body" in (override.init ?? {}) ? override.init?.body : fetcherOptions.body,
@@ -85,6 +85,7 @@ vi.mock("../base", () => {
     TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED: "defaultEnabled",
     TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_API_KEY: "requiresApiKey",
     TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_EXPLICIT_ENABLEMENT: "requiresExplicitEnablement",
+    TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_REGION: "requiresRegion",
     createAnylangTranslationProvider: (input: {
       id: string;
       label: string;

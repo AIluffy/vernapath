@@ -29,10 +29,7 @@ import {
 } from "~/lib/domains/translation/provider-status";
 import type { TranslationProviderSetupRequirement } from "~/lib/domains/translation-runtime/index.js";
 
-export type ProviderId =
-  | "native-site-switch"
-  | "browser-built-in-translation"
-  | TranslationProviderId;
+export type ProviderId = TranslationProviderId;
 
 export interface ProviderSummary {
   id: ProviderId;

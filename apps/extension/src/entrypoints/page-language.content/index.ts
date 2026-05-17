@@ -10,15 +10,18 @@ import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import { createLogger } from "~/lib/support/shared/logger";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { resolveContentUiPlan } from "./content-ui-plan";
 import "./style.css";
 
 const logger = createLogger("page-language.content");
 
-type ContentPresentationMode = "hidden" | "compact" | "debug";
 type ContentUiComponent = Component<{
   capability?: SiteLanguageCapability;
   entries?: LanguageResolvePayload["entries"];
   defaultTargetLanguage?: string;
+  showCompactLauncher?: boolean;
+  showDebugLauncher?: boolean;
+  debugLauncherPlacement?: "fixed-resident" | "hidden";
 }>;
 
 function createEmptyCapability(): SiteLanguageCapability {
@@ -36,14 +39,6 @@ function createEmptyResolvePayload(): LanguageResolvePayload {
   };
 }
 
-function resolvePresentationMode(settings: ExtensionSettings): ContentPresentationMode {
-  if (!settings.showFloatingSwitcher) {
-    return "hidden";
-  }
-
-  return settings.debug ? "debug" : "compact";
-}
-
 export default defineContentScript({
   matches: ["<all_urls>"],
   runAt: "document_idle",
@@ -51,7 +46,7 @@ export default defineContentScript({
   async main(ctx) {
     registerContentHandlers();
     let currentSettings = await getSettings();
-    let presentationMode = resolvePresentationMode(currentSettings);
+    let currentUiPlan = resolveContentUiPlan(currentSettings);
     let compactState = createEmptyResolvePayload();
     let currentUiComponent: ContentUiComponent | null = null;
     let mounted = false;
@@ -80,16 +75,12 @@ export default defineContentScript({
       }
     }
 
-    async function ensureUiComponent(
-      mode: Exclude<ContentPresentationMode, "hidden">,
-    ): Promise<void> {
-      if (mode === "debug") {
-        const module = await import("./ui/DebugPanelLauncher.svelte");
-        currentUiComponent = module.default as ContentUiComponent;
+    async function ensureUiComponent(): Promise<void> {
+      if (currentUiComponent) {
         return;
       }
 
-      const module = await import("./ui/FloatingLauncher.svelte");
+      const module = await import("./ui/PageLanguageLauncher.svelte");
       currentUiComponent = module.default as ContentUiComponent;
     }
 
@@ -101,28 +92,29 @@ export default defineContentScript({
       isolateEvents: true,
       onMount(container) {
         if (!currentUiComponent) {
-          throw new Error(`Content UI component for "${presentationMode}" is not loaded.`);
+          throw new Error("Content UI component is not loaded.");
         }
 
         const app = mount(currentUiComponent, {
           target: container,
-          props:
-            presentationMode === "debug"
-              ? {}
-              : {
-                  capability: compactState.capability,
-                  entries: compactState.entries,
-                  defaultTargetLanguage: currentSettings.defaultTargetLanguage,
-                },
+          props: {
+            capability: compactState.capability,
+            entries: compactState.entries,
+            defaultTargetLanguage: currentSettings.defaultTargetLanguage,
+            showCompactLauncher: currentUiPlan.showCompactLauncher,
+            showDebugLauncher: currentUiPlan.showDebugLauncher,
+            debugLauncherPlacement: currentUiPlan.debugLauncherPlacement,
+          },
         });
 
         logger.info("Content UI mounted", {
           href: window.location.href,
-          mode: presentationMode,
+          showCompactLauncher: currentUiPlan.showCompactLauncher,
+          showDebugLauncher: currentUiPlan.showDebugLauncher,
         });
         return {
           destroy() {
-            unmount(app);
+            void unmount(app);
           },
         };
       },
@@ -132,7 +124,9 @@ export default defineContentScript({
     });
 
     async function syncUi(forceFresh = false): Promise<void> {
-      if (presentationMode === "hidden") {
+      currentUiPlan = resolveContentUiPlan(currentSettings);
+
+      if (!currentUiPlan.showContentUi) {
         if (mounted) {
           ui.remove();
           mounted = false;
@@ -140,11 +134,11 @@ export default defineContentScript({
         return;
       }
 
-      if (presentationMode === "compact") {
+      if (currentUiPlan.showCompactLauncher) {
         await prepareCompactState(forceFresh);
       }
 
-      await ensureUiComponent(presentationMode);
+      await ensureUiComponent();
 
       if (mounted) {
         ui.remove();
@@ -154,7 +148,7 @@ export default defineContentScript({
       mounted = true;
     }
 
-    if (presentationMode !== "hidden") {
+    if (currentUiPlan.showContentUi) {
       await syncUi();
     }
 
@@ -173,19 +167,19 @@ export default defineContentScript({
         return;
       }
 
-      const nextMode = resolvePresentationMode(nextSettings);
-      const modeChanged =
-        nextMode !== presentationMode ||
-        nextSettings.showFloatingSwitcher !== currentSettings.showFloatingSwitcher ||
-        nextSettings.debug !== currentSettings.debug;
+      const nextUiPlan = resolveContentUiPlan(nextSettings);
+      const uiPlanChanged =
+        nextUiPlan.showContentUi !== currentUiPlan.showContentUi ||
+        nextUiPlan.showCompactLauncher !== currentUiPlan.showCompactLauncher ||
+        nextUiPlan.showDebugLauncher !== currentUiPlan.showDebugLauncher;
       const compactTargetChanged =
-        nextMode === "compact" &&
+        nextUiPlan.showCompactLauncher &&
         nextSettings.defaultTargetLanguage !== currentSettings.defaultTargetLanguage;
 
       currentSettings = nextSettings;
-      presentationMode = nextMode;
+      currentUiPlan = nextUiPlan;
 
-      if (modeChanged || compactTargetChanged) {
+      if (uiPlanChanged || compactTargetChanged) {
         void syncUi();
       }
     };

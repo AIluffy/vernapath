@@ -40,7 +40,7 @@ vi.mock("../fetcher", () => ({
         method: fetcherOptions.method,
         headers: {
           ...fetcherOptions.headers,
-          ...((override?.init?.headers as Record<string, string> | undefined) ?? {}),
+          ...(override?.init?.headers as Record<string, string> | undefined),
         },
         body: override?.init?.body ?? fetcherOptions.body,
       });

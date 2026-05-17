@@ -149,6 +149,22 @@ function normalizeOllamaProviderBaseUrl(baseUrl: string): string {
     : `${normalizedBaseUrl}${OLLAMA_API_PATH_SUFFIX}`;
 }
 
+function describeFetchInput(input: RequestInfo | URL): string {
+  if (typeof input === "string") {
+    return input;
+  }
+
+  if (input instanceof URL) {
+    return input.href;
+  }
+
+  if (typeof Request !== "undefined" && input instanceof Request) {
+    return input.url;
+  }
+
+  return "unknown fetch input";
+}
+
 function createOllamaFetch(baseUrl: string): typeof fetch {
   const normalizedBase = normalizeOllamaProviderBaseUrl(baseUrl);
 
@@ -157,7 +173,7 @@ function createOllamaFetch(baseUrl: string): typeof fetch {
 
     if (response.status === 403) {
       logger.error("Ollama returned 403 Forbidden", {
-        url: typeof input === "string" ? input : input instanceof URL ? input.href : String(input),
+        url: describeFetchInput(input),
       });
       throw new Error(createForbiddenOriginMessage(normalizedBase));
     }

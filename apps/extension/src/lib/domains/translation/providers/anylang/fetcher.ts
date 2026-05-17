@@ -76,7 +76,7 @@ export function createAnylangFetcher(options: CreateAnylangFetcherOptions): Fetc
           ...override.init,
           headers: {
             ...mergedHeaders,
-            ...((override.init?.headers as Record<string, string> | undefined) ?? {}),
+            ...(override.init?.headers as Record<string, string> | undefined),
           },
         };
       } else {

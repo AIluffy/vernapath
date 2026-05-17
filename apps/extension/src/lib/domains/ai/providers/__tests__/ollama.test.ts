@@ -59,7 +59,7 @@ describe("ollama ai provider", () => {
   });
 
   function mockFetchForUrls(responses: Record<string, { ok: boolean; status: number }>) {
-    return (input: string, init?: RequestInit) => {
+    return (input: string) => {
       for (const [urlPattern, resp] of Object.entries(responses)) {
         if (typeof input === "string" && input.includes(urlPattern)) {
           return Promise.resolve(resp);

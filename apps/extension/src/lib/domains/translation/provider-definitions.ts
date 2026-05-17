@@ -17,7 +17,6 @@ import {
 } from "./provider-config-schema";
 import { CURATED_ANYLANG_PROVIDER_DEFINITIONS } from "./provider-catalog/anylang";
 import {
-  ANYLANG_PROVIDER_FAMILY,
   TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED,
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL,
 } from "~/lib/domains/translation/providers/anylang/base";

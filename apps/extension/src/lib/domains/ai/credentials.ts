@@ -2,10 +2,6 @@ import type { AiCredentialStore, AiProviderCredentialEntry } from "~/lib/domains
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
 
-const DEFAULT_CREDENTIAL_STORE: AiCredentialStore = {
-  providers: {},
-};
-
 function normalizeHeaders(
   headers: Record<string, string> | undefined,
 ): Record<string, string> | undefined {

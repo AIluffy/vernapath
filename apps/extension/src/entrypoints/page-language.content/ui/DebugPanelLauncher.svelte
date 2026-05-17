@@ -427,6 +427,7 @@
 
   <Sheet.Content
     side="right"
+    portalProps={{ disabled: true }}
     class="page-debug-sheet border-border/70 bg-background/96 p-0 text-foreground shadow-2xl backdrop-blur-2xl sm:max-w-[420px]"
   >
     <div class="flex h-full flex-col">

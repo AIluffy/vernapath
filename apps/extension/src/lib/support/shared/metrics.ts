@@ -12,7 +12,7 @@ export interface DurationMetricSummary {
 }
 
 export interface ProviderSelectionEvent {
-  providerId: TranslationProviderId | "native-site-switch";
+  providerId: TranslationProviderId;
   reason: string;
   createdAt: string;
   latestRouteTrace?: LatestRouteTrace;
@@ -164,7 +164,7 @@ export function recordDetectorSummary(probes: DetectionProbeResult[]): void {
 }
 
 export function recordProviderSelection(
-  providerId: TranslationProviderId | "native-site-switch",
+  providerId: TranslationProviderId,
   reason: string,
   latestRouteTrace?: LatestRouteTrace,
 ): void {

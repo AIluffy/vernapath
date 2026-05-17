@@ -50,7 +50,6 @@ import {
   setDefaultMode,
   setSelectedFallbackProvider,
   setStartupMode,
-  updateSettings,
 } from "~/lib/platform/storage/settings";
 import {
   clearTranslationCacheScope,

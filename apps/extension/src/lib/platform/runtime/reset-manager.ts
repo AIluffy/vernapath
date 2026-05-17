@@ -22,7 +22,7 @@ async function unloadWebLlmRuntime(): Promise<void> {
 }
 
 export async function resetCapabilityCache(): Promise<void> {
-  clearCapabilityCache();
+  await clearCapabilityCache();
   await clearStoredTabSessionStates();
   await resetMetrics();
 }

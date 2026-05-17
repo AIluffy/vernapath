@@ -2,6 +2,12 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite-plus";
 
 const extensionSrcPath = fileURLToPath(new URL("./apps/extension/src", import.meta.url));
+const ignoredToolingPaths = [
+  "node_modules/**",
+  "reference/**",
+  "apps/extension/.output/**",
+  "apps/extension/public/vendor/**",
+];
 
 export default defineConfig({
   resolve: {
@@ -15,9 +21,12 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  lint: { options: { typeAware: true, typeCheck: true } },
+  fmt: {
+    ignorePatterns: ignoredToolingPaths,
+  },
+  lint: { ignorePatterns: ignoredToolingPaths, options: { typeAware: true, typeCheck: true } },
   test: {
     include: ["apps/extension/src/**/*.{test,spec}.ts"],
-    exclude: ["node_modules/**", "reference/**", "apps/extension/.output/**"],
+    exclude: ignoredToolingPaths,
   },
 });
