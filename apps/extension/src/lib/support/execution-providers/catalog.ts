@@ -6,6 +6,7 @@ import { gatewayAiProvider } from "~/lib/domains/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/domains/ai/providers/lmstudio";
 import { mockAiProvider } from "~/lib/domains/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/domains/ai/providers/ollama";
+import { webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
 import { deeplTranslationProvider } from "~/lib/domains/translation/providers/anylang/deepl";
 import { libretranslateTranslationProvider } from "~/lib/domains/translation/providers/anylang/libretranslate";
 import { microsoftTranslationProvider } from "~/lib/domains/translation/providers/anylang/microsoft";
@@ -24,11 +25,6 @@ interface ExecutionProviderMetaDefinition {
   kind: ExecutionProviderKind;
   meta: ReturnType<typeof createTranslationProviderMeta>;
   executionCapabilities: readonly ExecutionCapability[];
-}
-
-async function loadWebLlmAiProvider(): Promise<LegacyAiProvider> {
-  const { webLlmAiProvider } = await import("~/lib/domains/ai/providers/webllm");
-  return webLlmAiProvider;
 }
 
 async function loadWasmNmtTranslationProvider(): Promise<ExecutionProvider> {
@@ -439,7 +435,7 @@ export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
     ["translate-text", "translate-batch"],
     loadWasmNmtTranslationProvider,
   ),
-  createAiExecutionProvider("webllm", loadWebLlmAiProvider),
+  createAiExecutionProvider("webllm", async () => webLlmAiProvider),
   createTranslationExecutionProvider(microsoftTranslationProvider, "remote-service", [
     "translate-text",
     "translate-batch",

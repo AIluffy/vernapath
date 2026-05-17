@@ -3,9 +3,46 @@ import { defineConfig, type WxtViteConfig } from "wxt";
 import appConfig from "./src/app.config";
 
 const REQUIRED_PERMISSIONS = ["storage", "activeTab", "tabs", "offscreen", "declarativeNetRequest"];
+const EXPECTED_AI_RUNTIME_CHUNK_LIMIT_KB = 8192;
+
+interface ViteLoggerLike {
+  warn(message: string, options?: unknown): void;
+}
+
+interface ViteResolvedConfigLike {
+  logger: ViteLoggerLike;
+}
+
+function isKnownBrowserRuntimeWarning(message: string): boolean {
+  return (
+    message.includes("has been externalized for browser compatibility") &&
+    (message.includes("@browsermt/bergamot-translator") || message.includes("@mlc-ai/web-llm"))
+  );
+}
+
+function suppressKnownBrowserRuntimeWarnings() {
+  return {
+    name: "suppress-known-browser-runtime-warnings",
+    configResolved(config: ViteResolvedConfigLike) {
+      const originalWarn = config.logger.warn.bind(config.logger);
+      config.logger.warn = (message, options) => {
+        if (isKnownBrowserRuntimeWarning(message)) {
+          return;
+        }
+
+        originalWarn(message, options);
+      };
+    },
+  };
+}
 
 const extensionViteConfig = (): WxtViteConfig => ({
-  plugins: tailwindcss() as NonNullable<WxtViteConfig["plugins"]>,
+  plugins: [tailwindcss(), suppressKnownBrowserRuntimeWarnings()] as NonNullable<
+    WxtViteConfig["plugins"]
+  >,
+  build: {
+    chunkSizeWarningLimit: EXPECTED_AI_RUNTIME_CHUNK_LIMIT_KB,
+  },
 });
 
 export default defineConfig({

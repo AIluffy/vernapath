@@ -18,7 +18,7 @@ import { getRecipeCacheSnapshot } from "~/lib/domains/language/recipe-cache";
 import { getLocaleLabel } from "~/lib/domains/language/normalization/locale-matcher";
 import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
-import { requestOffscreenTask, sendTabMessage } from "~/lib/platform/messaging/rpc";
+import { sendTabMessage } from "~/lib/platform/messaging/rpc";
 import {
   listTabSessionStates,
   getTabSessionState,
@@ -26,21 +26,7 @@ import {
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
 import { getLiveDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
-import {
-  clearRuntimeModeOverride,
-  resetRuntimeModeState,
-  resolveRuntimeMode,
-  setRuntimeMode,
-  type RuntimeMode,
-} from "~/lib/platform/runtime/mode-manager";
-import {
-  resetAllSettings,
-  resetCaches,
-  resetCapabilityCache,
-  resetProviderStates,
-  resetRecipeCacheOnly,
-  resetTranslationCacheOnly,
-} from "~/lib/platform/runtime/reset-manager";
+import { resolveRuntimeMode, type RuntimeMode } from "~/lib/platform/runtime/mode-manager";
 import {
   createLogger,
   getRecentLogEvents,
@@ -59,35 +45,12 @@ import {
   getFallbackTranslationProviderIds,
   getSettings,
   getSelectedFallbackProviderId,
-  setAllowRecipeAutoPromote,
-  setCacheEnabled,
-  setDebug,
-  setDefaultTargetLanguage,
-  setDiagnosticsEnabled,
-  setLlmRecipeAssistEnabled,
-  setMaxCacheEntries,
-  setMaxRecentLogs,
-  setMinConfidenceForSkippingLlm,
-  setNativeFirst,
-  setOllamaBaseUrl,
-  setPerformanceTracingEnabled,
-  setPreferredWebllmModel,
-  setSelectedFallbackProvider,
-  setRecipeCacheEnabled,
-  setRecipeCacheTtlHours,
-  setStartupMode,
-  setTranslationCacheEnabled,
-  setWasmNmtAutoInitialize,
-  setWasmNmtEnabled,
-  setWebllmAutoWarmup,
-  setWebllmEnabled,
   type StartupMode,
 } from "~/lib/platform/storage/settings";
 import {
   getExtensionState,
   getStoredWebLlmCachedModels,
   getStoredWebLlmRuntimeState,
-  setLightweightMode,
   storeRecentProviderSummary,
   type RecentProviderSummary,
 } from "~/lib/platform/storage/state";
@@ -103,17 +66,11 @@ import {
   buildPageRouteExplanation,
   type RouteTraceSummary,
 } from "~/lib/domains/translation/route-trace";
-import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-actions";
 
 const logger = createLogger("runtime-summary");
 
-async function clearWasmNmtRuntimeCaches(): Promise<void> {
-  const { clearRuntimeCaches } =
-    await import("~/lib/domains/translation/providers/wasm-nmt-runtime");
-  await clearRuntimeCaches();
-}
-
 export type { ProviderId, ProviderSummary } from "~/lib/support/observability/provider-summary";
+export * from "./runtime-actions";
 
 export interface RuntimeSummary {
   generatedAt: string;
@@ -393,32 +350,6 @@ function isReadyFallbackProvider(provider: ProviderSummary): boolean {
   );
 }
 
-async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<RuntimeSummary> {
-  await action();
-  return getRuntimeSummary();
-}
-
-async function refreshRuntimeSummaryAfterProviderTask(
-  task: "provider.initialize",
-  providerId: TranslationProviderId,
-): Promise<RuntimeSummary>;
-async function refreshRuntimeSummaryAfterProviderTask(
-  task: "provider.warmup",
-  providerId: TranslationProviderId,
-): Promise<RuntimeSummary>;
-async function refreshRuntimeSummaryAfterProviderTask(
-  task: "provider.initialize" | "provider.warmup",
-  providerId: TranslationProviderId,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await requestOffscreenTask({
-      task: "execution.provider-task",
-      providerId,
-      providerTask: task,
-    });
-  });
-}
-
 function getWebLlmRuntimeNote(runtimeState: StoredWebLlmRuntimeState | null): string | null {
   if (!runtimeState) {
     return null;
@@ -636,254 +567,4 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   });
 
   return summary;
-}
-
-export async function saveDefaultTargetLanguage(code: string): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setDefaultTargetLanguage(code);
-  });
-}
-
-export async function saveNativeFirst(nativeFirst: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setNativeFirst(nativeFirst);
-  });
-}
-
-export async function saveDebug(debug: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setDebug(debug);
-  });
-}
-
-export async function saveLightweightMode(lightweightMode: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setLightweightMode(lightweightMode);
-  });
-}
-
-export async function saveSelectedFallbackProvider(
-  selectedFallbackProviderId: TranslationProviderId,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setSelectedFallbackProvider(selectedFallbackProviderId);
-  });
-}
-
-export async function saveOllamaBaseUrl(ollamaBaseUrl: string): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setOllamaBaseUrl(ollamaBaseUrl);
-  });
-}
-
-export async function saveRecipeCacheEnabled(recipeCacheEnabled: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setRecipeCacheEnabled(recipeCacheEnabled);
-  });
-}
-
-export async function saveRecipeCacheTtlHours(
-  recipeCacheTtlHours: number,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setRecipeCacheTtlHours(recipeCacheTtlHours);
-  });
-}
-
-export async function saveLlmRecipeAssistEnabled(
-  llmRecipeAssistEnabled: boolean,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setLlmRecipeAssistEnabled(llmRecipeAssistEnabled);
-  });
-}
-
-export async function saveMinConfidenceForSkippingLlm(
-  minConfidenceForSkippingLlm: number,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setMinConfidenceForSkippingLlm(minConfidenceForSkippingLlm);
-  });
-}
-
-export async function saveAllowRecipeAutoPromote(
-  allowRecipeAutoPromote: boolean,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setAllowRecipeAutoPromote(allowRecipeAutoPromote);
-  });
-}
-
-export async function saveWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setWasmNmtEnabled(wasmNmtEnabled);
-  });
-}
-
-export async function saveWasmNmtAutoInitialize(
-  wasmNmtAutoInitialize: boolean,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
-  });
-}
-
-export async function saveWebllmEnabled(webllmEnabled: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setWebllmEnabled(webllmEnabled);
-  });
-}
-
-export async function saveWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setWebllmAutoWarmup(webllmAutoWarmup);
-  });
-}
-
-export async function savePreferredWebllmModel(
-  preferredWebllmModel: string,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setPreferredWebllmModel(preferredWebllmModel);
-  });
-}
-
-export async function switchPreferredWebllmModel(
-  preferredWebllmModel: string,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    const { webLlmAiProvider } = await import("~/lib/domains/ai/providers/webllm");
-    await webLlmAiProvider.switchModel(preferredWebllmModel);
-  });
-}
-
-export async function saveStartupMode(startupMode: StartupMode): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setStartupMode(startupMode);
-    await clearRuntimeModeOverride();
-  });
-}
-
-export async function saveDiagnosticsEnabled(diagnosticsEnabled: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setDiagnosticsEnabled(diagnosticsEnabled);
-  });
-}
-
-export async function savePerformanceTracingEnabled(
-  performanceTracingEnabled: boolean,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setPerformanceTracingEnabled(performanceTracingEnabled);
-  });
-}
-
-export async function saveCacheEnabled(cacheEnabled: boolean): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setCacheEnabled(cacheEnabled);
-  });
-}
-
-export async function saveTranslationCacheEnabled(
-  translationCacheEnabled: boolean,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setTranslationCacheEnabled(translationCacheEnabled);
-  });
-}
-
-export async function saveMaxRecentLogs(maxRecentLogs: number): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setMaxRecentLogs(maxRecentLogs);
-  });
-}
-
-export async function saveMaxCacheEntries(maxCacheEntries: number): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setMaxCacheEntries(maxCacheEntries);
-  });
-}
-
-export async function saveRuntimeMode(runtimeMode: RuntimeMode): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await setRuntimeMode(runtimeMode, `Runtime mode manually switched to ${runtimeMode}.`);
-  });
-}
-
-export async function resetRuntimeMode(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetRuntimeModeState();
-  });
-}
-
-export async function runResetCaches(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetCaches();
-  });
-}
-
-export async function runResetCapabilityCache(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetCapabilityCache();
-  });
-}
-
-export async function runResetRecipeCache(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetRecipeCacheOnly();
-  });
-}
-
-export async function runResetTranslationCache(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetTranslationCacheOnly();
-  });
-}
-
-export async function runResetProviderStates(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetProviderStates();
-  });
-}
-
-export async function runResetAllSettings(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await resetAllSettings();
-  });
-}
-
-export async function initializeWebLlm(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "webllm");
-}
-
-export async function warmupWebLlm(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfterProviderTask("provider.warmup", "webllm");
-}
-
-export async function retryWebLlm(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(retryWebLlmOffscreenRuntime);
-}
-
-export async function initializeWasmNmt(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "wasm-nmt");
-}
-
-export async function retryWasmNmt(): Promise<RuntimeSummary> {
-  return initializeWasmNmt();
-}
-
-export async function clearWasmNmtCaches(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await clearWasmNmtRuntimeCaches();
-  });
-}
-
-export async function openCurrentPageLanguageSwitcherHint(): Promise<string> {
-  const activeTab = await getActiveTab();
-  if (!activeTab?.id) {
-    return "No active browser tab is available right now.";
-  }
-
-  await browser.tabs.update(activeTab.id, { active: true });
-  return "The floating language switcher is injected into the active page. Reload the page once if you do not see it yet.";
 }

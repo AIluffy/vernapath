@@ -21,7 +21,7 @@
   import { ScrollArea } from "~/components/ui/scroll-area/index.js";
   import * as Sheet from "~/components/ui/sheet/index.js";
   import * as Tabs from "~/components/ui/tabs/index.js";
-  import type { NativeSwitchAttemptResult, SiteLanguageCapability } from "~/lib/domains/language/types";
+  import type { NativeSwitchAttemptResult } from "~/lib/domains/language/types";
   import type { LanguageUiStatus, ResolvedLanguageEntry } from "~/lib/domains/language/types";
   import { subscribeLanguageStatus } from "~/lib/platform/messaging/content-handlers";
   import type { PageDebugPanelSnapshot } from "~/lib/platform/messaging/protocol";
@@ -42,6 +42,16 @@
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import { setDebugEnabledActions } from "~/lib/platform/storage/settings";
   import type { TranslationResult } from "~/lib/domains/translation/types";
+  import {
+    createEmptyDebugSnapshot,
+    formatPayload,
+    formatProviderName,
+    formatRuntimeLabel,
+    formatTime,
+    getGroupSelectionState as getDebugGroupSelectionState,
+    getInitialLanguageStatus,
+    getPageHost,
+  } from "./launcher-helpers";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
@@ -65,68 +75,6 @@
     translationResult?: TranslationResult;
   }
 
-  function createEmptyCapability(): SiteLanguageCapability {
-    return {
-      supportedLanguages: [],
-      confidence: 0,
-      switchMode: "unknown",
-    };
-  }
-
-  function createEmptySnapshot(): PageDebugPanelSnapshot {
-    return {
-      settings: {
-        debug: true,
-        showFloatingSwitcher: true,
-        diagnosticsEnabled: true,
-        nativeFirst: true,
-        fallbackTranslation: {
-          selectedProviderId: "ollama",
-        },
-        currentMode: "enhanced",
-        debugEnabledActions: [],
-      },
-      page: {
-        url: window.location.href,
-        title: document.title,
-      },
-      capability: createEmptyCapability(),
-      entries: [],
-      session: null,
-      providers: [],
-      cacheSummary: {
-        capability: {
-          hits: 0,
-          misses: 0,
-          entries: 0,
-        },
-        recipe: {
-          hits: 0,
-          misses: 0,
-          entries: 0,
-        },
-        translation: {
-          hits: 0,
-          misses: 0,
-          entries: 0,
-        },
-      },
-      recentLogs: [],
-      lastProviderSelection: undefined,
-      routeExplanation: undefined,
-      runtime: {
-        configuredStrategy: "Native First · enhanced",
-        activeStrategy: "Detection analysis",
-        currentStage: "Awaiting detection",
-        stageDetail: "Open refresh analysis to resolve the current site's language capability and route.",
-      },
-    };
-  }
-
-  function getInitialStatus(entries: ResolvedLanguageEntry[]): LanguageUiStatus {
-    return entries.some((entry) => entry.available) ? "idle" : "failed";
-  }
-
   function getPreferredLanguage(entries: ResolvedLanguageEntry[], current = ""): string {
     const availableEntries = entries.filter((entry) => entry.available);
 
@@ -141,56 +89,8 @@
     );
   }
 
-  function formatProviderName(providerId?: string): string {
-    if (!providerId) {
-      return "Not selected";
-    }
-
-    return providerId.replace(/-/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
-  }
-
-  function formatRuntimeLabel(value?: string): string {
-    if (!value) {
-      return "Unknown";
-    }
-
-    return value
-      .replace(/\+/g, " + ")
-      .replace(/-/g, " ")
-      .replace(/\b\w/g, (character) => character.toUpperCase());
-  }
-
   function formatStatusLabel(statusValue: LanguageUiStatus): string {
     return statusValue.charAt(0).toUpperCase() + statusValue.slice(1);
-  }
-
-  function formatTime(value?: string): string {
-    if (!value) {
-      return "Not recorded";
-    }
-
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-  }
-
-  function formatPayload(payload?: Record<string, unknown>): string {
-    if (!payload) {
-      return "";
-    }
-
-    try {
-      return JSON.stringify(payload, null, 2);
-    } catch {
-      return "";
-    }
-  }
-
-  function getPageHost(url?: string): string {
-    try {
-      return url ? new URL(url).host.replace(/^www\./, "") : "No active page";
-    } catch {
-      return "No active page";
-    }
   }
 
   function createActionResult(
@@ -236,7 +136,7 @@
 
   let panelOpen = $state(false);
   let panelTab = $state<DebugTab>("switch");
-  let snapshot = $state<PageDebugPanelSnapshot>(createEmptySnapshot());
+  let snapshot = $state<PageDebugPanelSnapshot>(createEmptyDebugSnapshot());
   let selectedLanguage = $state("");
   let status = $state<LanguageUiStatus>("idle");
   let snapshotLoading = $state(true);
@@ -288,7 +188,7 @@
   function syncSnapshot(nextSnapshot: PageDebugPanelSnapshot): void {
     snapshot = nextSnapshot;
     selectedLanguage = getPreferredLanguage(nextSnapshot.entries, selectedLanguage);
-    status = nextSnapshot.session?.uiStatus ?? getInitialStatus(nextSnapshot.entries);
+    status = nextSnapshot.session?.uiStatus ?? getInitialLanguageStatus(nextSnapshot.entries);
   }
 
   async function loadSnapshot(options: { forceFresh?: boolean; announce?: boolean } = {}) {
@@ -394,11 +294,7 @@
     checked: boolean;
     indeterminate: boolean;
   } {
-    const enabledCount = actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length;
-    return {
-      checked: enabledCount === actionIds.length,
-      indeterminate: enabledCount > 0 && enabledCount < actionIds.length,
-    };
+    return getDebugGroupSelectionState(actionIds, enabledDebugActions);
   }
 
   async function applyDebugWhitelist(nextActions: DebugActionId[]): Promise<void> {

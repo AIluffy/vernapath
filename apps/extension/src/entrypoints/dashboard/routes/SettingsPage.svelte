@@ -7,11 +7,12 @@
   import Languages from "@lucide/svelte/icons/languages";
   import Route from "@lucide/svelte/icons/route";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import CacheSection from "../components/settings/CacheSection.svelte";
   import DiagnosticsSection from "../components/settings/DiagnosticsSection.svelte";
-  import ExperimentalSection from "../components/settings/ExperimentalSection.svelte";
   import FallbackSection from "../components/settings/FallbackSection.svelte";
   import GeneralSettingsSection from "../components/settings/GeneralSettingsSection.svelte";
   import LanguageBehaviorSection from "../components/settings/LanguageBehaviorSection.svelte";
+  import ProvidersSection from "../components/settings/ProvidersSection.svelte";
   import WebLlmSection from "../components/settings/WebLlmSection.svelte";
   import SettingsContent from "../components/SettingsContent.svelte";
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
@@ -350,9 +351,8 @@
           runAction("Auto switch", () => saveAutoSwitchToDefaultLanguage(value), "Auto switch preference updated.")}
       />
     {:else if activeSection === "providers"}
-      <ExperimentalSection
-        variant="providers"
-        providersValue={pageModel.providersExperimental}
+      <ProvidersSection
+        value={pageModel.providersExperimental}
         mockTranslationEnabled={MOCK_TRANSLATION_ENABLED}
         onNativeFirstToggle={(value) =>
           runAction("Native First", () => saveNativeFirstEnabled(value), "Native First toggled.")}
@@ -459,9 +459,8 @@
           )}
       />
     {:else if activeSection === "cache"}
-      <ExperimentalSection
-        variant="cache"
-        cacheValue={pageModel.cacheExperimental}
+      <CacheSection
+        value={pageModel.cacheExperimental}
         onCacheEnabledChange={(value) =>
           runAction("Capability cache", () => saveCacheEnabledValue(value), "Capability cache updated.")}
         onRecipeCacheEnabledChange={(value) =>

@@ -40,6 +40,12 @@
     setPreferredOllamaModel,
     type ExtensionSettings,
   } from "~/lib/platform/storage/settings";
+  import {
+    clampFloatingLauncherPosition,
+    createEmptyCapability,
+    getGroupSelectionState as getDebugGroupSelectionState,
+    getInitialLanguageStatus,
+  } from "./launcher-helpers";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import StatusBadge from "./StatusBadge.svelte";
 
@@ -62,24 +68,12 @@
 
   let { capability, entries = [], defaultTargetLanguage }: Props = $props();
 
-  function createEmptyCapability(): SiteLanguageCapability {
-    return {
-      supportedLanguages: [],
-      confidence: 0,
-      switchMode: "unknown",
-    };
-  }
-
   function getConfiguredSelection(code?: string): string {
     if (code && COMMON_LANGUAGE_OPTIONS.some((option) => option.code === code)) {
       return code;
     }
 
     return COMMON_LANGUAGE_OPTIONS[0]?.code ?? "";
-  }
-
-  function getInitialStatus(options: ResolvedLanguageEntry[]): LanguageUiStatus {
-    return options.some((entry) => entry.available) ? "idle" : "failed";
   }
 
   function formatModeLabel(mode?: SiteLanguageCapability["switchMode"]): string {
@@ -101,7 +95,7 @@
       capability: capability ?? createEmptyCapability(),
       entries: nextEntries,
       selectedLanguage: getConfiguredSelection(defaultTargetLanguage),
-      status: getInitialStatus(nextEntries),
+      status: getInitialLanguageStatus(nextEntries),
     };
   })();
 
@@ -155,7 +149,7 @@
   function applyLanguageState(
     nextCapability: SiteLanguageCapability,
     nextEntries: ResolvedLanguageEntry[],
-    nextStatus: LanguageUiStatus = getInitialStatus(nextEntries),
+    nextStatus: LanguageUiStatus = getInitialLanguageStatus(nextEntries),
     nextDetail = "",
   ) {
     currentCapability = nextCapability;
@@ -199,11 +193,7 @@
     checked: boolean;
     indeterminate: boolean;
   } {
-    const enabledCount = actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length;
-    return {
-      checked: enabledCount === actionIds.length,
-      indeterminate: enabledCount > 0 && enabledCount < actionIds.length,
-    };
+    return getDebugGroupSelectionState(actionIds, enabledDebugActions);
   }
 
   async function applyDebugWhitelist(nextActions: DebugActionId[]): Promise<void> {
@@ -246,13 +236,12 @@
     }
 
     const { width, height } = launcherElement.getBoundingClientRect();
-    const maxX = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN);
-    const maxY = Math.max(VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN);
-
-    return {
-      x: Math.min(Math.max(VIEWPORT_MARGIN, nextX), maxX),
-      y: Math.min(Math.max(VIEWPORT_MARGIN, nextY), maxY),
-    };
+    return clampFloatingLauncherPosition(
+      { x: nextX, y: nextY },
+      { width, height },
+      { width: window.innerWidth, height: window.innerHeight },
+      VIEWPORT_MARGIN,
+    );
   }
 
   function syncLauncherPositionToViewport() {
