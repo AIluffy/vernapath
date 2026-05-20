@@ -1,8 +1,11 @@
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
 import { createLogger } from "~/lib/support/shared/logger";
-import { canHandleDebugBackgroundMessage, handleDebugBackgroundMessage } from "./debug";
 import { canHandleLanguageBackgroundMessage, handleLanguageBackgroundMessage } from "./language";
 import { canHandleOffscreenBackgroundMessage, handleOffscreenBackgroundMessage } from "./offscreen";
+import {
+  canHandleProviderModelsBackgroundMessage,
+  handleProviderModelsBackgroundMessage,
+} from "./provider-models";
 import { canHandleStorageBackgroundMessage, handleStorageBackgroundMessage } from "./storage";
 import {
   canHandleTranslationBackgroundMessage,
@@ -32,7 +35,7 @@ export function canHandleBackgroundMessage(message: ExtensionMessage): boolean {
     canHandleOffscreenBackgroundMessage(message) ||
     canHandleLanguageBackgroundMessage(message) ||
     canHandleTranslationBackgroundMessage(message) ||
-    canHandleDebugBackgroundMessage(message)
+    canHandleProviderModelsBackgroundMessage(message)
   );
 }
 
@@ -56,8 +59,8 @@ export async function dispatchBackgroundMessage(
     return handleTranslationBackgroundMessage(message, sender);
   }
 
-  if (canHandleDebugBackgroundMessage(message)) {
-    return handleDebugBackgroundMessage(message, sender);
+  if (canHandleProviderModelsBackgroundMessage(message)) {
+    return handleProviderModelsBackgroundMessage(message);
   }
 
   throw new Error(`Unhandled background message: ${message.type}`);

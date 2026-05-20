@@ -22,7 +22,6 @@ export function getUserSettingsSlice(settings: ExtensionSettingsShape): UserSett
     showFloatingSwitcher,
     disabledRecipeHosts,
     debug,
-    debugEnabledActions,
     fallbackTranslation,
   } = settings;
 
@@ -37,7 +36,6 @@ export function getUserSettingsSlice(settings: ExtensionSettingsShape): UserSett
     showFloatingSwitcher,
     disabledRecipeHosts,
     debug,
-    debugEnabledActions,
     fallbackTranslation,
   };
 }

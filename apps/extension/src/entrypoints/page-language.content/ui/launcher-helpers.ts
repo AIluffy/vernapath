@@ -6,7 +6,6 @@ import type {
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import type { TranslationLanguagePair } from "~/lib/domains/translation-runtime/index.js";
-import type { PageDebugPanelSnapshot } from "~/lib/platform/messaging/protocol";
 import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
 import {
   getFallbackProviderConfig,
@@ -736,55 +735,4 @@ export function getPageHost(url?: string): string {
   } catch {
     return "No active page";
   }
-}
-
-export function createEmptyDebugSnapshot(): PageDebugPanelSnapshot {
-  return {
-    settings: {
-      debug: true,
-      showFloatingSwitcher: true,
-      diagnosticsEnabled: true,
-      nativeFirst: true,
-      fallbackTranslation: {
-        selectedProviderId: "ollama",
-      },
-      currentMode: "enhanced",
-      debugEnabledActions: [],
-    },
-    page: {
-      url: window.location.href,
-      title: document.title,
-    },
-    capability: createEmptyCapability(),
-    entries: [],
-    session: null,
-    providers: [],
-    cacheSummary: {
-      capability: {
-        hits: 0,
-        misses: 0,
-        entries: 0,
-      },
-      recipe: {
-        hits: 0,
-        misses: 0,
-        entries: 0,
-      },
-      translation: {
-        hits: 0,
-        misses: 0,
-        entries: 0,
-      },
-    },
-    recentLogs: [],
-    lastProviderSelection: undefined,
-    routeExplanation: undefined,
-    runtime: {
-      configuredStrategy: "Native First - enhanced",
-      activeStrategy: "Detection analysis",
-      currentStage: "Awaiting detection",
-      stageDetail:
-        "Open refresh analysis to resolve the current site's language capability and route.",
-    },
-  };
 }

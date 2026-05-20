@@ -260,7 +260,6 @@ export interface ResolvedRuntimePolicy {
   };
   diagnostics: {
     debug: boolean;
-    debugEnabledActions: UserSettings["debugEnabledActions"];
     diagnosticsEnabled: boolean;
     performanceTracingEnabled: boolean;
     cacheEnabled: boolean;
@@ -333,7 +332,6 @@ export function resolveRuntimePolicy(settings: ExtensionSettingsShape): Resolved
     },
     diagnostics: {
       debug: settings.debug,
-      debugEnabledActions: settings.debugEnabledActions,
       diagnosticsEnabled: settings.diagnosticsEnabled,
       performanceTracingEnabled: settings.performanceTracingEnabled,
       cacheEnabled: settings.cacheEnabled,

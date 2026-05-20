@@ -4,13 +4,13 @@ import {
 } from "~/lib/domains/language/orchestrator";
 import { createLogger } from "~/lib/support/shared/logger";
 import { getSettings } from "~/lib/platform/storage/settings";
-import { getDebugTranslationProviderIds, isDebugActionEnabled } from "~/lib/support/debug/actions";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
 import type {
   ExtensionMessage,
   ExtensionResponse,
   LanguageStatusMessage,
 } from "~/lib/platform/messaging/protocol";
+import { resolveLanguagePreference } from "~/lib/domains/language/language-preferences";
 
 const logger = createLogger("content-handlers");
 const statusListeners = new Set<(payload: LanguageStatusMessage["payload"]) => void>();
@@ -75,7 +75,6 @@ export function registerContentHandlers(): void {
               settings,
               forceFresh: message.payload?.forceFresh,
               suppressPersistence: message.payload?.suppressPersistence,
-              debugAllowedActions: message.payload?.debugAllowedActions,
             });
           })
           .then((capability) => {
@@ -101,15 +100,6 @@ export function registerContentHandlers(): void {
       if (message.type === "language.switch.local") {
         void getSettings()
           .then(async (settings) => {
-            if (
-              message.payload.debugAllowedActions &&
-              !isDebugActionEnabled("native.switch", message.payload.debugAllowedActions)
-            ) {
-              throw new Error(
-                "Enable native.switch in the debug whitelist to run native switch tests.",
-              );
-            }
-
             const { switchPageLanguage } = await loadLanguageOrchestrator();
             return switchPageLanguage(
               message.payload.targetLanguage,
@@ -162,18 +152,19 @@ export function registerContentHandlers(): void {
               useRecipeCache: settings.recipeCacheEnabled,
               settings,
             });
-            const allowedProviderIds = message.payload.debugAllowedActions
-              ? getDebugTranslationProviderIds(message.payload.debugAllowedActions)
-              : undefined;
+            const languagePreference = resolveLanguagePreference({
+              capability,
+              settings,
+              targetLanguage: message.payload.targetLanguage,
+            });
             let pendingSession: PageTranslationDomSession | null = null;
             const translationResult = await runTranslationPipeline(
               {
                 targetLanguage: message.payload.targetLanguage,
-                sourceLanguage: message.payload.sourceLanguage,
+                sourceLanguage: message.payload.sourceLanguage ?? languagePreference.sourceLanguage,
               },
               document,
               {
-                allowedProviderIds,
                 persistent: true,
                 lazy: true,
                 onSession(session) {

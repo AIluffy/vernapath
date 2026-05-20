@@ -109,6 +109,7 @@ function createStatus(
 }
 
 vi.mock("~/lib/domains/language/normalization/locale-matcher", () => ({
+  getLocaleLabel: vi.fn((locale: string) => locale),
   matchLocaleLoose: vi.fn((targetLanguage: string, candidates: string[]) => {
     const normalizedTarget = targetLanguage.toLowerCase();
     return (
@@ -123,10 +124,6 @@ vi.mock("~/app.config", () => ({
     defaultSourceLanguage: "auto",
     defaultTargetLanguage: "en",
   },
-}));
-
-vi.mock("~/lib/support/debug/actions", () => ({
-  normalizeDebugActionIds: (actionIds: string[] | undefined) => actionIds ?? [],
 }));
 
 vi.mock("~/lib/domains/ai/model-ref", () => ({
@@ -338,7 +335,7 @@ describe("translation router", () => {
     expect(inspection.decision?.reason).toContain("configured fallback provider");
   });
 
-  it("routes directly to a single debug-allowed provider when it differs from the selected provider", async () => {
+  it("routes directly to a single scoped provider when it differs from the selected provider", async () => {
     routeTestState.statuses.set(
       "webllm",
       createStatus({

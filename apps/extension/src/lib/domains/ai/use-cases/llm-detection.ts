@@ -170,7 +170,7 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
       enabled: false,
       reason:
         options.allowedProviderIds !== undefined
-          ? `No eligible LLM-backed provider is ready in the debug whitelist (${allowedProviderIds.join(", ")}). Falling back to heuristic resolution.${backgroundHostReason}`
+          ? `No eligible LLM-backed provider is ready in the configured provider filter (${allowedProviderIds.join(", ")}). Falling back to heuristic resolution.${backgroundHostReason}`
           : `No eligible LLM-backed provider is ready. Falling back to heuristic resolution.${backgroundHostReason}`,
     };
   }

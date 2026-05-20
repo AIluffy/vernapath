@@ -6,41 +6,32 @@ describe("content UI plan", () => {
     expect(
       resolveContentUiPlan({
         showFloatingSwitcher: false,
-        debug: false,
       }),
     ).toEqual({
       showContentUi: false,
       showCompactLauncher: false,
-      showDebugLauncher: false,
-      debugLauncherPlacement: "hidden",
     });
   });
 
-  it("keeps the debug launcher resident and fixed in normal mode", () => {
+  it("keeps the compact launcher as the only page UI in normal mode", () => {
     expect(
       resolveContentUiPlan({
         showFloatingSwitcher: true,
-        debug: false,
       }),
     ).toEqual({
       showContentUi: true,
       showCompactLauncher: true,
-      showDebugLauncher: true,
-      debugLauncherPlacement: "fixed-resident",
     });
   });
 
-  it("uses the debug launcher as the only launcher in debug mode", () => {
+  it("does not replace the compact launcher with a debug panel in debug mode", () => {
     expect(
       resolveContentUiPlan({
         showFloatingSwitcher: true,
-        debug: true,
       }),
     ).toEqual({
       showContentUi: true,
-      showCompactLauncher: false,
-      showDebugLauncher: true,
-      debugLauncherPlacement: "fixed-resident",
+      showCompactLauncher: true,
     });
   });
 });

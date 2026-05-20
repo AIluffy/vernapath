@@ -4,7 +4,6 @@ import type {
   OpenAiCompatibleProviderConfig,
 } from "~/lib/domains/ai/types";
 import { normalizeAiModelRef } from "~/lib/domains/ai/model-ref";
-import { normalizeDebugActionIds, type DebugActionId } from "~/lib/support/debug/actions";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
 import {
@@ -364,14 +363,6 @@ export async function enableRecipeForHost(host: string): Promise<ExtensionSettin
 
 export async function setDebug(debug: boolean): Promise<ExtensionSettings> {
   return updateSettings({ debug });
-}
-
-export async function setDebugEnabledActions(
-  debugEnabledActions: DebugActionId[],
-): Promise<ExtensionSettings> {
-  return updateSettings({
-    debugEnabledActions: normalizeDebugActionIds(debugEnabledActions),
-  });
 }
 
 export async function setOllamaBaseUrl(ollamaBaseUrl: string): Promise<ExtensionSettings> {

@@ -7,10 +7,6 @@ vi.mock("~/app.config", () => ({
   },
 }));
 
-vi.mock("~/lib/support/debug/actions", () => ({
-  normalizeDebugActionIds: (actionIds: string[] | undefined) => actionIds ?? [],
-}));
-
 vi.mock("~/lib/domains/ai/model-ref", () => ({
   createAiModelRef: (providerId: string, modelId: string) => `${providerId}/${modelId}`,
   normalizeAiModelRef: (value: string | undefined) => value,

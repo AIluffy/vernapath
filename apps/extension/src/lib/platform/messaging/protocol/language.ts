@@ -6,20 +6,12 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/domains/language/types";
 import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
-import type { DebugActionId } from "~/lib/support/debug/actions";
-import type { TabRuntimeSessionState } from "~/lib/platform/runtime/session-state";
-import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
-import type { RouteTraceSummary } from "~/lib/domains/translation/route-trace";
-import type { RuntimeLogEvent } from "~/lib/support/shared/logger";
-import type { MetricsSnapshot } from "~/lib/support/shared/metrics";
-import type { LatestRouteTrace, TranslationResult } from "~/lib/domains/translation/types";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationResult } from "~/lib/domains/translation/types";
 
 export interface LanguageResolveMessage {
   type: "language.resolve";
   payload?: {
     forceFresh?: boolean;
-    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -30,7 +22,6 @@ export interface LanguageResolveLocalMessage {
     forceFresh?: boolean;
     useRecipeCache?: boolean;
     suppressPersistence?: boolean;
-    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -38,7 +29,6 @@ export interface LanguageSwitchMessage {
   type: "language.switch";
   payload: {
     targetLanguage: string;
-    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -46,7 +36,6 @@ export interface LanguageSwitchLocalMessage {
   type: "language.switch.local";
   payload: {
     targetLanguage: string;
-    debugAllowedActions?: DebugActionId[];
   };
 }
 
@@ -114,60 +103,6 @@ export interface RecipePromoteLocalResponse {
   ok: true;
   type: "recipe.promote.local";
   data: LanguageResolvePayload;
-}
-
-export interface PageDebugPanelSnapshot {
-  settings: {
-    debug: boolean;
-    showFloatingSwitcher: boolean;
-    diagnosticsEnabled: boolean;
-    nativeFirst: boolean;
-    fallbackTranslation: {
-      selectedProviderId: TranslationProviderId;
-    };
-    currentMode: "lite" | "enhanced";
-    debugEnabledActions: DebugActionId[];
-  };
-  page: {
-    url?: string;
-    title?: string;
-  };
-  capability: SiteLanguageCapability;
-  entries: ResolvedLanguageEntry[];
-  session: TabRuntimeSessionState | null;
-  providers: ProviderSummary[];
-  cacheSummary: {
-    capability: {
-      hits: number;
-      misses: number;
-      entries: number;
-    };
-    recipe: {
-      hits: number;
-      misses: number;
-      entries: number;
-    };
-    translation: {
-      hits: number;
-      misses: number;
-      entries: number;
-    };
-  };
-  recentLogs: RuntimeLogEvent[];
-  lastProviderSelection?: MetricsSnapshot["recentProviderSelections"][number];
-  routeExplanation?: RouteTraceSummary;
-  latestRouteTrace?: LatestRouteTrace;
-  runtime: {
-    configuredStrategy: string;
-    activeStrategy: string;
-    currentStage: string;
-    stageDetail: string;
-    selectedProvider?: string;
-    selectionReason?: string;
-    primaryFailureReason?: string;
-    failureReason?: string;
-    latestRoute?: RouteTraceSummary;
-  };
 }
 
 export type LanguageMessage =

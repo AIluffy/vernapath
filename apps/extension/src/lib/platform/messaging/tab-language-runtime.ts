@@ -18,12 +18,12 @@ import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
   resolveLanguageEntries,
 } from "~/lib/domains/language/orchestrator";
-import { isDebugActionEnabled, type DebugActionId } from "~/lib/support/debug/actions";
 import {
   createNativeRouteTrace,
   createRestoreStartedTrace,
   getTranslationResultSelectionReason,
 } from "~/lib/domains/translation/route-trace";
+import { resolveLanguagePreference } from "~/lib/domains/language/language-preferences";
 
 const logger = createLogger("tab-language-runtime");
 
@@ -54,7 +54,6 @@ export async function resolveLanguageForTab(
     forceFresh?: boolean;
     useRecipeCache?: boolean;
     suppressPersistence?: boolean;
-    debugAllowedActions?: DebugActionId[];
     persistSession?: boolean;
   } = {},
 ): Promise<LanguageResolvePayload> {
@@ -88,7 +87,6 @@ async function fallbackInTab(
   target: TargetTabContext,
   targetLanguage: string,
   sourceLanguage?: string,
-  debugAllowedActions?: DebugActionId[],
 ): Promise<TranslationFallbackResponse["data"]> {
   await markFallbackTranslationRestoring(target);
   await restoreFallbackInTab(target);
@@ -97,7 +95,6 @@ async function fallbackInTab(
     payload: {
       targetLanguage,
       sourceLanguage,
-      debugAllowedActions,
     },
   });
 
@@ -217,12 +214,7 @@ async function finishFallbackSwitch(
 export async function switchLanguageForTab(
   target: TargetTabContext,
   targetLanguage: string,
-  options: {
-    debugAllowedActions?: DebugActionId[];
-  } = {},
 ): Promise<LanguageOperationPayload> {
-  await markFallbackTranslationRestoring(target);
-  await restoreFallbackInTab(target);
   logger.info("Language switch started", { tabId: target.tabId, targetLanguage });
   await notifyStatus(target.tabId, {
     status: "switching",
@@ -230,7 +222,52 @@ export async function switchLanguageForTab(
   });
 
   const settings = await getSettings();
-  if (!settings.nativeFirst && !options.debugAllowedActions) {
+  const resolvedPage = await resolveLanguageForTab(target);
+  const languagePreference = resolveLanguagePreference({
+    capability: resolvedPage.capability,
+    settings,
+    targetLanguage,
+  });
+
+  if (languagePreference.sameLanguage) {
+    const latestRouteTrace = createNativeRouteTrace({
+      targetLanguage,
+      outcome: "native-success",
+      detail: "Source language already matches the target language.",
+    });
+
+    await notifyStatus(target.tabId, {
+      status: "success",
+      targetLanguage,
+      detail: "Source language already matches the target language.",
+    });
+    await updateTabSessionState(target.tabId, {
+      url: target.url,
+      title: target.title,
+      lastCapability: resolvedPage.capability,
+      lastCapabilityAt: new Date().toISOString(),
+      lastSwitchStatus: "success",
+      lastSwitchTarget: targetLanguage,
+      lastSwitchAt: new Date().toISOString(),
+      providerSelectionReason: "Source language already matches the target language.",
+      latestRouteTrace,
+      uiStatus: "success",
+      fallbackTranslationState: "idle",
+    });
+    recordLatestRouteTrace(latestRouteTrace);
+
+    return {
+      status: "success",
+      targetLanguage,
+      capability: resolvedPage.capability,
+      entries: resolvedPage.entries,
+    };
+  }
+
+  await markFallbackTranslationRestoring(target);
+  await restoreFallbackInTab(target);
+
+  if (!settings.nativeFirst) {
     logger.info("Native First disabled, starting translation fallback", {
       tabId: target.tabId,
       targetLanguage,
@@ -244,8 +281,7 @@ export async function switchLanguageForTab(
     const fallbackResult = await fallbackInTab(
       target,
       targetLanguage,
-      undefined,
-      options.debugAllowedActions,
+      languagePreference.sourceLanguage,
     );
 
     return finishFallbackSwitch(target, targetLanguage, fallbackResult);
@@ -255,7 +291,6 @@ export async function switchLanguageForTab(
     type: "language.switch.local",
     payload: {
       targetLanguage,
-      debugAllowedActions: options.debugAllowedActions,
     },
   });
 
@@ -267,83 +302,6 @@ export async function switchLanguageForTab(
   const nativeResult = nativePayload.nativeResult;
   if (!nativeResult) {
     throw new Error("Native switch payload is missing verification data.");
-  }
-
-  if (options.debugAllowedActions) {
-    if (!isDebugActionEnabled("native.switch", options.debugAllowedActions)) {
-      throw new Error("Enable native.switch in the debug whitelist to run native switch tests.");
-    }
-
-    const debugCapability =
-      nativeResult.status === "success" || nativeResult.status === "partial"
-        ? {
-            ...nativeResult.capability,
-            pageLang: targetLanguage,
-          }
-        : nativeResult.capability;
-    const debugEntries = resolveLanguageEntries(debugCapability, [
-      ...DEFAULT_FALLBACK_LANGUAGE_CODES,
-    ]);
-    const debugStatus =
-      nativeResult.status === "success" || nativeResult.status === "partial" ? "success" : "failed";
-    const latestRouteTrace = createNativeRouteTrace({
-      targetLanguage,
-      outcome: debugStatus === "success" ? "native-success" : "native-failed",
-      detail:
-        debugStatus === "success"
-          ? "Native switch completed successfully."
-          : (nativeResult.failureReason ??
-            "Native switch failed under the active debug whitelist without translation fallback."),
-    });
-
-    await notifyStatus(target.tabId, {
-      status: debugStatus,
-      targetLanguage,
-      detail:
-        debugStatus === "failed"
-          ? "Native switch test failed without invoking translation fallback because the debug whitelist is active."
-          : undefined,
-    });
-    incrementMetric(
-      debugStatus === "success" ? "switch.end-to-end.native-success" : "switch.end-to-end.failed",
-      1,
-    );
-    await updateTabSessionState(target.tabId, {
-      url: target.url,
-      title: target.title,
-      lastCapability: debugCapability,
-      lastCapabilityAt: new Date().toISOString(),
-      lastSwitchStatus: nativeResult.status,
-      lastSwitchTarget: targetLanguage,
-      lastSwitchAt: new Date().toISOString(),
-      activeProvider: "native-site-switch",
-      providerSelectionReason:
-        debugStatus === "success"
-          ? "Native switch completed successfully."
-          : (nativeResult.failureReason ??
-            "Native switch failed under the active debug whitelist without translation fallback."),
-      latestRouteTrace,
-      uiStatus: debugStatus,
-      fallbackTranslationState: "idle",
-    });
-    recordLatestRouteTrace(latestRouteTrace);
-
-    if (debugStatus === "success") {
-      await recordRuntimeSuccess("switcher");
-    } else {
-      await recordRuntimeFailure(
-        "switcher",
-        "Native switch test failed under the active debug whitelist.",
-      );
-    }
-
-    return {
-      status: debugStatus,
-      targetLanguage,
-      capability: debugCapability,
-      entries: debugEntries,
-      nativeResult,
-    };
   }
 
   if (nativeResult.status === "success" || nativeResult.status === "partial") {
@@ -404,11 +362,15 @@ export async function switchLanguageForTab(
     detail: "Native switch failed, using translation fallback.",
   });
 
+  const nativeFailurePreference = resolveLanguagePreference({
+    capability: nativeResult.capability,
+    settings,
+    targetLanguage,
+  });
   const fallbackResult = await fallbackInTab(
     target,
     targetLanguage,
-    nativeResult.capability.pageLang,
-    options.debugAllowedActions,
+    nativeFailurePreference.sourceLanguage,
   );
 
   return finishFallbackSwitch(target, targetLanguage, fallbackResult);

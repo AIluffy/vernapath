@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   handleStorageBackgroundMessage: vi.fn(),
   handleLanguageBackgroundMessage: vi.fn(),
   handleTranslationBackgroundMessage: vi.fn(),
-  handleDebugBackgroundMessage: vi.fn(),
+  handleProviderModelsBackgroundMessage: vi.fn(),
   handleOffscreenBackgroundMessage: vi.fn(),
 }));
 
@@ -26,10 +26,10 @@ vi.mock("~/lib/platform/messaging/background/translation", () => ({
   handleTranslationBackgroundMessage: mocks.handleTranslationBackgroundMessage,
 }));
 
-vi.mock("~/lib/platform/messaging/background/debug", () => ({
-  canHandleDebugBackgroundMessage: (message: { type: string }) =>
-    message.type === "debug.panel.snapshot",
-  handleDebugBackgroundMessage: mocks.handleDebugBackgroundMessage,
+vi.mock("~/lib/platform/messaging/background/provider-models", () => ({
+  canHandleProviderModelsBackgroundMessage: (message: { type: string }) =>
+    message.type === "provider.models",
+  handleProviderModelsBackgroundMessage: mocks.handleProviderModelsBackgroundMessage,
 }));
 
 vi.mock("~/lib/platform/messaging/background/offscreen", () => ({
@@ -64,10 +64,13 @@ describe("background message routing", () => {
         entries: [],
       },
     });
-    mocks.handleDebugBackgroundMessage.mockResolvedValue({
+    mocks.handleProviderModelsBackgroundMessage.mockResolvedValue({
       ok: true,
-      type: "debug.panel.snapshot",
-      data: {},
+      type: "provider.models",
+      data: {
+        providerId: "ollama",
+        models: [],
+      },
     });
     mocks.handleOffscreenBackgroundMessage.mockResolvedValue({
       ok: true,
@@ -136,6 +139,32 @@ describe("background message routing", () => {
 
     expect(mocks.handleOffscreenBackgroundMessage).toHaveBeenCalledOnce();
     expect(mocks.handleStorageBackgroundMessage).not.toHaveBeenCalled();
+  });
+
+  it("routes provider model messages into the provider model handler", async () => {
+    const { dispatchBackgroundMessage } = await import("~/lib/platform/messaging/background");
+
+    await dispatchBackgroundMessage(
+      {
+        type: "provider.models",
+        payload: {
+          providerId: "ollama",
+        },
+      },
+      {},
+    );
+
+    expect(mocks.handleProviderModelsBackgroundMessage).toHaveBeenCalledOnce();
+    expect(mocks.handleTranslationBackgroundMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not route removed debug panel messages", async () => {
+    const { canHandleBackgroundMessage } = await import("~/lib/platform/messaging/background");
+
+    expect(canHandleBackgroundMessage({ type: "debug.panel.snapshot" } as never)).toBe(false);
+    expect(canHandleBackgroundMessage({ type: "debug.panel.clear-page-caches" } as never)).toBe(
+      false,
+    );
   });
 
   it("does not claim unrelated messages", async () => {

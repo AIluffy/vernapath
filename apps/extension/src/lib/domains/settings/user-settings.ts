@@ -1,5 +1,5 @@
 import appConfig from "~/app.config";
-import { normalizeDebugActionIds } from "~/lib/support/debug/actions";
+import { resolveDefaultTargetLanguage } from "~/lib/domains/language/language-preferences";
 import {
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
   normalizeFallbackTranslationSettings,
@@ -25,7 +25,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   showFloatingSwitcher: true,
   disabledRecipeHosts: [],
   debug: false,
-  debugEnabledActions: [],
   fallbackTranslation: DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
 };
 
@@ -40,7 +39,8 @@ export function normalizeUserSettings(
   return {
     ...merged,
     themePreference: normalizeThemePreference(merged.themePreference),
-    debugEnabledActions: normalizeDebugActionIds(merged.debugEnabledActions),
+    defaultTargetLanguage: resolveDefaultTargetLanguage(storedSettings?.defaultTargetLanguage)
+      .targetLanguage,
     fallbackTranslation: normalizeFallbackTranslationSettings(storedSettings?.fallbackTranslation),
   };
 }

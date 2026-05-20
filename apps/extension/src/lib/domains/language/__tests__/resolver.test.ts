@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   getResolvedRuntimePolicy: vi.fn(),
   getSettings: vi.fn(),
   getTabSessionState: vi.fn(),
-  getDebugDetectionProviderIds: vi.fn(),
   incrementMetric: vi.fn(),
   recordDetectorSummary: vi.fn(),
   recordDuration: vi.fn(),
@@ -57,10 +56,6 @@ vi.mock("~/lib/domains/settings/index", () => ({
 
 vi.mock("~/lib/platform/runtime/session-state", () => ({
   getTabSessionState: mocks.getTabSessionState,
-}));
-
-vi.mock("~/lib/support/debug/actions", () => ({
-  getDebugDetectionProviderIds: mocks.getDebugDetectionProviderIds,
 }));
 
 vi.mock("~/lib/support/shared/logger", () => ({

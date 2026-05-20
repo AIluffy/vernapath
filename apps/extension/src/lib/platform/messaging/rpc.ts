@@ -1,8 +1,5 @@
 import type {
   DashboardOpenResponse,
-  DebugPanelClearPageCachesResponse,
-  DebugPanelSnapshotResponse,
-  DebugProviderModelsResponse,
   ExtensionMessage,
   ExtensionResponse,
   LanguageResolvePayload,
@@ -10,11 +7,10 @@ import type {
   LanguageStatusMessage,
   OffscreenTaskPayload,
   OffscreenTaskResult,
-  PageDebugPanelSnapshot,
+  ProviderModelsResponse,
   TranslationRestoreResponse,
 } from "~/lib/platform/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
-import type { DebugActionId } from "~/lib/support/debug/actions";
 
 export async function sendExtensionMessage(message: ExtensionMessage): Promise<ExtensionResponse> {
   return (await browser.runtime.sendMessage(message)) as ExtensionResponse;
@@ -36,7 +32,7 @@ function assertSuccess(
 }
 
 export async function requestLanguageResolve(
-  options: { forceFresh?: boolean; debugAllowedActions?: DebugActionId[] } = {},
+  options: { forceFresh?: boolean } = {},
 ): Promise<LanguageResolvePayload> {
   const response = await sendExtensionMessage({
     type: "language.resolve",
@@ -48,11 +44,10 @@ export async function requestLanguageResolve(
 
 export async function requestLanguageSwitch(
   targetLanguage: string,
-  options: { debugAllowedActions?: DebugActionId[] } = {},
 ): Promise<LanguageOperationPayload> {
   const response = await sendExtensionMessage({
     type: "language.switch",
-    payload: { targetLanguage, ...options },
+    payload: { targetLanguage },
   });
   assertSuccess(response);
   return response.data as LanguageOperationPayload;
@@ -61,7 +56,6 @@ export async function requestLanguageSwitch(
 export async function requestTranslationFallback(payload: {
   targetLanguage: string;
   sourceLanguage?: string;
-  debugAllowedActions?: DebugActionId[];
 }): Promise<LanguageOperationPayload> {
   const response = await sendExtensionMessage({
     type: "translation.fallback",
@@ -90,25 +84,6 @@ export async function requestOpenDashboard(
   return response.data as DashboardOpenResponse["data"];
 }
 
-export async function requestDebugPanelSnapshot(
-  options: { forceFresh?: boolean } = {},
-): Promise<PageDebugPanelSnapshot> {
-  const response = await sendExtensionMessage({
-    type: "debug.panel.snapshot",
-    payload: options,
-  });
-  assertSuccess(response);
-  return (response as DebugPanelSnapshotResponse).data;
-}
-
-export async function requestClearPageDebugCaches(): Promise<PageDebugPanelSnapshot> {
-  const response = await sendExtensionMessage({
-    type: "debug.panel.clear-page-caches",
-  });
-  assertSuccess(response);
-  return (response as DebugPanelClearPageCachesResponse).data;
-}
-
 export function createLanguageStatusMessage(
   payload: LanguageStatusMessage["payload"],
 ): LanguageStatusMessage {
@@ -132,11 +107,11 @@ export async function requestOffscreenTask(
 export async function requestProviderModels(
   providerId: string,
   baseUrl?: string,
-): Promise<DebugProviderModelsResponse["data"]> {
+): Promise<ProviderModelsResponse["data"]> {
   const response = await sendExtensionMessage({
-    type: "debug.provider-models",
+    type: "provider.models",
     payload: { providerId, baseUrl },
   });
   assertSuccess(response);
-  return response.data as DebugProviderModelsResponse["data"];
+  return response.data as ProviderModelsResponse["data"];
 }

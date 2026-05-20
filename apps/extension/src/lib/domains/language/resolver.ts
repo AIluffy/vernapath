@@ -27,7 +27,6 @@ import {
   recordDetectorSummary,
   recordDuration,
 } from "~/lib/support/shared/metrics";
-import { getDebugDetectionProviderIds, type DebugActionId } from "~/lib/support/debug/actions";
 export { collectDetectionProbes } from "~/lib/domains/language/probe-collection";
 
 const logger = createLogger("language-resolver");
@@ -39,7 +38,6 @@ export interface ResolverOptions {
   settings?: ExtensionSettings;
   forceFresh?: boolean;
   suppressPersistence?: boolean;
-  debugAllowedActions?: DebugActionId[];
 }
 
 function isRecipeSiteDisabledByPolicy(url: string, policy: ResolvedRuntimePolicy): boolean {
@@ -74,12 +72,6 @@ export async function resolveSiteLanguageCapability(
         : await getResolvedRuntimePolicy();
     const suppressPersistence =
       typeof options === "object" ? Boolean(options.suppressPersistence) : false;
-    const debugAllowedActions =
-      typeof options === "object" ? options.debugAllowedActions : undefined;
-    const allowedDetectionProviderIds =
-      debugAllowedActions !== undefined
-        ? getDebugDetectionProviderIds(debugAllowedActions)
-        : undefined;
     const useRecipeCache = suppressPersistence
       ? false
       : typeof options === "boolean"
@@ -132,22 +124,6 @@ export async function resolveSiteLanguageCapability(
     const cachedCapability = readCachedCapability(url, cacheEnabled, forceFresh);
     const heuristicCapability = deriveCapabilityFromProbes(probes, cachedCapability);
 
-    if (debugAllowedActions !== undefined && allowedDetectionProviderIds?.length === 0) {
-      const capability: SiteLanguageCapability = {
-        ...heuristicCapability,
-        evidence: [
-          ...(heuristicCapability.evidence ?? []),
-          "LLM detection disabled by debug whitelist.",
-        ],
-      };
-
-      logger.info("LLM detection skipped by debug whitelist", {
-        url,
-      });
-      recordDuration("capability.resolve.duration", performance.now() - startedAt);
-      return capability;
-    }
-
     const escalationDecision = decideLlmEscalation(probes, heuristicCapability, {
       enabled: policy.translation.llmRecipeAssistEnabled,
       minConfidenceForSkippingLlm: policy.translation.minConfidenceForSkippingLlm,
@@ -179,7 +155,6 @@ export async function resolveSiteLanguageCapability(
       documentRef,
       probes,
       capability: heuristicCapability,
-      allowedProviderIds: allowedDetectionProviderIds,
     });
 
     if (!llmResult.enabled || !llmResult.output) {

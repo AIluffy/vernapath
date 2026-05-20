@@ -12,7 +12,6 @@ import type {
   TranslationRestoreResponse,
 } from "~/lib/platform/messaging/protocol";
 import { createLanguageStatusMessage, sendTabMessage } from "~/lib/platform/messaging/rpc";
-import type { DebugActionId } from "~/lib/support/debug/actions";
 import {
   createRestoreResultTrace,
   createRestoreStartedTrace,
@@ -63,7 +62,6 @@ async function fallbackInTab(
   tabId: number,
   targetLanguage: string,
   sourceLanguage?: string,
-  debugAllowedActions?: DebugActionId[],
 ): Promise<TranslationFallbackResponse["data"]> {
   await restoreInTab(tabId);
   const response = await sendTabMessage(tabId, {
@@ -71,7 +69,6 @@ async function fallbackInTab(
     payload: {
       targetLanguage,
       sourceLanguage,
-      debugAllowedActions,
     },
   });
 
@@ -141,7 +138,6 @@ export async function handleTranslationBackgroundMessage(
         target.tabId,
         message.payload.targetLanguage,
         message.payload.sourceLanguage,
-        message.payload.debugAllowedActions,
       );
       await updateTabSessionState(target.tabId, {
         url: target.url,

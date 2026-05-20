@@ -1,19 +1,14 @@
-import type { DebugActionId } from "~/lib/support/debug/actions";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 import type { LanguageOperationPayload } from "./language";
 
 export interface TranslationFallbackMessage {
   type: "translation.fallback";
-  payload: TranslationRequest & {
-    debugAllowedActions?: DebugActionId[];
-  };
+  payload: TranslationRequest;
 }
 
 export interface TranslationFallbackLocalMessage {
   type: "translation.fallback.local";
-  payload: TranslationRequest & {
-    debugAllowedActions?: DebugActionId[];
-  };
+  payload: TranslationRequest;
 }
 
 export interface TranslationRestoreMessage {

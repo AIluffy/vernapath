@@ -20,8 +20,6 @@ type ContentUiComponent = Component<{
   entries?: LanguageResolvePayload["entries"];
   defaultTargetLanguage?: string;
   showCompactLauncher?: boolean;
-  showDebugLauncher?: boolean;
-  debugLauncherPlacement?: "fixed-resident" | "hidden";
 }>;
 
 function createEmptyCapability(): SiteLanguageCapability {
@@ -102,15 +100,12 @@ export default defineContentScript({
             entries: compactState.entries,
             defaultTargetLanguage: currentSettings.defaultTargetLanguage,
             showCompactLauncher: currentUiPlan.showCompactLauncher,
-            showDebugLauncher: currentUiPlan.showDebugLauncher,
-            debugLauncherPlacement: currentUiPlan.debugLauncherPlacement,
           },
         });
 
         logger.info("Content UI mounted", {
           href: window.location.href,
           showCompactLauncher: currentUiPlan.showCompactLauncher,
-          showDebugLauncher: currentUiPlan.showDebugLauncher,
         });
         return {
           destroy() {
@@ -170,8 +165,7 @@ export default defineContentScript({
       const nextUiPlan = resolveContentUiPlan(nextSettings);
       const uiPlanChanged =
         nextUiPlan.showContentUi !== currentUiPlan.showContentUi ||
-        nextUiPlan.showCompactLauncher !== currentUiPlan.showCompactLauncher ||
-        nextUiPlan.showDebugLauncher !== currentUiPlan.showDebugLauncher;
+        nextUiPlan.showCompactLauncher !== currentUiPlan.showCompactLauncher;
       const compactTargetChanged =
         nextUiPlan.showCompactLauncher &&
         nextSettings.defaultTargetLanguage !== currentSettings.defaultTargetLanguage;

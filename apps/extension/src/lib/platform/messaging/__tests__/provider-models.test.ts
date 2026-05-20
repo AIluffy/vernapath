@@ -18,9 +18,9 @@ vi.mock("~/lib/domains/ai/providers/ollama", () => ({
   inspectOllamaEndpoint: mocks.inspectOllamaEndpoint,
 }));
 
-import { handleDebugBackgroundMessage } from "../background/debug";
+import { handleProviderModelsBackgroundMessage } from "../background/provider-models";
 
-describe("debug background messages", () => {
+describe("provider model background messages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getSettings.mockResolvedValue({
@@ -66,15 +66,12 @@ describe("debug background messages", () => {
   });
 
   it("loads LM Studio model options from the configured local models endpoint", async () => {
-    const response = await handleDebugBackgroundMessage(
-      {
-        type: "debug.provider-models",
-        payload: {
-          providerId: "lmstudio",
-        },
+    const response = await handleProviderModelsBackgroundMessage({
+      type: "provider.models",
+      payload: {
+        providerId: "lmstudio",
       },
-      {},
-    );
+    });
 
     expect(fetch).toHaveBeenCalledWith(
       "http://localhost:1234/api/v1/models",
@@ -83,7 +80,7 @@ describe("debug background messages", () => {
     expect(mocks.inspectOllamaEndpoint).not.toHaveBeenCalled();
     expect(response).toEqual({
       ok: true,
-      type: "debug.provider-models",
+      type: "provider.models",
       data: {
         providerId: "lmstudio",
         models: ["qwen2.5-7b-instruct", "deepseek-r1-distill-qwen-7b"],
@@ -97,15 +94,12 @@ describe("debug background messages", () => {
       apiKey: "local-token",
     });
 
-    await handleDebugBackgroundMessage(
-      {
-        type: "debug.provider-models",
-        payload: {
-          providerId: "lmstudio",
-        },
+    await handleProviderModelsBackgroundMessage({
+      type: "provider.models",
+      payload: {
+        providerId: "lmstudio",
       },
-      {},
-    );
+    });
 
     expect(fetch).toHaveBeenCalledWith(
       "http://localhost:1234/api/v1/models",

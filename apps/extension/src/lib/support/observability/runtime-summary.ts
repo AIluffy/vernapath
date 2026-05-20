@@ -48,6 +48,7 @@ import {
   getSelectedFallbackProviderId,
   type StartupMode,
 } from "~/lib/platform/storage/settings";
+import { resolveLanguagePreference } from "~/lib/domains/language/language-preferences";
 import {
   getExtensionState,
   getStoredWebLlmCachedModels,
@@ -453,6 +454,10 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
   const latestRoute = buildPageRouteExplanation(latestRouteTrace);
   const selectedFallbackProviderId = getSelectedFallbackProviderId(settings);
   const fallbackProviderOrder = getFallbackTranslationProviderIds(settings);
+  const languagePreference = resolveLanguagePreference({
+    capability: activeTabState.capability,
+    settings,
+  });
 
   const summary: RuntimeSummary = {
     generatedAt: new Date().toISOString(),
@@ -485,8 +490,8 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     runtimeMode: runtimeModeState.currentMode,
     fallbackProviderOrder,
     currentLanguagePair: {
-      source: activeTabState.capability?.pageLang,
-      target: settings.defaultTargetLanguage,
+      source: languagePreference.sourceLanguage,
+      target: languagePreference.targetLanguage,
     },
     currentCapabilitySource: activeTabState.capability?.capabilitySource,
     recipeMatched: Boolean(activeTabState.capability?.recipeMatched),

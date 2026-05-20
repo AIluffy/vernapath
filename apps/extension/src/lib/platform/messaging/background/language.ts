@@ -92,9 +92,7 @@ export async function handleLanguageBackgroundMessage(
   const switchMessage = message as LanguageSwitchMessage;
 
   try {
-    const data = await switchLanguageForTab(target, switchMessage.payload.targetLanguage, {
-      debugAllowedActions: switchMessage.payload.debugAllowedActions,
-    });
+    const data = await switchLanguageForTab(target, switchMessage.payload.targetLanguage);
 
     return {
       ok: true,

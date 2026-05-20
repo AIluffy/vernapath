@@ -17,10 +17,6 @@ vi.mock("~/app.config", () => ({
   },
 }));
 
-vi.mock("~/lib/support/debug/actions", () => ({
-  normalizeDebugActionIds: (actionIds: string[] | undefined) => actionIds ?? [],
-}));
-
 vi.mock("~/lib/platform/storage/keys", () => ({
   STORAGE_KEYS: {
     settings: "settings",
@@ -177,6 +173,7 @@ import {
 describe("fallback translation settings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
     mocks.storageLocalGet.mockResolvedValue({});
     mocks.storageLocalSet.mockResolvedValue(undefined);
   });
@@ -226,11 +223,43 @@ describe("fallback translation settings", () => {
     });
   });
 
-  it("defaults new installs to Chinese target language with native-first disabled", async () => {
+  it("falls back to the app target language with native-first disabled", async () => {
+    vi.stubGlobal("navigator", {
+      languages: ["it-IT"],
+      language: "it-IT",
+    });
+
     const settings = await getSettings();
 
     expect(settings.defaultTargetLanguage).toBe("zh-CN");
     expect(settings.nativeFirst).toBe(false);
+  });
+
+  it("uses the browser language as the new-install target when it matches common options", async () => {
+    vi.stubGlobal("navigator", {
+      languages: ["fr-CA", "en-US"],
+      language: "fr-CA",
+    });
+
+    const settings = await getSettings();
+
+    expect(settings.defaultTargetLanguage).toBe("fr");
+  });
+
+  it("keeps a stored target language before browser preferences", async () => {
+    vi.stubGlobal("navigator", {
+      languages: ["fr-CA", "en-US"],
+      language: "fr-CA",
+    });
+    mocks.storageLocalGet.mockResolvedValue({
+      settings: {
+        defaultTargetLanguage: "ja",
+      },
+    });
+
+    const settings = await getSettings();
+
+    expect(settings.defaultTargetLanguage).toBe("ja");
   });
 
   it("sets selectedProviderId", async () => {

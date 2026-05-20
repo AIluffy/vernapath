@@ -1,5 +1,4 @@
 import type { AiSettings, OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
-import type { DebugActionId } from "~/lib/support/debug/actions";
 import type {
   FallbackTranslationSettings,
   TranslationProviderUserConfig,
@@ -29,7 +28,6 @@ export interface UserSettings {
   showFloatingSwitcher: boolean;
   disabledRecipeHosts: string[];
   debug: boolean;
-  debugEnabledActions: DebugActionId[];
   fallbackTranslation: FallbackTranslationSettings;
 }
 

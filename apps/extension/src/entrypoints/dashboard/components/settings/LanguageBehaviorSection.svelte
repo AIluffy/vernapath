@@ -43,7 +43,7 @@
   <div class="settings-list">
     <SettingRow
       label="Source language"
-      hint="Use auto detect by default or lock the resolver to a specific source language."
+      hint="Used only as a fallback when the current page language cannot be detected."
     >
       <LanguageSelector
         value={value.sourceLanguage}

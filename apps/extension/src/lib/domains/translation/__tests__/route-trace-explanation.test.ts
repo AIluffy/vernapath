@@ -38,7 +38,7 @@ function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrac
   };
 }
 
-describe("page debug route explanation", () => {
+describe("route trace explanation", () => {
   it("keeps the selected provider human-readable and adds reason-code summaries for skipped attempts", () => {
     const explanation = buildPageRouteExplanation(createTrace());
 

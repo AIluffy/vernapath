@@ -28,7 +28,7 @@ export async function runTranslationPipeline(
   } = {},
 ): Promise<TranslationResult> {
   if (options.allowedProviderIds && options.allowedProviderIds.length === 0) {
-    throw new Error("Enable at least one translation action in the debug whitelist.");
+    throw new Error("At least one translation provider must be allowed.");
   }
 
   const routePlan = await planTranslationRoute(input, {
