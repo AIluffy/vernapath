@@ -24,6 +24,19 @@ type WebLlmModule = {
   prebuiltAppConfig: WebLlmPrebuiltAppConfig;
 };
 
+const TRANSLATION_MODEL_PATTERNS = [
+  /^Qwen3-\d+(?:\.\d+)?B-/i,
+  /^Qwen2(?:\.5)?-\d+(?:\.\d+)?B-Instruct-/i,
+  /^DeepSeek-R1-Distill-Qwen-\d+B-/i,
+];
+
+const NON_TRANSLATION_MODEL_PATTERNS = [
+  /(?:^|-)embed(?:-|$)/i,
+  /(?:^|-)Base(?:-|$)/i,
+  /(?:^|-)Coder(?:-|$)/i,
+  /(?:^|-)Math(?:-|$)/i,
+];
+
 function formatModelLabel(modelId: string): string {
   return modelId.replace(/-MLC$/, "").replace(/-/g, " ");
 }
@@ -36,6 +49,19 @@ function extractFamily(modelId: string): string {
 async function loadPrebuiltModelRecords(): Promise<WebLlmPrebuiltModelRecord[]> {
   const { prebuiltAppConfig } = (await import("@mlc-ai/web-llm")) as WebLlmModule;
   return prebuiltAppConfig.model_list;
+}
+
+export function isWebLlmTranslationModelId(modelId: string): boolean {
+  const normalizedModelId = modelId.trim();
+  if (!normalizedModelId) {
+    return false;
+  }
+
+  if (NON_TRANSLATION_MODEL_PATTERNS.some((pattern) => pattern.test(normalizedModelId))) {
+    return false;
+  }
+
+  return TRANSLATION_MODEL_PATTERNS.some((pattern) => pattern.test(normalizedModelId));
 }
 
 function toWebLlmModelOption(model: WebLlmPrebuiltModelRecord): WebLlmModelOption {
@@ -55,5 +81,8 @@ function compareWebLlmModelOptions(left: WebLlmModelOption, right: WebLlmModelOp
 
 export async function getWebLlmModelOptions(): Promise<WebLlmModelOption[]> {
   const models = await loadPrebuiltModelRecords();
-  return models.map(toWebLlmModelOption).sort(compareWebLlmModelOptions);
+  return models
+    .filter((model) => isWebLlmTranslationModelId(model.model_id))
+    .map(toWebLlmModelOption)
+    .sort(compareWebLlmModelOptions);
 }

@@ -24,4 +24,24 @@ describe("buildProviderScopedTranslationProviderContext", () => {
     expect(context.apiKeyRef).toBe("azure-key");
     expect(context.region).toBe("eastus");
   });
+
+  it("keeps browser-runtime translation allowed when startup mode is lite", () => {
+    const settings = {
+      fallbackTranslation: normalizeFallbackTranslationSettings({
+        providerConfigs: {
+          webllm: {
+            enabled: true,
+            transport: "browser-direct",
+            model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          },
+        },
+      }),
+      startupMode: "lite",
+    } as ExtensionSettings;
+
+    const context = buildProviderScopedTranslationProviderContext(settings, "webllm");
+
+    expect(context.currentMode).toBe("lite");
+    expect(context.allowBrowserRuntimeTranslation).toBe(true);
+  });
 });

@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   getSettings: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
+  setExclusiveFallbackProvider: vi.fn(),
+  getRuntimeSummary: vi.fn(),
+  inferTranslationProviderDefinition: vi.fn(),
+  getRegisteredTranslationProviders: vi.fn(),
+  getFallbackProviderConfig: vi.fn(),
+  readJsonWithTimeout: vi.fn(),
 }));
 
 vi.mock("~/lib/domains/ai/providers/ollama", () => ({
@@ -47,7 +54,7 @@ vi.mock("~/lib/support/diagnostics/diagnostics-contract", () => ({
 }));
 
 vi.mock("~/lib/support/observability/runtime-summary", () => ({
-  getRuntimeSummary: vi.fn(async () => ({
+  getRuntimeSummary: mocks.getRuntimeSummary.mockImplementation(async () => ({
     providers: [],
     recentLogs: [],
     latestRoute: undefined,
@@ -86,10 +93,7 @@ vi.mock("~/lib/platform/runtime/mode-manager", () => ({
 }));
 
 vi.mock("~/lib/platform/storage/settings", () => ({
-  getProviderSettingsEntry: vi.fn(() => ({
-    baseUrl: "http://localhost:11434",
-    model: "",
-  })),
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
   getSettings: mocks.getSettings,
   removeAiCustomProvider: vi.fn(),
   setAiCatalogMaxAgeHours: vi.fn(),
@@ -110,6 +114,7 @@ vi.mock("~/lib/platform/storage/settings", () => ({
   setDefaultTargetLanguage: vi.fn(),
   setDetectionStrictness: vi.fn(),
   setDiagnosticsEnabled: vi.fn(),
+  setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
   setFallbackTranslationMode: vi.fn(),
   setLlmRecipeAssistEnabled: vi.fn(),
   setLocaleNormalizationStrategy: vi.fn(),
@@ -162,25 +167,40 @@ vi.mock("~/lib/platform/storage/state", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/provider-definitions", () => ({
-  inferTranslationProviderDefinition: vi.fn(() => ({
-    configSchema: [],
-  })),
+  DEFAULT_LM_STUDIO_BASE_URL: "http://localhost:1234/v1",
+  inferTranslationProviderDefinition: mocks.inferTranslationProviderDefinition.mockImplementation(
+    () => ({
+      configSchema: [],
+    }),
+  ),
 }));
 
 vi.mock("~/lib/domains/translation/providers/base", () => ({
-  getRegisteredTranslationProviders: vi.fn(() => []),
+  getRegisteredTranslationProviders: mocks.getRegisteredTranslationProviders.mockImplementation(
+    () => [],
+  ),
   normalizeRegisteredTranslationProviderId: (providerId: string | undefined) => providerId,
 }));
 
 vi.mock("~/lib/domains/translation/selection", () => ({
-  getFallbackProviderConfig: vi.fn(() => ({})),
+  getFallbackProviderConfig: mocks.getFallbackProviderConfig.mockImplementation(() => ({})),
+}));
+
+vi.mock("~/lib/domains/ai/runtime/healthcheck", () => ({
+  normalizeBaseUrl: (baseUrl?: string, fallback = "http://localhost:11434") =>
+    (baseUrl || fallback).replace(/\/+$/, ""),
+  readJsonWithTimeout: mocks.readJsonWithTimeout,
 }));
 
 vi.mock("~/lib/domains/language/common-language-options", () => ({
   COMMON_LANGUAGE_OPTIONS: [],
 }));
 
-import { saveSelectedFallbackProviderConfigFieldValue } from "../app-settings-service";
+import {
+  getAppSettingsSummary,
+  saveSelectedFallbackProviderConfigFieldValue,
+  saveSelectedFallbackProviderValue,
+} from "../app-settings-service";
 
 function createSettings() {
   return {
@@ -201,8 +221,151 @@ function createSettings() {
       },
       providerConfigs: {},
     },
+    defaultTargetLanguage: "en",
+    themePreference: "system",
+    defaultMode: "balanced",
+    startupMode: "auto",
+    nativeFirst: true,
+    autoSwitchToDefaultLanguage: true,
+    sourceLanguage: "auto",
+    defaultPageBehavior: "unavailable-only",
+    detectionStrictness: "balanced",
+    localeNormalizationStrategy: "smart",
+    minConfidenceForSkippingLlm: 0.7,
+    showFloatingSwitcher: true,
+    llmRecipeAssistEnabled: true,
+    debug: false,
+    diagnosticsEnabled: true,
+    performanceTracingEnabled: false,
+    maxRecentLogs: 20,
+    cacheEnabled: true,
+    recipeCacheEnabled: true,
+    translationCacheEnabled: true,
+    webllmEnabled: true,
+    webllmAutoWarmup: false,
+    preferredWebllmModel: "",
+    recipeCacheTtlHours: 168,
+    maxCacheEntries: 200,
+    ollamaHealthCheckIntervalMinutes: 5,
+    wasmNmtEnabled: true,
+    wasmNmtAutoInitialize: false,
+    ollamaBaseUrl: "http://localhost:11434",
   };
 }
+
+function createRuntimeSummary() {
+  return {
+    providers: [
+      {
+        id: "lmstudio",
+        kind: "provider",
+        name: "LM Studio",
+        role: "Fallback provider",
+        description: "Local OpenAI-compatible server",
+        providerClass: "local-server",
+        state: "ready",
+        supported: true,
+        actionLabel: "Ready",
+        detail: "Ready",
+        badges: ["local"],
+      },
+    ],
+    recentLogs: [],
+    latestRoute: undefined,
+    runtimeMode: "auto",
+    startupMode: "auto",
+    browserTarget: { family: "chrome" },
+    currentPageSummary: { url: "https://example.test" },
+    permissionSummary: {},
+    cacheSummary: {
+      capability: { entries: 0 },
+      recipe: { entries: 0 },
+      translation: { entries: 0 },
+    },
+    webllmCachedModels: [],
+  };
+}
+
+describe("getAppSettingsSummary", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getProviderSettingsEntry.mockImplementation((settings, providerId = "ollama") => {
+      if (providerId === "ollama") {
+        return {
+          baseUrl: settings.ollamaBaseUrl,
+          model: "",
+        };
+      }
+
+      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
+    });
+    mocks.getSettings.mockResolvedValue({
+      ...createSettings(),
+      fallbackTranslation: {
+        mode: "strict-selected-provider",
+        selection: {
+          selectedProviderId: "lmstudio",
+        },
+        providerConfigs: {
+          lmstudio: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://localhost:1234/v1",
+            model: "",
+          },
+        },
+      },
+    });
+    mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
+    mocks.getRegisteredTranslationProviders.mockReturnValue([{ id: "lmstudio" }]);
+    mocks.inferTranslationProviderDefinition.mockReturnValue({
+      configSchema: [
+        {
+          key: "model",
+          label: "Model",
+          description: "Model identifier",
+          type: "model",
+          required: true,
+        },
+      ],
+    });
+    mocks.getFallbackProviderConfig.mockReturnValue({
+      baseUrl: "http://localhost:1234/v1",
+      model: "",
+    });
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [
+        {
+          type: "llm",
+          key: "qwen2.5-7b-instruct",
+          display_name: "Qwen 2.5 7B Instruct",
+        },
+        {
+          type: "embedding",
+          key: "text-embedding-nomic-embed-text-v1.5-embedding",
+          display_name: "Nomic Embed Text v1.5",
+        },
+        {
+          type: "llm",
+          key: "deepseek-r1-distill-qwen-7b",
+          display_name: "DeepSeek R1 Distill Qwen 7B",
+        },
+      ],
+    });
+  });
+
+  it("adds LM Studio model suggestions to selected fallback config fields", async () => {
+    const summary = await getAppSettingsSummary();
+
+    expect(mocks.readJsonWithTimeout).toHaveBeenCalledWith("http://localhost:1234/api/v1/models", {
+      method: "GET",
+    });
+    expect(summary.fallbackProviderConfigFields[0]?.suggestions).toEqual([
+      "qwen2.5-7b-instruct",
+      "deepseek-r1-distill-qwen-7b",
+    ]);
+  });
+});
 
 describe("saveSelectedFallbackProviderConfigFieldValue", () => {
   beforeEach(() => {
@@ -241,5 +404,11 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
         },
       },
     });
+  });
+
+  it("applies provider selection as an exclusive fallback route", async () => {
+    await saveSelectedFallbackProviderValue("webllm");
+
+    expect(mocks.setExclusiveFallbackProvider).toHaveBeenCalledWith("webllm");
   });
 });

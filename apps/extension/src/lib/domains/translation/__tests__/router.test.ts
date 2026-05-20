@@ -374,6 +374,42 @@ describe("translation router", () => {
     expect(inspection.decision?.reason).toContain("scoped directly to this provider");
   });
 
+  it("selects ready WebLLM fallback without blocking it in lite runtime mode", async () => {
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        transport: "browser-direct",
+        detail:
+          "WebLLM runtime is ready with model Llama-3.2-1B-Instruct-q4f16_1-MLC on apple GPU.",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "webllm",
+        }),
+        currentMode: "lite",
+      },
+    );
+
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]).toEqual(
+      expect.objectContaining({
+        providerId: "webllm",
+        reasonCode: "selected",
+      }),
+    );
+    expect(inspection.decision?.providerId).toBe("webllm");
+  });
+
   it("fails immediately when the selected provider is unavailable", async () => {
     routeTestState.statuses.set(
       "ollama",

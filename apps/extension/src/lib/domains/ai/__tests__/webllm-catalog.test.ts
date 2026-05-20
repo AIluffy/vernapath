@@ -16,31 +16,66 @@ vi.mock("@mlc-ai/web-llm", () => ({
         vram_required_MB: 376.06,
         low_resource_required: true,
       },
+      {
+        model_id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        vram_required_MB: 1629.75,
+        low_resource_required: true,
+      },
+      {
+        model_id: "Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC",
+        vram_required_MB: 2504.76,
+        low_resource_required: true,
+      },
+      {
+        model_id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+        vram_required_MB: 5106.67,
+        overrides: {
+          context_window_size: 4096,
+        },
+      },
+      {
+        model_id: "snowflake-arctic-embed-s-q0f32-MLC-b4",
+        vram_required_MB: 238.71,
+      },
     ],
   },
 }));
 
-import { getWebLlmModelOptions } from "../webllm-catalog";
+import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
+import { getWebLlmModelOptions, isWebLlmTranslationModelId } from "../webllm-catalog";
 
 describe("WebLLM catalog", () => {
-  it("builds sorted model options from WebLLM prebuiltAppConfig", async () => {
+  it("builds sorted translation-capable model options from WebLLM prebuiltAppConfig", async () => {
     await expect(getWebLlmModelOptions()).resolves.toEqual([
       {
-        value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
-        label: "SmolLM2 360M Instruct q4f16_1",
-        vram: 376.06,
+        value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        label: "Qwen2.5 1.5B Instruct q4f16_1",
+        vram: 1629.75,
         contextWindow: 4096,
         lowResource: true,
-        family: "SmolLM2",
+        family: "Qwen2.5",
       },
       {
-        value: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-        label: "Llama 3.2 1B Instruct q4f16_1",
-        vram: 1128,
-        contextWindow: 2048,
+        value: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+        label: "DeepSeek R1 Distill Qwen 7B q4f16_1",
+        vram: 5106.67,
+        contextWindow: 4096,
         lowResource: false,
-        family: "Llama-3.2",
+        family: "DeepSeek-R1-Distill-Qwen",
       },
     ]);
+  });
+
+  it("keeps the default WebLLM model inside the translation-capable set", () => {
+    expect(DEFAULT_WEBLLM_MODEL).toBe("Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
+    expect(isWebLlmTranslationModelId(DEFAULT_WEBLLM_MODEL)).toBe(true);
+  });
+
+  it("classifies WebLLM model ids for translation fallback", () => {
+    expect(isWebLlmTranslationModelId("Qwen3-0.6B-q4f16_1-MLC")).toBe(true);
+    expect(isWebLlmTranslationModelId("Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC")).toBe(false);
+    expect(isWebLlmTranslationModelId("Qwen2.5-Math-1.5B-Instruct-q4f16_1-MLC")).toBe(false);
+    expect(isWebLlmTranslationModelId("Llama-3.2-1B-Instruct-q4f16_1-MLC")).toBe(false);
+    expect(isWebLlmTranslationModelId("snowflake-arctic-embed-s-q0f32-MLC-b4")).toBe(false);
   });
 });

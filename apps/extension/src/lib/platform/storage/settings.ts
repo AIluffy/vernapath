@@ -8,6 +8,7 @@ import { normalizeDebugActionIds, type DebugActionId } from "~/lib/support/debug
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
 import {
+  createExclusiveFallbackTranslationSettings,
   getFallbackProviderConfig,
   getFallbackProviderPriority,
   normalizeFallbackTranslationSettings,
@@ -233,6 +234,24 @@ export async function setSelectedFallbackProvider(
       selection: {
         selectedProviderId: normalizedProviderId,
       },
+    },
+  });
+}
+
+export async function setExclusiveFallbackProvider(
+  providerId: TranslationProviderId,
+): Promise<ExtensionSettings> {
+  const settings = await getSettings();
+  const nextFallback = createExclusiveFallbackTranslationSettings(
+    settings.fallbackTranslation,
+    providerId,
+  );
+
+  return updateSettings({
+    fallbackTranslation: {
+      mode: nextFallback.mode,
+      selection: nextFallback.selection,
+      providerConfigs: nextFallback.providerConfigs,
     },
   });
 }
@@ -525,6 +544,63 @@ export async function setProviderModel(
       },
     },
   });
+}
+
+export async function setFallbackProviderConfigField(
+  providerId: TranslationProviderId,
+  fieldKey: string,
+  value: string | boolean,
+): Promise<ExtensionSettings> {
+  switch (fieldKey) {
+    case "enabled":
+      return setProviderEnabled(providerId, Boolean(value));
+    case "transport":
+      return setProviderTransport(providerId, value as TranslationTransport);
+    case "baseUrl":
+      return setProviderBaseUrl(providerId, String(value));
+    case "model": {
+      const normalizedModel = normalizeProviderString(String(value));
+      return updateSettings({
+        ...(providerId === "ollama"
+          ? {
+              preferredOllamaModel: normalizedModel ?? "",
+            }
+          : providerId === "webllm"
+            ? {
+                preferredWebllmModel: normalizedModel ?? DEFAULT_WEBLLM_MODEL,
+              }
+            : {}),
+        fallbackTranslation: {
+          selection: {
+            selectedModel: normalizedModel,
+          },
+          providerConfigs: {
+            [providerId]: {
+              model: normalizedModel,
+            },
+          },
+        },
+      });
+    }
+    case "loadPolicy":
+      return setFallbackProviderConfig(providerId, {
+        loadPolicy: (String(value) || undefined) as TranslationProviderUserConfig["loadPolicy"],
+      });
+    case "registryUrl":
+      return setFallbackProviderConfig(providerId, {
+        registryUrl: normalizeProviderString(String(value)),
+      });
+    case "apiKeyRef":
+      return setFallbackProviderConfig(providerId, {
+        apiKeyRef: normalizeProviderString(String(value)),
+      });
+    case "region":
+      return setFallbackProviderConfig(providerId, {
+        region: normalizeProviderString(String(value)),
+      });
+    default:
+      return getSettings();
+  }
 }
 
 export async function setDetectionStrictness(

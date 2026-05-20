@@ -2,9 +2,8 @@
   import { onMount, tick } from "svelte";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import LanguagesIcon from "@lucide/svelte/icons/languages";
-  import ActivityIcon from "@lucide/svelte/icons/activity";
   import { Button } from "~/components/ui/button/index.js";
-  import { Checkbox } from "~/components/ui/checkbox/index.js";
+  import { Switch } from "~/components/ui/switch/index.js";
   import {
     Card,
     CardContent,
@@ -19,31 +18,34 @@
     ResolvedLanguageEntry,
     SiteLanguageCapability,
   } from "~/lib/domains/language/types";
-  import {
-    DEBUG_ACTION_DEFINITIONS,
-    DEBUG_ACTION_PROVIDER_GROUPS,
-    getDebugTranslationProviderIds,
-    normalizeDebugActionIds,
-    type DebugActionId,
-  } from "~/lib/support/debug/actions";
   import { subscribeLanguageStatus } from "~/lib/platform/messaging/content-handlers";
   import {
     requestLanguageSwitch,
     requestOpenDashboard,
+    requestOffscreenTask,
     requestProviderModels,
-    requestTranslationFallback,
   } from "~/lib/platform/messaging/rpc";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
+  import {
+    getStoredWebLlmCachedModels,
+    getStoredWebLlmRuntimeState,
+  } from "~/lib/platform/storage/state";
   import {
     getSettings,
-    setDebugEnabledActions,
-    setPreferredOllamaModel,
+    setDefaultTargetLanguage,
+    setExclusiveFallbackProvider,
+    setFallbackProviderConfigField,
+    setNativeFirst,
     type ExtensionSettings,
   } from "~/lib/platform/storage/settings";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import {
     clampFloatingLauncherPosition,
+    createFloatingWebLlmModelLoad,
+    createFloatingProviderSettingsModel,
     createEmptyCapability,
-    getGroupSelectionState as getDebugGroupSelectionState,
+    getDefaultFloatingLauncherPosition,
     getInitialLanguageStatus,
   } from "./launcher-helpers";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
@@ -64,6 +66,7 @@
   }
 
   const VIEWPORT_MARGIN = 16;
+  const DEFAULT_VIEWPORT_INSET = 48;
   const DRAG_THRESHOLD = 4;
 
   let { capability, entries = [], defaultTargetLanguage }: Props = $props();
@@ -100,19 +103,24 @@
   })();
 
   let isApplying = $state(false);
-  let isTestingNative = $state(false);
-  let isTestingFallback = $state(false);
   let isOpeningDashboard = $state(false);
   let isExpanded = $state(false);
   let currentCapability = $state<SiteLanguageCapability>(initialState.capability);
   let currentEntries = $state<ResolvedLanguageEntry[]>(initialState.entries);
   let selectedLanguage = $state(initialState.selectedLanguage);
+  let currentSettings = $state<ExtensionSettings | null>(null);
+  let nativeFirstEnabled = $state(true);
+  let selectedFallbackProvider = $state<TranslationProviderId>("ollama");
+  let settingsSavingKey = $state("");
   let status = $state<LanguageUiStatus>(initialState.status);
   let statusDetail = $state("");
-  let enabledDebugActions = $state<DebugActionId[]>([]);
   let ollamaModels = $state<string[]>([]);
-  let selectedOllamaModel = $state<string>("");
   let ollamaModelsLoading = $state(false);
+  let lmstudioModels = $state<string[]>([]);
+  let lmstudioModelsLoading = $state(false);
+  let webllmRuntimeState = $state<StoredWebLlmRuntimeState | null>(null);
+  let webllmCachedModels = $state<string[]>([]);
+  let webllmActionLoading = $state<"initialize" | "retry" | "">("");
   let launcherElement = $state<HTMLDivElement | null>(null);
   let launcherX = $state(0);
   let launcherY = $state(0);
@@ -141,10 +149,19 @@
       ? `position: fixed; left: ${launcherX}px; top: ${launcherY}px;`
       : undefined,
   );
-  const enabledTranslationProviders = $derived(getDebugTranslationProviderIds(enabledDebugActions));
-  const canRunNativeSwitchTest = $derived(enabledDebugActions.includes("native.switch"));
-  const canRunFallbackTest = $derived(enabledTranslationProviders.length > 0);
-  const testWhitelistEmpty = $derived(enabledDebugActions.length === 0);
+  const providerSettingsModel = $derived(
+    currentSettings
+      ? createFloatingProviderSettingsModel(currentSettings, {
+          ollamaModelOptions: ollamaModels,
+          lmstudioModelOptions: lmstudioModels,
+        })
+      : null,
+  );
+  const webllmModelLoad = $derived(
+    currentSettings
+      ? createFloatingWebLlmModelLoad(currentSettings, webllmRuntimeState, webllmCachedModels)
+      : null,
+  );
 
   function applyLanguageState(
     nextCapability: SiteLanguageCapability,
@@ -160,8 +177,14 @@
   }
 
   function syncSettings(settings: ExtensionSettings): void {
-    enabledDebugActions = normalizeDebugActionIds(settings.debugEnabledActions);
-    selectedOllamaModel = settings.preferredOllamaModel || settings.ollamaBaseUrl ? '' : '';
+    currentSettings = settings;
+    selectedLanguage = getConfiguredSelection(settings.defaultTargetLanguage);
+    nativeFirstEnabled = settings.nativeFirst;
+    selectedFallbackProvider = createFloatingProviderSettingsModel(settings).selectedProviderId;
+
+    if (selectedFallbackProvider === "lmstudio") {
+      void loadLmStudioModels(settings);
+    }
   }
 
   async function loadOllamaModels(): Promise<void> {
@@ -174,9 +197,6 @@
       const settings = await getSettings();
       const result = await requestProviderModels("ollama", settings.ollamaBaseUrl);
       ollamaModels = result.models;
-      if (!selectedOllamaModel) {
-        selectedOllamaModel = settings.preferredOllamaModel || result.detectedModel || '';
-      }
     } catch {
       ollamaModels = [];
     } finally {
@@ -184,38 +204,125 @@
     }
   }
 
-  async function handleOllamaModelChange(model: string): Promise<void> {
-    selectedOllamaModel = model;
-    await setPreferredOllamaModel(model);
+  async function loadLmStudioModels(settingsOverride?: ExtensionSettings): Promise<void> {
+    if (lmstudioModelsLoading) {
+      return;
+    }
+
+    lmstudioModelsLoading = true;
+    try {
+      const settings = settingsOverride ?? (await getSettings());
+      const baseUrl = settings.fallbackTranslation.providerConfigs.lmstudio?.baseUrl;
+      const result = await requestProviderModels("lmstudio", baseUrl);
+      lmstudioModels = result.models;
+    } catch {
+      lmstudioModels = [];
+    } finally {
+      lmstudioModelsLoading = false;
+    }
   }
 
-  function getGroupSelectionState(actionIds: DebugActionId[]): {
-    checked: boolean;
-    indeterminate: boolean;
-  } {
-    return getDebugGroupSelectionState(actionIds, enabledDebugActions);
+  async function loadWebLlmState(): Promise<void> {
+    try {
+      const [runtimeState, cachedModels] = await Promise.all([
+        getStoredWebLlmRuntimeState(),
+        getStoredWebLlmCachedModels(),
+      ]);
+      webllmRuntimeState = runtimeState;
+      webllmCachedModels = cachedModels;
+    } catch {
+      webllmRuntimeState = null;
+      webllmCachedModels = [];
+    }
   }
 
-  async function applyDebugWhitelist(nextActions: DebugActionId[]): Promise<void> {
-    const normalized = normalizeDebugActionIds(nextActions);
-    enabledDebugActions = normalized;
-    await setDebugEnabledActions(normalized);
+  async function persistPanelSetting(
+    key: string,
+    action: () => Promise<ExtensionSettings>,
+  ): Promise<void> {
+    if (settingsSavingKey) {
+      return;
+    }
+
+    settingsSavingKey = key;
+    try {
+      syncSettings(await action());
+    } catch (error: unknown) {
+      statusDetail =
+        error instanceof Error ? error.message : "Unable to save the floating panel setting.";
+    } finally {
+      settingsSavingKey = "";
+    }
   }
 
-  async function toggleDebugAction(actionId: DebugActionId): Promise<void> {
-    const nextActions = enabledDebugActions.includes(actionId)
-      ? enabledDebugActions.filter((candidate) => candidate !== actionId)
-      : [...enabledDebugActions, actionId];
-
-    await applyDebugWhitelist(nextActions);
+  async function handleTargetLanguageSelect(language: string): Promise<void> {
+    selectedLanguage = getConfiguredSelection(language);
+    await persistPanelSetting("target-language", () => setDefaultTargetLanguage(selectedLanguage));
   }
 
-  async function toggleProviderGroup(actionIds: DebugActionId[]): Promise<void> {
-    const { checked } = getGroupSelectionState(actionIds);
-    const retained = enabledDebugActions.filter((actionId) => !actionIds.includes(actionId));
-    const nextActions = checked ? retained : [...retained, ...actionIds];
+  async function handleNativeFirstToggle(nextValue: boolean): Promise<void> {
+    nativeFirstEnabled = nextValue;
+    await persistPanelSetting("native-first", () => setNativeFirst(nextValue));
+  }
 
-    await applyDebugWhitelist(nextActions);
+  async function handleFallbackProviderChange(providerId: TranslationProviderId): Promise<void> {
+    selectedFallbackProvider = providerId;
+    await persistPanelSetting("fallback-provider", () => setExclusiveFallbackProvider(providerId));
+
+    if (providerId === "ollama") {
+      void loadOllamaModels();
+    }
+
+    if (providerId === "lmstudio") {
+      void loadLmStudioModels();
+    }
+
+    if (providerId === "webllm") {
+      void loadWebLlmState();
+    }
+  }
+
+  async function handleFallbackProviderConfigChange(
+    fieldKey: string,
+    value: string | boolean,
+  ): Promise<void> {
+    const providerId = selectedFallbackProvider;
+
+    await persistPanelSetting(`${providerId}-${fieldKey}`, () =>
+      setFallbackProviderConfigField(providerId, fieldKey, value),
+    );
+
+    if (providerId === "webllm" && fieldKey === "model") {
+      void loadWebLlmState();
+    }
+
+    if (providerId === "lmstudio" && fieldKey === "baseUrl") {
+      void loadLmStudioModels();
+    }
+  }
+
+  async function handleWebLlmModelAction(): Promise<void> {
+    if (!webllmModelLoad?.action || webllmActionLoading) {
+      return;
+    }
+
+    const action = webllmModelLoad.action;
+    webllmActionLoading = action;
+    try {
+      const result = await requestOffscreenTask({
+        task: action === "retry" ? "webllm.retry" : "webllm.initialize",
+        model: webllmModelLoad.model,
+      });
+      if ("state" in result) {
+        webllmRuntimeState = result.state;
+      }
+      void loadWebLlmState();
+    } catch (error: unknown) {
+      statusDetail =
+        error instanceof Error ? error.message : "Unable to load the selected WebLLM model.";
+    } finally {
+      webllmActionLoading = "";
+    }
   }
 
   function handleDocumentPointerDown(event: PointerEvent) {
@@ -266,7 +373,11 @@
     }
 
     const rect = launcherElement.getBoundingClientRect();
-    const nextPosition = clampLauncherPosition(rect.left, rect.top);
+    const nextPosition = getDefaultFloatingLauncherPosition(
+      { width: rect.width, height: rect.height },
+      { width: window.innerWidth, height: window.innerHeight },
+      DEFAULT_VIEWPORT_INSET,
+    );
     launcherX = nextPosition.x;
     launcherY = nextPosition.y;
     hasMeasuredPosition = true;
@@ -341,8 +452,6 @@
       statusDetail = payload.detail ?? "";
       if (payload.status !== "switching") {
         isApplying = false;
-        isTestingNative = false;
-        isTestingFallback = false;
       }
     });
     const resizeObserver =
@@ -367,24 +476,29 @@
     window.addEventListener("resize", syncLauncherPositionToViewport);
     void getSettings().then(syncSettings);
     void loadOllamaModels();
+    void loadWebLlmState();
     void initializeLauncherPosition();
 
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown }>,
       areaName: string,
     ) => {
-      if (areaName !== "local" || !(STORAGE_KEYS.settings in changes)) {
+      if (areaName !== "local") {
         return;
       }
 
-      const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
-        | ExtensionSettings
-        | undefined;
-      if (!nextSettings) {
-        return;
+      if (STORAGE_KEYS.settings in changes) {
+        const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
+          | ExtensionSettings
+          | undefined;
+        if (nextSettings) {
+          syncSettings(nextSettings);
+        }
       }
 
-      syncSettings(nextSettings);
+      if (STORAGE_KEYS.state in changes) {
+        void loadWebLlmState();
+      }
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);
@@ -438,47 +552,6 @@
     }
   }
 
-  async function handleTestNativeSwitch() {
-    if (!selectedLanguage || isTestingNative || !canRunNativeSwitchTest) {
-      return;
-    }
-
-    isTestingNative = true;
-    try {
-      const result = await requestLanguageSwitch(selectedLanguage, {
-        debugAllowedActions: enabledDebugActions,
-      });
-      applyLanguageState(result.capability, result.entries, result.status);
-    } catch (error: unknown) {
-      status = "failed";
-      statusDetail =
-        error instanceof Error ? error.message : "Native switch test failed.";
-    } finally {
-      isTestingNative = false;
-    }
-  }
-
-  async function handleTestFallback() {
-    if (!selectedLanguage || isTestingFallback || !canRunFallbackTest) {
-      return;
-    }
-
-    isTestingFallback = true;
-    try {
-      const result = await requestTranslationFallback({
-        targetLanguage: selectedLanguage,
-        sourceLanguage: currentCapability.pageLang,
-        debugAllowedActions: enabledDebugActions,
-      });
-      applyLanguageState(result.capability, result.entries, result.status);
-    } catch (error: unknown) {
-      status = "failed";
-      statusDetail =
-        error instanceof Error ? error.message : "Fallback translation test failed.";
-    } finally {
-      isTestingFallback = false;
-    }
-  }
 </script>
 
 <div
@@ -607,6 +680,7 @@
             bind:value={selectedLanguage}
             options={COMMON_LANGUAGE_OPTIONS}
             placeholder="Choose a language"
+            onSelect={handleTargetLanguageSelect}
           />
 
           {#if statusDetail}
@@ -616,98 +690,183 @@
           {/if}
         </section>
 
-        <section class="launcher-control" aria-label="Quick test whitelist">
+        <section class="launcher-control" aria-label="Native switch preference">
+          <div class="launcher-setting-row">
+            <div class="launcher-section-head">
+              <p class="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Native switch
+              </p>
+              <p class="text-[12px] leading-5 text-muted-foreground">
+                Try the site's own language switch before using fallback translation.
+              </p>
+            </div>
+
+            <Switch
+              checked={nativeFirstEnabled}
+              disabled={settingsSavingKey === "native-first"}
+              aria-label={nativeFirstEnabled ? "Disable native switch" : "Enable native switch"}
+              onclick={() => void handleNativeFirstToggle(!nativeFirstEnabled)}
+            />
+          </div>
+        </section>
+
+        <section class="launcher-control" aria-label="Fallback translation provider">
           <div class="launcher-section-head">
-            <p class="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Quick tests
-            </p>
+            <label
+              class="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+              for="floating-provider-select"
+            >
+              Translation provider
+            </label>
             <p class="text-[12px] leading-5 text-muted-foreground">
-              These controls only affect test actions below. Normal apply switch keeps the default route.
+              Select one fallback engine. The plugin config is updated so only this provider is active.
             </p>
           </div>
 
-          {#if testWhitelistEmpty}
-            <div class="launcher-test-notice">
-              Enable at least one test action before running native or fallback tests.
-            </div>
-          {/if}
+          {#if providerSettingsModel}
+            <select
+              id="floating-provider-select"
+              class="launcher-model-dropdown launcher-provider-dropdown"
+              value={providerSettingsModel.selectedProviderId}
+              disabled={settingsSavingKey === "fallback-provider"}
+              onchange={(event) =>
+                void handleFallbackProviderChange(
+                  (event.currentTarget as HTMLSelectElement).value as TranslationProviderId,
+                )}
+            >
+              {#each providerSettingsModel.providerOptions as provider (provider.value)}
+                <option value={provider.value}>{provider.label}</option>
+              {/each}
+            </select>
 
-          <div class="launcher-test-groups">
-            {#each DEBUG_ACTION_PROVIDER_GROUPS as group (group.id)}
-              {@const groupState = getGroupSelectionState(group.actionIds)}
-              <div class="launcher-test-group">
-                <div class="launcher-test-group-header">
-                  <label class="launcher-test-checkbox-row">
-                    <Checkbox
-                      checked={groupState.checked}
-                      indeterminate={groupState.indeterminate}
-                      onclick={() => void toggleProviderGroup(group.actionIds)}
-                      aria-label={`Toggle ${group.label} test actions`}
-                    />
-                    <span class="launcher-test-group-copy">
-                      <span class="launcher-test-group-title">{group.label}</span>
-                      <span class="launcher-test-group-description">{group.description}</span>
+            {#if providerSettingsModel.configFields.length > 0}
+              <div class="launcher-provider-config-list">
+                {#each providerSettingsModel.configFields as field (field.key)}
+                  <label class="launcher-provider-config-field" for={`floating-provider-${field.key}`}>
+                    <span class="launcher-provider-config-copy">
+                      <span class="launcher-provider-config-title">{field.label}</span>
+                      <span class="launcher-provider-config-description">{field.description}</span>
                     </span>
-                  </label>
-                  <span class="floating-launcher-chip">
-                    {group.actionIds.filter((actionId) => enabledDebugActions.includes(actionId)).length}/{group.actionIds.length}
-                  </span>
-                </div>
 
-                <div class="launcher-test-action-list">
-                  {#each group.actionIds as actionId (actionId)}
-                    <label class="launcher-test-checkbox-row launcher-test-action-row">
-                      <Checkbox
-                        checked={enabledDebugActions.includes(actionId)}
-                        onclick={() => void toggleDebugAction(actionId)}
-                        aria-label={`Toggle ${DEBUG_ACTION_DEFINITIONS[actionId].label}`}
+                    {#if field.control === "select"}
+                      <select
+                        id={`floating-provider-${field.key}`}
+                        class="launcher-model-dropdown"
+                        value={String(field.value ?? "")}
+                        disabled={settingsSavingKey === `${providerSettingsModel.selectedProviderId}-${field.key}`}
+                        onchange={(event) =>
+                          void handleFallbackProviderConfigChange(
+                            field.key,
+                            (event.currentTarget as HTMLSelectElement).value,
+                          )}
+                      >
+                        {#if !String(field.value ?? "")}
+                          <option value="" disabled>{field.placeholder ?? `Select ${field.label}`}</option>
+                        {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
+                          <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
+                        {/if}
+                        {#each field.selectOptions ?? [] as option (option.value)}
+                          <option value={option.value}>{option.label}</option>
+                        {/each}
+                      </select>
+                    {:else if field.control === "switch"}
+                      <Switch
+                        checked={Boolean(field.value)}
+                        disabled={settingsSavingKey === `${providerSettingsModel.selectedProviderId}-${field.key}`}
+                        aria-label={`Toggle ${field.label}`}
+                        onclick={() => void handleFallbackProviderConfigChange(field.key, !field.value)}
                       />
-                      <span class="launcher-test-group-copy">
-                        <span class="launcher-test-group-title">
-                          {DEBUG_ACTION_DEFINITIONS[actionId].label}
-                        </span>
-                        <span class="launcher-test-group-description">
-                          {DEBUG_ACTION_DEFINITIONS[actionId].description}
-                        </span>
-                      </span>
-                    </label>
-                  {/each}
+                    {:else}
+                      <div class="launcher-provider-input-shell">
+                        <input
+                          id={`floating-provider-${field.key}`}
+                          class="launcher-model-dropdown"
+                          type={field.type === "url" ? "url" : "text"}
+                          value={String(field.value ?? "")}
+                          placeholder={field.placeholder}
+                          disabled={settingsSavingKey === `${providerSettingsModel.selectedProviderId}-${field.key}`}
+                          onchange={(event) =>
+                            void handleFallbackProviderConfigChange(
+                              field.key,
+                              (event.currentTarget as HTMLInputElement).value,
+                            )}
+                        />
+                      </div>
+                    {/if}
+                  </label>
+                {/each}
+              </div>
+            {/if}
+
+            {#if webllmModelLoad}
+              <div class="launcher-webllm-load" data-status={webllmModelLoad.status}>
+                <div class="launcher-webllm-load-header">
+                  <span class="launcher-webllm-load-title">WebLLM model</span>
+                  <span class="launcher-webllm-status-pill">{webllmModelLoad.statusLabel}</span>
                 </div>
 
-                {#if group.id === "ollama"}
-                  <div class="launcher-test-model-select">
-                    <label class="launcher-test-model-label" for="ollama-model-select">
-                      <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Model</span>
-                    </label>
-                    <div class="launcher-test-model-control">
-                      {#if ollamaModelsLoading}
-                        <span class="text-[11px] text-muted-foreground">Loading models…</span>
-                      {:else if ollamaModels.length > 0}
-                        <select
-                          id="ollama-model-select"
-                          class="launcher-model-dropdown"
-                          value={selectedOllamaModel}
-                          onchange={(event) => void handleOllamaModelChange((event.target as HTMLSelectElement).value)}
-                        >
-                          <option value="">Auto-detect</option>
-                          {#each ollamaModels as model (model)}
-                            <option value={model} selected={model === selectedOllamaModel}>
-                              {model}
-                            </option>
-                          {/each}
-                        </select>
-                      {:else}
-                        <span class="text-[11px] text-muted-foreground">
-                          {selectedOllamaModel || "No models detected"}
-                        </span>
-                      {/if}
+                <p class="launcher-webllm-model" title={webllmModelLoad.model}>
+                  {webllmModelLoad.model}
+                </p>
+
+                <p class="launcher-webllm-detail">
+                  {webllmModelLoad.detail}
+                </p>
+
+                {#if webllmModelLoad.busy}
+                  <div class="launcher-webllm-progress">
+                    <div
+                      class="launcher-webllm-progress-track"
+                      aria-label="WebLLM model loading progress"
+                      aria-valuemax="100"
+                      aria-valuemin="0"
+                      aria-valuenow={webllmModelLoad.progressPercent}
+                      role="progressbar"
+                    >
+                      <span
+                        class="launcher-webllm-progress-fill"
+                        style={`--launcher-webllm-progress: ${webllmModelLoad.progressPercent}%`}
+                      ></span>
+                    </div>
+                    <div class="launcher-webllm-progress-copy">
+                      <span>{webllmModelLoad.progressLabel ?? "Loading model"}</span>
+                      <span>
+                        {webllmModelLoad.progressPercent}%{webllmModelLoad.elapsedLabel
+                          ? ` - ${webllmModelLoad.elapsedLabel}`
+                          : ""}
+                      </span>
                     </div>
                   </div>
                 {/if}
+
+                <div class="launcher-webllm-load-footer">
+                  <span>{webllmModelLoad.cached ? "Cached locally" : "Download required"}</span>
+
+                  {#if webllmModelLoad.action}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="launcher-webllm-load-button h-8 rounded-[10px] px-3 text-[0.74rem]"
+                      disabled={Boolean(webllmActionLoading)}
+                      onclick={handleWebLlmModelAction}
+                    >
+                      {webllmActionLoading
+                        ? webllmActionLoading === "retry"
+                          ? "Retrying..."
+                          : "Loading..."
+                        : webllmModelLoad.actionLabel}
+                    </Button>
+                  {/if}
+                </div>
               </div>
-            {/each}
-          </div>
+            {/if}
+          {:else}
+            <p class="text-[12px] leading-5 text-muted-foreground">
+              Loading provider configuration...
+            </p>
+          {/if}
         </section>
+
       </CardContent>
 
       <CardFooter class="grid gap-[0.6rem] border-t border-border/78 bg-transparent pt-[0.9rem]">
@@ -720,30 +879,6 @@
           >
             {isApplying ? "Switching..." : "Apply Switch"}
           </Button>
-
-          <div class="grid gap-2 sm:grid-cols-2">
-            <Button
-              variant="outline"
-              class="h-10 w-full rounded-[14px] border-border/80 bg-transparent shadow-none"
-              type="button"
-              onclick={handleTestNativeSwitch}
-              disabled={!selectedLanguage || isTestingNative || !canRunNativeSwitchTest}
-            >
-              <LanguagesIcon class="size-4" />
-              {isTestingNative ? "Testing native..." : "Test Native"}
-            </Button>
-
-            <Button
-              variant="outline"
-              class="h-10 w-full rounded-[14px] border-border/80 bg-transparent shadow-none"
-              type="button"
-              onclick={handleTestFallback}
-              disabled={!selectedLanguage || isTestingFallback || !canRunFallbackTest}
-            >
-              <ActivityIcon class="size-4" />
-              {isTestingFallback ? "Testing fallback..." : "Test Fallback"}
-            </Button>
-          </div>
 
           <Button
             variant="outline"
@@ -992,87 +1127,50 @@
     background: hsl(var(--background) / 0.84);
   }
 
-  .launcher-test-notice {
-    padding: 0.72rem 0.85rem;
-    border: 1px solid hsl(var(--amber-300, 45 93% 47%) / 0.55);
-    border-radius: 0.85rem;
-    background: hsl(45 100% 96% / 0.85);
-    color: hsl(28 80% 28%);
-    font-size: 0.75rem;
-    line-height: 1.45;
-  }
-
-  .launcher-test-groups {
+  .launcher-setting-row {
     display: grid;
-    gap: 0.65rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.85rem;
   }
 
-  .launcher-test-group {
+  .launcher-provider-dropdown {
+    min-height: 2.5rem;
+  }
+
+  .launcher-provider-config-list {
     display: grid;
     gap: 0.55rem;
-    padding: 0.72rem;
-    border: 1px solid hsl(var(--border) / 0.78);
-    border-radius: 0.85rem;
-    background: hsl(var(--background) / 0.9);
+    padding-top: 0.1rem;
   }
 
-  .launcher-test-group-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.6rem;
-  }
-
-  .launcher-test-action-list {
+  .launcher-provider-config-field {
     display: grid;
-    gap: 0.45rem;
-  }
-
-  .launcher-test-checkbox-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.65rem;
+    gap: 0.4rem;
     min-width: 0;
   }
 
-  .launcher-test-action-row {
-    padding-top: 0.15rem;
-  }
-
-  .launcher-test-group-copy {
+  .launcher-provider-config-copy {
     display: grid;
-    gap: 0.12rem;
+    gap: 0.1rem;
     min-width: 0;
   }
 
-  .launcher-test-group-title {
+  .launcher-provider-input-shell {
+    min-width: 0;
+  }
+
+  .launcher-provider-config-title {
     font-size: 0.78rem;
     font-weight: 600;
     line-height: 1.3;
     color: hsl(var(--foreground));
   }
 
-  .launcher-test-group-description {
+  .launcher-provider-config-description {
     font-size: 0.7rem;
     line-height: 1.45;
     color: hsl(var(--muted-foreground));
-  }
-
-  .launcher-test-model-select {
-    display: grid;
-    gap: 0.3rem;
-    padding: 0.4rem 0.5rem 0.25rem 0.75rem;
-    margin-top: 0.25rem;
-    border-top: 1px solid hsl(var(--border) / 0.5);
-  }
-
-  .launcher-test-model-label {
-    display: block;
-  }
-
-  .launcher-test-model-control {
-    display: flex;
-    align-items: center;
   }
 
   .launcher-model-dropdown {
@@ -1084,6 +1182,122 @@
     color: hsl(var(--foreground));
     font-size: 0.8rem;
     line-height: 1.4;
+  }
+
+  .launcher-webllm-load {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.68rem;
+    border: 1px solid hsl(var(--border) / 0.82);
+    border-radius: 0.72rem;
+    background: hsl(var(--muted) / 0.18);
+  }
+
+  .launcher-webllm-load-header,
+  .launcher-webllm-load-footer,
+  .launcher-webllm-progress-copy {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .launcher-webllm-load-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: hsl(var(--foreground));
+  }
+
+  .launcher-webllm-status-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 9rem;
+    min-height: 1.35rem;
+    padding: 0.15rem 0.42rem;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border) / 0.8);
+    background: hsl(var(--background) / 0.78);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.64rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .launcher-webllm-load[data-status="ready"] .launcher-webllm-status-pill {
+    border-color: hsl(var(--primary) / 0.35);
+    color: hsl(var(--primary));
+  }
+
+  .launcher-webllm-load[data-status="error"] .launcher-webllm-status-pill,
+  .launcher-webllm-load[data-status="unsupported"] .launcher-webllm-status-pill {
+    border-color: hsl(var(--destructive) / 0.35);
+    color: hsl(var(--destructive));
+  }
+
+  .launcher-webllm-load[data-status="initializing"] .launcher-webllm-status-pill,
+  .launcher-webllm-load[data-status="warming-up"] .launcher-webllm-status-pill {
+    border-color: hsl(var(--primary) / 0.28);
+    color: hsl(var(--foreground));
+  }
+
+  .launcher-webllm-model,
+  .launcher-webllm-detail {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .launcher-webllm-model {
+    font-size: 0.73rem;
+    font-weight: 650;
+    line-height: 1.35;
+    color: hsl(var(--foreground));
+  }
+
+  .launcher-webllm-detail {
+    font-size: 0.68rem;
+    line-height: 1.45;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .launcher-webllm-progress {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .launcher-webllm-progress-track {
+    width: 100%;
+    height: 0.42rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: hsl(var(--border) / 0.7);
+  }
+
+  .launcher-webllm-progress-fill {
+    display: block;
+    width: var(--launcher-webllm-progress, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: hsl(var(--primary));
+    transition: width 180ms ease;
+  }
+
+  .launcher-webllm-progress-copy,
+  .launcher-webllm-load-footer {
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: hsl(var(--muted-foreground));
+  }
+
+  :global(.launcher-webllm-load-button) {
+    flex: 0 0 auto;
+    background: hsl(var(--background));
   }
 
   .floating-launcher-hint {

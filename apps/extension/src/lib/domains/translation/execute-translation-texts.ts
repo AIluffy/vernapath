@@ -59,6 +59,30 @@ function markFailedAttempt(
   );
 }
 
+function normalizeExecutionError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function createFailedExecutionResult(
+  plan: TranslationRoutePlan,
+  attemptedProviders: LatestRouteTraceAttempt[],
+  failureReason: string,
+  uniqueTextCount: number,
+  fallbackTriggered: boolean,
+): TranslationExecutionTextsResult {
+  return {
+    selectedCandidate: plan.primary,
+    translations: new Map(),
+    cacheHits: 0,
+    cacheMisses: uniqueTextCount,
+    attemptedProviders,
+    selectionReason: plan.primary.selectionReason,
+    fallbackTriggered,
+    primaryFailureReason: failureReason,
+    pendingCacheWrites: [],
+  };
+}
+
 async function executeCandidateTexts(
   plan: TranslationRoutePlan,
   candidate: TranslationFallbackRouteCandidate,
@@ -196,7 +220,24 @@ export async function executeTranslationTexts(
     return createEmptyExecutionResult(plan);
   }
 
-  const result = await executeCandidateTexts(plan, plan.primary, uniqueTexts, cacheContext);
+  let result: Awaited<ReturnType<typeof executeCandidateTexts>>;
+  try {
+    result = await executeCandidateTexts(plan, plan.primary, uniqueTexts, cacheContext);
+  } catch (error: unknown) {
+    const failureReason = normalizeExecutionError(error);
+    logger.warn("Selected translation provider execution failed", {
+      providerId: plan.primary.providerId,
+      error: failureReason,
+    });
+
+    return createFailedExecutionResult(
+      plan,
+      markFailedAttempt(plan.primary.attempts, failureReason),
+      failureReason,
+      uniqueTexts.length,
+      false,
+    );
+  }
 
   return {
     selectedCandidate: plan.primary,
@@ -264,5 +305,13 @@ export async function executeAutoFallbackTranslationTexts(
     }
   }
 
-  throw lastError ?? new Error("No provider in the explicit auto-fallback route could execute.");
+  const failureReason =
+    lastError?.message ?? "No provider in the explicit auto-fallback route could execute.";
+  return createFailedExecutionResult(
+    plan,
+    attempts,
+    primaryFailureReason ?? failureReason,
+    uniqueTexts.length,
+    candidates.length > 1,
+  );
 }

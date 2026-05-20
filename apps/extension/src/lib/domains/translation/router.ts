@@ -109,8 +109,7 @@ async function buildResolvedProviderContext(
     currentMode,
     eagerLifecycle: false,
     translationTask: context?.translationTask ?? "page-fallback",
-    allowBrowserRuntimeTranslation:
-      context?.allowBrowserRuntimeTranslation ?? currentMode === "enhanced",
+    allowBrowserRuntimeTranslation: context?.allowBrowserRuntimeTranslation ?? true,
   });
 
   return {
@@ -329,15 +328,6 @@ function evaluateProviderPolicy(
   const provider = getTranslationProviderById(providerId);
 
   if (provider?.kind === "browser-runtime") {
-    if (context.currentMode === "lite") {
-      return {
-        allowed: false,
-        transport: context.transport ?? provider.meta.transport,
-        reasonCode: "blocked-by-mode",
-        reason: `${provider.meta.label} translation is blocked in lite mode.`,
-      };
-    }
-
     if (context.allowBrowserRuntimeTranslation === false) {
       return {
         allowed: false,

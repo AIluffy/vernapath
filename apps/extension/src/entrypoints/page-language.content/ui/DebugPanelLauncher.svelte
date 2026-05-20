@@ -48,7 +48,6 @@
     formatProviderName,
     formatRuntimeLabel,
     formatTime,
-    getGroupSelectionState as getDebugGroupSelectionState,
     getInitialLanguageStatus,
     getPageHost,
   } from "./launcher-helpers";
@@ -294,7 +293,14 @@
     checked: boolean;
     indeterminate: boolean;
   } {
-    return getDebugGroupSelectionState(actionIds, enabledDebugActions);
+    const enabledCount = actionIds.filter((actionId) =>
+      enabledDebugActions.includes(actionId),
+    ).length;
+
+    return {
+      checked: enabledCount === actionIds.length,
+      indeterminate: enabledCount > 0 && enabledCount < actionIds.length,
+    };
   }
 
   async function applyDebugWhitelist(nextActions: DebugActionId[]): Promise<void> {

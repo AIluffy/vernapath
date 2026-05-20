@@ -2,30 +2,57 @@
   import SearchableSelect from "../controls/SearchableSelect.svelte";
   import SettingRow from "../SettingRow.svelte";
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
+  import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
-  import type { FallbackSettingsModel } from "../../lib/settings-page-model";
-  import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
+  import type {
+    FallbackSettingsModel,
+    WebLlmFallbackModelLoad,
+  } from "../../lib/settings-page-model";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
   interface Props {
     value: FallbackSettingsModel;
+    busy?: boolean;
     onNativeFirstChange: (value: boolean) => void | Promise<void>;
-    onFallbackModeChange: (value: FallbackTranslationMode) => void | Promise<void>;
     onSelectedProviderChange: (value: TranslationProviderId) => void | Promise<void>;
     onProviderConfigFieldChange: (
       providerId: TranslationProviderId,
       fieldKey: string,
       value: string | boolean,
     ) => void | Promise<void>;
+    onInitializeWebLlm?: () => void | Promise<void>;
+    onRetryWebLlm?: () => void | Promise<void>;
   }
 
   let {
     value,
+    busy = false,
     onNativeFirstChange,
-    onFallbackModeChange,
     onSelectedProviderChange,
     onProviderConfigFieldChange,
+    onInitializeWebLlm,
+    onRetryWebLlm,
   }: Props = $props();
+
+  function webLlmTone(
+    status: WebLlmFallbackModelLoad["status"],
+  ): "neutral" | "accent" | "success" {
+    if (status === "ready") {
+      return "success";
+    }
+
+    return status === "unsupported" || status === "error" ? "neutral" : "accent";
+  }
+
+  function handleWebLlmLoadAction() {
+    if (value.webllmModelLoad?.action === "retry") {
+      return onRetryWebLlm?.();
+    }
+
+    if (value.webllmModelLoad?.action === "initialize") {
+      return onInitializeWebLlm?.();
+    }
+  }
 </script>
 
 <div class="settings-group">
@@ -42,17 +69,6 @@
       <div class="settings-toggle-cell">
         <ToggleSwitch checked={value.nativeFirst} onToggle={onNativeFirstChange} />
       </div>
-    </SettingRow>
-
-    <SettingRow label="Fallback mode" hint={value.fallbackModeDescription}>
-      <SearchableSelect
-        value={value.fallbackTranslationMode}
-        options={value.fallbackModeOptions}
-        placeholder="Choose fallback mode"
-        searchPlaceholder="Search fallback modes"
-        triggerClass="w-full"
-        onSelect={(nextValue) => onFallbackModeChange(nextValue as FallbackTranslationMode)}
-      />
     </SettingRow>
   </div>
 </div>
@@ -128,7 +144,7 @@
     <div class="settings-list">
       {#each value.fallbackProviderConfigFields as field (field.key)}
         <SettingRow label={field.label} hint={field.hint}>
-          {#if field.type === "transport" || field.type === "load-policy"}
+          {#if field.control === "select"}
             <select
               class="settings-input"
               value={String(field.value ?? "")}
@@ -139,11 +155,16 @@
                   (event.currentTarget as HTMLSelectElement).value,
                 )}
             >
-              {#each field.options ?? [] as option (option.value)}
+              {#if !String(field.value ?? "")}
+                <option value="" disabled>{field.placeholder ?? `Select ${field.label}`}</option>
+              {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
+                <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
+              {/if}
+              {#each field.selectOptions ?? [] as option (option.value)}
                 <option value={option.value}>{option.label}</option>
               {/each}
             </select>
-          {:else if field.type === "boolean"}
+          {:else if field.control === "switch"}
             <div class="settings-toggle-cell">
               <ToggleSwitch
                 checked={Boolean(field.value)}
@@ -162,7 +183,6 @@
                 type={field.type === "url" ? "url" : "text"}
                 value={String(field.value ?? "")}
                 placeholder={field.placeholder}
-                list={field.suggestions?.length ? `provider-config-${field.key}` : undefined}
                 onchange={(event) =>
                   onProviderConfigFieldChange(
                     value.fallbackProviderDefinition!.id,
@@ -170,17 +190,75 @@
                     (event.currentTarget as HTMLInputElement).value,
                   )}
               />
-              {#if field.suggestions?.length}
-                <datalist id={`provider-config-${field.key}`}>
-                  {#each field.suggestions as suggestion (suggestion)}
-                    <option value={suggestion}></option>
-                  {/each}
-                </datalist>
-              {/if}
             </div>
           {/if}
         </SettingRow>
       {/each}
     </div>
+  {/if}
+
+  {#if value.webllmModelLoad}
+    <article class="settings-status-panel mt-3">
+      <div class="settings-status-header">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="settings-status-title">WebLLM model</p>
+            {#if value.webllmModelLoad.cached && !value.webllmModelLoad.ready}
+              <span class="settings-status-role">Cached</span>
+            {/if}
+          </div>
+          <p class="settings-status-copy">{value.webllmModelLoad.model}</p>
+        </div>
+
+        <StatusBadge
+          label={value.webllmModelLoad.statusLabel}
+          tone={webLlmTone(value.webllmModelLoad.status)}
+        />
+      </div>
+
+      <div class="settings-status-kv">
+        <div class="settings-status-kv-row">
+          <span>Runtime model</span>
+          <strong>{value.webllmModelLoad.runtimeModel}</strong>
+        </div>
+        <div class="settings-status-kv-row">
+          <span>Cache</span>
+          <strong>{value.webllmModelLoad.cached ? "Available" : "Missing"}</strong>
+        </div>
+      </div>
+
+      {#if value.webllmModelLoad.busy}
+        <div class="settings-progress">
+          <div class="settings-progress-header">
+            <span>{value.webllmModelLoad.progressLabel ?? value.webllmModelLoad.detail}</span>
+            <strong>{value.webllmModelLoad.progressPercent}%</strong>
+          </div>
+          <div class="settings-progress-track" aria-hidden="true">
+            <div
+              class="settings-progress-bar"
+              style={`width: ${value.webllmModelLoad.progressPercent}%`}
+            ></div>
+          </div>
+          {#if value.webllmModelLoad.elapsedLabel}
+            <p class="settings-status-detail">{value.webllmModelLoad.elapsedLabel}</p>
+          {/if}
+        </div>
+      {:else}
+        <p class="settings-status-detail">{value.webllmModelLoad.detail}</p>
+      {/if}
+
+      {#if value.webllmModelLoad.action}
+        <div class="settings-status-actions">
+          <button
+            class="settings-action-button"
+            type="button"
+            disabled={busy}
+            onclick={handleWebLlmLoadAction}
+          >
+            {value.webllmModelLoad.actionLabel}
+          </button>
+        </div>
+      {/if}
+    </article>
   {/if}
 </div>

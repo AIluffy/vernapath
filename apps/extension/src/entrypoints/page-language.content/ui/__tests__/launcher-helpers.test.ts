@@ -1,31 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
+import * as launcherHelpers from "../launcher-helpers";
 import {
   clampFloatingLauncherPosition,
-  getGroupSelectionState,
+  createFloatingWebLlmModelLoad,
+  createFloatingProviderSettingsModel,
+  getDefaultFloatingLauncherPosition,
   getInitialLanguageStatus,
 } from "../launcher-helpers";
 
 describe("launcher helpers", () => {
-  it("derives group checkbox state from enabled debug actions", () => {
-    expect(getGroupSelectionState(["native.switch", "ollama.translate"], [])).toEqual({
-      checked: false,
-      indeterminate: false,
-    });
-    expect(
-      getGroupSelectionState(["native.switch", "ollama.translate"], ["native.switch"]),
-    ).toEqual({
-      checked: false,
-      indeterminate: true,
-    });
-    expect(
-      getGroupSelectionState(
-        ["native.switch", "ollama.translate"],
-        ["native.switch", "ollama.translate"],
-      ),
-    ).toEqual({
-      checked: true,
-      indeterminate: false,
-    });
+  it("does not expose debug quick-test grouping helpers", () => {
+    expect("getGroupSelectionState" in launcherHelpers).toBe(false);
   });
 
   it("clamps launcher coordinates inside the viewport margin", () => {
@@ -48,6 +33,16 @@ describe("launcher helpers", () => {
     ).toEqual({ x: 224, y: 544 });
   });
 
+  it("places the launcher inset from the top-right edge by default", () => {
+    expect(
+      getDefaultFloatingLauncherPosition(
+        { width: 120, height: 80 },
+        { width: 360, height: 640 },
+        48,
+      ),
+    ).toEqual({ x: 192, y: 48 });
+  });
+
   it("marks language status failed when no entries are available", () => {
     expect(getInitialLanguageStatus([])).toBe("failed");
     expect(
@@ -61,5 +56,193 @@ describe("launcher helpers", () => {
         },
       ]),
     ).toBe("idle");
+  });
+
+  it("renders config fields only for the selected floating fallback provider", () => {
+    const model = createFloatingProviderSettingsModel({
+      fallbackTranslation: {
+        mode: "strict-selected-provider",
+        selection: {
+          selectedProviderId: "deepl",
+        },
+        providerConfigs: {
+          deepl: {
+            enabled: true,
+            transport: "http-api",
+            apiKeyRef: "deepl-key",
+            baseUrl: "https://deepl.example/v2",
+          },
+          ollama: {
+            enabled: false,
+            transport: "http-api",
+            baseUrl: "http://localhost:11434",
+            model: "llama3.2",
+          },
+        },
+      },
+    });
+
+    expect(model.selectedProviderId).toBe("deepl");
+    expect(model.providerOptions.map((option) => option.value)).toEqual([
+      "ollama",
+      "lmstudio",
+      "webllm",
+      "wasm-nmt",
+      "microsoft-translator",
+      "deepl",
+      "libretranslate",
+    ]);
+    expect(model.configFields.map((field) => field.key)).toEqual(["apiKeyRef", "baseUrl"]);
+    expect(model.configFields.map((field) => field.value)).toEqual([
+      "deepl-key",
+      "https://deepl.example/v2",
+    ]);
+  });
+
+  it("renders LM Studio as a configurable floating fallback provider", () => {
+    const model = createFloatingProviderSettingsModel(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "lmstudio",
+          },
+          providerConfigs: {
+            lmstudio: {
+              enabled: true,
+              transport: "http-api",
+              baseUrl: "http://localhost:1234/v1",
+              model: "qwen2.5-7b-instruct",
+            },
+          },
+        },
+      },
+      {
+        lmstudioModelOptions: ["qwen2.5-7b-instruct", "deepseek-r1-distill-qwen-7b"],
+      },
+    );
+
+    expect(model.selectedProviderId).toBe("lmstudio");
+    expect(model.providerOptions).toContainEqual(
+      expect.objectContaining({
+        value: "lmstudio",
+        label: "LM Studio",
+      }),
+    );
+    expect(model.configFields.map((field) => field.key)).toEqual(["transport", "baseUrl", "model"]);
+    expect(model.configFields.map((field) => field.value)).toEqual([
+      "http-api",
+      "http://localhost:1234/v1",
+      "qwen2.5-7b-instruct",
+    ]);
+    expect(model.configFields.find((field) => field.key === "model")?.suggestions).toEqual([
+      "qwen2.5-7b-instruct",
+      "deepseek-r1-distill-qwen-7b",
+    ]);
+    expect(model.configFields.find((field) => field.key === "model")).toEqual(
+      expect.objectContaining({
+        control: "select",
+        selectOptions: [
+          {
+            value: "qwen2.5-7b-instruct",
+            label: "qwen2.5-7b-instruct",
+          },
+          {
+            value: "deepseek-r1-distill-qwen-7b",
+            label: "deepseek-r1-distill-qwen-7b",
+          },
+        ],
+      }),
+    );
+    expect(model.configFields.find((field) => field.key === "baseUrl")?.control).toBe("input");
+  });
+
+  it("exposes WebLLM loading progress for the selected floating fallback model", () => {
+    const model = createFloatingWebLlmModelLoad(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "webllm",
+          },
+          providerConfigs: {
+            webllm: {
+              enabled: true,
+              transport: "browser-direct",
+              model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+              loadPolicy: "manual",
+            },
+          },
+        },
+      },
+      {
+        state: "initializing",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        supported: true,
+        host: "offscreen",
+        transport: "official-engine",
+        progress: 0.42,
+        progressLabel: "Loading model shards",
+        progressElapsedMs: 3250,
+        updatedAt: "2026-05-18T00:00:00.000Z",
+      },
+      [],
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: true,
+        cached: false,
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        progressLabel: "Loading model shards",
+        progressPercent: 42,
+        ready: false,
+        status: "initializing",
+      }),
+    );
+  });
+
+  it("asks the floating panel to load WebLLM when the selected model is cached but not attached", () => {
+    const model = createFloatingWebLlmModelLoad(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "webllm",
+          },
+          providerConfigs: {
+            webllm: {
+              enabled: true,
+              transport: "browser-direct",
+              model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+              loadPolicy: "manual",
+            },
+          },
+        },
+      },
+      {
+        state: "ready",
+        model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        supported: true,
+        host: "offscreen",
+        transport: "official-engine",
+        warmedUpAt: "2026-05-18T00:00:00.000Z",
+        updatedAt: "2026-05-18T00:00:00.000Z",
+      },
+      ["Llama-3.2-1B-Instruct-q4f16_1-MLC"],
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: "initialize",
+        actionLabel: "Load model",
+        busy: false,
+        cached: true,
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        ready: false,
+        status: "download-required",
+      }),
+    );
   });
 });

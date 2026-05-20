@@ -121,4 +121,70 @@ describe("executeTranslationTexts", () => {
     expect(result.selectedCandidate.providerId).toBe("ollama");
     expect(result.fallbackTriggered).toBe(false);
   });
+
+  it("returns a failed strict result when the selected provider becomes unreachable during execution", async () => {
+    mocks.dispatchExecutionTranslate.mockRejectedValue(
+      new Error("No reachable LM Studio server detected at http://localhost:1234/v1."),
+    );
+
+    const plan = {
+      request: {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      settings: {
+        cacheEnabled: true,
+        translationCacheEnabled: true,
+        maxCacheEntries: 25,
+      },
+      primary: {
+        providerId: "lmstudio",
+        providerContext: {
+          transport: "http-api",
+          baseUrl: "http://localhost:1234/v1",
+          model: "qwen2.5-7b-instruct",
+        },
+        providerVariant: "http-api|base=http://localhost:1234/v1",
+        selectionReason:
+          "Selected LM Studio because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.",
+        attempts: [
+          {
+            providerId: "lmstudio",
+            transport: "http-api",
+            state: "ready",
+            available: true,
+            pairSupported: true,
+            reasonCode: "selected",
+            stage: "route",
+            reason: "LM Studio is the selected fallback provider and is ready for this request.",
+          },
+        ],
+      },
+      fallbacks: [],
+      fallbackPolicy: {
+        mode: "strict-selected-provider" as const,
+      },
+    };
+
+    const result = await executeTranslationTexts(plan as never, ["Apply"], {
+      url: "https://example.test/page",
+      enabled: true,
+      maxEntries: 25,
+    });
+
+    expect(result.translations.size).toBe(0);
+    expect(result.cacheMisses).toBe(1);
+    expect(result.fallbackTriggered).toBe(false);
+    expect(result.primaryFailureReason).toBe(
+      "No reachable LM Studio server detected at http://localhost:1234/v1.",
+    );
+    expect(result.attemptedProviders).toEqual([
+      expect.objectContaining({
+        providerId: "lmstudio",
+        reasonCode: "failed",
+        stage: "fallback",
+        reason: expect.stringContaining("Provider execution failed"),
+      }),
+    ]);
+  });
 });

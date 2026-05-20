@@ -31,6 +31,8 @@ export const PAGE_TRANSLATION_IGNORED_SELECTORS = [
   "page-language-switcher-root",
 ] as const;
 
+const DEFAULT_MAX_TEXT_LENGTH = 2000;
+
 function resolveOwnerElement(node: Node): Element | null {
   if (isElementNode(node)) {
     return node;
@@ -78,7 +80,7 @@ export function createPageTranslationNodeFilter(
     maxTextLength?: number;
   } = {},
 ): (node: Node) => boolean {
-  const { minTextLength = 3, maxTextLength = 160 } = options;
+  const { minTextLength = 3, maxTextLength = DEFAULT_MAX_TEXT_LENGTH } = options;
   const baseFilter = createNodesFilter({
     attributesList: [...PAGE_TRANSLATION_ALLOWED_ATTRIBUTES],
     ignoredSelectors: [...PAGE_TRANSLATION_IGNORED_SELECTORS],

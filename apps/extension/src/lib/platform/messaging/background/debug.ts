@@ -2,7 +2,9 @@ import {
   clearPageDebugPanelCaches,
   getPageDebugPanelSnapshot,
 } from "~/lib/support/diagnostics/page-debug-panel";
+import { getAiProviderCredentials } from "~/lib/domains/ai/credentials";
 import { inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
+import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
 import { getSettings } from "~/lib/platform/storage/settings";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
 
@@ -52,6 +54,23 @@ export async function handleDebugBackgroundMessage(
 ): Promise<ExtensionResponse> {
   if (message.type === "debug.provider-models") {
     const settings = await getSettings();
+    if (message.payload.providerId === "lmstudio") {
+      const models = await listLmStudioModels(
+        message.payload.baseUrl ?? settings.fallbackTranslation.providerConfigs.lmstudio?.baseUrl,
+        await getAiProviderCredentials("lmstudio"),
+      );
+
+      return {
+        ok: true,
+        type: "debug.provider-models",
+        data: {
+          providerId: message.payload.providerId,
+          models,
+          detectedModel: models[0],
+        },
+      };
+    }
+
     const baseUrl = message.payload.baseUrl ?? settings.ollamaBaseUrl;
     const inspection = await inspectOllamaEndpoint(baseUrl);
 

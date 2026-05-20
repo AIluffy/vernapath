@@ -17,7 +17,6 @@ import type {
   StartupMode,
   ThemePreference,
 } from "~/lib/platform/storage/settings";
-import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
 export interface SettingsPageModel {
@@ -60,18 +59,18 @@ export interface LanguageBehaviorModel {
 
 export interface FallbackSettingsModel {
   nativeFirst: boolean;
-  fallbackTranslationMode: FallbackTranslationMode;
-  fallbackModeDescription: string;
   selectedProviderId: TranslationProviderId;
-  fallbackModeOptions: SearchableSelectOption[];
   fallbackProviderOptions: SearchableSelectOption[];
   fallbackProviderDefinition: AppSettingsSummary["fallbackProviderDefinition"];
   fallbackProviderConfigFields: Array<
     AppSettingsSummary["fallbackProviderConfigFields"][number] & {
+      control: "input" | "select" | "switch";
       hint: string;
       placeholder: string;
+      selectOptions?: readonly { value: string; label: string }[];
     }
   >;
+  webllmModelLoad: WebLlmFallbackModelLoad | null;
 }
 
 export interface DiagnosticsSettingsModel {
@@ -95,6 +94,22 @@ export interface WebLlmSettingsModel {
   modelOptions: WebLlmModelOption[];
   state: StoredWebLlmRuntimeState;
   cachedModels: string[];
+}
+
+export interface WebLlmFallbackModelLoad {
+  model: string;
+  runtimeModel: string;
+  status: StoredWebLlmRuntimeState["state"];
+  statusLabel: string;
+  detail: string;
+  cached: boolean;
+  ready: boolean;
+  busy: boolean;
+  progressPercent: number;
+  progressLabel?: string;
+  elapsedLabel: string;
+  action: "initialize" | "retry" | null;
+  actionLabel?: string;
 }
 
 export interface ProvidersExperimentalModel {
@@ -186,12 +201,6 @@ export function applySettingsSectionPatch(
   };
 }
 
-function getFallbackModeDescription(mode: FallbackTranslationMode): string {
-  return mode === "auto-fallback"
-    ? "Keep native-first behavior, then let the runtime recover automatically when fallback translation is needed."
-    : "Keep native-first behavior, then lock fallback translation to the provider you selected.";
-}
-
 function getProviderConfigFieldHint(field: ProviderConfigField): string {
   return field.required ? `${field.description} Required.` : field.description;
 }
@@ -240,6 +249,158 @@ function createWebLlmRuntimeStateFallback(model: string): StoredWebLlmRuntimeSta
   };
 }
 
+function getProgressPercent(progress: number | undefined): number {
+  if (typeof progress !== "number" || !Number.isFinite(progress)) {
+    return 0;
+  }
+
+  return Math.max(0, Math.min(100, Math.round(progress * 100)));
+}
+
+function formatElapsed(milliseconds: number | undefined): string {
+  if (!milliseconds || milliseconds < 1000) {
+    return "";
+  }
+
+  return `${Math.round(milliseconds / 1000)}s elapsed`;
+}
+
+function getConfiguredFallbackWebLlmModel(summary: AppSettingsSummary): string {
+  const modelField = summary.fallbackProviderConfigFields.find((field) => field.key === "model");
+  const configuredModel = typeof modelField?.value === "string" ? modelField.value.trim() : "";
+
+  return configuredModel || summary.settings.preferredWebllmModel || "";
+}
+
+function getWebLlmFallbackStatusLabel(
+  status: StoredWebLlmRuntimeState["state"],
+  cached: boolean,
+): string {
+  if (status === "ready") {
+    return "Loaded";
+  }
+
+  if (status === "initializing") {
+    return "Loading";
+  }
+
+  if (status === "warming-up") {
+    return "Warming up";
+  }
+
+  if (status === "checking") {
+    return "Checking";
+  }
+
+  if (status === "unsupported") {
+    return "Unsupported";
+  }
+
+  if (status === "error") {
+    return "Load failed";
+  }
+
+  return cached ? "Cached" : "Not loaded";
+}
+
+function getWebLlmFallbackAction(
+  status: StoredWebLlmRuntimeState["state"],
+  cached: boolean,
+  ready: boolean,
+  busy: boolean,
+): Pick<WebLlmFallbackModelLoad, "action" | "actionLabel"> {
+  if (ready || busy || status === "unsupported") {
+    return { action: null };
+  }
+
+  if (status === "error") {
+    return { action: "retry", actionLabel: "Retry load" };
+  }
+
+  return {
+    action: "initialize",
+    actionLabel: cached ? "Load model" : "Download model",
+  };
+}
+
+function getWebLlmFallbackDetail(input: {
+  cached: boolean;
+  model: string;
+  runtimeModel: string;
+  state: StoredWebLlmRuntimeState;
+  status: StoredWebLlmRuntimeState["state"];
+}): string {
+  const currentModelDetail =
+    input.runtimeModel && input.runtimeModel !== input.model
+      ? ` Current runtime model: ${input.runtimeModel}.`
+      : "";
+
+  if (input.status === "ready") {
+    return `Model ${input.model} is loaded in the browser runtime.`;
+  }
+
+  if (input.status === "initializing" || input.status === "warming-up") {
+    return input.state.progressLabel ?? `Loading WebLLM model ${input.model}.`;
+  }
+
+  if (input.status === "unsupported") {
+    return "This browser context does not expose the WebGPU runtime WebLLM needs.";
+  }
+
+  if (input.status === "error") {
+    return input.state.lastError ?? `WebLLM could not load model ${input.model}.`;
+  }
+
+  if (input.cached) {
+    return `Model ${input.model} is cached but not attached to the current runtime.${currentModelDetail}`;
+  }
+
+  return `Model ${input.model} needs to be downloaded before WebLLM fallback translation can use it.${currentModelDetail}`;
+}
+
+function createWebLlmFallbackModelLoad(
+  summary: AppSettingsSummary,
+): WebLlmFallbackModelLoad | null {
+  if (summary.settings.fallbackTranslation.selection.selectedProviderId !== "webllm") {
+    return null;
+  }
+
+  const model = getConfiguredFallbackWebLlmModel(summary);
+  if (!model) {
+    return null;
+  }
+
+  const state = summary.runtime.webllmRuntimeState ?? createWebLlmRuntimeStateFallback(model);
+  const modelMatchesRuntime = state.model === model;
+  const status =
+    modelMatchesRuntime || state.state === "unsupported" ? state.state : "download-required";
+  const cached = summary.webllmCachedModels.includes(model);
+  const ready = status === "ready";
+  const busy = status === "checking" || status === "initializing" || status === "warming-up";
+  const action = getWebLlmFallbackAction(status, cached, ready, busy);
+
+  return {
+    model,
+    runtimeModel: state.model,
+    status,
+    statusLabel: getWebLlmFallbackStatusLabel(status, cached),
+    detail: getWebLlmFallbackDetail({
+      cached,
+      model,
+      runtimeModel: state.model,
+      state,
+      status,
+    }),
+    cached,
+    ready,
+    busy,
+    progressPercent: modelMatchesRuntime ? getProgressPercent(state.progress) : 0,
+    progressLabel: modelMatchesRuntime ? state.progressLabel : undefined,
+    elapsedLabel: modelMatchesRuntime ? formatElapsed(state.progressElapsedMs) : "",
+    ...action,
+  };
+}
+
 function createFallbackWebLlmModelOption(model: string): WebLlmModelOption {
   return {
     value: model,
@@ -260,6 +421,53 @@ function resolveWebLlmModelOptions(
   }
 
   return model ? [createFallbackWebLlmModelOption(model)] : [];
+}
+
+function createStringSelectOptions(
+  values: string[] | undefined,
+): Array<{ value: string; label: string }> | undefined {
+  const normalizedValues = values?.filter((value) => value.trim().length > 0);
+
+  return normalizedValues?.length
+    ? normalizedValues.map((value) => ({
+        value,
+        label: value,
+      }))
+    : undefined;
+}
+
+function getProviderConfigFieldSelectOptions(
+  field: ProviderConfigField,
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+): readonly { value: string; label: string }[] | undefined {
+  if (field.options?.length) {
+    return field.options;
+  }
+
+  if (field.key !== "model") {
+    return undefined;
+  }
+
+  if (summary.fallbackProviderDefinition?.id === "webllm") {
+    return resolveWebLlmModelOptions(String(field.value ?? ""), options).map((option) => ({
+      value: option.value,
+      label: option.label,
+    }));
+  }
+
+  return createStringSelectOptions(field.suggestions);
+}
+
+function getProviderConfigFieldControl(
+  field: ProviderConfigField,
+  selectOptions: readonly { value: string; label: string }[] | undefined,
+): "input" | "select" | "switch" {
+  if (field.type === "boolean") {
+    return "switch";
+  }
+
+  return selectOptions?.length ? "select" : "input";
 }
 
 function createWebLlmSettingsModel(
@@ -320,19 +528,6 @@ export function buildSettingsPageModel(
     { value: "base-locale", label: "Base Locale", keywords: ["language only", "variants"] },
   ];
 
-  const fallbackModeOptions: SearchableSelectOption[] = [
-    {
-      value: "auto-fallback",
-      label: "Automatic recovery",
-      keywords: ["recommended", "automatic", "recovery"],
-    },
-    {
-      value: "strict-selected-provider",
-      label: "Selected provider only",
-      keywords: ["single provider", "deterministic", "strict"],
-    },
-  ];
-
   const defaultPageBehaviorOptions: SearchableSelectOption[] = [
     {
       value: "unavailable-only",
@@ -369,6 +564,17 @@ export function buildSettingsPageModel(
   const reviewChecklistItems = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "needs-review",
   );
+  const fallbackProviderConfigFields = summary.fallbackProviderConfigFields.map((field) => {
+    const selectOptions = getProviderConfigFieldSelectOptions(field, summary, options);
+
+    return {
+      ...field,
+      control: getProviderConfigFieldControl(field, selectOptions),
+      hint: getProviderConfigFieldHint(field),
+      placeholder: getProviderConfigFieldPlaceholder(field),
+      selectOptions,
+    };
+  });
 
   return {
     readinessLabel: getReadinessLabel(summary),
@@ -399,17 +605,11 @@ export function buildSettingsPageModel(
     },
     fallback: {
       nativeFirst: summary.settings.nativeFirst,
-      fallbackTranslationMode: summary.fallbackTranslationMode,
-      fallbackModeDescription: getFallbackModeDescription(summary.fallbackTranslationMode),
       selectedProviderId: summary.settings.fallbackTranslation.selection.selectedProviderId,
-      fallbackModeOptions,
       fallbackProviderOptions,
       fallbackProviderDefinition: summary.fallbackProviderDefinition,
-      fallbackProviderConfigFields: summary.fallbackProviderConfigFields.map((field) => ({
-        ...field,
-        hint: getProviderConfigFieldHint(field),
-        placeholder: getProviderConfigFieldPlaceholder(field),
-      })),
+      fallbackProviderConfigFields,
+      webllmModelLoad: createWebLlmFallbackModelLoad(summary),
     },
     webllm: createWebLlmSettingsModel(summary, options),
     diagnostics: {

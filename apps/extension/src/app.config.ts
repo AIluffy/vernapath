@@ -20,7 +20,7 @@ const appConfig: ExtensionAppConfig = {
     "Prefer a website's native language switcher and only fall back to translation when needed.",
   version: "0.1.0",
   defaultSourceLanguage: "auto",
-  defaultTargetLanguage: "en",
+  defaultTargetLanguage: "zh-CN",
   pageTitles: {
     app: "Language Switcher App",
     dashboard: "Language Dashboard",

@@ -59,8 +59,7 @@ export function buildTranslationProviderContext(
     loadPolicy: overrides.loadPolicy,
     eagerLifecycle: overrides.eagerLifecycle ?? true,
     translationTask: overrides.translationTask ?? "page-fallback",
-    allowBrowserRuntimeTranslation:
-      overrides.allowBrowserRuntimeTranslation ?? currentMode === "enhanced",
+    allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
     sourceLanguage: overrides.sourceLanguage,
     targetLanguage: overrides.targetLanguage,
     currentMode,

@@ -4,7 +4,7 @@ import {
   NodesTranslator,
   PersistentDOMTranslator,
 } from "domtranslator";
-import { isAttributeNode, isTextNode } from "domtranslator/utils/nodes";
+import { isAttributeNode, isElementNode, isTextNode } from "domtranslator/utils/nodes";
 import { normalizeWhitespace } from "~/utils";
 import type {
   PageTranslationDomEngine,
@@ -93,10 +93,73 @@ function extractNodeText(node: Node): string {
   return normalizeWhitespace(node.nodeValue ?? "");
 }
 
+function resolveSchedulerElement(node: Node): Element | null {
+  if (isElementNode(node)) {
+    return node;
+  }
+
+  if (isTextNode(node)) {
+    return node.parentElement;
+  }
+
+  if (isAttributeNode(node)) {
+    return node.ownerElement;
+  }
+
+  return null;
+}
+
+function getViewportSize(): { height: number; width: number } {
+  return {
+    height: window.innerHeight || document.documentElement.clientHeight || 0,
+    width: window.innerWidth || document.documentElement.clientWidth || 0,
+  };
+}
+
+function isElementInViewport(element: Element): boolean {
+  const { height, width } = getViewportSize();
+  if (height <= 0 || width <= 0) {
+    return false;
+  }
+
+  const rect = element.getBoundingClientRect();
+  return rect.bottom > 0 && rect.right > 0 && rect.top < height && rect.left < width;
+}
+
+class InitialViewportScheduler {
+  #scheduler: IntersectionScheduler | null = null;
+
+  add(node: Node, callback: (node: Node) => void): void {
+    const ownerElement = resolveSchedulerElement(node);
+    if (ownerElement && isElementInViewport(ownerElement)) {
+      callback(node);
+      return;
+    }
+
+    this.#scheduler ??= new IntersectionScheduler();
+    this.#scheduler.add(node, callback);
+  }
+
+  remove(node: Node): void {
+    this.#scheduler?.remove(node);
+  }
+}
+
 async function flushPendingTranslations(pendingTranslations: Set<Promise<unknown>>): Promise<void> {
   while (pendingTranslations.size > 0) {
     const currentBatch = Array.from(pendingTranslations);
     await Promise.allSettled(currentBatch);
+  }
+}
+
+async function resolveTranslationsSafely(
+  texts: string[],
+  resolver: (texts: string[]) => Promise<Map<string, string>>,
+): Promise<Map<string, string>> {
+  try {
+    return await resolver(texts);
+  } catch {
+    return new Map();
   }
 }
 
@@ -145,9 +208,10 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
       const candidateTexts = Array.from(
         new Set(candidateNodes.map((node) => extractNodeText(node)).filter(Boolean)),
       );
+      const resolveTranslations = (texts: string[]) => input.resolveTranslations(texts);
       const initialTranslations =
         candidateTexts.length > 0
-          ? await input.resolveTranslations(candidateTexts)
+          ? await resolveTranslationsSafely(candidateTexts, resolveTranslations)
           : new Map<string, string>();
 
       const pendingTranslations = new Set<Promise<unknown>>();
@@ -157,17 +221,19 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
         const normalizedText = normalizeWhitespace(rawText);
         const resolvedTranslation =
           initialTranslations.get(normalizedText) ??
-          input
-            .resolveTranslations([normalizedText])
-            .then((translations) => translations.get(normalizedText) ?? normalizedText);
+          resolveTranslationsSafely([normalizedText], resolveTranslations).then(
+            (translations) => translations.get(normalizedText) ?? normalizedText,
+          );
         const translationPromise = Promise.resolve(resolvedTranslation);
         pendingTranslations.add(translationPromise);
-        void translationPromise.finally(() => pendingTranslations.delete(translationPromise));
+        void translationPromise
+          .finally(() => pendingTranslations.delete(translationPromise))
+          .catch(() => undefined);
         return translationPromise;
       });
       const domTranslator = new DOMTranslator(nodesTranslator, {
         filter,
-        scheduler: input.lazy ? new IntersectionScheduler() : undefined,
+        scheduler: input.lazy ? new InitialViewportScheduler() : undefined,
       });
 
       const handleProcessedNode = (node: Node) => {
@@ -180,10 +246,16 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
           return;
         }
 
+        const originalText = normalizeWhitespace(state.originalText);
+        const translatedText = normalizeWhitespace(node.nodeValue ?? "");
+        if (translatedText === originalText) {
+          return;
+        }
+
         translatedNodes.add(node);
         mutations.push({
-          originalText: normalizeWhitespace(state.originalText),
-          translatedText: normalizeWhitespace(node.nodeValue ?? ""),
+          originalText,
+          translatedText,
         });
       };
       const forwardingTranslator = new ForwardingDomTranslator(domTranslator, handleProcessedNode);

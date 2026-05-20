@@ -19,7 +19,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   sourceLanguage: appConfig.defaultSourceLanguage,
   defaultTargetLanguage: appConfig.defaultTargetLanguage,
   defaultMode: "balanced",
-  nativeFirst: true,
+  nativeFirst: false,
   autoSwitchToDefaultLanguage: true,
   defaultPageBehavior: "unavailable-only",
   showFloatingSwitcher: true,

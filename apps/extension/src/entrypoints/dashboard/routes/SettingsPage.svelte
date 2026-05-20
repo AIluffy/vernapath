@@ -56,7 +56,6 @@
     saveDefaultPageBehaviorValue,
     saveDetectionStrictnessValue,
     saveDiagnosticsEnabledValue,
-    saveFallbackTranslationModeValue,
     saveLlmRecipeAssistValue,
     saveLocaleNormalizationStrategyValue,
     saveMaxCacheEntriesValue,
@@ -97,7 +96,6 @@
     ThemePreference,
   } from "~/lib/platform/storage/settings";
   import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
-  import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import { SETTINGS_SECTIONS, type SettingsSectionId } from "../settings-sections";
 
@@ -445,10 +443,9 @@
     {:else if activeSection === "fallback"}
       <FallbackSection
         value={pageModel.fallback}
+        busy={busyAction.startsWith("WebLLM")}
         onNativeFirstChange={(value) =>
           runAction("Native First", () => saveNativeFirstEnabled(value), "Native First updated.")}
-        onFallbackModeChange={(value: FallbackTranslationMode) =>
-          runAction("Fallback mode", () => saveFallbackTranslationModeValue(value), "Fallback mode updated.")}
         onSelectedProviderChange={(value: TranslationProviderId) =>
           runAction("Selected fallback provider", () => saveSelectedFallbackProviderValue(value), "Selected fallback provider updated.")}
         onProviderConfigFieldChange={(providerId, fieldKey, value) =>
@@ -457,6 +454,10 @@
             () => saveSelectedFallbackProviderConfigFieldValue(providerId, fieldKey, value),
             `${fieldKey} updated.`,
           )}
+        onInitializeWebLlm={() =>
+          runAction("WebLLM download", () => initializeWebLlmProvider(), "WebLLM model download triggered.")}
+        onRetryWebLlm={() =>
+          runAction("WebLLM retry", () => retryWebLlmProvider(), "WebLLM retry triggered.")}
       />
     {:else if activeSection === "cache"}
       <CacheSection

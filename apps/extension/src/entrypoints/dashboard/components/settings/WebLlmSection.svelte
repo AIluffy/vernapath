@@ -241,7 +241,7 @@
 
     <SettingRow
       label="Model"
-      hint="Options come from WebLLM prebuiltAppConfig and are sorted by VRAM requirement."
+      hint="Only translation-capable WebLLM text models are shown, sorted by VRAM requirement."
     >
       <select
         class="settings-select"

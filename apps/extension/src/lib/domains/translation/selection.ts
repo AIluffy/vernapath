@@ -176,6 +176,41 @@ export function normalizeFallbackTranslationSettings(
   };
 }
 
+export function createExclusiveFallbackTranslationSettings(
+  settings: FallbackTranslationSettings,
+  selectedProviderId: TranslationProviderId,
+): FallbackTranslationSettings {
+  const normalizedSettings = normalizeFallbackTranslationSettings(settings);
+  const runtimeProviderIds = getRuntimeTranslationProviderIds();
+  const normalizedProviderId = normalizeRegisteredTranslationProviderId(selectedProviderId);
+  const exclusiveProviderId =
+    normalizedProviderId && runtimeProviderIds.includes(normalizedProviderId)
+      ? normalizedProviderId
+      : normalizedSettings.selection.selectedProviderId;
+  const selectedModel =
+    normalizedSettings.selection.selectedProviderId === exclusiveProviderId
+      ? normalizedSettings.selection.selectedModel
+      : undefined;
+  const providerConfigs = Object.fromEntries(
+    runtimeProviderIds.map((providerId) => [
+      providerId,
+      {
+        ...normalizeProviderConfig(providerId, normalizedSettings.providerConfigs[providerId]),
+        enabled: providerId === exclusiveProviderId,
+      },
+    ]),
+  ) as FallbackTranslationSettings["providerConfigs"];
+
+  return normalizeFallbackTranslationSettings({
+    mode: "strict-selected-provider",
+    selection: {
+      selectedProviderId: exclusiveProviderId,
+      selectedModel,
+    },
+    providerConfigs,
+  });
+}
+
 export function getFallbackProviderConfig(
   settings: FallbackTranslationSettings,
   providerId: TranslationProviderId,

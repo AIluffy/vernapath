@@ -44,7 +44,6 @@ export type { TranslationTransport };
 export type TranslationRouteAttemptStage = "route" | "fallback";
 export type TranslationRouteAttemptReasonCode =
   | "disabled"
-  | "blocked-by-mode"
   | "blocked-by-policy"
   | "blocked-by-transport"
   | "not-ready"

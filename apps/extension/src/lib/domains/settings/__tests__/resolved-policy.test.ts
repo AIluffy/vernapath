@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 vi.mock("~/app.config", () => ({
   default: {
     defaultSourceLanguage: "auto",
-    defaultTargetLanguage: "en",
+    defaultTargetLanguage: "zh-CN",
   },
 }));
 
@@ -107,8 +107,8 @@ describe("resolved runtime policy", () => {
 
     const policy = resolveRuntimePolicy(settings);
 
-    expect(policy.user.defaultTargetLanguage).toBe("en");
-    expect(policy.nativeLanguage.nativeFirst).toBe(true);
+    expect(policy.user.defaultTargetLanguage).toBe("zh-CN");
+    expect(policy.nativeLanguage.nativeFirst).toBe(false);
     expect(policy.translation.fallbackMode).toBe("strict-selected-provider");
     expect(policy.providerRuntime.ollama.baseUrl).toBe("http://127.0.0.1:11434");
     expect(policy.diagnostics.cacheEnabled).toBe(true);

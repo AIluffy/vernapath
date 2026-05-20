@@ -13,6 +13,7 @@ import {
 } from "~/lib/domains/ai/credentials";
 import { refreshAiGatewayProviderHealth } from "~/lib/domains/ai/gateway";
 import { getAiHealthStore } from "~/lib/domains/ai/health";
+import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
 import {
   buildDiagnosticsSummary,
   type DashboardDiagnosticsSummary,
@@ -60,6 +61,7 @@ import {
   setDefaultTargetLanguage,
   setDetectionStrictness,
   setDiagnosticsEnabled,
+  setExclusiveFallbackProvider,
   setFallbackTranslationMode,
   setLlmRecipeAssistEnabled,
   setLocaleNormalizationStrategy,
@@ -84,7 +86,6 @@ import {
   setSourceLanguage,
   setStartupMode,
   setSelectedFallbackModel,
-  setSelectedFallbackProvider,
   setThemePreference,
   setTranslationCacheEnabled,
   setWasmNmtAutoInitialize,
@@ -263,14 +264,14 @@ export const WEBLLM_MODEL_PRESETS: WebLlmModelPreset[] = [
   {
     id: "lite",
     label: "Lite",
-    model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
-    description: "Lowest startup cost and smallest local footprint.",
+    model: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+    description: "Smallest translation-capable multilingual local model.",
   },
   {
     id: "balanced",
     label: "Balanced",
-    model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-    description: "Recommended default for local quality and responsiveness.",
+    model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    description: "Recommended default for local translation quality and responsiveness.",
   },
   {
     id: "quality",
@@ -517,6 +518,7 @@ function buildFallbackProviderDefinition(
 function buildFallbackProviderConfigFields(
   settings: ExtensionSettings,
   ollamaModelOptions: string[],
+  lmstudioModelOptions: string[],
 ): AppSettingsSummary["fallbackProviderConfigFields"] {
   const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
   const provider = getRegisteredTranslationProviders().find(
@@ -536,8 +538,28 @@ function buildFallbackProviderConfigFields(
     ...field,
     value: getConfigFieldValue(field.key, providerConfig),
     suggestions:
-      field.key === "model" && selectedProviderId === "ollama" ? ollamaModelOptions : undefined,
+      field.key === "model"
+        ? selectedProviderId === "ollama"
+          ? ollamaModelOptions
+          : selectedProviderId === "lmstudio"
+            ? lmstudioModelOptions
+            : undefined
+        : undefined,
   }));
+}
+
+async function listSelectedLmStudioModels(
+  settings: ExtensionSettings,
+  credentialStore: Awaited<ReturnType<typeof getAiCredentialStore>>,
+): Promise<string[]> {
+  if (settings.fallbackTranslation.selection.selectedProviderId !== "lmstudio") {
+    return [];
+  }
+
+  return listLmStudioModels(
+    settings.fallbackTranslation.providerConfigs.lmstudio?.baseUrl,
+    credentialStore.providers?.lmstudio ?? null,
+  );
 }
 
 async function refreshAfter(action: () => Promise<void>): Promise<AppSettingsSummary> {
@@ -556,7 +578,10 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   ]);
   const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
   const ollamaBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
-  const ollamaInspection = await inspectOllamaEndpoint(ollamaBaseUrl);
+  const [ollamaInspection, lmstudioModelOptions] = await Promise.all([
+    inspectOllamaEndpoint(ollamaBaseUrl),
+    listSelectedLmStudioModels(settings, credentialStore),
+  ]);
   const parsedBaseUrl = parseOllamaBaseUrl(ollamaBaseUrl);
   const providers = runtime.providers;
   const catalogProviders = listAiCatalogProviders(catalog);
@@ -574,6 +599,7 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const fallbackProviderConfigFields = buildFallbackProviderConfigFields(
     settings,
     ollamaInspection.models,
+    lmstudioModelOptions,
   );
 
   return {
@@ -721,8 +747,7 @@ export async function saveSelectedFallbackProviderValue(
   providerId: TranslationProviderId,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setSelectedFallbackProvider(providerId);
-    await setProviderEnabled(providerId, true);
+    await setExclusiveFallbackProvider(providerId);
   });
 }
 

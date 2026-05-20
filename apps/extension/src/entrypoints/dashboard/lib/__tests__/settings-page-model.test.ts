@@ -238,6 +238,174 @@ describe("settings page model", () => {
     ]);
   });
 
+  it("renders the WebLLM fallback model field as a select when catalog options are available", () => {
+    const model = buildSettingsPageModel(
+      {
+        ...summary,
+        settings: {
+          ...summary.settings,
+          fallbackTranslation: {
+            selection: {
+              selectedProviderId: "webllm",
+            },
+          },
+        },
+        fallbackProviderDefinition: {
+          id: "webllm",
+          name: "WebLLM",
+          role: "Browser runtime fallback",
+          description: "Browser model",
+          providerClass: "Browser Runtime",
+          badges: ["browser"],
+        },
+        fallbackProviderConfigFields: [
+          {
+            key: "model",
+            label: "Model",
+            description: "Model identifier",
+            type: "model",
+            required: true,
+            value: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          },
+        ],
+      },
+      {
+        webllmModelOptions: [
+          {
+            value: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+            label: "Llama 3.2 1B Instruct",
+            vram: 879,
+            contextWindow: 4096,
+            lowResource: true,
+            family: "Llama",
+          },
+        ],
+      },
+    );
+
+    expect(model.fallback.fallbackProviderConfigFields[0]).toEqual(
+      expect.objectContaining({
+        control: "select",
+        selectOptions: [
+          {
+            value: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+            label: "Llama 3.2 1B Instruct",
+          },
+        ],
+      }),
+    );
+  });
+
+  it("exposes WebLLM fallback model loading progress when the selected model is initializing", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "webllm",
+          },
+        },
+      },
+      fallbackProviderDefinition: {
+        id: "webllm",
+        name: "WebLLM",
+        role: "Browser runtime fallback",
+        description: "Browser model",
+        providerClass: "Browser Runtime",
+        badges: ["browser"],
+      },
+      fallbackProviderConfigFields: [
+        {
+          key: "model",
+          label: "Model",
+          description: "Model identifier",
+          type: "model",
+          required: true,
+          value: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        },
+      ],
+      runtime: {
+        ...summary.runtime,
+        webllmRuntimeState: {
+          ...summary.runtime.webllmRuntimeState,
+          state: "initializing",
+          model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          progress: 0.42,
+          progressLabel: "Loading model shards",
+          progressElapsedMs: 3250,
+        },
+      },
+    });
+
+    expect(model.fallback.webllmModelLoad).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: true,
+        cached: false,
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        progressLabel: "Loading model shards",
+        progressPercent: 42,
+        ready: false,
+        status: "initializing",
+      }),
+    );
+  });
+
+  it("asks the fallback page to load WebLLM when the selected model is not loaded", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "webllm",
+          },
+        },
+      },
+      fallbackProviderDefinition: {
+        id: "webllm",
+        name: "WebLLM",
+        role: "Browser runtime fallback",
+        description: "Browser model",
+        providerClass: "Browser Runtime",
+        badges: ["browser"],
+      },
+      fallbackProviderConfigFields: [
+        {
+          key: "model",
+          label: "Model",
+          description: "Model identifier",
+          type: "model",
+          required: true,
+          value: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        },
+      ],
+      runtime: {
+        ...summary.runtime,
+        webllmRuntimeState: {
+          ...summary.runtime.webllmRuntimeState,
+          state: "ready",
+          model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          warmedUpAt: new Date().toISOString(),
+        },
+      },
+      webllmCachedModels: ["Llama-3.2-1B-Instruct-q4f16_1-MLC"],
+    });
+
+    expect(model.fallback.webllmModelLoad).toEqual(
+      expect.objectContaining({
+        action: "initialize",
+        actionLabel: "Load model",
+        busy: false,
+        cached: true,
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        ready: false,
+        status: "download-required",
+      }),
+    );
+  });
+
   it("filters unrelated fields when applying a section patch", () => {
     const next = applySettingsSectionPatch(
       {

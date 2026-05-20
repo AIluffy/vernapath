@@ -13,7 +13,7 @@ vi.mock("~/lib/platform/storage/local", () => ({
 vi.mock("~/app.config", () => ({
   default: {
     defaultSourceLanguage: "auto",
-    defaultTargetLanguage: "en",
+    defaultTargetLanguage: "zh-CN",
   },
 }));
 
@@ -224,6 +224,13 @@ describe("fallback translation settings", () => {
         },
       },
     });
+  });
+
+  it("defaults new installs to Chinese target language with native-first disabled", async () => {
+    const settings = await getSettings();
+
+    expect(settings.defaultTargetLanguage).toBe("zh-CN");
+    expect(settings.nativeFirst).toBe(false);
   });
 
   it("sets selectedProviderId", async () => {

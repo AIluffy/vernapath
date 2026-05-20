@@ -8,6 +8,7 @@ import type {
 } from "~/lib/domains/ai/types";
 import { createAiModelRef } from "~/lib/domains/ai/model-ref";
 import { getAiHealthStore } from "~/lib/domains/ai/health";
+import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import { fetchWithTimeout } from "~/lib/domains/ai/runtime/healthcheck";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
@@ -16,8 +17,8 @@ const MODELS_DEV_CATALOG_URL = "https://models.dev/api.json";
 const DEFAULT_CATALOG_MAX_AGE_HOURS = 24;
 const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
 const DEFAULT_WEBLLM_MODELS = [
-  "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-  "Llama-3.2-3B-Instruct-q4f16_1-MLC",
+  DEFAULT_WEBLLM_MODEL,
+  "Qwen2.5-3B-Instruct-q4f16_1-MLC",
   "Qwen2.5-7B-Instruct-q4f16_1-MLC",
 ] as const;
 
