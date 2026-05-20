@@ -7,7 +7,7 @@ import {
 import { getStoredCapabilityCache, setStoredCapabilityCache } from "~/lib/platform/storage/state";
 import { incrementMetric } from "~/lib/support/shared/metrics";
 
-const CAPABILITY_CACHE_VERSION = 1;
+const CAPABILITY_CACHE_VERSION = 2;
 const CAPABILITY_CACHE_TTL_MS = 1000 * 60 * 60 * 6;
 
 export interface CachedSiteCapabilityEntry {

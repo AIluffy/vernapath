@@ -126,6 +126,13 @@ describe("createDomTranslatorEngine", () => {
         unobserve = vi.fn();
       },
     );
+    vi.stubGlobal(
+      "MutationObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
     vi.stubGlobal("document", testDocument);
     vi.stubGlobal("window", {
       innerHeight: 768,
@@ -146,6 +153,23 @@ describe("createDomTranslatorEngine", () => {
     const result = await createDomTranslatorEngine().translate({
       root: root as unknown as Element,
       lazy: true,
+      resolveTranslations: async (texts) =>
+        new Map(texts.map((text) => [text, `translated ${text}`])),
+    });
+
+    expect(result.translatedNodes).toBe(1);
+    expect(textNode.nodeValue).toBe("translated Foreword");
+  });
+
+  it("translates currently visible nodes before returning when persistent lazy scheduling is enabled", async () => {
+    const textNode = new TestTextNode("Foreword");
+    const root = new TestElement("main", [textNode]);
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      lazy: true,
+      persistent: true,
       resolveTranslations: async (texts) =>
         new Map(texts.map((text) => [text, `translated ${text}`])),
     });

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import * as launcherHelpers from "../launcher-helpers";
 import {
   clampFloatingLauncherPosition,
+  createFloatingWasmNmtModelLoad,
   createFloatingWebLlmModelLoad,
   createFloatingProviderSettingsModel,
   getDefaultFloatingLauncherPosition,
   getInitialLanguageStatus,
+  createNativeChoiceCountLabel,
 } from "../launcher-helpers";
 
 describe("launcher helpers", () => {
@@ -56,6 +58,39 @@ describe("launcher helpers", () => {
         },
       ]),
     ).toBe("idle");
+  });
+
+  it("counts only native page choices in the launcher metadata summary", () => {
+    expect(
+      createNativeChoiceCountLabel([
+        {
+          code: "en",
+          label: "English",
+          mode: "translation",
+          active: true,
+          available: true,
+        },
+        {
+          code: "zh-CN",
+          label: "Chinese (Simplified)",
+          mode: "translation",
+          active: false,
+          available: true,
+        },
+      ]),
+    ).toBe("0 choices");
+
+    expect(
+      createNativeChoiceCountLabel([
+        {
+          code: "en",
+          label: "English",
+          mode: "native",
+          active: true,
+          available: true,
+        },
+      ]),
+    ).toBe("1 choice");
   });
 
   it("renders config fields only for the selected floating fallback provider", () => {
@@ -240,6 +275,96 @@ describe("launcher helpers", () => {
         busy: false,
         cached: true,
         model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        ready: false,
+        status: "download-required",
+      }),
+    );
+  });
+
+  it("exposes WASM NMT loading progress for the selected floating fallback pair", () => {
+    const model = createFloatingWasmNmtModelLoad(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            "wasm-nmt": {
+              enabled: true,
+              transport: "local-runtime",
+              loadPolicy: "on-select",
+            },
+          },
+        },
+      },
+      {
+        state: "downloading",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [],
+        activePair: { source: "en", target: "zh-CN" },
+        registryUrl: "https://example.com/index.json",
+        progress: 0.5,
+        progressLabel: "Downloaded 2/4 Bergamot model assets.",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: true,
+        cached: false,
+        pairLabel: "en -> zh-CN",
+        progressLabel: "Downloaded 2/4 Bergamot model assets.",
+        progressPercent: 50,
+        ready: false,
+        status: "downloading",
+      }),
+    );
+  });
+
+  it("asks the floating panel to load WASM NMT when the selected pair is not cached", () => {
+    const model = createFloatingWasmNmtModelLoad(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            "wasm-nmt": {
+              enabled: true,
+              transport: "local-runtime",
+              loadPolicy: "on-select",
+            },
+          },
+        },
+      },
+      {
+        state: "download-required",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [],
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: "initialize",
+        actionLabel: "Download pair",
+        busy: false,
+        cached: false,
+        pairLabel: "en -> zh-CN",
         ready: false,
         status: "download-required",
       }),

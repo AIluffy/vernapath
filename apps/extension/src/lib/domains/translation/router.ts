@@ -283,6 +283,12 @@ function getSelectedProviderAttemptReason(
     return setupRequiredReason;
   }
 
+  if (canRouteWithOnDemandLoad(evaluation)) {
+    return routeMode === "strict-selected-provider"
+      ? `${evaluation.status.label} is the selected fallback provider and can download the supported language pair on demand.`
+      : `${evaluation.status.label} can download the supported language pair on demand in explicit auto-fallback routing.`;
+  }
+
   if (!evaluation.status.available) {
     return `${evaluation.status.label} is not ready: ${evaluation.status.detail}`;
   }
@@ -294,6 +300,18 @@ function getSelectedProviderAttemptReason(
   return routeMode === "strict-selected-provider"
     ? `${evaluation.status.label} is the selected fallback provider and is ready for this request.`
     : `${evaluation.status.label} is ready for explicit auto-fallback routing.`;
+}
+
+function canRouteWithOnDemandLoad(evaluation: ProviderCandidateEvaluation): boolean {
+  return (
+    evaluation.status.kind === "wasm-runtime" &&
+    evaluation.status.state === "download-required" &&
+    evaluation.pairSupport.supported
+  );
+}
+
+function isProviderReadyForRoute(evaluation: ProviderCandidateEvaluation): boolean {
+  return evaluation.status.available || canRouteWithOnDemandLoad(evaluation);
 }
 
 function getStrictSelectionReason(
@@ -428,6 +446,7 @@ async function inspectProviderRouteById(
 ): Promise<TranslationRouteInspection> {
   const evaluation = await evaluateProviderCandidate(providerId, input, settings, providerContext);
   const setupRequiredReason = getSetupRequiredReason(evaluation);
+  const routeReady = isProviderReadyForRoute(evaluation);
   const attempt: ProviderAttemptTrace = {
     providerId,
     transport: evaluation.resolvedTransport,
@@ -440,7 +459,7 @@ async function inspectProviderRouteById(
         ? (evaluation.policyReasonCode ?? "blocked-by-policy")
         : setupRequiredReason
           ? "setup-required"
-          : !evaluation.status.available
+          : !routeReady
             ? "not-ready"
             : !evaluation.pairSupport.supported
               ? "pair-unsupported"
@@ -453,7 +472,7 @@ async function inspectProviderRouteById(
     !evaluation.enabled ||
     !evaluation.policyAllowed ||
     setupRequiredReason ||
-    !evaluation.status.available ||
+    !routeReady ||
     !evaluation.pairSupport.supported
   ) {
     logger.info("Provider route rejected", {

@@ -410,6 +410,44 @@ describe("translation router", () => {
     expect(inspection.decision?.providerId).toBe("webllm");
   });
 
+  it("routes to WASM NMT when the selected pair needs an on-demand model download", async () => {
+    routeTestState.statuses.set(
+      "wasm-nmt",
+      createStatus({
+        id: "wasm-nmt",
+        kind: "wasm-runtime",
+        label: "WASM NMT",
+        transport: "local-runtime",
+        state: "download-required",
+        available: false,
+        detail: "WASM NMT language pair assets need to be downloaded.",
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "wasm-nmt",
+        }),
+      },
+    );
+
+    expect(inspection.attempts).toHaveLength(1);
+    expect(inspection.attempts[0]).toEqual(
+      expect.objectContaining({
+        providerId: "wasm-nmt",
+        available: false,
+        reasonCode: "selected",
+        state: "download-required",
+      }),
+    );
+    expect(inspection.decision?.providerId).toBe("wasm-nmt");
+  });
+
   it("fails immediately when the selected provider is unavailable", async () => {
     routeTestState.statuses.set(
       "ollama",

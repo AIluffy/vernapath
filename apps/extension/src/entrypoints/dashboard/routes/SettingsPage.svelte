@@ -185,11 +185,13 @@
     }
 
     const state = value as {
+      wasmNmtRuntimeState?: unknown;
       webllmCachedModels?: unknown;
       webllmRuntimeState?: unknown;
     };
 
     return JSON.stringify({
+      wasmNmtRuntimeState: state.wasmNmtRuntimeState ?? null,
       webllmRuntimeState: state.webllmRuntimeState ?? null,
       webllmCachedModels: state.webllmCachedModels ?? null,
     });
@@ -443,7 +445,7 @@
     {:else if activeSection === "fallback"}
       <FallbackSection
         value={pageModel.fallback}
-        busy={busyAction.startsWith("WebLLM")}
+        busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}
         onNativeFirstChange={(value) =>
           runAction("Native First", () => saveNativeFirstEnabled(value), "Native First updated.")}
         onSelectedProviderChange={(value: TranslationProviderId) =>
@@ -458,6 +460,10 @@
           runAction("WebLLM download", () => initializeWebLlmProvider(), "WebLLM model download triggered.")}
         onRetryWebLlm={() =>
           runAction("WebLLM retry", () => retryWebLlmProvider(), "WebLLM retry triggered.")}
+        onInitializeWasmNmt={() =>
+          runAction("WASM NMT download", () => initializeWasmNmtProvider(), "WASM NMT language pair download triggered.")}
+        onRetryWasmNmt={() =>
+          runAction("WASM NMT retry", () => retryWasmNmtProvider(), "WASM NMT retry triggered.")}
       />
     {:else if activeSection === "cache"}
       <CacheSection

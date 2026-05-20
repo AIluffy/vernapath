@@ -42,6 +42,7 @@ import {
 } from "~/lib/platform/storage/settings";
 import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderContext } from "~/lib/domains/translation-runtime/index.js";
 import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-actions";
 import { getRuntimeSummary, type RuntimeSummary } from "./runtime-summary";
 
@@ -59,14 +60,26 @@ async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<
 async function refreshRuntimeSummaryAfterProviderTask(
   task: "provider.initialize" | "provider.warmup",
   providerId: TranslationProviderId,
+  providerContext?: Partial<TranslationProviderContext>,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await requestOffscreenTask({
       task: "execution.provider-task",
       providerId,
       providerTask: task,
+      providerContext,
     });
   });
+}
+
+async function getCurrentLanguagePairProviderContext(): Promise<
+  Pick<TranslationProviderContext, "sourceLanguage" | "targetLanguage">
+> {
+  const summary = await getRuntimeSummary();
+  return {
+    sourceLanguage: summary.currentLanguagePair.source,
+    targetLanguage: summary.currentLanguagePair.target,
+  };
 }
 
 export async function saveDefaultTargetLanguage(code: string): Promise<RuntimeSummary> {
@@ -295,7 +308,8 @@ export async function retryWebLlm(): Promise<RuntimeSummary> {
 }
 
 export async function initializeWasmNmt(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "wasm-nmt");
+  const providerContext = await getCurrentLanguagePairProviderContext();
+  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "wasm-nmt", providerContext);
 }
 
 export async function retryWasmNmt(): Promise<RuntimeSummary> {

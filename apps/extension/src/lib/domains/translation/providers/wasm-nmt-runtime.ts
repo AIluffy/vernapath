@@ -1,8 +1,4 @@
-import {
-  BatchTranslator,
-  LatencyOptimisedTranslator,
-  TranslatorBacking,
-} from "@browsermt/bergamot-translator/translator.js";
+import { TranslatorBacking } from "@browsermt/bergamot-translator/translator.js";
 import type {
   TranslationLanguagePair,
   TranslationProviderContext,
@@ -41,16 +37,24 @@ interface BergamotRegistryFile {
   expectedSha256Hash?: string;
 }
 
+type BergamotRegistryConfig = Record<string, unknown>;
+type BergamotRegistryFileMap = Record<
+  string,
+  BergamotRegistryFile | BergamotRegistryConfig | undefined
+>;
+
 interface BergamotRegistryEntry {
   from: string;
   to: string;
-  files: Record<string, BergamotRegistryFile | undefined>;
+  files: BergamotRegistryFileMap;
 }
 
 interface BergamotRuntimeOptions {
   registryUrl: string;
   workerUrl: string;
 }
+
+type BergamotProgressHandler = (patch: Partial<StoredWasmNmtRuntimeState>) => Promise<void>;
 
 interface BergamotWorkerCallsite {
   message: string;
@@ -82,7 +86,15 @@ interface BergamotLoadedWorker {
   exports: BergamotWorkerProxy;
 }
 
+interface BergamotWorkerTranslationResponse {
+  target?: {
+    text?: string;
+  };
+}
+
 const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
+const HUGGING_FACE_BERGAMOT_MODEL_BASE_URL =
+  "https://huggingface.co/TiberiuCristianLeon/Bergamot/resolve/main";
 const BERGAMOT_CACHE_NAMESPACE = "translate:bergamot-models:v1";
 const CURATED_MODEL_LANGUAGE_PAIRS: Array<[string, string]> = [
   ["en", "zh"],
@@ -97,13 +109,134 @@ const CURATED_MODEL_LANGUAGE_PAIRS: Array<[string, string]> = [
   ["es", "en"],
 ];
 
+const BASE_MEMORY_MODEL_CONFIG = {
+  "bert-train-type-embeddings": true,
+  "bert-type-vocab-size": 2,
+  "dec-cell": "ssru",
+  "dec-cell-base-depth": 2,
+  "dec-cell-high-depth": 1,
+  "dec-depth": 4,
+  "dim-emb": 384,
+  "dim-rnn": 1024,
+  "enc-cell": "gru",
+  "enc-cell-depth": 1,
+  "enc-depth": 6,
+  "enc-type": "bidirectional",
+  "factors-combine": "sum",
+  "factors-dim-emb": 0,
+  "input-types": [],
+  "layer-normalization": false,
+  "lemma-dependency": "",
+  "lemma-dim-emb": 0,
+  "output-omit-bias": false,
+  "right-left": false,
+  skip: false,
+  "transformer-aan-activation": "swish",
+  "transformer-aan-depth": 2,
+  "transformer-aan-nogate": false,
+  "transformer-decoder-autoreg": "rnn",
+  "transformer-decoder-dim-ffn": 0,
+  "transformer-decoder-ffn-depth": 0,
+  "transformer-dim-aan": 2048,
+  "transformer-dim-ffn": 1536,
+  "transformer-ffn-activation": "relu",
+  "transformer-ffn-depth": 2,
+  "transformer-guided-alignment-layer": "last",
+  "transformer-heads": 8,
+  "transformer-no-affine": false,
+  "transformer-no-bias": false,
+  "transformer-no-projection": false,
+  "transformer-pool": false,
+  "transformer-postprocess": "dan",
+  "transformer-postprocess-emb": "d",
+  "transformer-postprocess-top": "",
+  "transformer-preprocess": "",
+  "transformer-rnn-projection": false,
+  "transformer-tied-layers": [],
+  "transformer-train-position-embeddings": false,
+  type: "transformer",
+  ulr: false,
+  "ulr-dim-emb": 0,
+  "ulr-trainable-transformation": false,
+  version: "v1.12.14 2d067af 2024-02-16 11:44:13 -0500",
+} satisfies BergamotRegistryConfig;
+
+const BUILT_IN_CHINESE_MODEL_CONFIGS: Record<string, BergamotRegistryConfig> = {
+  enzh: {
+    ...BASE_MEMORY_MODEL_CONFIG,
+    "dim-vocabs": [32_000, 32_000],
+    "tied-embeddings": true,
+    "tied-embeddings-all": false,
+    "tied-embeddings-src": false,
+  },
+  zhen: {
+    ...BASE_MEMORY_MODEL_CONFIG,
+    "dim-vocabs": [64_000, 64_000],
+    "tied-embeddings": false,
+    "tied-embeddings-all": true,
+    "tied-embeddings-src": false,
+  },
+};
+
+interface BuiltInChineseModelFile {
+  file: string;
+  size: number;
+  hash: string;
+}
+
+const BUILT_IN_CHINESE_MODEL_FILES: Record<string, Record<string, BuiltInChineseModelFile>> = {
+  enzh: {
+    model: {
+      file: "model.enzh.intgemm.alphas.bin",
+      size: 43_849_787,
+      hash: "4e5accc141373565ddc8fa1565bceaa8d0c3482a82cab8131c719ebcc6c2157c",
+    },
+    lex: {
+      file: "lex.50.50.enzh.s2t.bin",
+      size: 4_485_184,
+      hash: "8575d8daa10e2dbff316dcdf8e1ce475357bcc2c92bdc63b736a2d5add22f681",
+    },
+    srcvocab: {
+      file: "srcvocab.enzh.spm",
+      size: 806_952,
+      hash: "bd9b65504acc6d9726dd281f7defc2adb7c2c22d0688fe2f84697de25197c8c5",
+    },
+    trgvocab: {
+      file: "trgvocab.enzh.spm",
+      size: 772_004,
+      hash: "aded6993c36e440284d11cec3f6b8aef9c0e43188a772d80be342a713adf223d",
+    },
+  },
+  zhen: {
+    model: {
+      file: "model.zhen.intgemm.alphas.bin",
+      size: 43_977_787,
+      hash: "5cd149601802fc8a18124a1c1306144dbbedc058630c4ddb2d53aa76fa9c7c06",
+    },
+    lex: {
+      file: "lex.50.50.zhen.s2t.bin",
+      size: 9_219_192,
+      hash: "8524dd4c93ffd7f0ae7be32f77a7c14fea7cdbbebe34ea6ad0ec368d5ddd8b13",
+    },
+    vocab: {
+      file: "vocab.zhen.spm",
+      size: 1_359_697,
+      hash: "dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3",
+    },
+  },
+};
+
 const inMemoryModelCache = new Map<string, ArrayBuffer>();
 let runtimeState: StoredWasmNmtRuntimeState = createDefaultRuntimeState(
   DEFAULT_WASM_NMT_REGISTRY_URL,
 );
 let backingTask: Promise<ExtensionBergamotBacking> | null = null;
-let interactiveTranslatorTask: Promise<LatencyOptimisedTranslator> | null = null;
-let batchTranslatorTask: Promise<BatchTranslator> | null = null;
+let translationWorkerTask: Promise<BergamotLoadedWorker> | null = null;
+const workerModelTasks = new Map<string, Promise<void>>();
+const backingRegistryUrls = new WeakMap<object, string>();
+const backingWorkerUrls = new WeakMap<object, string>();
+const backingRegistryTasks = new WeakMap<object, Promise<BergamotRegistryEntry[]>>();
+const backingProgressHandlers = new WeakMap<object, BergamotProgressHandler>();
 
 function createDefaultRuntimeState(registryUrl: string): StoredWasmNmtRuntimeState {
   return {
@@ -127,6 +260,12 @@ function supportsWasmRuntime(): boolean {
 function normalizeRegistryUrl(registryUrl?: string): string {
   const normalizedRegistryUrl = registryUrl?.trim();
   return normalizedRegistryUrl || DEFAULT_WASM_NMT_REGISTRY_URL;
+}
+
+function getBackingRegistryUrl(backing: TranslatorBacking): string {
+  return normalizeRegistryUrl(
+    backingRegistryUrls.get(backing) ?? backing.registryUrl ?? backing.options.registryUrl,
+  );
 }
 
 function toDisplayLocale(code: string): string {
@@ -156,9 +295,79 @@ function normalizeSupportedPair(pair: TranslationLanguagePair): TranslationLangu
   };
 }
 
+function toBergamotPair(pair: TranslationLanguagePair): { from: string; to: string } {
+  return {
+    from: pair.source === "zh-CN" ? "zh" : pair.source,
+    to: pair.target === "zh-CN" ? "zh" : pair.target,
+  };
+}
+
+function getBergamotPairKey(pair: { from: string; to: string }): string {
+  return `${pair.from}->${pair.to}`;
+}
+
 function isCuratedPair(from: string, to: string): boolean {
   return CURATED_MODEL_LANGUAGE_PAIRS.some(
     ([candidateFrom, candidateTo]) => candidateFrom === from && candidateTo === to,
+  );
+}
+
+function createHuggingFaceModelFile(
+  modelId: string,
+  file: BuiltInChineseModelFile,
+): BergamotRegistryFile {
+  return {
+    name: `${HUGGING_FACE_BERGAMOT_MODEL_BASE_URL}/base-memory/${modelId}/${file.file}`,
+    size: file.size,
+    expectedSha256Hash: file.hash,
+  };
+}
+
+function createBuiltInChineseRegistryEntry(
+  modelId: string,
+  from: string,
+  to: string,
+): BergamotRegistryEntry {
+  const modelFiles = BUILT_IN_CHINESE_MODEL_FILES[modelId];
+  const modelConfig = BUILT_IN_CHINESE_MODEL_CONFIGS[modelId];
+  if (!modelFiles || !modelConfig) {
+    throw new Error(`Missing built-in Bergamot model metadata for ${modelId}.`);
+  }
+
+  const files = Object.fromEntries(
+    Object.entries(modelFiles).map(([part, file]) => [
+      part,
+      createHuggingFaceModelFile(modelId, file),
+    ]),
+  ) as BergamotRegistryFileMap;
+
+  return {
+    from,
+    to,
+    files: {
+      ...files,
+      config: modelConfig,
+    },
+  };
+}
+
+function getBuiltInSupplementalRegistryEntries(registryUrl: string): BergamotRegistryEntry[] {
+  if (normalizeRegistryUrl(registryUrl) !== DEFAULT_WASM_NMT_REGISTRY_URL) {
+    return [];
+  }
+
+  return [
+    createBuiltInChineseRegistryEntry("enzh", "en", "zh"),
+    createBuiltInChineseRegistryEntry("zhen", "zh", "en"),
+  ];
+}
+
+function dedupeRegistryEntries(entries: readonly BergamotRegistryEntry[]): BergamotRegistryEntry[] {
+  return entries.filter(
+    (entry, index, collection) =>
+      collection.findIndex(
+        (candidate) => candidate.from === entry.from && candidate.to === entry.to,
+      ) === index,
   );
 }
 
@@ -171,6 +380,18 @@ function dedupePairs(pairs: readonly TranslationLanguagePair[]): TranslationLang
           areLocalesEquivalent(candidate.target, pair.target),
       ) === index,
   );
+}
+
+function isPairCached(pair: TranslationLanguagePair): boolean {
+  return runtimeState.cachedLanguagePairs.some(
+    (candidate) =>
+      areLocalesEquivalent(candidate.source, pair.source) &&
+      areLocalesEquivalent(candidate.target, pair.target),
+  );
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function resolveWorkerUrl(): string {
@@ -254,6 +475,23 @@ async function clearCachedBuffers(): Promise<void> {
   inMemoryModelCache.clear();
 }
 
+function isBergamotRegistryFile(value: unknown): value is BergamotRegistryFile {
+  return Boolean(
+    value && typeof value === "object" && typeof (value as BergamotRegistryFile).name === "string",
+  );
+}
+
+function getBergamotRegistryConfig(
+  files: BergamotRegistryFileMap,
+): BergamotRegistryConfig | undefined {
+  const config = files.config;
+  if (!config || isBergamotRegistryFile(config) || typeof config !== "object") {
+    return undefined;
+  }
+
+  return { ...config };
+}
+
 function resolveRegistryEntries(payload: unknown): BergamotRegistryEntry[] {
   if (Array.isArray(payload)) {
     return payload
@@ -282,18 +520,7 @@ function resolveRegistryEntries(payload: unknown): BergamotRegistryEntry[] {
 }
 
 class ExtensionBergamotBacking extends TranslatorBacking {
-  #registryUrl: string;
-
-  #workerUrl: string;
-
-  #loadedRegistry: Promise<BergamotRegistryEntry[]> | null = null;
-
-  #onProgress?: (patch: Partial<StoredWasmNmtRuntimeState>) => Promise<void>;
-
-  constructor(
-    options: BergamotRuntimeOptions,
-    onProgress?: (patch: Partial<StoredWasmNmtRuntimeState>) => Promise<void>,
-  ) {
+  constructor(options: BergamotRuntimeOptions, onProgress?: BergamotProgressHandler) {
     super({
       registryUrl: options.registryUrl,
       cacheSize: 0,
@@ -301,15 +528,15 @@ class ExtensionBergamotBacking extends TranslatorBacking {
       pivotLanguage: "en",
     });
 
-    this.#registryUrl = options.registryUrl;
-    this.#workerUrl = options.workerUrl;
-    this.#onProgress = onProgress;
+    backingRegistryUrls.set(this, options.registryUrl);
+    backingWorkerUrls.set(this, options.workerUrl);
+    if (onProgress) {
+      backingProgressHandlers.set(this, onProgress);
+    }
   }
 
   async loadWorker(): Promise<BergamotLoadedWorker> {
-    const worker = new Worker(this.#workerUrl, {
-      type: "module",
-    });
+    const worker = new Worker(backingWorkerUrls.get(this) ?? resolveWorkerUrl());
 
     let serial = 0;
     const pending = new Map<number, BergamotPendingCall>();
@@ -379,31 +606,37 @@ class ExtensionBergamotBacking extends TranslatorBacking {
   }
 
   async loadModelRegistery(): Promise<BergamotRegistryEntry[]> {
-    if (this.#loadedRegistry) {
-      return this.#loadedRegistry;
+    const cachedRegistry = backingRegistryTasks.get(this);
+    if (cachedRegistry) {
+      return cachedRegistry;
     }
 
-    this.#loadedRegistry = (async () => {
-      const response = await fetch(this.#registryUrl, {
+    const loadedRegistry = (async () => {
+      const registryUrl = getBackingRegistryUrl(this);
+      const response = await fetch(registryUrl, {
         credentials: "omit",
       });
       if (!response.ok) {
-        throw new Error(`Failed to load Bergamot registry from ${this.#registryUrl}.`);
+        throw new Error(`Failed to load Bergamot registry from ${registryUrl}.`);
       }
 
       const payload = (await response.json()) as unknown;
-      const entries = resolveRegistryEntries(payload);
-      await this.#onProgress?.({
+      const entries = dedupeRegistryEntries([
+        ...resolveRegistryEntries(payload),
+        ...getBuiltInSupplementalRegistryEntries(registryUrl),
+      ]);
+      await backingProgressHandlers.get(this)?.({
         state: entries.length > 0 ? runtimeState.state : "unsupported",
         supportedLanguagePairs: dedupePairs(
           entries.map((entry) => normalizeSupportedPair({ source: entry.from, target: entry.to })),
         ),
-        registryUrl: this.#registryUrl,
+        registryUrl,
       });
       return entries;
     })();
+    backingRegistryTasks.set(this, loadedRegistry);
 
-    return this.#loadedRegistry;
+    return loadedRegistry;
   }
 
   async loadTranslationModel(
@@ -426,12 +659,12 @@ class ExtensionBergamotBacking extends TranslatorBacking {
 
     const parts = Object.entries(entry.files).filter(
       (candidate): candidate is [string, BergamotRegistryFile] =>
-        candidate[1] != null && typeof candidate[1].name === "string",
+        isBergamotRegistryFile(candidate[1]),
     );
     const buffers: Record<string, ArrayBuffer | null> = {};
     let completedParts = 0;
 
-    await this.#onProgress?.({
+    await backingProgressHandlers.get(this)?.({
       state: "downloading",
       activePair: normalizeSupportedPair({ source: pair.from, target: pair.to }),
       progress: 0,
@@ -439,10 +672,10 @@ class ExtensionBergamotBacking extends TranslatorBacking {
     });
 
     for (const [part, file] of parts) {
-      const resolvedUrl = new URL(file.name, this.#registryUrl).toString();
+      const resolvedUrl = new URL(file.name, getBackingRegistryUrl(this)).toString();
       buffers[part] = await this.fetch(resolvedUrl, file.expectedSha256Hash, options);
       completedParts += 1;
-      await this.#onProgress?.({
+      await backingProgressHandlers.get(this)?.({
         state: "downloading",
         activePair: normalizeSupportedPair({ source: pair.from, target: pair.to }),
         progress: completedParts / parts.length,
@@ -469,7 +702,7 @@ class ExtensionBergamotBacking extends TranslatorBacking {
       ...runtimeState.cachedLanguagePairs,
       normalizeSupportedPair({ source: pair.from, target: pair.to }),
     ]);
-    await this.#onProgress?.({
+    await backingProgressHandlers.get(this)?.({
       state: "initializing",
       cachedLanguagePairs: nextCachedPairs,
       activePair: normalizeSupportedPair({ source: pair.from, target: pair.to }),
@@ -482,10 +715,7 @@ class ExtensionBergamotBacking extends TranslatorBacking {
       shortlist: buffers.lex ?? null,
       vocabs,
       qualityModel: buffers.qualityModel ?? null,
-      config:
-        entry.files.config && typeof entry.files.config === "object"
-          ? { ...entry.files.config }
-          : undefined,
+      config: getBergamotRegistryConfig(entry.files),
     };
   }
 
@@ -516,6 +746,9 @@ class ExtensionBergamotBacking extends TranslatorBacking {
 async function getBacking(context?: TranslationProviderContext): Promise<ExtensionBergamotBacking> {
   const options = resolveRuntimeOptions(context);
   if (!backingTask || runtimeState.registryUrl !== options.registryUrl) {
+    void translationWorkerTask?.then(({ worker }) => worker.terminate()).catch(() => undefined);
+    translationWorkerTask = null;
+    workerModelTasks.clear();
     backingTask = (async () => {
       await loadStoredRuntimeState(options.registryUrl);
       return new ExtensionBergamotBacking(options, async (patch) => {
@@ -531,6 +764,80 @@ async function getBacking(context?: TranslationProviderContext): Promise<Extensi
   }
 
   return backingTask;
+}
+
+async function getTranslationWorker(
+  context?: TranslationProviderContext,
+): Promise<BergamotLoadedWorker> {
+  translationWorkerTask ??= getBacking(context).then((backing) => backing.loadWorker());
+  return translationWorkerTask;
+}
+
+async function ensureWorkerTranslationModel(
+  pair: { from: string; to: string },
+  context?: TranslationProviderContext,
+): Promise<void> {
+  const key = getBergamotPairKey(pair);
+  const existingTask = workerModelTasks.get(key);
+  if (existingTask) {
+    return existingTask;
+  }
+
+  const task = (async () => {
+    const [backing, loadedWorker] = await Promise.all([
+      getBacking(context),
+      getTranslationWorker(context),
+    ]);
+    const hasTranslationModel = await loadedWorker.exports.hasTranslationModel(pair);
+    if (hasTranslationModel) {
+      return;
+    }
+
+    const buffers = await backing.loadTranslationModel(pair);
+    await loadedWorker.exports.loadTranslationModel(pair, buffers);
+  })();
+  workerModelTasks.set(key, task);
+
+  try {
+    await task;
+  } catch (error: unknown) {
+    workerModelTasks.delete(key);
+    throw error;
+  }
+}
+
+function parseBergamotWorkerResponses(
+  responses: unknown,
+  fallbackTexts: readonly string[],
+): string[] {
+  if (!Array.isArray(responses)) {
+    throw new Error("Bergamot worker returned an invalid translation response.");
+  }
+
+  return fallbackTexts.map((text, index) => {
+    const response = responses[index] as BergamotWorkerTranslationResponse | undefined;
+    return response?.target?.text ?? text;
+  });
+}
+
+async function translateWithWorker(
+  texts: readonly string[],
+  pair: TranslationLanguagePair,
+  context?: TranslationProviderContext,
+): Promise<string[]> {
+  const bergamotPair = toBergamotPair(pair);
+  await ensureWorkerTranslationModel(bergamotPair, context);
+  const loadedWorker = await getTranslationWorker(context);
+  const responses = await loadedWorker.exports.translate({
+    models: [bergamotPair],
+    texts: texts.map((text) => ({
+      text,
+      html: false,
+      qualityScores: false,
+    })),
+  });
+
+  return parseBergamotWorkerResponses(responses, texts);
 }
 
 async function ensureRegistryLoaded(
@@ -560,48 +867,6 @@ async function ensureRegistryLoaded(
     ),
     registryUrl: normalizeRegistryUrl(context?.registryUrl),
   });
-}
-
-function getSingleTranslatorOptions(context?: TranslationProviderContext) {
-  const options = resolveRuntimeOptions(context);
-  return {
-    registryUrl: options.registryUrl,
-    pivotLanguage: "en",
-    cacheSize: 64,
-  };
-}
-
-function getBatchTranslatorOptions(context?: TranslationProviderContext) {
-  const options = resolveRuntimeOptions(context);
-  return {
-    registryUrl: options.registryUrl,
-    pivotLanguage: "en",
-    cacheSize: 256,
-    workers: 1,
-    batchSize: 8,
-  };
-}
-
-async function getInteractiveTranslator(
-  context?: TranslationProviderContext,
-): Promise<LatencyOptimisedTranslator> {
-  if (!interactiveTranslatorTask) {
-    interactiveTranslatorTask = getBacking(context).then(
-      (backing) => new LatencyOptimisedTranslator(getSingleTranslatorOptions(context), backing),
-    );
-  }
-
-  return interactiveTranslatorTask;
-}
-
-async function getBatchTranslator(context?: TranslationProviderContext): Promise<BatchTranslator> {
-  if (!batchTranslatorTask) {
-    batchTranslatorTask = getBacking(context).then(
-      (backing) => new BatchTranslator(getBatchTranslatorOptions(context), backing),
-    );
-  }
-
-  return batchTranslatorTask;
 }
 
 function resolveModelPair(
@@ -651,6 +916,58 @@ function resolveModelPair(
   };
 }
 
+async function resolveRuntimePair(
+  options: TranslateBatchOptions,
+  context?: TranslationProviderContext,
+): Promise<TranslationLanguagePair> {
+  await ensureRegistryLoaded(context);
+  const pair = resolveModelPair(options.sourceLanguage, options.targetLanguage);
+  if (!pair) {
+    throw new Error(
+      `WASM NMT does not support ${options.sourceLanguage ?? "auto"} -> ${options.targetLanguage}`,
+    );
+  }
+
+  return pair;
+}
+
+async function persistRuntimeError(
+  error: unknown,
+  activePair?: TranslationLanguagePair,
+): Promise<StoredWasmNmtRuntimeState> {
+  return persistRuntimeState({
+    state: "error",
+    activePair,
+    lastError: getErrorMessage(error),
+    progress: undefined,
+    progressLabel: undefined,
+  });
+}
+
+async function markPairReady(pair: TranslationLanguagePair): Promise<StoredWasmNmtRuntimeState> {
+  return persistRuntimeState({
+    state: "ready",
+    initializedAt: runtimeState.initializedAt ?? new Date().toISOString(),
+    cachedLanguagePairs: dedupePairs([...runtimeState.cachedLanguagePairs, pair]),
+    activePair: pair,
+    progress: undefined,
+    progressLabel: undefined,
+    lastError: undefined,
+  });
+}
+
+async function preparePairForTranslation(
+  pair: TranslationLanguagePair,
+  progressLabel: string,
+): Promise<void> {
+  await persistRuntimeState({
+    state: isPairCached(pair) ? "initializing" : "downloading",
+    activePair: pair,
+    progress: isPairCached(pair) ? undefined : 0,
+    progressLabel,
+  });
+}
+
 export async function getRuntimeState(
   context?: TranslationProviderContext,
 ): Promise<StoredWasmNmtRuntimeState> {
@@ -663,6 +980,16 @@ export async function ensureInitialized(
   const registryState = await ensureRegistryLoaded(context);
   if (registryState.state === "unsupported") {
     return registryState;
+  }
+
+  if (context?.targetLanguage) {
+    return preloadLanguagePair(
+      {
+        sourceLanguage: context.sourceLanguage,
+        targetLanguage: context.targetLanguage,
+      },
+      context,
+    );
   }
 
   await getBacking(context);
@@ -682,14 +1009,35 @@ export async function supportsPair(
   return resolveModelPair(sourceLanguage, targetLanguage) !== null;
 }
 
+export async function preloadLanguagePair(
+  options: TranslateBatchOptions,
+  context?: TranslationProviderContext,
+): Promise<StoredWasmNmtRuntimeState> {
+  let pair: TranslationLanguagePair | undefined;
+  try {
+    pair = await resolveRuntimePair(options, context);
+    await preparePairForTranslation(
+      pair,
+      `Loading Bergamot model assets for ${pair.source} -> ${pair.target}.`,
+    );
+
+    if (!isPairCached(pair)) {
+      const backing = await getBacking(context);
+      await backing.loadTranslationModel(toBergamotPair(pair));
+    }
+
+    return markPairReady(pair);
+  } catch (error: unknown) {
+    await persistRuntimeError(error, pair);
+    throw error;
+  }
+}
+
 export async function clearRuntimeCaches(): Promise<StoredWasmNmtRuntimeState> {
-  const [interactiveTranslator, batchTranslator] = await Promise.all([
-    interactiveTranslatorTask,
-    batchTranslatorTask,
-  ]);
-  await Promise.all([interactiveTranslator?.delete(), batchTranslator?.delete()]);
-  interactiveTranslatorTask = null;
-  batchTranslatorTask = null;
+  const loadedWorker = await translationWorkerTask?.catch(() => null);
+  loadedWorker?.worker.terminate();
+  translationWorkerTask = null;
+  workerModelTasks.clear();
   backingTask = null;
   await clearCachedBuffers();
   return persistRuntimeState({
@@ -706,46 +1054,22 @@ export async function translateText(
   options: TranslateBatchOptions,
   context?: TranslationProviderContext,
 ): Promise<string> {
-  await ensureRegistryLoaded(context);
-  const pair = resolveModelPair(options.sourceLanguage, options.targetLanguage);
-  if (!pair) {
-    throw new Error(
-      `WASM NMT does not support ${options.sourceLanguage ?? "auto"} -> ${options.targetLanguage}`,
+  let pair: TranslationLanguagePair | undefined;
+  try {
+    pair = await resolveRuntimePair(options, context);
+    await preparePairForTranslation(
+      pair,
+      `Loading Bergamot translation model for ${pair.source} -> ${pair.target}.`,
     );
+
+    const [translatedText] = await translateWithWorker([text], pair, context);
+
+    await markPairReady(pair);
+    return translatedText ?? text;
+  } catch (error: unknown) {
+    await persistRuntimeError(error, pair);
+    throw error;
   }
-
-  await persistRuntimeState({
-    state: runtimeState.cachedLanguagePairs.some(
-      (candidate) =>
-        areLocalesEquivalent(candidate.source, pair.source) &&
-        areLocalesEquivalent(candidate.target, pair.target),
-    )
-      ? "initializing"
-      : "downloading",
-    activePair: pair,
-    progressLabel: `Loading Bergamot translation model for ${pair.source} -> ${pair.target}.`,
-  });
-
-  const translator = await getInteractiveTranslator(context);
-  const result = await translator.translate({
-    from: pair.source === "zh-CN" ? "zh" : pair.source,
-    to: pair.target === "zh-CN" ? "zh" : pair.target,
-    text,
-    html: false,
-    qualityScores: false,
-  });
-
-  await persistRuntimeState({
-    state: "ready",
-    initializedAt: runtimeState.initializedAt ?? new Date().toISOString(),
-    cachedLanguagePairs: dedupePairs([...runtimeState.cachedLanguagePairs, pair]),
-    activePair: pair,
-    progress: undefined,
-    progressLabel: undefined,
-    lastError: undefined,
-  });
-
-  return result.target.text;
 }
 
 export async function translateBatch(
@@ -753,49 +1077,20 @@ export async function translateBatch(
   options: TranslateBatchOptions,
   context?: TranslationProviderContext,
 ): Promise<string[]> {
-  await ensureRegistryLoaded(context);
-  const pair = resolveModelPair(options.sourceLanguage, options.targetLanguage);
-  if (!pair) {
-    throw new Error(
-      `WASM NMT does not support ${options.sourceLanguage ?? "auto"} -> ${options.targetLanguage}`,
+  let pair: TranslationLanguagePair | undefined;
+  try {
+    pair = await resolveRuntimePair(options, context);
+    await preparePairForTranslation(
+      pair,
+      `Loading Bergamot batch translation model for ${pair.source} -> ${pair.target}.`,
     );
+
+    const translatedTexts = await translateWithWorker(texts, pair, context);
+
+    await markPairReady(pair);
+    return translatedTexts;
+  } catch (error: unknown) {
+    await persistRuntimeError(error, pair);
+    throw error;
   }
-
-  await persistRuntimeState({
-    state: runtimeState.cachedLanguagePairs.some(
-      (candidate) =>
-        areLocalesEquivalent(candidate.source, pair.source) &&
-        areLocalesEquivalent(candidate.target, pair.target),
-    )
-      ? "initializing"
-      : "downloading",
-    activePair: pair,
-    progressLabel: `Loading Bergamot batch translation model for ${pair.source} -> ${pair.target}.`,
-  });
-
-  const translator = await getBatchTranslator(context);
-  const results = await Promise.all(
-    texts.map((text, index) =>
-      translator.translate({
-        from: pair.source === "zh-CN" ? "zh" : pair.source,
-        to: pair.target === "zh-CN" ? "zh" : pair.target,
-        text,
-        html: false,
-        qualityScores: false,
-        priority: index,
-      }),
-    ),
-  );
-
-  await persistRuntimeState({
-    state: "ready",
-    initializedAt: runtimeState.initializedAt ?? new Date().toISOString(),
-    cachedLanguagePairs: dedupePairs([...runtimeState.cachedLanguagePairs, pair]),
-    activePair: pair,
-    progress: undefined,
-    progressLabel: undefined,
-    lastError: undefined,
-  });
-
-  return results.map((result) => result.target.text);
 }

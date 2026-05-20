@@ -694,9 +694,6 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         startupMode: "lite",
         fallbackTranslation: {
           mode: "strict-selected-provider",
-          selection: {
-            selectedProviderId: "wasm-nmt",
-          },
         },
       });
       await setLightweightMode(true);
@@ -705,9 +702,6 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         startupMode: "auto",
         fallbackTranslation: {
           mode: "auto-fallback",
-          selection: {
-            selectedProviderId: "ollama",
-          },
         },
       });
       await setLightweightMode(false);
@@ -716,9 +710,6 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
         startupMode: "enhanced",
         fallbackTranslation: {
           mode: "auto-fallback",
-          selection: {
-            selectedProviderId: "ollama",
-          },
         },
       });
       await setLightweightMode(false);

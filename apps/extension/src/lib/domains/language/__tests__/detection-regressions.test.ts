@@ -63,4 +63,36 @@ describe("language detection regressions", () => {
     expect(probe.languages).toEqual(["zh"]);
     expect(probe.confidence).toBeLessThan(0.45);
   });
+
+  it("does not sample text from the extension launcher", () => {
+    const pageText = {
+      nodeType: 3,
+      nodeValue: "The Rust programming language has the and you for with from",
+    };
+    const extensionText = {
+      nodeType: 3,
+      nodeValue: "Page switcher 简体中文 繁體中文 日本語",
+    };
+    const extensionRoot = {
+      nodeType: 1,
+      tagName: "PAGE-LANGUAGE-SWITCHER-ROOT",
+      childNodes: [extensionText],
+      closest: (selector: string) => (selector === "page-language-switcher-root" ? {} : null),
+      getRootNode: () => ({}),
+      matches: (selector: string) => selector === "page-language-switcher-root",
+    };
+    const body = {
+      nodeType: 1,
+      tagName: "BODY",
+      childNodes: [pageText, extensionRoot],
+      innerText:
+        "The Rust programming language has the and you for with from Page switcher 简体中文 繁體中文 日本語",
+      closest: () => null,
+      getRootNode: () => ({}),
+      matches: () => false,
+    };
+    const documentRef = { body } as unknown as Document;
+
+    expect(detectTextSampleLanguage(documentRef).languages).toEqual(["en"]);
+  });
 });

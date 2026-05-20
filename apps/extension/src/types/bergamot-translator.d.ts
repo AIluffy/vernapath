@@ -25,6 +25,7 @@ declare module "@browsermt/bergamot-translator/translator.js" {
           size?: number;
           expectedSha256Hash?: string;
         }
+      | Record<string, unknown>
       | undefined
     >;
   }

@@ -1,5 +1,6 @@
 import { getActiveTab } from "~/lib/platform/browser/tabs";
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
+import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import {
   getPermissionStatusSummary,
   type PermissionStatusSummary,
@@ -51,6 +52,7 @@ import {
   getExtensionState,
   getStoredWebLlmCachedModels,
   getStoredWebLlmRuntimeState,
+  getStoredWasmNmtRuntimeState,
   storeRecentProviderSummary,
   type RecentProviderSummary,
 } from "~/lib/platform/storage/state";
@@ -145,6 +147,7 @@ export interface RuntimeSummary {
   releaseChecklist: ReleaseChecklistItem[];
   verificationHighlights: string[];
   providers: ProviderSummary[];
+  wasmNmtRuntimeState: StoredWasmNmtRuntimeState | null;
   webllmRuntimeState: StoredWebLlmRuntimeState | null;
   webllmRuntimeNote: string | null;
   webllmCachedModels: string[];
@@ -409,6 +412,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     metrics,
     recentSessions,
     runtimeModeState,
+    wasmNmtRuntimeState,
     webllmRuntimeState,
     webllmCachedModels,
   ] = await Promise.all([
@@ -417,6 +421,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     getMetricsSnapshot(),
     listTabSessionStates(),
     resolveRuntimeMode(settings),
+    getStoredWasmNmtRuntimeState(),
     getStoredWebLlmRuntimeState(),
     getStoredWebLlmCachedModels(),
   ]);
@@ -548,6 +553,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
       webllmRuntimeState,
     }),
     providers,
+    wasmNmtRuntimeState,
     webllmRuntimeState,
     webllmRuntimeNote: getWebLlmRuntimeNote(webllmRuntimeState),
     webllmCachedModels,

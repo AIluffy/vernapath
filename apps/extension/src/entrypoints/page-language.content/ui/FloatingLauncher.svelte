@@ -27,9 +27,11 @@
   } from "~/lib/platform/messaging/rpc";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
+  import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
   import {
     getStoredWebLlmCachedModels,
     getStoredWebLlmRuntimeState,
+    getStoredWasmNmtRuntimeState,
   } from "~/lib/platform/storage/state";
   import {
     getSettings,
@@ -42,9 +44,11 @@
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import {
     clampFloatingLauncherPosition,
+    createFloatingWasmNmtModelLoad,
     createFloatingWebLlmModelLoad,
     createFloatingProviderSettingsModel,
     createEmptyCapability,
+    createNativeChoiceCountLabel,
     getDefaultFloatingLauncherPosition,
     getInitialLanguageStatus,
   } from "./launcher-helpers";
@@ -121,6 +125,8 @@
   let webllmRuntimeState = $state<StoredWebLlmRuntimeState | null>(null);
   let webllmCachedModels = $state<string[]>([]);
   let webllmActionLoading = $state<"initialize" | "retry" | "">("");
+  let wasmNmtRuntimeState = $state<StoredWasmNmtRuntimeState | null>(null);
+  let wasmNmtActionLoading = $state<"initialize" | "retry" | "">("");
   let launcherElement = $state<HTMLDivElement | null>(null);
   let launcherX = $state(0);
   let launcherY = $state(0);
@@ -128,7 +134,6 @@
   let dragState = $state<DragState | null>(null);
   let suppressTriggerClick = $state(false);
 
-  const availableEntries = $derived(currentEntries.filter((entry) => entry.available));
   const activeLanguage = $derived(
     currentEntries.find((entry) => entry.active)?.label ??
       currentCapability.pageLang ??
@@ -141,9 +146,7 @@
   const confidenceScore = $derived(
     Math.max(0, Math.min(100, Math.round((currentCapability.confidence ?? 0) * 100))),
   );
-  const choiceCountLabel = $derived(
-    `${availableEntries.length} ${availableEntries.length === 1 ? "choice" : "choices"}`,
-  );
+  const choiceCountLabel = $derived(createNativeChoiceCountLabel(currentEntries));
   const launcherInlineStyle = $derived(
     hasMeasuredPosition
       ? `position: fixed; left: ${launcherX}px; top: ${launcherY}px;`
@@ -160,6 +163,14 @@
   const webllmModelLoad = $derived(
     currentSettings
       ? createFloatingWebLlmModelLoad(currentSettings, webllmRuntimeState, webllmCachedModels)
+      : null,
+  );
+  const wasmNmtModelLoad = $derived(
+    currentSettings
+      ? createFloatingWasmNmtModelLoad(currentSettings, wasmNmtRuntimeState, {
+          sourceLanguage: currentCapability.pageLang,
+          targetLanguage: selectedLanguage,
+        })
       : null,
   );
 
@@ -236,6 +247,14 @@
     }
   }
 
+  async function loadWasmNmtState(): Promise<void> {
+    try {
+      wasmNmtRuntimeState = await getStoredWasmNmtRuntimeState();
+    } catch {
+      wasmNmtRuntimeState = null;
+    }
+  }
+
   async function persistPanelSetting(
     key: string,
     action: () => Promise<ExtensionSettings>,
@@ -280,6 +299,10 @@
     if (providerId === "webllm") {
       void loadWebLlmState();
     }
+
+    if (providerId === "wasm-nmt") {
+      void loadWasmNmtState();
+    }
   }
 
   async function handleFallbackProviderConfigChange(
@@ -322,6 +345,32 @@
         error instanceof Error ? error.message : "Unable to load the selected WebLLM model.";
     } finally {
       webllmActionLoading = "";
+    }
+  }
+
+  async function handleWasmNmtModelAction(): Promise<void> {
+    if (!wasmNmtModelLoad?.action || wasmNmtActionLoading) {
+      return;
+    }
+
+    const action = wasmNmtModelLoad.action;
+    wasmNmtActionLoading = action;
+    try {
+      await requestOffscreenTask({
+        task: "execution.provider-task",
+        providerId: "wasm-nmt",
+        providerTask: "provider.initialize",
+        providerContext: {
+          sourceLanguage: wasmNmtModelLoad.sourceLanguage,
+          targetLanguage: wasmNmtModelLoad.targetLanguage,
+        },
+      });
+      void loadWasmNmtState();
+    } catch (error: unknown) {
+      statusDetail =
+        error instanceof Error ? error.message : "Unable to load the selected WASM NMT pair.";
+    } finally {
+      wasmNmtActionLoading = "";
     }
   }
 
@@ -477,6 +526,7 @@
     void getSettings().then(syncSettings);
     void loadOllamaModels();
     void loadWebLlmState();
+    void loadWasmNmtState();
     void initializeLauncherPosition();
 
     const handleStorageChange = (
@@ -498,6 +548,7 @@
 
       if (STORAGE_KEYS.state in changes) {
         void loadWebLlmState();
+        void loadWasmNmtState();
       }
     };
 
@@ -855,6 +906,65 @@
                           ? "Retrying..."
                           : "Loading..."
                         : webllmModelLoad.actionLabel}
+                    </Button>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+
+            {#if wasmNmtModelLoad}
+              <div class="launcher-webllm-load" data-status={wasmNmtModelLoad.status}>
+                <div class="launcher-webllm-load-header">
+                  <span class="launcher-webllm-load-title">WASM NMT pair</span>
+                  <span class="launcher-webllm-status-pill">{wasmNmtModelLoad.statusLabel}</span>
+                </div>
+
+                <p class="launcher-webllm-model" title={wasmNmtModelLoad.pairLabel}>
+                  {wasmNmtModelLoad.pairLabel}
+                </p>
+
+                <p class="launcher-webllm-detail">
+                  {wasmNmtModelLoad.detail}
+                </p>
+
+                {#if wasmNmtModelLoad.busy}
+                  <div class="launcher-webllm-progress">
+                    <div
+                      class="launcher-webllm-progress-track"
+                      aria-label="WASM NMT language pair loading progress"
+                      aria-valuemax="100"
+                      aria-valuemin="0"
+                      aria-valuenow={wasmNmtModelLoad.progressPercent}
+                      role="progressbar"
+                    >
+                      <span
+                        class="launcher-webllm-progress-fill"
+                        style={`--launcher-webllm-progress: ${wasmNmtModelLoad.progressPercent}%`}
+                      ></span>
+                    </div>
+                    <div class="launcher-webllm-progress-copy">
+                      <span>{wasmNmtModelLoad.progressLabel ?? "Loading language pair"}</span>
+                      <span>{wasmNmtModelLoad.progressPercent}%</span>
+                    </div>
+                  </div>
+                {/if}
+
+                <div class="launcher-webllm-load-footer">
+                  <span>{wasmNmtModelLoad.cached ? "Cached locally" : "Download required"}</span>
+
+                  {#if wasmNmtModelLoad.action}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="launcher-webllm-load-button h-8 rounded-[10px] px-3 text-[0.74rem]"
+                      disabled={Boolean(wasmNmtActionLoading)}
+                      onclick={handleWasmNmtModelAction}
+                    >
+                      {wasmNmtActionLoading
+                        ? wasmNmtActionLoading === "retry"
+                          ? "Retrying..."
+                          : "Loading..."
+                        : wasmNmtModelLoad.actionLabel}
                     </Button>
                   {/if}
                 </div>

@@ -1,14 +1,59 @@
 import type { DetectionProbeResult } from "~/lib/domains/language/types";
+import { isInsideExtensionUi } from "~/lib/platform/dom/extension-ui";
 import { normalizeWhitespace } from "~/utils";
 
 const ENGLISH_STOPWORDS = ["the", "and", "you", "for", "with", "from"];
 const PORTUGUESE_STOPWORDS = ["não", "para", "com", "uma", "que", "dos", "das"];
+const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+const SKIPPED_TEXT_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
+
+function collectVisibleText(node: Node, chunks: string[], maxLength: number): void {
+  if (chunks.join(" ").length >= maxLength) {
+    return;
+  }
+
+  if (node.nodeType === TEXT_NODE) {
+    chunks.push(node.nodeValue ?? "");
+    return;
+  }
+
+  if (node.nodeType !== ELEMENT_NODE) {
+    return;
+  }
+
+  const element = node as HTMLElement;
+  if (isInsideExtensionUi(element) || SKIPPED_TEXT_TAGS.has(element.tagName)) {
+    return;
+  }
+
+  const childNodes = Array.from(element.childNodes ?? []);
+  if (childNodes.length === 0) {
+    chunks.push(element.innerText ?? "");
+    return;
+  }
+
+  for (const child of childNodes) {
+    collectVisibleText(child, chunks, maxLength);
+  }
+}
 
 export function sampleVisibleText(
   element: HTMLElement | null | undefined,
   maxLength = 480,
 ): string | undefined {
-  const text = normalizeWhitespace(element?.innerText ?? "").slice(0, maxLength);
+  if (!element) {
+    return undefined;
+  }
+
+  if (typeof element.nodeType !== "number") {
+    const text = normalizeWhitespace(element.innerText ?? "").slice(0, maxLength);
+    return text || undefined;
+  }
+
+  const chunks: string[] = [];
+  collectVisibleText(element, chunks, maxLength);
+  const text = normalizeWhitespace(chunks.join(" ")).slice(0, maxLength);
   return text || undefined;
 }
 

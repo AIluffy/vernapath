@@ -17,6 +17,7 @@ import {
 } from "~/lib/domains/language/normalization/locale-matcher";
 import { normalizeLocaleCode } from "~/lib/domains/language/normalization/locale-normalizer";
 import { detectLocaleFromUrl } from "~/lib/domains/language/detection/locale-url";
+import { isInsideExtensionUi } from "~/lib/platform/dom/extension-ui";
 
 const CLICKABLE_SELECTORS = [
   "button",
@@ -44,6 +45,33 @@ const CONTAINER_SELECTORS = [
 
 const LANGUAGE_TRIGGER_PATTERN =
   /(language|lang|locale|中文|简体|繁體|日本語|english|portuguese|fran[cç]ais|espa[ñn]ol|deutsch)/i;
+const MIN_CLICK_TARGET_SCORE = 0.7;
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function includesNormalizedTerm(text: string, term: string): boolean {
+  const escapedTerm = escapeRegExp(term);
+
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escapedTerm}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text);
+}
+
+function hasNonAscii(value: string): boolean {
+  return Array.from(value).some((character) => (character.codePointAt(0) ?? 0) > 0x7f);
+}
+
+function hasExplicitLanguageLabel(text: string): boolean {
+  return extractExplicitCandidateCodes(text).length > 0;
+}
+
+function hasMenuTriggerAffordance(element: HTMLElement): boolean {
+  return (
+    element.hasAttribute("aria-expanded") ||
+    element.hasAttribute("aria-haspopup") ||
+    element.matches('[role="button"], button, summary')
+  );
+}
 
 function buildElementPath(element: Element): string {
   const segments: string[] = [];
@@ -110,13 +138,59 @@ function extractCandidateCodes(text: string): string[] {
   }
 
   for (const [name, locale] of Object.entries(LANGUAGE_NAME_TO_LOCALE)) {
-    if (normalizedText.includes(name)) {
+    if (includesNormalizedTerm(normalizedText, name)) {
       codes.add(locale);
     }
   }
 
   for (const [alias, locale] of Object.entries(LOCALE_ALIAS_MAP)) {
-    if (normalizedText.includes(alias)) {
+    if (includesNormalizedTerm(normalizedText, alias)) {
+      codes.add(locale);
+    }
+  }
+
+  return Array.from(codes);
+}
+
+function normalizeExplicitLocaleLabel(text: string): string | undefined {
+  const normalizedText = normalizeWhitespace(text);
+  if (!normalizedText) {
+    return undefined;
+  }
+
+  const normalizedKey = normalizedText.replace(/_/g, "-").toLowerCase();
+  const knownLocale = LOCALE_ALIAS_MAP[normalizedKey];
+  if (knownLocale) {
+    return knownLocale;
+  }
+
+  if (/^[a-z]{2,3}(?:[-_][a-z]{2,4})+$/i.test(normalizedText)) {
+    return normalizeLocaleCode(normalizedText);
+  }
+
+  return undefined;
+}
+
+function extractExplicitCandidateCodes(text: string): string[] {
+  const normalizedText = normalizeWhitespace(text).toLowerCase();
+  if (!normalizedText) {
+    return [];
+  }
+
+  const codes = new Set<string>();
+  const explicitLocale = normalizeExplicitLocaleLabel(text);
+  if (explicitLocale) {
+    codes.add(explicitLocale);
+  }
+
+  for (const [name, locale] of Object.entries(LANGUAGE_NAME_TO_LOCALE)) {
+    if (includesNormalizedTerm(normalizedText, name)) {
+      codes.add(locale);
+    }
+  }
+
+  for (const [alias, locale] of Object.entries(LOCALE_ALIAS_MAP)) {
+    if ((alias.length > 2 || hasNonAscii(alias)) && includesNormalizedTerm(normalizedText, alias)) {
       codes.add(locale);
     }
   }
@@ -136,8 +210,9 @@ function extractCandidateCodesFromHref(href: string, baseUrl: string): string[] 
 function scoreTrigger(element: HTMLElement): number {
   let score = 0;
   const text = normalizeWhitespace(element.innerText || element.textContent || "");
+  const hasAffordance = hasMenuTriggerAffordance(element);
 
-  if (LANGUAGE_TRIGGER_PATTERN.test(text)) {
+  if (LANGUAGE_TRIGGER_PATTERN.test(text) && hasAffordance) {
     score += 0.45;
   }
 
@@ -231,42 +306,44 @@ function detectSelectTargets(
   documentRef: Document,
   candidateScores: DomLanguageCandidateScore[],
 ): DomLanguageTarget[] {
-  return Array.from(documentRef.querySelectorAll<HTMLSelectElement>("select")).flatMap((select) => {
-    candidateScores.push(createCandidateScore("container", select, 0.9));
+  return Array.from(documentRef.querySelectorAll<HTMLSelectElement>("select"))
+    .filter((select) => !isInsideExtensionUi(select))
+    .flatMap((select) => {
+      candidateScores.push(createCandidateScore("container", select, 0.9));
 
-    const options = Array.from(select.options)
-      .map<DomLanguageTarget | null>((option) => {
-        const codes = uniqueBy(
-          [
-            ...extractCandidateCodes(option.label),
-            ...extractCandidateCodes(option.value),
-            ...extractCandidateCodes(option.textContent ?? ""),
-          ],
-          (code) => code,
-        );
+      const options = Array.from(select.options)
+        .map<DomLanguageTarget | null>((option) => {
+          const codes = uniqueBy(
+            [
+              ...extractCandidateCodes(option.label),
+              ...extractCandidateCodes(option.value),
+              ...extractCandidateCodes(option.textContent ?? ""),
+            ],
+            (code) => code,
+          );
 
-        const code = codes[0];
-        if (!code) {
-          return null;
-        }
+          const code = codes[0];
+          if (!code) {
+            return null;
+          }
 
-        candidateScores.push(createCandidateScore("item", option, 0.92));
+          candidateScores.push(createCandidateScore("item", option, 0.92));
 
-        return {
-          code,
-          label: normalizeWhitespace(option.label || getLocaleLabel(code)),
-          elementPath: buildElementPath(option),
-          controlPath: buildElementPath(select),
-          selectorHint: buildSelectorHint(select),
-          kind: "select-option",
-          optionValue: option.value,
-          score: 0.92,
-        } satisfies DomLanguageTarget;
-      })
-      .filter((target): target is DomLanguageTarget => target !== null);
+          return {
+            code,
+            label: normalizeWhitespace(option.label || getLocaleLabel(code)),
+            elementPath: buildElementPath(option),
+            controlPath: buildElementPath(select),
+            selectorHint: buildSelectorHint(select),
+            kind: "select-option",
+            optionValue: option.value,
+            score: 0.92,
+          } satisfies DomLanguageTarget;
+        })
+        .filter((target): target is DomLanguageTarget => target !== null);
 
-    return uniqueBy(options, (option) => `${option.controlPath}:${option.code}`);
-  });
+      return uniqueBy(options, (option) => `${option.controlPath}:${option.code}`);
+    });
 }
 
 function detectClickableTargets(
@@ -287,7 +364,7 @@ function detectClickableTargets(
       ),
     ],
     (element) => buildElementPath(element),
-  );
+  ).filter((element) => !isInsideExtensionUi(element));
 
   return candidateNodes
     .map<DomLanguageTarget | null>((element) => {
@@ -298,7 +375,7 @@ function detectClickableTargets(
 
       const candidateCodes = uniqueBy(
         [
-          ...extractCandidateCodes(text),
+          ...extractExplicitCandidateCodes(text),
           ...extractCandidateCodes(element.getAttribute("hreflang") ?? ""),
           ...(element instanceof HTMLAnchorElement
             ? extractCandidateCodesFromHref(
@@ -332,6 +409,10 @@ function detectClickableTargets(
 
       if (cachedRecipe?.localeMap?.[code] && cachedRecipe.localeMap[code] === code) {
         score += 0.1;
+      }
+
+      if (score < MIN_CLICK_TARGET_SCORE && !hasExplicitLanguageLabel(text)) {
+        return null;
       }
 
       const isActiveHint =

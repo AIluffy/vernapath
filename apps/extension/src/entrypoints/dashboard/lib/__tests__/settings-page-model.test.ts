@@ -406,6 +406,110 @@ describe("settings page model", () => {
     );
   });
 
+  it("exposes WASM NMT language-pair loading progress when selected as fallback", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        defaultTargetLanguage: "zh-CN",
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+        },
+      },
+      fallbackProviderDefinition: {
+        id: "wasm-nmt",
+        name: "WASM NMT",
+        role: "Offline baseline fallback",
+        description: "Offline translation",
+        providerClass: "Offline Engine",
+        badges: ["offline"],
+      },
+      fallbackProviderConfigFields: [],
+      runtime: {
+        ...summary.runtime,
+        currentLanguagePair: {
+          source: "en",
+          target: "zh-CN",
+        },
+        wasmNmtRuntimeState: {
+          state: "downloading",
+          supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+          cachedLanguagePairs: [],
+          activePair: { source: "en", target: "zh-CN" },
+          registryUrl: "https://example.com/index.json",
+          progress: 0.58,
+          progressLabel: "Downloaded 2/4 Bergamot model assets.",
+          updatedAt: "2026-05-20T00:00:00.000Z",
+        },
+      },
+    });
+
+    expect(model.fallback.wasmNmtModelLoad).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: true,
+        cached: false,
+        pairLabel: "en -> zh-CN",
+        progressLabel: "Downloaded 2/4 Bergamot model assets.",
+        progressPercent: 58,
+        ready: false,
+        status: "downloading",
+      }),
+    );
+  });
+
+  it("asks the fallback page to load WASM NMT when the selected language pair is not cached", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        defaultTargetLanguage: "zh-CN",
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+        },
+      },
+      fallbackProviderDefinition: {
+        id: "wasm-nmt",
+        name: "WASM NMT",
+        role: "Offline baseline fallback",
+        description: "Offline translation",
+        providerClass: "Offline Engine",
+        badges: ["offline"],
+      },
+      fallbackProviderConfigFields: [],
+      runtime: {
+        ...summary.runtime,
+        currentLanguagePair: {
+          source: "en",
+          target: "zh-CN",
+        },
+        wasmNmtRuntimeState: {
+          state: "download-required",
+          supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+          cachedLanguagePairs: [],
+          registryUrl: "https://example.com/index.json",
+          updatedAt: "2026-05-20T00:00:00.000Z",
+        },
+      },
+    });
+
+    expect(model.fallback.wasmNmtModelLoad).toEqual(
+      expect.objectContaining({
+        action: "initialize",
+        actionLabel: "Download language pair",
+        busy: false,
+        cached: false,
+        pairLabel: "en -> zh-CN",
+        ready: false,
+        status: "download-required",
+      }),
+    );
+  });
+
   it("filters unrelated fields when applying a section patch", () => {
     const next = applySettingsSectionPatch(
       {

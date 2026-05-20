@@ -6,6 +6,7 @@
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type {
     FallbackSettingsModel,
+    WasmNmtFallbackModelLoad,
     WebLlmFallbackModelLoad,
   } from "../../lib/settings-page-model";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
@@ -22,6 +23,8 @@
     ) => void | Promise<void>;
     onInitializeWebLlm?: () => void | Promise<void>;
     onRetryWebLlm?: () => void | Promise<void>;
+    onInitializeWasmNmt?: () => void | Promise<void>;
+    onRetryWasmNmt?: () => void | Promise<void>;
   }
 
   let {
@@ -32,6 +35,8 @@
     onProviderConfigFieldChange,
     onInitializeWebLlm,
     onRetryWebLlm,
+    onInitializeWasmNmt,
+    onRetryWasmNmt,
   }: Props = $props();
 
   function webLlmTone(
@@ -51,6 +56,26 @@
 
     if (value.webllmModelLoad?.action === "initialize") {
       return onInitializeWebLlm?.();
+    }
+  }
+
+  function wasmNmtTone(
+    status: WasmNmtFallbackModelLoad["status"],
+  ): "neutral" | "accent" | "success" {
+    if (status === "ready") {
+      return "success";
+    }
+
+    return status === "unsupported" || status === "error" ? "neutral" : "accent";
+  }
+
+  function handleWasmNmtLoadAction() {
+    if (value.wasmNmtModelLoad?.action === "retry") {
+      return onRetryWasmNmt?.();
+    }
+
+    if (value.wasmNmtModelLoad?.action === "initialize") {
+      return onInitializeWasmNmt?.();
     }
   }
 </script>
@@ -256,6 +281,68 @@
             onclick={handleWebLlmLoadAction}
           >
             {value.webllmModelLoad.actionLabel}
+          </button>
+        </div>
+      {/if}
+    </article>
+  {/if}
+
+  {#if value.wasmNmtModelLoad}
+    <article class="settings-status-panel mt-3">
+      <div class="settings-status-header">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="settings-status-title">WASM NMT pair</p>
+            {#if value.wasmNmtModelLoad.cached && !value.wasmNmtModelLoad.ready}
+              <span class="settings-status-role">Cached</span>
+            {/if}
+          </div>
+          <p class="settings-status-copy">{value.wasmNmtModelLoad.pairLabel}</p>
+        </div>
+
+        <StatusBadge
+          label={value.wasmNmtModelLoad.statusLabel}
+          tone={wasmNmtTone(value.wasmNmtModelLoad.status)}
+        />
+      </div>
+
+      <div class="settings-status-kv">
+        <div class="settings-status-kv-row">
+          <span>Runtime pair</span>
+          <strong>{value.wasmNmtModelLoad.runtimePairLabel ?? "Not loaded"}</strong>
+        </div>
+        <div class="settings-status-kv-row">
+          <span>Cache</span>
+          <strong>{value.wasmNmtModelLoad.cached ? "Available" : "Missing"}</strong>
+        </div>
+      </div>
+
+      {#if value.wasmNmtModelLoad.busy}
+        <div class="settings-progress">
+          <div class="settings-progress-header">
+            <span>{value.wasmNmtModelLoad.progressLabel ?? value.wasmNmtModelLoad.detail}</span>
+            <strong>{value.wasmNmtModelLoad.progressPercent}%</strong>
+          </div>
+          <div class="settings-progress-track" aria-hidden="true">
+            <div
+              class="settings-progress-bar"
+              style={`width: ${value.wasmNmtModelLoad.progressPercent}%`}
+            ></div>
+          </div>
+        </div>
+      {:else}
+        <p class="settings-status-detail">{value.wasmNmtModelLoad.detail}</p>
+      {/if}
+
+      {#if value.wasmNmtModelLoad.action}
+        <div class="settings-status-actions">
+          <button
+            class="settings-action-button"
+            type="button"
+            disabled={busy}
+            onclick={handleWasmNmtLoadAction}
+          >
+            {value.wasmNmtModelLoad.actionLabel}
           </button>
         </div>
       {/if}

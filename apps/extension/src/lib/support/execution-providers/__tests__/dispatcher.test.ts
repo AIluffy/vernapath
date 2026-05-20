@@ -353,7 +353,73 @@ describe("execution dispatcher", () => {
     expect(result.executionHost).toBe("background");
   });
 
-  it("keeps offscreen-hosted batch translation on the existing offscreen bridge", async () => {
+  it("routes offscreen-hosted single translation from content through the background bridge", async () => {
+    mocks.providers["wasm-nmt"] = createProvider({
+      id: "wasm-nmt",
+      meta: {
+        id: "wasm-nmt",
+        label: "WASM NMT",
+        description: "Offline provider.",
+        transport: "local-runtime",
+      },
+      executionCapabilities: ["translate-text"],
+    });
+    mocks.providerSettings["wasm-nmt"] = {
+      transport: "local-runtime",
+      registryUrl: "https://cdn.example.test/registry.json",
+      enabled: true,
+    };
+    mocks.definitions["wasm-nmt"] = {
+      defaultExecutionHost: "offscreen",
+    };
+    mocks.sendMessage.mockResolvedValue({
+      ok: true,
+      data: {
+        task: "execution.translate",
+        providerId: "wasm-nmt",
+        result: {
+          texts: ["你好"],
+          providerId: "wasm-nmt",
+          transport: "local-runtime",
+          executionHost: "offscreen",
+          executionMode: "single",
+          registryUrl: "https://cdn.example.test/registry.json",
+        },
+      },
+    });
+
+    const result = await dispatchExecutionTranslate({
+      providerId: "wasm-nmt",
+      sourceLanguage: "en",
+      targetLanguage: "zh-CN",
+      text: "hello",
+    });
+
+    expect(mocks.sendMessage).toHaveBeenCalledWith({
+      type: "offscreen.task",
+      payload: {
+        task: "execution.translate",
+        providerId: "wasm-nmt",
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+        text: "hello",
+        providerContext: {
+          transport: "local-runtime",
+          enabled: true,
+          registryUrl: "https://cdn.example.test/registry.json",
+          baseUrl: undefined,
+          model: undefined,
+          loadPolicy: undefined,
+          apiKeyRef: undefined,
+          region: undefined,
+        },
+      },
+    });
+    expect(mocks.runOffscreenTask).not.toHaveBeenCalled();
+    expect(result.executionHost).toBe("offscreen");
+  });
+
+  it("keeps offscreen-hosted batch translation on the offscreen bridge when already in background", async () => {
     mocks.providers["wasm-nmt"] = createProvider({
       id: "wasm-nmt",
       meta: {
@@ -385,12 +451,17 @@ describe("execution dispatcher", () => {
       },
     });
 
-    const result = await dispatchExecutionTranslateBatch({
-      providerId: "wasm-nmt",
-      sourceLanguage: "en",
-      targetLanguage: "fr",
-      texts: ["hello", "world"],
-    });
+    const result = await dispatchExecutionTranslateBatch(
+      {
+        providerId: "wasm-nmt",
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+        texts: ["hello", "world"],
+      },
+      {
+        currentHost: "background",
+      },
+    );
 
     expect(mocks.runOffscreenTask).toHaveBeenCalledWith({
       task: "execution.translate-batch",
@@ -407,6 +478,7 @@ describe("execution dispatcher", () => {
         loadPolicy: undefined,
         apiKeyRef: undefined,
         region: undefined,
+        currentHost: "background",
       },
     });
     expect(mocks.sendMessage).not.toHaveBeenCalled();

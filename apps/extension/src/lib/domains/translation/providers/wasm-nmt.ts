@@ -40,6 +40,14 @@ function getStatusDetail(state: StoredWasmNmtRuntimeState): string {
     return "WASM NMT runtime is checking browser support and local initialization state.";
   }
 
+  if (state.state === "downloading") {
+    return state.progressLabel ?? "WASM NMT language pair assets are downloading.";
+  }
+
+  if (state.state === "initializing") {
+    return state.progressLabel ?? "WASM NMT runtime is initializing the selected language pair.";
+  }
+
   if (state.state === "warming-up") {
     return "WASM NMT runtime is initializing the lightweight offline translator.";
   }
@@ -48,7 +56,11 @@ function getStatusDetail(state: StoredWasmNmtRuntimeState): string {
     return "WASM NMT runtime is ready for supported language pairs.";
   }
 
-  return state.lastError ?? "WASM NMT runtime failed to initialize.";
+  if (state.state === "error") {
+    return state.lastError ?? "WASM NMT runtime failed to initialize.";
+  }
+
+  return state.lastError ?? "WASM NMT runtime is not available.";
 }
 
 export const wasmNmtTranslationProvider: ExecutionProvider = {

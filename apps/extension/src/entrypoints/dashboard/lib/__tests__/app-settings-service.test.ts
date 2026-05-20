@@ -197,6 +197,7 @@ vi.mock("~/lib/domains/language/common-language-options", () => ({
 }));
 
 import {
+  applyModePreset,
   getAppSettingsSummary,
   saveSelectedFallbackProviderConfigFieldValue,
   saveSelectedFallbackProviderValue,
@@ -410,5 +411,24 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
     await saveSelectedFallbackProviderValue("webllm");
 
     expect(mocks.setExclusiveFallbackProvider).toHaveBeenCalledWith("webllm");
+  });
+});
+
+describe("applyModePreset", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSettings.mockResolvedValue(createSettings());
+    mocks.updateSettings.mockResolvedValue(createSettings());
+  });
+
+  it("preserves the user's selected fallback provider when applying global mode presets", async () => {
+    await applyModePreset("balanced");
+
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
+      startupMode: "auto",
+      fallbackTranslation: {
+        mode: "auto-fallback",
+      },
+    });
   });
 });

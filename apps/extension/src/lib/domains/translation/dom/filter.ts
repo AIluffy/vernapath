@@ -4,6 +4,7 @@ import {
   isElementNode,
   isTextNode,
 } from "domtranslator/utils/nodes";
+import { EXTENSION_UI_ROOT_SELECTOR, isInsideExtensionUi } from "~/lib/platform/dom/extension-ui";
 import { normalizeWhitespace } from "~/utils";
 
 export const PAGE_TRANSLATION_ALLOWED_ATTRIBUTES = [
@@ -28,7 +29,7 @@ export const PAGE_TRANSLATION_IGNORED_SELECTORS = [
   "input",
   "select",
   "option",
-  "page-language-switcher-root",
+  EXTENSION_UI_ROOT_SELECTOR,
 ] as const;
 
 const DEFAULT_MAX_TEXT_LENGTH = 2000;
@@ -47,23 +48,6 @@ function resolveOwnerElement(node: Node): Element | null {
   }
 
   return null;
-}
-
-function isInsideExtensionUi(element: Element): boolean {
-  if (element.closest("page-language-switcher-root")) {
-    return true;
-  }
-
-  const root = element.getRootNode();
-  if (!(root instanceof ShadowRoot)) {
-    return false;
-  }
-
-  const host = root.host;
-  return (
-    host.matches("page-language-switcher-root") ||
-    Boolean(host.closest("page-language-switcher-root"))
-  );
 }
 
 function isContentEditableElement(element: Element): boolean {

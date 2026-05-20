@@ -20,7 +20,7 @@ import {
 } from "~/lib/platform/storage/local";
 import { getStoredRecipeCache, setStoredRecipeCache } from "~/lib/platform/storage/state";
 
-const RECIPE_CACHE_VERSION = 2;
+const RECIPE_CACHE_VERSION = 3;
 const DEFAULT_RECIPE_TTL_HOURS = 24 * 7;
 const DEFAULT_MIN_RECIPE_CONFIDENCE = 0.78;
 const VERIFIED_RECIPE_MIN_CONFIDENCE = 0.86;

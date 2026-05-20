@@ -197,7 +197,9 @@ async function dispatchProviderTaskToExecutionHost(
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {
-    return (await runOffscreenTask(payload)) as ProviderTaskResult;
+    return currentHost === "background"
+      ? ((await runOffscreenTask(payload)) as ProviderTaskResult)
+      : await runBackgroundTask<ProviderTaskResult>(payload);
   }
 
   return null;
@@ -213,7 +215,9 @@ async function dispatchTranslateTaskToExecutionHost(
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {
-    return (await runOffscreenTask(payload)) as TranslateTaskResult;
+    return currentHost === "background"
+      ? ((await runOffscreenTask(payload)) as TranslateTaskResult)
+      : await runBackgroundTask<TranslateTaskResult>(payload);
   }
 
   return null;
@@ -229,7 +233,9 @@ async function dispatchTranslateBatchTaskToExecutionHost(
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {
-    return (await runOffscreenTask(payload)) as TranslateBatchTaskResult;
+    return currentHost === "background"
+      ? ((await runOffscreenTask(payload)) as TranslateBatchTaskResult)
+      : await runBackgroundTask<TranslateBatchTaskResult>(payload);
   }
 
   return null;

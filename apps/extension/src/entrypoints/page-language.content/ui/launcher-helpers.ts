@@ -4,7 +4,10 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/domains/language/types";
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
+import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
+import type { TranslationLanguagePair } from "~/lib/domains/translation-runtime/index.js";
 import type { PageDebugPanelSnapshot } from "~/lib/platform/messaging/protocol";
+import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
 import {
   getFallbackProviderConfig,
   type FallbackTranslationSettings,
@@ -52,6 +55,23 @@ export interface FloatingWebLlmModelLoad {
   progressPercent: number;
   progressLabel?: string;
   elapsedLabel: string;
+  action: "initialize" | "retry" | null;
+  actionLabel?: string;
+}
+
+export interface FloatingWasmNmtModelLoad {
+  sourceLanguage?: string;
+  targetLanguage: string;
+  pairLabel: string;
+  runtimePairLabel?: string;
+  status: StoredWasmNmtRuntimeState["state"];
+  statusLabel: string;
+  detail: string;
+  cached: boolean;
+  ready: boolean;
+  busy: boolean;
+  progressPercent: number;
+  progressLabel?: string;
   action: "initialize" | "retry" | null;
   actionLabel?: string;
 }
@@ -404,6 +424,221 @@ export function createFloatingWebLlmModelLoad(
   };
 }
 
+function createFloatingWasmNmtRuntimeFallback(): StoredWasmNmtRuntimeState {
+  return {
+    state: "download-required",
+    supportedLanguagePairs: [],
+    cachedLanguagePairs: [],
+    registryUrl: "",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function areLanguagePairsEquivalent(
+  left: TranslationLanguagePair | undefined,
+  right: TranslationLanguagePair | undefined,
+): boolean {
+  return Boolean(
+    left &&
+    right &&
+    areLocalesEquivalent(left.source, right.source) &&
+    areLocalesEquivalent(left.target, right.target),
+  );
+}
+
+function resolveFloatingWasmNmtPair(
+  state: StoredWasmNmtRuntimeState,
+  languagePair: { sourceLanguage?: string; targetLanguage: string },
+): TranslationLanguagePair {
+  const sourceLanguage = languagePair.sourceLanguage || "auto";
+  const supportedPair = state.supportedLanguagePairs.find(
+    (pair) =>
+      areLocalesEquivalent(pair.target, languagePair.targetLanguage) &&
+      (sourceLanguage === "auto" || areLocalesEquivalent(pair.source, sourceLanguage)),
+  );
+
+  return (
+    supportedPair ?? {
+      source: sourceLanguage,
+      target: languagePair.targetLanguage,
+    }
+  );
+}
+
+function formatWasmNmtPairLabel(pair: TranslationLanguagePair): string {
+  return `${pair.source} -> ${pair.target}`;
+}
+
+function getWasmNmtStatusForPair(
+  state: StoredWasmNmtRuntimeState,
+  requestedPair: TranslationLanguagePair,
+  cached: boolean,
+): StoredWasmNmtRuntimeState["state"] {
+  if (state.state === "unsupported" || state.state === "error") {
+    return state.state;
+  }
+
+  const busy =
+    state.state === "checking" ||
+    state.state === "downloading" ||
+    state.state === "initializing" ||
+    state.state === "warming-up";
+  if (busy) {
+    return areLanguagePairsEquivalent(state.activePair, requestedPair)
+      ? state.state
+      : cached
+        ? "ready"
+        : "download-required";
+  }
+
+  return cached ? "ready" : "download-required";
+}
+
+function getWasmNmtStatusLabel(
+  status: StoredWasmNmtRuntimeState["state"],
+  cached: boolean,
+): string {
+  if (status === "ready") {
+    return "Loaded";
+  }
+
+  if (status === "downloading") {
+    return "Downloading";
+  }
+
+  if (status === "initializing" || status === "warming-up") {
+    return "Loading";
+  }
+
+  if (status === "checking") {
+    return "Checking";
+  }
+
+  if (status === "unsupported") {
+    return "Unsupported";
+  }
+
+  if (status === "error") {
+    return "Load failed";
+  }
+
+  return cached ? "Cached" : "Not loaded";
+}
+
+function getWasmNmtAction(
+  status: StoredWasmNmtRuntimeState["state"],
+  cached: boolean,
+  ready: boolean,
+  busy: boolean,
+): Pick<FloatingWasmNmtModelLoad, "action" | "actionLabel"> {
+  if (ready || busy || status === "unsupported") {
+    return { action: null };
+  }
+
+  if (status === "error") {
+    return { action: "retry", actionLabel: "Retry load" };
+  }
+
+  return {
+    action: "initialize",
+    actionLabel: cached ? "Load pair" : "Download pair",
+  };
+}
+
+function getWasmNmtDetail(input: {
+  cached: boolean;
+  pairLabel: string;
+  runtimePairLabel?: string;
+  state: StoredWasmNmtRuntimeState;
+  status: StoredWasmNmtRuntimeState["state"];
+}): string {
+  const runtimePairDetail =
+    input.runtimePairLabel && input.runtimePairLabel !== input.pairLabel
+      ? ` Current runtime pair: ${input.runtimePairLabel}.`
+      : "";
+
+  if (input.status === "ready") {
+    return `Language pair ${input.pairLabel} is cached for offline translation.`;
+  }
+
+  if (
+    input.status === "checking" ||
+    input.status === "downloading" ||
+    input.status === "initializing" ||
+    input.status === "warming-up"
+  ) {
+    return input.state.progressLabel ?? `Loading WASM NMT language pair ${input.pairLabel}.`;
+  }
+
+  if (input.status === "unsupported") {
+    return "This browser context does not expose the WebAssembly runtime WASM NMT needs.";
+  }
+
+  if (input.status === "error") {
+    return input.state.lastError ?? `WASM NMT could not load ${input.pairLabel}.`;
+  }
+
+  if (input.cached) {
+    return `Language pair ${input.pairLabel} is cached and can be attached to the runtime.${runtimePairDetail}`;
+  }
+
+  return `Language pair ${input.pairLabel} needs to be downloaded before WASM NMT fallback translation can use it.${runtimePairDetail}`;
+}
+
+export function createFloatingWasmNmtModelLoad(
+  settings:
+    | Pick<ExtensionSettings, "fallbackTranslation">
+    | {
+        fallbackTranslation: FallbackTranslationSettings;
+      },
+  runtimeState: StoredWasmNmtRuntimeState | null,
+  languagePair: { sourceLanguage?: string; targetLanguage: string },
+): FloatingWasmNmtModelLoad | null {
+  const fallbackTranslation = getFallbackTranslationSettings(settings);
+  if (fallbackTranslation.selection.selectedProviderId !== "wasm-nmt") {
+    return null;
+  }
+
+  const state = runtimeState ?? createFloatingWasmNmtRuntimeFallback();
+  const requestedPair = resolveFloatingWasmNmtPair(state, languagePair);
+  const cached = state.cachedLanguagePairs.some((pair) =>
+    areLanguagePairsEquivalent(pair, requestedPair),
+  );
+  const status = getWasmNmtStatusForPair(state, requestedPair, cached);
+  const ready = status === "ready";
+  const busy =
+    status === "checking" ||
+    status === "downloading" ||
+    status === "initializing" ||
+    status === "warming-up";
+  const pairLabel = formatWasmNmtPairLabel(requestedPair);
+  const runtimePairLabel = state.activePair ? formatWasmNmtPairLabel(state.activePair) : undefined;
+  const action = getWasmNmtAction(status, cached, ready, busy);
+  const activePairMatches = areLanguagePairsEquivalent(state.activePair, requestedPair);
+
+  return {
+    sourceLanguage: requestedPair.source === "auto" ? undefined : requestedPair.source,
+    targetLanguage: requestedPair.target,
+    pairLabel,
+    runtimePairLabel,
+    status,
+    statusLabel: getWasmNmtStatusLabel(status, cached),
+    detail: getWasmNmtDetail({
+      cached,
+      pairLabel,
+      runtimePairLabel,
+      state,
+      status,
+    }),
+    cached,
+    ready,
+    busy,
+    progressPercent: activePairMatches ? getProgressPercent(state.progress) : 0,
+    progressLabel: activePairMatches ? state.progressLabel : undefined,
+    ...action,
+  };
+}
+
 export function createEmptyCapability(): SiteLanguageCapability {
   return {
     supportedLanguages: [],
@@ -414,6 +649,14 @@ export function createEmptyCapability(): SiteLanguageCapability {
 
 export function getInitialLanguageStatus(entries: ResolvedLanguageEntry[]): LanguageUiStatus {
   return entries.some((entry) => entry.available) ? "idle" : "failed";
+}
+
+export function createNativeChoiceCountLabel(entries: ResolvedLanguageEntry[]): string {
+  const nativeChoiceCount = entries.filter(
+    (entry) => entry.available && entry.mode === "native",
+  ).length;
+
+  return `${nativeChoiceCount} ${nativeChoiceCount === 1 ? "choice" : "choices"}`;
 }
 
 export function clampFloatingLauncherPosition(
