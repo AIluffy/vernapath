@@ -7,6 +7,7 @@ export async function applyDomTranslations(
   resolver: (texts: string[]) => Promise<Map<string, string>>,
   options: {
     maxNodes?: number;
+    batchSize?: number;
     lazy?: boolean;
     persistent?: boolean;
     onSession?: (session: PageTranslationDomSession) => void;
@@ -17,6 +18,7 @@ export async function applyDomTranslations(
   const result = await domEngine.translate({
     root,
     ...(options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes }),
+    ...(options.batchSize === undefined ? {} : { batchSize: options.batchSize }),
     lazy: options.lazy,
     persistent: options.persistent,
     resolveTranslations: resolver,

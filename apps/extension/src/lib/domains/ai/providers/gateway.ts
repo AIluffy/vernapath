@@ -1,12 +1,15 @@
 import { createGateway, generateText } from "ai";
 import { normalizeBaseUrl, probeHttpEndpoint } from "../runtime/healthcheck";
 import { setStoredAiProviderState } from "../runtime/model-state";
+import { translateBatchWithFallback } from "~/lib/domains/ai/translation-batch";
 import type {
   AiGenerateInput,
   AiGenerateResult,
   AiProvider,
   AiProviderExecutionContext,
   AiProviderState,
+  AiTranslateBatchInput,
+  AiTranslateBatchResult,
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
@@ -180,14 +183,64 @@ export const gatewayAiProvider: AiProvider = {
         .join("\n"),
       model: input.model,
       baseUrl: input.baseUrl,
+      headers: input.headers,
       transport: input.transport,
       currentHost: input.currentHost,
+      timeoutMs: input.timeoutMs,
     });
 
     return {
       text: result.text,
       providerId: "gateway",
       model: result.model,
+    };
+  },
+  async translateBatch(input: AiTranslateBatchInput): Promise<AiTranslateBatchResult> {
+    let resolvedModel: string | undefined;
+    const texts = await translateBatchWithFallback(
+      input,
+      async (prompt) => {
+        const result = await this.generate({
+          system: "You are a translation engine. Return only the requested JSON object.",
+          prompt,
+          model: input.model,
+          baseUrl: input.baseUrl,
+          headers: input.headers,
+          transport: input.transport,
+          currentHost: input.currentHost,
+          timeoutMs: input.timeoutMs,
+          generation: {
+            kind: "translation",
+            responseFormat: {
+              type: "json_object",
+              schemaName: "BatchTranslationPayload",
+            },
+          },
+        });
+        resolvedModel = result.model;
+        return result.text;
+      },
+      async (text) => {
+        const result = await this.translate({
+          sourceLang: input.sourceLang,
+          targetLang: input.targetLang,
+          text,
+          model: input.model,
+          baseUrl: input.baseUrl,
+          headers: input.headers,
+          transport: input.transport,
+          currentHost: input.currentHost,
+          timeoutMs: input.timeoutMs,
+        });
+        resolvedModel = result.model ?? resolvedModel;
+        return result.text;
+      },
+    );
+
+    return {
+      texts,
+      providerId: "gateway",
+      model: resolvedModel ?? input.model,
     };
   },
 };

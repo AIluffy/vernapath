@@ -439,8 +439,10 @@ export const ollamaAiProvider: AiProvider = {
       prompt: input.text,
       model: input.model,
       baseUrl: input.baseUrl,
+      headers: input.headers,
       transport: input.transport,
       currentHost: input.currentHost,
+      timeoutMs: input.timeoutMs,
     });
 
     return {

@@ -69,6 +69,7 @@ async function fallbackInTab(
     payload: {
       targetLanguage,
       sourceLanguage,
+      skipRestore: true,
     },
   });
 
@@ -179,14 +180,20 @@ export async function handleTranslationBackgroundMessage(
   const data = await restoreInTab(target.tabId);
   const existingState = await getTabSessionState(target.tabId);
   const latestRouteTrace = createRestoreResultTrace(existingState?.latestRouteTrace, data.restored);
+  const shouldClearFallbackState =
+    data.restored ||
+    existingState?.fallbackTranslationState === "translated" ||
+    existingState?.fallbackTranslationState === "restoring";
   await updateTabSessionState(target.tabId, {
     url: target.url,
     title: target.title,
     latestRouteTrace,
-    ...(data.restored
+    ...(shouldClearFallbackState
       ? {
           activeProvider: undefined,
-          providerSelectionReason: "Fallback translation restored to original content.",
+          providerSelectionReason: data.restored
+            ? "Fallback translation restored to original content."
+            : "No active fallback translation session was found.",
           uiStatus: "idle" as const,
           fallbackTranslationState: "idle" as const,
         }

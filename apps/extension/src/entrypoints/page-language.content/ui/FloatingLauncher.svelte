@@ -134,6 +134,7 @@
   let hasMeasuredPosition = $state(false);
   let dragState = $state<DragState | null>(null);
   let suppressTriggerClick = $state(false);
+  let runtimeStateReloadTimer: ReturnType<typeof setTimeout> | null = null;
 
   const activeLanguage = $derived(
     currentEntries.find((entry) => entry.active)?.label ??
@@ -288,6 +289,18 @@
     } catch {
       wasmNmtRuntimeState = null;
     }
+  }
+
+  function scheduleRuntimeStateReload(): void {
+    if (runtimeStateReloadTimer) {
+      clearTimeout(runtimeStateReloadTimer);
+    }
+
+    runtimeStateReloadTimer = setTimeout(() => {
+      runtimeStateReloadTimer = null;
+      void loadWebLlmState();
+      void loadWasmNmtState();
+    }, 100);
   }
 
   async function persistPanelSetting(
@@ -573,8 +586,7 @@
       }
 
       if (STORAGE_KEYS.state in changes) {
-        void loadWebLlmState();
-        void loadWasmNmtState();
+        scheduleRuntimeStateReload();
       }
     };
 
@@ -589,6 +601,10 @@
       document.removeEventListener("pointercancel", releaseDrag);
       window.removeEventListener("resize", syncLauncherPositionToViewport);
       browser.storage.onChanged.removeListener(handleStorageChange);
+      if (runtimeStateReloadTimer) {
+        clearTimeout(runtimeStateReloadTimer);
+        runtimeStateReloadTimer = null;
+      }
     };
   });
 

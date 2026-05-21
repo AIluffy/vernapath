@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+const mocks = vi.hoisted(() => ({
+  getTabSessionState: vi.fn(),
+  updateTabSessionState: vi.fn(),
+  recordRuntimeFailure: vi.fn(),
+  recordRuntimeSuccess: vi.fn(),
+  recordLatestRouteTrace: vi.fn(),
+  sendTabMessage: vi.fn(),
+  createRestoreResultTrace: vi.fn(),
+  createRestoreStartedTrace: vi.fn(),
+  getTranslationResultSelectionReason: vi.fn(),
+}));
+
+vi.mock("~/lib/platform/runtime/session-state", () => ({
+  getTabSessionState: mocks.getTabSessionState,
+  updateTabSessionState: mocks.updateTabSessionState,
+}));
+
+vi.mock("~/lib/platform/runtime/mode-manager", () => ({
+  recordRuntimeFailure: mocks.recordRuntimeFailure,
+  recordRuntimeSuccess: mocks.recordRuntimeSuccess,
+}));
+
+vi.mock("~/lib/support/shared/metrics", () => ({
+  recordLatestRouteTrace: mocks.recordLatestRouteTrace,
+}));
+
+vi.mock("~/lib/platform/messaging/rpc", () => ({
+  createLanguageStatusMessage: vi.fn((payload) => ({
+    type: "language.status",
+    payload,
+  })),
+  sendTabMessage: mocks.sendTabMessage,
+}));
+
+vi.mock("~/lib/domains/translation/route-trace", () => ({
+  createRestoreResultTrace: mocks.createRestoreResultTrace,
+  createRestoreStartedTrace: mocks.createRestoreStartedTrace,
+  getTranslationResultSelectionReason: mocks.getTranslationResultSelectionReason,
+}));
+
+describe("translation background messages", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.updateTabSessionState.mockResolvedValue({
+      tabId: 12,
+      lastUpdatedAt: "2026-05-21T00:00:00.000Z",
+    });
+    mocks.createRestoreStartedTrace.mockReturnValue({
+      stage: "restore-started",
+    });
+    mocks.createRestoreResultTrace.mockReturnValue({
+      stage: "restore-result",
+    });
+  });
+
+  it("clears stale fallback state when restore finds no active content session", async () => {
+    const { handleTranslationBackgroundMessage } = await import("../background/translation");
+    mocks.getTabSessionState
+      .mockResolvedValueOnce({
+        fallbackTranslationState: "translated",
+        latestRouteTrace: {
+          stage: "translated",
+        },
+      })
+      .mockResolvedValueOnce({
+        fallbackTranslationState: "restoring",
+        activeProvider: "ollama",
+        latestRouteTrace: {
+          stage: "restore-started",
+        },
+      });
+    mocks.sendTabMessage.mockResolvedValue({
+      ok: true,
+      type: "translation.restore.local",
+      data: {
+        restored: false,
+      },
+    });
+
+    const response = await handleTranslationBackgroundMessage(
+      {
+        type: "translation.restore",
+      },
+      {
+        tab: {
+          id: 12,
+          url: "https://example.test/docs",
+          title: "Example",
+        },
+      },
+    );
+
+    expect(response).toEqual({
+      ok: true,
+      type: "translation.restore",
+      data: {
+        restored: false,
+      },
+    });
+    expect(mocks.updateTabSessionState).toHaveBeenLastCalledWith(
+      12,
+      expect.objectContaining({
+        activeProvider: undefined,
+        providerSelectionReason: "No active fallback translation session was found.",
+        uiStatus: "idle",
+        fallbackTranslationState: "idle",
+      }),
+    );
+  });
+});

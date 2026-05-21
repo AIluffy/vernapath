@@ -287,6 +287,8 @@ vi.mock("~/lib/domains/translation/providers/anylang/transport-policy", () => ({
 }));
 
 import {
+  clearTranslationRouteInspectionCache,
+  inspectTranslationProviderCandidate,
   inspectTranslationProviderRoute,
   resolveNativeFirstRoute,
   resolveTranslationProviderRoute,
@@ -295,6 +297,7 @@ import {
 describe("translation router", () => {
   beforeEach(() => {
     routeTestState.statuses.clear();
+    clearTranslationRouteInspectionCache();
     vi.clearAllMocks();
   });
 
@@ -348,6 +351,72 @@ describe("translation router", () => {
     expect(inspection.attempts[0]?.providerId).toBe("ollama");
     expect(inspection.decision?.providerId).toBe("ollama");
     expect(inspection.decision?.reason).toContain("configured fallback provider");
+  });
+
+  it("reuses provider inspection briefly for the same provider and language pair", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+    const input = { sourceLanguage: "en", targetLanguage: "zh-CN" };
+
+    await inspectTranslationProviderCandidate("ollama", input, {
+      settings: createSettings({
+        selectedProviderId: "ollama",
+      }),
+    });
+    await inspectTranslationProviderCandidate("ollama", input, {
+      settings: createSettings({
+        selectedProviderId: "ollama",
+      }),
+    });
+
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reuse provider inspection when model changes", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+    const input = { sourceLanguage: "en", targetLanguage: "zh-CN" };
+
+    await inspectTranslationProviderCandidate("ollama", input, {
+      settings: createSettings({
+        selectedProviderId: "ollama",
+        providerConfigs: {
+          ollama: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://127.0.0.1:11434",
+            model: "model-a",
+          },
+        },
+      }),
+    });
+    await inspectTranslationProviderCandidate("ollama", input, {
+      settings: createSettings({
+        selectedProviderId: "ollama",
+        providerConfigs: {
+          ollama: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://127.0.0.1:11434",
+            model: "model-b",
+          },
+        },
+      }),
+    });
+
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(2);
   });
 
   it("routes directly to a single scoped provider when it differs from the selected provider", async () => {

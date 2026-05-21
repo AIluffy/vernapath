@@ -126,6 +126,12 @@ describe("switchLanguageForTab", () => {
   });
 
   it("skips native switching and runs fallback translation when Native First is disabled", async () => {
+    const resolvedCapability = {
+      pageLang: "en",
+      supportedLanguages: [],
+      confidence: 0.9,
+      switchMode: "unknown",
+    };
     mocks.sendTabMessage.mockImplementation(async (_tabId, message) => {
       if (message.type === "language.status") {
         return {
@@ -140,12 +146,7 @@ describe("switchLanguageForTab", () => {
           ok: true,
           type: "language.resolve.local",
           data: {
-            capability: {
-              pageLang: "en",
-              supportedLanguages: [],
-              confidence: 0.9,
-              switchMode: "unknown",
-            },
+            capability: resolvedCapability,
             entries: [],
           },
         };
@@ -199,6 +200,11 @@ describe("switchLanguageForTab", () => {
     );
 
     expect(result.status).toBe("fallback");
+    expect(
+      mocks.sendTabMessage.mock.calls.filter(([, message]) => {
+        return message.type === "translation.restore.local";
+      }),
+    ).toHaveLength(1);
     expect(mocks.sendTabMessage).not.toHaveBeenCalledWith(
       12,
       expect.objectContaining({
@@ -210,6 +216,112 @@ describe("switchLanguageForTab", () => {
       payload: {
         targetLanguage: "fr",
         sourceLanguage: "en",
+        skipRestore: true,
+        resolvedCapability,
+      },
+    });
+  });
+
+  it("restores an active fallback before resolving capability for fallback translation", async () => {
+    const resolvedCapability = {
+      pageLang: "en",
+      supportedLanguages: [],
+      confidence: 0.9,
+      switchMode: "unknown",
+    };
+    mocks.getTabSessionState.mockResolvedValueOnce({
+      fallbackTranslationState: "translated",
+    });
+    mocks.sendTabMessage.mockImplementation(async (_tabId, message) => {
+      if (message.type === "language.status") {
+        return {
+          ok: true,
+          type: "language.status",
+          data: message.payload,
+        };
+      }
+
+      if (message.type === "translation.restore.local") {
+        return {
+          ok: true,
+          type: "translation.restore.local",
+          data: {
+            restored: true,
+          },
+        };
+      }
+
+      if (message.type === "language.resolve.local") {
+        return {
+          ok: true,
+          type: "language.resolve.local",
+          data: {
+            capability: resolvedCapability,
+            entries: [],
+          },
+        };
+      }
+
+      if (message.type === "translation.fallback.local") {
+        return {
+          ok: true,
+          type: "translation.fallback.local",
+          data: {
+            status: "fallback",
+            targetLanguage: "fr",
+            capability: {
+              supportedLanguages: [],
+              confidence: 0.9,
+              switchMode: "unknown",
+            },
+            entries: [],
+            translationResult: {
+              status: "success",
+              provider: "microsoft-translator",
+              sourceLanguage: "en",
+              targetLanguage: "fr",
+              translatedNodes: 1,
+              mutations: [],
+            },
+          },
+        };
+      }
+
+      throw new Error(`Unexpected message ${message.type}`);
+    });
+
+    await switchLanguageForTab(
+      {
+        tabId: 12,
+        url: "https://example.test/docs",
+        title: "Example",
+      },
+      "fr",
+    );
+
+    const messageTypes = mocks.sendTabMessage.mock.calls.map(([, message]) => message.type);
+    expect(messageTypes.indexOf("translation.restore.local")).toBeLessThan(
+      messageTypes.indexOf("language.resolve.local"),
+    );
+    expect(
+      mocks.sendTabMessage.mock.calls.filter(([, message]) => {
+        return message.type === "translation.restore.local";
+      }),
+    ).toHaveLength(1);
+    expect(mocks.sendTabMessage).toHaveBeenCalledWith(12, {
+      type: "language.resolve.local",
+      payload: {
+        forceFresh: true,
+        tabId: 12,
+      },
+    });
+    expect(mocks.sendTabMessage).toHaveBeenCalledWith(12, {
+      type: "translation.fallback.local",
+      payload: {
+        targetLanguage: "fr",
+        sourceLanguage: "en",
+        skipRestore: true,
+        resolvedCapability,
       },
     });
   });
@@ -281,6 +393,84 @@ describe("switchLanguageForTab", () => {
       12,
       expect.objectContaining({
         type: "translation.fallback.local",
+      }),
+    );
+  });
+
+  it("restores an active fallback before same-language short-circuit", async () => {
+    mocks.getTabSessionState.mockResolvedValueOnce({
+      fallbackTranslationState: "translated",
+    });
+    mocks.resolveLanguagePreference.mockReturnValue({
+      sourceLanguage: "fr",
+      sourceOrigin: "page",
+      targetLanguage: "fr",
+      targetOrigin: "settings",
+      sameLanguage: true,
+    });
+    mocks.sendTabMessage.mockImplementation(async (_tabId, message) => {
+      if (message.type === "language.status") {
+        return {
+          ok: true,
+          type: "language.status",
+          data: message.payload,
+        };
+      }
+
+      if (message.type === "translation.restore.local") {
+        return {
+          ok: true,
+          type: "translation.restore.local",
+          data: {
+            restored: true,
+          },
+        };
+      }
+
+      if (message.type === "language.resolve.local") {
+        return {
+          ok: true,
+          type: "language.resolve.local",
+          data: {
+            capability: {
+              pageLang: "fr",
+              supportedLanguages: [],
+              confidence: 0.9,
+              switchMode: "unknown",
+            },
+            entries: [],
+          },
+        };
+      }
+
+      throw new Error(`Unexpected message ${message.type}`);
+    });
+
+    const result = await switchLanguageForTab(
+      {
+        tabId: 12,
+        url: "https://example.test/docs",
+        title: "Example",
+      },
+      "fr",
+    );
+
+    const messageTypes = mocks.sendTabMessage.mock.calls.map(([, message]) => message.type);
+    expect(messageTypes.indexOf("translation.restore.local")).toBeLessThan(
+      messageTypes.indexOf("language.resolve.local"),
+    );
+    expect(result.status).toBe("success");
+    expect(mocks.sendTabMessage).not.toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({
+        type: "translation.fallback.local",
+      }),
+    );
+    expect(mocks.updateTabSessionState).toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({
+        activeProvider: undefined,
+        fallbackTranslationState: "idle",
       }),
     );
   });

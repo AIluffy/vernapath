@@ -4,9 +4,13 @@ import "~/assets/styles/app.css";
 import { hydrateCapabilityCache } from "~/lib/domains/language/capability-cache";
 import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
 import { hydrateRecipeCache } from "~/lib/domains/language/recipe-cache";
-import { registerContentHandlers } from "~/lib/platform/messaging/content-handlers";
+import {
+  registerContentHandlers,
+  subscribeLanguageStatus,
+} from "~/lib/platform/messaging/content-handlers";
 import { requestLanguageResolve } from "~/lib/platform/messaging/rpc";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
+import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createLogger } from "~/lib/support/shared/logger";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
@@ -21,7 +25,9 @@ type ContentUiComponent = Component<{
   defaultTargetLanguage?: string;
   showCompactLauncher?: boolean;
 }>;
-type ProgressUiComponent = Component;
+type ProgressUiComponent = Component<{
+  initialProgress?: TranslationProgress | null;
+}>;
 
 function createEmptyCapability(): SiteLanguageCapability {
   return {
@@ -49,6 +55,7 @@ export default defineContentScript({
     let compactState = createEmptyResolvePayload();
     let currentUiComponent: ContentUiComponent | null = null;
     let currentProgressComponent: ProgressUiComponent | null = null;
+    let initialProgressForMount: TranslationProgress | null = null;
     let mounted = false;
     let progressMounted = false;
 
@@ -142,6 +149,9 @@ export default defineContentScript({
 
         const app = mount(currentProgressComponent, {
           target: container,
+          props: {
+            initialProgress: initialProgressForMount,
+          },
         });
 
         logger.info("Translation progress UI mounted", {
@@ -157,6 +167,17 @@ export default defineContentScript({
         mounted?.destroy();
       },
     });
+
+    async function mountProgressUi(initialProgress?: TranslationProgress): Promise<void> {
+      if (progressMounted) {
+        return;
+      }
+
+      initialProgressForMount = initialProgress ?? null;
+      await ensureProgressUiComponent();
+      progressUi.mount();
+      progressMounted = true;
+    }
 
     async function syncUi(forceFresh = false): Promise<void> {
       currentUiPlan = resolveContentUiPlan(currentSettings);
@@ -183,9 +204,11 @@ export default defineContentScript({
       mounted = true;
     }
 
-    await ensureProgressUiComponent();
-    progressUi.mount();
-    progressMounted = true;
+    const unsubscribeProgressLazyMount = subscribeLanguageStatus((payload) => {
+      if (payload.translationProgress) {
+        void mountProgressUi(payload.translationProgress);
+      }
+    });
 
     if (currentUiPlan.showContentUi) {
       await syncUi();
@@ -225,6 +248,7 @@ export default defineContentScript({
     browser.storage.onChanged.addListener(handleStorageChange);
     ctx.onInvalidated(() => {
       browser.storage.onChanged.removeListener(handleStorageChange);
+      unsubscribeProgressLazyMount();
       if (mounted) {
         ui.remove();
       }

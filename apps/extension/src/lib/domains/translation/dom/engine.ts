@@ -10,6 +10,7 @@ export interface PageTranslationDomSession {
 export interface PageTranslationDomTranslateInput {
   root: Element;
   maxNodes?: number;
+  batchSize?: number;
   lazy?: boolean;
   persistent?: boolean;
   filter?: (node: Node) => boolean;

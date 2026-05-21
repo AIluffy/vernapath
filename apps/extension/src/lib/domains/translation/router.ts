@@ -31,6 +31,11 @@ import {
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 
 const logger = createLogger("translation-router");
+const PROVIDER_INSPECTION_CACHE_TTL_MS = 2_000;
+const providerInspectionCache = new Map<
+  string,
+  { createdAt: number; evaluation: ProviderCandidateEvaluation }
+>();
 
 export interface TranslationRouterContext extends TranslationProviderContext {
   settings?: ExtensionSettings;
@@ -81,6 +86,41 @@ interface ProviderCandidateEvaluation {
 }
 
 const DEFAULT_ROUTER_POLICY_SETTINGS = DEFAULT_SETTINGS;
+
+function cloneProviderCandidateEvaluation(
+  evaluation: ProviderCandidateEvaluation,
+): ProviderCandidateEvaluation {
+  return {
+    ...evaluation,
+    context: { ...evaluation.context },
+    status: { ...evaluation.status },
+    pairSupport: { ...evaluation.pairSupport },
+  };
+}
+
+function createProviderInspectionCacheKey(
+  providerId: TranslationProviderId,
+  input: TranslationRequest,
+  context: TranslationProviderContext,
+): string {
+  return [
+    providerId,
+    input.sourceLanguage ?? "auto",
+    input.targetLanguage,
+    context.transport ?? "",
+    context.baseUrl ?? "",
+    context.model ?? "",
+    context.registryUrl ?? "",
+    String(context.enabled),
+    context.currentMode ?? "",
+    context.translationTask ?? "",
+    String(context.allowBrowserRuntimeTranslation),
+  ].join("::");
+}
+
+export function clearTranslationRouteInspectionCache(): void {
+  providerInspectionCache.clear();
+}
 
 async function resolveCurrentMode(settings: ExtensionSettings): Promise<"lite" | "enhanced"> {
   const extensionState = await getExtensionState();
@@ -392,6 +432,12 @@ async function evaluateProviderCandidate(
     ...providerContext,
     enabled,
   });
+  const cacheKey = createProviderInspectionCacheKey(providerId, input, evaluationContext);
+  const cached = providerInspectionCache.get(cacheKey);
+  if (cached && Date.now() - cached.createdAt <= PROVIDER_INSPECTION_CACHE_TTL_MS) {
+    return cloneProviderCandidateEvaluation(cached.evaluation);
+  }
+
   logger.info("Evaluating provider candidate", {
     providerId,
     sourceLanguage: input.sourceLanguage,
@@ -422,7 +468,7 @@ async function evaluateProviderCandidate(
     policyReason: policy.reason,
   });
 
-  return {
+  const evaluation: ProviderCandidateEvaluation = {
     providerId,
     enabled,
     context: resolvedContext,
@@ -433,6 +479,12 @@ async function evaluateProviderCandidate(
     policyReasonCode: policy.reasonCode,
     policyReason: policy.reason,
   };
+  providerInspectionCache.set(cacheKey, {
+    createdAt: Date.now(),
+    evaluation: cloneProviderCandidateEvaluation(evaluation),
+  });
+
+  return evaluation;
 }
 
 async function inspectProviderRouteById(

@@ -293,38 +293,38 @@ describe("execution dispatcher", () => {
   });
 
   it("routes background batch translation requests through the background message bridge", async () => {
-    mocks.providers.ollama = createProvider({
-      id: "ollama",
+    mocks.providers.gateway = createProvider({
+      id: "gateway",
       executionCapabilities: ["translate-batch"],
     });
-    mocks.providerSettings.ollama = {
+    mocks.providerSettings.gateway = {
       transport: "http-api",
-      baseUrl: "http://127.0.0.1:11434",
-      model: "llama3.2:3b",
+      baseUrl: "https://gateway.example.test/v1",
+      model: "openai/gpt-4.1-mini",
       enabled: true,
     };
-    mocks.definitions.ollama = {
+    mocks.definitions.gateway = {
       defaultExecutionHost: "background",
     };
     mocks.sendMessage.mockResolvedValue({
       ok: true,
       data: {
         task: "execution.translate-batch",
-        providerId: "ollama",
+        providerId: "gateway",
         result: {
           texts: ["你好", "世界"],
-          providerId: "ollama",
+          providerId: "gateway",
           transport: "http-api",
           executionHost: "background",
           executionMode: "provider-batch",
-          baseUrl: "http://127.0.0.1:11434",
-          model: "llama3.2:3b",
+          baseUrl: "https://gateway.example.test/v1",
+          model: "openai/gpt-4.1-mini",
         },
       },
     });
 
     const result = await dispatchExecutionTranslateBatch({
-      providerId: "ollama",
+      providerId: "gateway",
       sourceLanguage: "en",
       targetLanguage: "zh",
       texts: ["hello", "world"],
@@ -334,14 +334,14 @@ describe("execution dispatcher", () => {
       type: "offscreen.task",
       payload: {
         task: "execution.translate-batch",
-        providerId: "ollama",
+        providerId: "gateway",
         sourceLanguage: "en",
         targetLanguage: "zh",
         texts: ["hello", "world"],
         providerContext: {
           transport: "http-api",
-          baseUrl: "http://127.0.0.1:11434",
-          model: "llama3.2:3b",
+          baseUrl: "https://gateway.example.test/v1",
+          model: "openai/gpt-4.1-mini",
           enabled: true,
           loadPolicy: undefined,
           apiKeyRef: undefined,

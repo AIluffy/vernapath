@@ -144,24 +144,32 @@ export function registerContentHandlers(): void {
               targetLanguage: message.payload.targetLanguage,
               sourceLanguage: message.payload.sourceLanguage,
             });
-            await restoreActiveTranslationSession();
+            if (!message.payload.skipRestore) {
+              await restoreActiveTranslationSession();
+            }
             const settings = await getSettings();
-            const { resolveSiteLanguageCapability } = await loadLanguageResolver();
             const { runTranslationPipeline } = await loadTranslationPipeline();
-            const capability = await resolveSiteLanguageCapability(document, window.location.href, {
-              useRecipeCache: settings.recipeCacheEnabled,
-              settings,
-            });
-            const languagePreference = resolveLanguagePreference({
-              capability,
-              settings,
-              targetLanguage: message.payload.targetLanguage,
-            });
+            const capability =
+              message.payload.resolvedCapability ??
+              (await (async () => {
+                const { resolveSiteLanguageCapability } = await loadLanguageResolver();
+                return resolveSiteLanguageCapability(document, window.location.href, {
+                  useRecipeCache: settings.recipeCacheEnabled,
+                  settings,
+                });
+              })());
+            const sourceLanguage =
+              message.payload.sourceLanguage ??
+              resolveLanguagePreference({
+                capability,
+                settings,
+                targetLanguage: message.payload.targetLanguage,
+              }).sourceLanguage;
             let pendingSession: PageTranslationDomSession | null = null;
             const translationResult = await runTranslationPipeline(
               {
                 targetLanguage: message.payload.targetLanguage,
-                sourceLanguage: message.payload.sourceLanguage ?? languagePreference.sourceLanguage,
+                sourceLanguage,
               },
               document,
               {

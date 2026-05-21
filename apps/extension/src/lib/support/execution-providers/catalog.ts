@@ -145,7 +145,12 @@ const AI_EXECUTION_PROVIDER_META: Record<string, ExecutionProviderMetaDefinition
         defaultEnabled: false,
       },
     }),
-    executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
+    executionCapabilities: [
+      "translate-text",
+      "translate-batch",
+      "generate-text",
+      "structured-detect",
+    ],
   },
 };
 
@@ -328,10 +333,32 @@ function createAiExecutionProvider(
         baseUrl: context?.baseUrl,
         transport: context?.transport,
         currentHost: context?.currentHost,
+        timeoutMs: context?.timeoutMs,
       });
 
       return result.text;
     },
+    translateBatch: definition.executionCapabilities.includes("translate-batch")
+      ? async (request, context) => {
+          const legacyProvider = await loadProvider();
+          if (!legacyProvider.translateBatch) {
+            throw new Error(`${definition.meta.label} does not implement batch translation.`);
+          }
+
+          const result = await legacyProvider.translateBatch({
+            sourceLang: request.sourceLanguage,
+            targetLang: request.targetLanguage,
+            texts: request.texts,
+            model: context?.model,
+            baseUrl: context?.baseUrl,
+            transport: context?.transport,
+            currentHost: context?.currentHost,
+            timeoutMs: context?.timeoutMs,
+          });
+
+          return result.texts;
+        }
+      : undefined,
     async generate(input, context) {
       const legacyProvider = await loadProvider();
       return legacyProvider.generate({
@@ -340,6 +367,7 @@ function createAiExecutionProvider(
         baseUrl: input.baseUrl ?? context?.baseUrl,
         transport: input.transport ?? context?.transport,
         currentHost: input.currentHost ?? context?.currentHost,
+        timeoutMs: input.timeoutMs ?? context?.timeoutMs,
       });
     },
   };

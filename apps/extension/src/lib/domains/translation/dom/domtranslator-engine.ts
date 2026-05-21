@@ -65,15 +65,21 @@ function collectTranslatableNodes(
 ): Node[] {
   const queue: Node[] = [root];
   const result: Node[] = [];
+  let cursor = 0;
 
-  while (queue.length > 0 && (maxNodes === undefined || result.length < maxNodes)) {
-    const current = queue.shift();
+  while (cursor < queue.length && (maxNodes === undefined || result.length < maxNodes)) {
+    const current = queue[cursor];
+    cursor += 1;
     if (!current) {
       break;
     }
 
     if (current instanceof Element) {
-      for (const attribute of Array.from(current.attributes)) {
+      for (let index = 0; index < current.attributes.length; index += 1) {
+        const attribute = current.attributes[index] ?? current.attributes.item(index);
+        if (!attribute) {
+          continue;
+        }
         if (maxNodes !== undefined && result.length >= maxNodes) {
           break;
         }
@@ -83,8 +89,11 @@ function collectTranslatableNodes(
         }
       }
 
-      for (const child of Array.from(current.childNodes)) {
-        queue.push(child);
+      for (let index = 0; index < current.childNodes.length; index += 1) {
+        const child = current.childNodes[index] ?? current.childNodes.item(index);
+        if (child) {
+          queue.push(child);
+        }
       }
       continue;
     }
@@ -355,7 +364,9 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
       const mutations: PageTranslationDomTranslateResult["mutations"] = [];
       const translatedNodes = new WeakSet<Node>();
       const progressedNodes = new WeakSet<Node>();
-      const scheduler = new ViewportPriorityBatchScheduler(DEFAULT_TRANSLATION_BATCH_SIZE);
+      const scheduler = new ViewportPriorityBatchScheduler(
+        input.batchSize ?? DEFAULT_TRANSLATION_BATCH_SIZE,
+      );
       let progressedNodeCount = 0;
       let latestProgress: TranslationProgress | null = null;
       const emitProgress = (state: TranslationProgress["state"]) => {

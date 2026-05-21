@@ -236,6 +236,32 @@ describe("createDomTranslatorEngine", () => {
     ]);
   });
 
+  it("preserves observable initial batch order while using cursor traversal", async () => {
+    const firstTextNode = new TestTextNode("First visible paragraph");
+    const secondTextNode = new TestTextNode("Second visible paragraph");
+    const asideTextNode = new TestTextNode("Aside text");
+    const section = new TestElement("section", [
+      new TestElement("p", [firstTextNode]),
+      new TestElement("p", [secondTextNode]),
+    ]);
+    const aside = new TestElement("aside", [asideTextNode]);
+    const root = new TestElement("main", [section, aside]);
+    const resolveCalls: string[][] = [];
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      batchSize: 2,
+      resolveTranslations: async (texts) => {
+        resolveCalls.push([...texts]);
+        return new Map(texts.map((text) => [text, `translated ${text}`]));
+      },
+    });
+
+    expect(result.translatedNodes).toBe(3);
+    expect(resolveCalls[0]).toEqual(["First visible paragraph", "Second visible paragraph"]);
+  });
+
   it("reports page translation progress as translatable nodes are rewritten", async () => {
     const firstTextNode = new TestTextNode("Foreword");
     const secondTextNode = new TestTextNode("Introduction");

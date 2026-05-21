@@ -1,5 +1,11 @@
+import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 import type { LanguageOperationPayload } from "./language";
+
+export interface TranslationFallbackLocalPayload extends TranslationRequest {
+  skipRestore?: boolean;
+  resolvedCapability?: SiteLanguageCapability;
+}
 
 export interface TranslationFallbackMessage {
   type: "translation.fallback";
@@ -8,7 +14,7 @@ export interface TranslationFallbackMessage {
 
 export interface TranslationFallbackLocalMessage {
   type: "translation.fallback.local";
-  payload: TranslationRequest;
+  payload: TranslationFallbackLocalPayload;
 }
 
 export interface TranslationRestoreMessage {

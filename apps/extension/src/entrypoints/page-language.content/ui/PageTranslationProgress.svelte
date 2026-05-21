@@ -6,7 +6,13 @@
   import { createFloatingTranslationProgressModel } from "./launcher-helpers";
   import { readPageTranslationProgressTopOffset } from "./progress-overlay";
 
+  interface Props {
+    initialProgress?: TranslationProgress | null;
+  }
+
   const TRANSLATION_PROGRESS_MIN_VISIBLE_MS = 700;
+
+  let { initialProgress = null }: Props = $props();
 
   let translationProgress = $state<TranslationProgress | null>(null);
   let translationProgressVisibleSince = $state<number | null>(null);
@@ -113,6 +119,12 @@
 
   onMount(() => {
     const unsubscribe = subscribeLanguageStatus(handleTranslationProgressStatus);
+    if (initialProgress) {
+      handleTranslationProgressStatus({
+        status: "fallback",
+        translationProgress: initialProgress,
+      });
+    }
     syncTopObstructionOffset();
     window.addEventListener("resize", scheduleTopObstructionOffsetSync, { passive: true });
     window.addEventListener("scroll", scheduleTopObstructionOffsetSync, {

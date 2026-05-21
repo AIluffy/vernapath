@@ -134,7 +134,8 @@ describe("content handlers", () => {
   });
 
   it("publishes fallback translation progress through local language status subscribers", async () => {
-    const { registerContentHandlers, subscribeLanguageStatus } = await import("../content-handlers");
+    const { registerContentHandlers, subscribeLanguageStatus } =
+      await import("../content-handlers");
     const statusListener = vi.fn();
     subscribeLanguageStatus(statusListener);
     mocks.runTranslationPipeline.mockImplementation(async (_request, _document, options) => {
@@ -182,5 +183,198 @@ describe("content handlers", () => {
         percentage: 25,
       },
     });
+  });
+
+  it("uses resolved capability and skips restore for orchestrated local fallback", async () => {
+    const { registerContentHandlers } = await import("../content-handlers");
+    const existingSession = {
+      restore: vi.fn(),
+    };
+    mocks.runTranslationPipeline.mockImplementationOnce(async (_request, _document, options) => {
+      options.onSession?.(existingSession);
+
+      return {
+        status: "success",
+        provider: "ollama",
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+        translatedNodes: 1,
+        mutations: [],
+      };
+    });
+    registerContentHandlers();
+
+    const handler = mocks.messageHandler;
+    expect(handler).toBeDefined();
+    await new Promise((resolve) => {
+      handler?.(
+        {
+          type: "translation.fallback.local",
+          payload: {
+            targetLanguage: "fr",
+          },
+        },
+        {},
+        resolve,
+      );
+    });
+    expect(existingSession.restore).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    const resolvedCapability = {
+      pageLang: "es",
+      supportedLanguages: [],
+      confidence: 0.95,
+      switchMode: "unknown",
+    };
+    mocks.getSettings.mockResolvedValue({
+      recipeCacheEnabled: true,
+      sourceLanguage: "auto",
+      defaultTargetLanguage: "fr",
+    });
+    mocks.resolveLanguagePreference.mockReturnValue({
+      sourceLanguage: "es",
+      sourceOrigin: "page",
+      targetLanguage: "fr",
+      targetOrigin: "settings",
+      sameLanguage: false,
+    });
+    mocks.resolveLanguageEntries.mockReturnValue([]);
+    mocks.runTranslationPipeline.mockResolvedValue({
+      status: "success",
+      provider: "ollama",
+      sourceLanguage: "es",
+      targetLanguage: "fr",
+      translatedNodes: 1,
+      mutations: [],
+    });
+
+    const response = await new Promise((resolve) => {
+      handler?.(
+        {
+          type: "translation.fallback.local",
+          payload: {
+            targetLanguage: "fr",
+            skipRestore: true,
+            resolvedCapability,
+          },
+        },
+        {},
+        resolve,
+      );
+    });
+
+    expect(response).toEqual(
+      expect.objectContaining({
+        ok: true,
+        type: "translation.fallback.local",
+      }),
+    );
+    expect(existingSession.restore).not.toHaveBeenCalled();
+    expect(mocks.resolveSiteLanguageCapability).not.toHaveBeenCalled();
+    expect(mocks.runTranslationPipeline).toHaveBeenCalledWith(
+      {
+        targetLanguage: "fr",
+        sourceLanguage: "es",
+      },
+      document,
+      expect.objectContaining({
+        persistent: true,
+        lazy: true,
+      }),
+    );
+  });
+
+  it("skips restore but still resolves capability when only skipRestore is provided", async () => {
+    const { registerContentHandlers } = await import("../content-handlers");
+    const existingSession = {
+      restore: vi.fn(),
+    };
+    mocks.runTranslationPipeline.mockImplementationOnce(async (_request, _document, options) => {
+      options.onSession?.(existingSession);
+
+      return {
+        status: "success",
+        provider: "ollama",
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+        translatedNodes: 1,
+        mutations: [],
+      };
+    });
+    registerContentHandlers();
+
+    const handler = mocks.messageHandler;
+    expect(handler).toBeDefined();
+    await new Promise((resolve) => {
+      handler?.(
+        {
+          type: "translation.fallback.local",
+          payload: {
+            targetLanguage: "fr",
+          },
+        },
+        {},
+        resolve,
+      );
+    });
+
+    vi.clearAllMocks();
+    mocks.resolveSiteLanguageCapability.mockResolvedValue({
+      pageLang: "de",
+      supportedLanguages: [],
+      confidence: 0.92,
+      switchMode: "unknown",
+    });
+    mocks.resolveLanguagePreference.mockReturnValue({
+      sourceLanguage: "de",
+      sourceOrigin: "page",
+      targetLanguage: "fr",
+      targetOrigin: "settings",
+      sameLanguage: false,
+    });
+    mocks.resolveLanguageEntries.mockReturnValue([]);
+    mocks.runTranslationPipeline.mockResolvedValue({
+      status: "success",
+      provider: "ollama",
+      sourceLanguage: "de",
+      targetLanguage: "fr",
+      translatedNodes: 1,
+      mutations: [],
+    });
+
+    await new Promise((resolve) => {
+      handler?.(
+        {
+          type: "translation.fallback.local",
+          payload: {
+            targetLanguage: "fr",
+            skipRestore: true,
+          },
+        },
+        {},
+        resolve,
+      );
+    });
+
+    expect(existingSession.restore).not.toHaveBeenCalled();
+    expect(mocks.resolveSiteLanguageCapability).toHaveBeenCalledWith(
+      document,
+      "https://example.test/docs",
+      expect.objectContaining({
+        useRecipeCache: true,
+      }),
+    );
+    expect(mocks.runTranslationPipeline).toHaveBeenCalledWith(
+      {
+        targetLanguage: "fr",
+        sourceLanguage: "de",
+      },
+      document,
+      expect.objectContaining({
+        persistent: true,
+        lazy: true,
+      }),
+    );
   });
 });

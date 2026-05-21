@@ -19,6 +19,14 @@ export interface TranslationCacheLookupResult {
   entry: CachedTranslationResultEntry | null;
 }
 
+export interface TranslationCacheLookupInput {
+  url: string;
+  text: string;
+  targetLanguage: string;
+  providerId: string;
+  providerVariant: string;
+}
+
 export interface TranslationCacheWriteInput {
   url: string;
   text: string;
@@ -30,6 +38,7 @@ export interface TranslationCacheWriteInput {
 
 const TRANSLATION_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 3;
 const translationCache = new Map<string, CachedTranslationResultEntry>();
+let translationCacheHydrated = false;
 
 function createScope(url: string): string {
   try {
@@ -71,15 +80,32 @@ function isFreshEntry(entry: CachedTranslationResultEntry): boolean {
 }
 
 async function hydrateTranslationCache(): Promise<void> {
-  if (translationCache.size > 0) {
+  if (translationCacheHydrated) {
     return;
   }
 
   const stored = await getStoredTranslationCache();
+  const freshEntries: CachedTranslationResultEntry[] = [];
+  let removedStaleEntry = false;
   for (const entry of Object.values(stored)) {
     if (isFreshEntry(entry)) {
-      translationCache.set(entry.key, entry);
+      freshEntries.push(entry);
+      continue;
     }
+
+    removedStaleEntry = true;
+  }
+
+  translationCache.clear();
+  for (const entry of freshEntries) {
+    translationCache.set(entry.key, entry);
+  }
+  translationCacheHydrated = true;
+
+  if (removedStaleEntry) {
+    await setStoredTranslationCache(
+      Object.fromEntries(freshEntries.map((entry) => [entry.key, entry])),
+    );
   }
 }
 
@@ -130,25 +156,49 @@ export async function getCachedTranslationResult(
   providerId: string,
   providerVariant: string,
 ): Promise<TranslationCacheLookupResult> {
+  const [result] = await getCachedTranslationResults([
+    {
+      url,
+      text,
+      targetLanguage,
+      providerId,
+      providerVariant,
+    },
+  ]);
+
+  return result ?? { hit: false, entry: null };
+}
+
+export async function getCachedTranslationResults(
+  inputs: readonly TranslationCacheLookupInput[],
+): Promise<TranslationCacheLookupResult[]> {
   await hydrateTranslationCache();
 
-  const key = createTranslationCacheKey(url, text, targetLanguage, providerId, providerVariant);
-  const entry = translationCache.get(key);
+  return inputs.map((input) => {
+    const key = createTranslationCacheKey(
+      input.url,
+      input.text,
+      input.targetLanguage,
+      input.providerId,
+      input.providerVariant,
+    );
+    const entry = translationCache.get(key);
 
-  if (!entry || !isFreshEntry(entry)) {
-    translationCache.delete(key);
-    incrementMetric("cache.translation.miss", 1);
+    if (!entry || !isFreshEntry(entry)) {
+      translationCache.delete(key);
+      incrementMetric("cache.translation.miss", 1);
+      return {
+        hit: false,
+        entry: null,
+      };
+    }
+
+    incrementMetric("cache.translation.hit", 1);
     return {
-      hit: false,
-      entry: null,
+      hit: true,
+      entry,
     };
-  }
-
-  incrementMetric("cache.translation.hit", 1);
-  return {
-    hit: true,
-    entry,
-  };
+  });
 }
 
 export async function setCachedTranslationResult(
@@ -220,6 +270,7 @@ export async function getTranslationCacheScopeEntryCount(url: string): Promise<n
 
 export async function clearTranslationCache(): Promise<void> {
   translationCache.clear();
+  translationCacheHydrated = true;
   await setStoredTranslationCache({});
 }
 

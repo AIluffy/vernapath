@@ -128,6 +128,24 @@ export interface AiTranslateInput {
   timeoutMs?: number | false;
 }
 
+export interface AiTranslateBatchInput {
+  sourceLang?: string;
+  targetLang: string;
+  texts: string[];
+  model?: string;
+  baseUrl?: string;
+  headers?: Record<string, string>;
+  transport?: TranslationTransport;
+  currentHost?: TranslationExecutionHost;
+  timeoutMs?: number | false;
+}
+
+export interface AiTranslateBatchResult {
+  texts: string[];
+  providerId: AiProviderId;
+  model?: string;
+}
+
 export interface AiProviderExecutionContext {
   model?: string;
   baseUrl?: string;
@@ -363,4 +381,5 @@ export interface AiProvider {
   runTask?(input: AiProviderTaskInput): Promise<AiProviderState>;
   generate(input: AiGenerateInput): Promise<AiGenerateResult>;
   translate(input: AiTranslateInput): Promise<AiTranslateResult>;
+  translateBatch?(input: AiTranslateBatchInput): Promise<AiTranslateBatchResult>;
 }

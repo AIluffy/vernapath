@@ -3,7 +3,7 @@ import {
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
 import type { ExecutionDispatchResult } from "~/lib/support/execution-providers/types";
-import { getCachedTranslationResult } from "~/lib/domains/translation/cache";
+import { getCachedTranslationResults } from "~/lib/domains/translation/cache";
 import { createLogger } from "~/lib/support/shared/logger";
 import {
   getTranslationProviderById,
@@ -101,15 +101,19 @@ async function executeCandidateTexts(
   let cacheMisses = 0;
 
   if (cacheContext.enabled) {
-    for (const originalText of uniqueTexts) {
-      const cached = await getCachedTranslationResult(
-        cacheContext.url,
-        originalText,
-        plan.request.targetLanguage,
-        candidate.providerId,
-        candidate.providerVariant,
-      );
-      if (cached.hit && cached.entry) {
+    const cachedResults = await getCachedTranslationResults(
+      uniqueTexts.map((originalText) => ({
+        url: cacheContext.url,
+        text: originalText,
+        targetLanguage: plan.request.targetLanguage,
+        providerId: candidate.providerId,
+        providerVariant: candidate.providerVariant,
+      })),
+    );
+
+    for (const [index, originalText] of uniqueTexts.entries()) {
+      const cached = cachedResults[index];
+      if (cached?.hit && cached.entry) {
         translations.set(originalText, cached.entry.translatedText);
         cacheHits += 1;
         continue;
