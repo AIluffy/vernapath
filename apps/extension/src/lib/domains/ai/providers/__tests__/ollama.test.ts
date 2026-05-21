@@ -146,7 +146,9 @@ describe("ollama ai provider", () => {
         messages: [{ role: "user", content: "Introduction" }],
       }),
     );
-    const request = mocks.generateText.mock.calls[0]?.[0] as { messages?: Array<{ content: string }> };
+    const request = mocks.generateText.mock.calls[0]?.[0] as {
+      messages?: Array<{ content: string }>;
+    };
     expect(request.messages?.[0]?.content).not.toContain("Target language");
     expect(request.messages?.[0]?.content).not.toContain("Source language");
   });

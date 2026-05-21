@@ -528,10 +528,7 @@ export function createFloatingProviderSettingsModel(
   return {
     selectedProviderId,
     selectedProviderDescription: selectedProviderOption?.description ?? "",
-    selectedProviderCompatibility: createSelectedProviderCompatibility(
-      selectedProviderId,
-      options,
-    ),
+    selectedProviderCompatibility: createSelectedProviderCompatibility(selectedProviderId, options),
     providerOptions,
     configFields,
   };

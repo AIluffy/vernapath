@@ -89,8 +89,5 @@ function isTopObstructionCandidate(
     return false;
   }
 
-  return (
-    candidate.right >= rightEdgeProbeLeft ||
-    candidate.width >= viewportWidth * 0.45
-  );
+  return candidate.right >= rightEdgeProbeLeft || candidate.width >= viewportWidth * 0.45;
 }

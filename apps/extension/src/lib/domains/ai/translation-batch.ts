@@ -40,7 +40,7 @@ export function parseAiBatchTranslationResponse(
     return null;
   }
 
-  const translated = new Array<string>(sourceTexts.length);
+  const translated: Array<string | undefined> = Array.from({ length: sourceTexts.length });
   for (const entry of payload.translations) {
     if (typeof entry.index !== "number" || typeof entry.text !== "string") {
       return null;
@@ -60,7 +60,7 @@ export function parseAiBatchTranslationResponse(
     }
   }
 
-  return translated;
+  return translated as string[];
 }
 
 export async function translateBatchWithFallback(

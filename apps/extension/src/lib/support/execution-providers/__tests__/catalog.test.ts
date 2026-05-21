@@ -27,7 +27,7 @@ describe("execution provider catalog", () => {
       const provider = getBuiltinProvider(providerId);
 
       expect(provider.executionCapabilities).not.toContain("translate-batch");
-      expect(provider.translateBatch).toBeUndefined();
+      expect(Reflect.get(provider, "translateBatch")).toBeUndefined();
     }
   });
 
@@ -35,6 +35,6 @@ describe("execution provider catalog", () => {
     const provider = getBuiltinProvider("gateway");
 
     expect(provider.executionCapabilities).toContain("translate-batch");
-    expect(provider.translateBatch).toEqual(expect.any(Function));
+    expect(Reflect.get(provider, "translateBatch")).toEqual(expect.any(Function));
   });
 });

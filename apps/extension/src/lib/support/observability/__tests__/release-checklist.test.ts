@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  buildReleaseChecklist,
-  buildVerificationHighlights,
-} from "../release-checklist";
+import { buildReleaseChecklist, buildVerificationHighlights } from "../release-checklist";
 import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  buildDiagnosticsSummary,
-  type DashboardDiagnosticsInput,
-} from "../diagnostics-contract";
+import { buildDiagnosticsSummary, type DashboardDiagnosticsInput } from "../diagnostics-contract";
 import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
 import type { RouteTraceSummary } from "~/lib/domains/translation/route-trace";
 

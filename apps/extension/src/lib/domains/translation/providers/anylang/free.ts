@@ -103,7 +103,9 @@ function resolveTranslatorLanguageCode(
     return matchedLanguage;
   }
 
-  throw new TypeError(`${input.label} does not advertise support for ${role} language ${language}.`);
+  throw new TypeError(
+    `${input.label} does not advertise support for ${role} language ${language}.`,
+  );
 }
 
 function createLanguageNormalizingTranslator(

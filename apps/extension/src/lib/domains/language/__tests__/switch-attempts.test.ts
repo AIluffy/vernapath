@@ -48,9 +48,7 @@ describe("buildNativeSwitchAttempts", () => {
     expect(attempts[0]?.mode).toBe("dom-click");
     expect(attempts[0]?.navigation).toBe(true);
     expect(await attempts[0]?.canSwitchTo("pt-PT")).toBe(true);
-    expect(attempts[0]?.resolveTargetUrl?.("pt-PT")).toBe(
-      "https://starlight.astro.build/pt-pt/",
-    );
+    expect(attempts[0]?.resolveTargetUrl?.("pt-PT")).toBe("https://starlight.astro.build/pt-pt/");
     expect(attempts[1]?.mode).toBe("dom-click");
     expect(attempts[1]?.navigation).toBe(false);
   });

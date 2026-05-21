@@ -49,7 +49,11 @@ const translatorMocks = vi.hoisted(() => {
   return {
     instances,
     GoogleTranslatorTokenFree: createTranslatorClass("google-token-free", ["en", "fr", "zh"], true),
-    MicrosoftTranslator: createTranslatorClass("microsoft-edge-free", ["en", "fr", "zh-Hans"], true),
+    MicrosoftTranslator: createTranslatorClass(
+      "microsoft-edge-free",
+      ["en", "fr", "zh-Hans"],
+      true,
+    ),
     TartuNLPTranslator: createTranslatorClass("tartu-nlp", ["en", "et", "de"], false),
   };
 });
@@ -112,13 +116,17 @@ describe("free anylang translation providers", () => {
   });
 
   it("reports ready status only when enabled and disabled status when current policy disables it", async () => {
-    await expect(googleTranslateFreeTranslationProvider.getStatus({ enabled: true })).resolves.toMatchObject({
+    await expect(
+      googleTranslateFreeTranslationProvider.getStatus({ enabled: true }),
+    ).resolves.toMatchObject({
       state: "ready",
       available: true,
       detail: expect.stringContaining("Google Translate free public endpoint"),
     });
 
-    await expect(googleTranslateFreeTranslationProvider.getStatus({ enabled: false })).resolves.toMatchObject({
+    await expect(
+      googleTranslateFreeTranslationProvider.getStatus({ enabled: false }),
+    ).resolves.toMatchObject({
       state: "disabled",
       available: false,
     });
@@ -131,7 +139,9 @@ describe("free anylang translation providers", () => {
       supported: true,
     });
 
-    await expect(tartuNlpTranslationProvider.supportsPair?.("auto", "en", {})).resolves.toMatchObject({
+    await expect(
+      tartuNlpTranslationProvider.supportsPair?.("auto", "en", {}),
+    ).resolves.toMatchObject({
       supported: false,
       reason: expect.stringContaining("requires an explicit source language"),
     });
@@ -140,9 +150,7 @@ describe("free anylang translation providers", () => {
       tartuNlpTranslationProvider.supportsPair?.("et", "zh-CN", {}),
     ).resolves.toMatchObject({
       supported: false,
-      reason: expect.stringContaining(
-        "supports only en, et, de, lt, lv, fi, ru, no, hu, se",
-      ),
+      reason: expect.stringContaining("supports only en, et, de, lt, lv, fi, ru, no, hu, se"),
     });
   });
 
@@ -168,11 +176,9 @@ describe("free anylang translation providers", () => {
       "en",
       "fr",
     );
-    expect(translatorMocks.instances["google-token-free"]?.[0]?.translateBatch).toHaveBeenCalledWith(
-      ["one", "two"],
-      "en",
-      "fr",
-    );
+    expect(
+      translatorMocks.instances["google-token-free"]?.[0]?.translateBatch,
+    ).toHaveBeenCalledWith(["one", "two"], "en", "fr");
   });
 
   it("normalizes loose locale matches before invoking the anylang translator", async () => {
