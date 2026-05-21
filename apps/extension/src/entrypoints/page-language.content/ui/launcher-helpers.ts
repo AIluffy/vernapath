@@ -6,17 +6,22 @@ import type {
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import type { TranslationLanguagePair } from "~/lib/domains/translation-runtime/index.js";
-import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
+import {
+  areLocalesEquivalent,
+  matchLocaleLoose,
+} from "~/lib/domains/language/normalization/locale-matcher";
 import {
   getFallbackProviderConfig,
   type FallbackTranslationSettings,
 } from "~/lib/domains/translation/selection";
+import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type {
   TranslationProviderConfigField,
   TranslationProviderConfigFieldOption,
 } from "~/lib/domains/translation/provider-config-schema";
 import {
+  getRegisteredTranslationProviders,
   getTranslationProviderById,
   type TranslationProviderId,
 } from "~/lib/domains/translation/providers/base";
@@ -36,10 +41,24 @@ export interface FloatingProviderConfigField extends TranslationProviderConfigFi
   placeholder?: string;
 }
 
+export interface FloatingProviderCompatibility {
+  compatible: boolean;
+  detail: string;
+}
+
 export interface FloatingProviderSettingsModel {
   selectedProviderId: TranslationProviderId;
+  selectedProviderDescription: string;
+  selectedProviderCompatibility?: FloatingProviderCompatibility;
   providerOptions: FloatingProviderOption[];
   configFields: FloatingProviderConfigField[];
+}
+
+export interface FloatingProviderModelLoadPlan {
+  loadOllamaModels: boolean;
+  loadLmStudioModels: boolean;
+  clearOllamaModels: boolean;
+  clearLmStudioModels: boolean;
 }
 
 export interface FloatingWebLlmModelLoad {
@@ -75,53 +94,188 @@ export interface FloatingWasmNmtModelLoad {
   actionLabel?: string;
 }
 
+export interface FloatingTranslationProgressModel {
+  ariaValueText: string;
+  complete: boolean;
+  label: string;
+  percentage: number;
+  statusLabel: string;
+  style: string;
+}
+
 interface FloatingProviderSettingsModelOptions {
   ollamaModelOptions?: string[];
   lmstudioModelOptions?: string[];
+  sourceLanguage?: string;
+  targetLanguage?: string;
 }
 
-const FLOATING_FALLBACK_PROVIDER_OPTIONS = [
-  {
-    value: "ollama",
+const TARTU_NLP_PROVIDER_ID: TranslationProviderId = "tartu-nlp";
+const TARTU_NLP_SUPPORTED_LANGUAGES = [
+  "en",
+  "et",
+  "de",
+  "lt",
+  "lv",
+  "fi",
+  "ru",
+  "no",
+  "hu",
+  "se",
+] as const;
+const TARTU_NLP_SUPPORTED_LANGUAGE_LABEL = TARTU_NLP_SUPPORTED_LANGUAGES.join(", ");
+
+const FLOATING_FALLBACK_PROVIDER_ORDER: readonly TranslationProviderId[] = [
+  "ollama",
+  "lmstudio",
+  "webllm",
+  "wasm-nmt",
+  "google-translate-free",
+  "microsoft-edge-free",
+  "tartu-nlp",
+  "microsoft-translator",
+  "deepl",
+  "libretranslate",
+] as const;
+
+const FLOATING_EXCLUDED_PROVIDER_IDS = new Set<TranslationProviderId>(["gateway", "mock"]);
+
+const FLOATING_FALLBACK_PROVIDER_COPY: Partial<
+  Record<TranslationProviderId, Pick<FloatingProviderOption, "label" | "description">>
+> = {
+  ollama: {
     label: "Ollama",
     description: "Local server translation through the configured Ollama endpoint.",
   },
-  {
-    value: "lmstudio",
+  lmstudio: {
     label: "LM Studio",
     description: "Local OpenAI-compatible translation through the configured LM Studio server.",
   },
-  {
-    value: "webllm",
+  webllm: {
     label: "WebLLM",
     description: "Browser runtime translation through the offscreen WebLLM engine.",
   },
-  {
-    value: "wasm-nmt",
+  "wasm-nmt": {
     label: "WASM NMT",
     description: "Offline translation through the bundled WASM NMT runtime.",
   },
-  {
-    value: "microsoft-translator",
+  "google-translate-free": {
+    label: "Google Translate Free",
+    description:
+      "Uses Google's free public endpoint through anylang. Text leaves the browser and the endpoint may rate-limit or change without notice.",
+  },
+  "microsoft-edge-free": {
+    label: "Microsoft Edge Free",
+    description:
+      "Uses the Microsoft Edge free public translation endpoint through anylang. Text leaves the browser and requests may be rate-limited.",
+  },
+  "tartu-nlp": {
+    label: "TartuNLP",
+    description:
+      "Uses TartuNLP's public endpoint through anylang. It has limited language coverage and strict rate limits.",
+  },
+  "microsoft-translator": {
     label: "Microsoft Translator API",
     description: "Remote translation API with API key and Azure region settings.",
   },
-  {
-    value: "deepl",
+  deepl: {
     label: "DeepL Translation API",
     description: "Remote translation API with an API key and optional custom endpoint.",
   },
-  {
-    value: "libretranslate",
+  libretranslate: {
     label: "LibreTranslate API",
     description: "Remote translation API through a configured LibreTranslate endpoint.",
   },
-] satisfies FloatingProviderOption[];
+};
+
+function getFloatingProviderSortOrder(providerId: TranslationProviderId): number {
+  const orderedIndex = FLOATING_FALLBACK_PROVIDER_ORDER.indexOf(providerId);
+  return orderedIndex === -1 ? Number.MAX_SAFE_INTEGER : orderedIndex;
+}
+
+function createFloatingFallbackProviderOptions(): FloatingProviderOption[] {
+  return getRegisteredTranslationProviders()
+    .filter((provider) => !FLOATING_EXCLUDED_PROVIDER_IDS.has(provider.id))
+    .map((provider) => {
+      const copy = FLOATING_FALLBACK_PROVIDER_COPY[provider.id];
+
+      return {
+        value: provider.id,
+        label: copy?.label ?? provider.meta.label,
+        description: copy?.description ?? provider.meta.description,
+      };
+    })
+    .sort((left, right) => {
+      const sortDelta =
+        getFloatingProviderSortOrder(left.value) - getFloatingProviderSortOrder(right.value);
+      return sortDelta || left.label.localeCompare(right.label);
+    });
+}
+
+export function createFloatingProviderModelLoadPlan(
+  selectedProviderId: TranslationProviderId,
+): FloatingProviderModelLoadPlan {
+  const loadOllamaModels = selectedProviderId === "ollama";
+  const loadLmStudioModels = selectedProviderId === "lmstudio";
+
+  return {
+    loadOllamaModels,
+    loadLmStudioModels,
+    clearOllamaModels: !loadOllamaModels,
+    clearLmStudioModels: !loadLmStudioModels,
+  };
+}
+
+function isTartuNlpLanguageSupported(language: string | undefined): boolean {
+  return Boolean(matchLocaleLoose(language, [...TARTU_NLP_SUPPORTED_LANGUAGES]));
+}
+
+function createTartuNlpCompatibility(
+  sourceLanguage: string | undefined,
+  targetLanguage: string | undefined,
+): FloatingProviderCompatibility | undefined {
+  const normalizedSourceLanguage = sourceLanguage?.trim() || "auto";
+  const normalizedTargetLanguage = targetLanguage?.trim();
+  if (!normalizedTargetLanguage) {
+    return undefined;
+  }
+
+  const pairLabel = `${normalizedSourceLanguage} -> ${normalizedTargetLanguage}`;
+  const supportedDetail = `It supports only ${TARTU_NLP_SUPPORTED_LANGUAGE_LABEL} and requires a detected source language.`;
+
+  if (
+    normalizedSourceLanguage === "auto" ||
+    !isTartuNlpLanguageSupported(normalizedSourceLanguage) ||
+    !isTartuNlpLanguageSupported(normalizedTargetLanguage)
+  ) {
+    return {
+      compatible: false,
+      detail: `TartuNLP cannot translate ${pairLabel}. ${supportedDetail}`,
+    };
+  }
+
+  return {
+    compatible: true,
+    detail: `TartuNLP can translate ${pairLabel}.`,
+  };
+}
+
+function createSelectedProviderCompatibility(
+  selectedProviderId: TranslationProviderId,
+  options: FloatingProviderSettingsModelOptions,
+): FloatingProviderCompatibility | undefined {
+  if (selectedProviderId === TARTU_NLP_PROVIDER_ID) {
+    return createTartuNlpCompatibility(options.sourceLanguage, options.targetLanguage);
+  }
+
+  return undefined;
+}
 
 function isFloatingFallbackProviderId(
   providerId: string | undefined,
+  providerOptions: readonly FloatingProviderOption[],
 ): providerId is TranslationProviderId {
-  return FLOATING_FALLBACK_PROVIDER_OPTIONS.some((option) => option.value === providerId);
+  return providerOptions.some((option) => option.value === providerId);
 }
 
 function getFallbackTranslationSettings(
@@ -345,11 +499,16 @@ export function createFloatingProviderSettingsModel(
   options: FloatingProviderSettingsModelOptions = {},
 ): FloatingProviderSettingsModel {
   const fallbackTranslation = getFallbackTranslationSettings(settings);
+  const providerOptions = createFloatingFallbackProviderOptions();
   const selectedProviderId = isFloatingFallbackProviderId(
     fallbackTranslation.selection.selectedProviderId,
+    providerOptions,
   )
     ? fallbackTranslation.selection.selectedProviderId
-    : FLOATING_FALLBACK_PROVIDER_OPTIONS[0]!.value;
+    : providerOptions[0]!.value;
+  const selectedProviderOption = providerOptions.find(
+    (option) => option.value === selectedProviderId,
+  );
   const provider = getTranslationProviderById(selectedProviderId);
   const definition = provider ? inferTranslationProviderDefinition(provider) : null;
   const configFields = (definition?.configSchema ?? []).map((field) => {
@@ -368,7 +527,12 @@ export function createFloatingProviderSettingsModel(
 
   return {
     selectedProviderId,
-    providerOptions: FLOATING_FALLBACK_PROVIDER_OPTIONS,
+    selectedProviderDescription: selectedProviderOption?.description ?? "",
+    selectedProviderCompatibility: createSelectedProviderCompatibility(
+      selectedProviderId,
+      options,
+    ),
+    providerOptions,
     configFields,
   };
 }
@@ -656,6 +820,32 @@ export function createNativeChoiceCountLabel(entries: ResolvedLanguageEntry[]): 
   ).length;
 
   return `${nativeChoiceCount} ${nativeChoiceCount === 1 ? "choice" : "choices"}`;
+}
+
+function clampPercentage(value: number): number {
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
+export function createFloatingTranslationProgressModel(
+  progress: TranslationProgress | null | undefined,
+): FloatingTranslationProgressModel | null {
+  if (!progress || progress.totalNodes <= 0) {
+    return null;
+  }
+
+  const totalNodes = Math.max(0, progress.totalNodes);
+  const translatedNodes = Math.min(Math.max(0, progress.translatedNodes), totalNodes);
+  const percentage = clampPercentage(progress.percentage);
+  const complete = progress.state === "complete" || translatedNodes >= totalNodes;
+
+  return {
+    ariaValueText: `${translatedNodes} of ${totalNodes} blocks processed`,
+    complete,
+    label: `${translatedNodes}/${totalNodes}`,
+    percentage,
+    statusLabel: complete ? "Complete" : "Translating",
+    style: `--launcher-translation-progress: ${percentage};`,
+  };
 }
 
 export function clampFloatingLauncherPosition(

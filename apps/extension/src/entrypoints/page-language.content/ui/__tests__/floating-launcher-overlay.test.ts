@@ -1,0 +1,96 @@
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vite-plus/test";
+import { resolvePageTranslationProgressTopOffset } from "../progress-overlay";
+
+const floatingLauncherPath = fileURLToPath(new URL("../FloatingLauncher.svelte", import.meta.url));
+const pageTranslationProgressPath = fileURLToPath(
+  new URL("../PageTranslationProgress.svelte", import.meta.url),
+);
+const contentScriptPath = fileURLToPath(new URL("../../index.ts", import.meta.url));
+
+const floatingLauncherSource = readFileSync(
+  floatingLauncherPath,
+  "utf8",
+);
+const contentScriptSource = readFileSync(contentScriptPath, "utf8");
+
+function getCssRule(source: string, selector: string): string {
+  const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = source.match(
+    new RegExp(`${escapedSelector}\\s*\\{(?<body>[\\s\\S]*?)\\n\\s*\\}`),
+  );
+
+  return match?.groups?.body ?? "";
+}
+
+describe("floating launcher overlay layers", () => {
+  it("injects page translation progress through a root separate from the switcher", () => {
+    expect(contentScriptSource).toContain('name: "page-language-switcher-root"');
+    expect(contentScriptSource).toContain('name: "page-translation-progress-root"');
+    expect(contentScriptSource).toContain('import("./ui/PageTranslationProgress.svelte")');
+  });
+
+  it("keeps page translation progress pinned above page content", () => {
+    expect(existsSync(pageTranslationProgressPath)).toBe(true);
+
+    const pageTranslationProgressSource = existsSync(pageTranslationProgressPath)
+      ? readFileSync(pageTranslationProgressPath, "utf8")
+      : "";
+    const rule = getCssRule(pageTranslationProgressSource, ".page-translation-progress-ring");
+
+    expect(rule).toContain("position: fixed;");
+    expect(rule).toContain(
+      "top: calc(var(--page-translation-progress-top-offset, 0px) + 0.75rem);",
+    );
+    expect(rule).toContain("right: 0.75rem;");
+    expect(rule).toContain("z-index: 2147483647;");
+    expect(rule).toContain("isolation: isolate;");
+    expect(rule).toContain("pointer-events: none;");
+  });
+
+  it("does not keep translation progress rendering inside the floating launcher", () => {
+    expect(floatingLauncherSource).not.toContain("page-translation-progress-ring");
+    expect(floatingLauncherSource).not.toContain("translationProgress");
+  });
+
+  it("offsets progress below a sticky top navbar near the right edge", () => {
+    expect(
+      resolvePageTranslationProgressTopOffset(
+        [
+          {
+            bottom: 51,
+            height: 51,
+            left: 67,
+            localName: "div",
+            position: "sticky",
+            right: 944,
+            top: 0,
+            visible: true,
+            width: 877,
+          },
+        ],
+        944,
+      ),
+    ).toBe(51);
+
+    expect(
+      resolvePageTranslationProgressTopOffset(
+        [
+          {
+            bottom: 51,
+            height: 51,
+            left: 0,
+            localName: "page-translation-progress-root",
+            position: "relative",
+            right: 0,
+            top: 0,
+            visible: true,
+            width: 0,
+          },
+        ],
+        944,
+      ),
+    ).toBe(0);
+  });
+});

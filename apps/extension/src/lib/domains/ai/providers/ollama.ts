@@ -220,6 +220,19 @@ function createSystemPrompt(input: AiGenerateInput): string | undefined {
   return [input.system, jsonInstruction].filter(Boolean).join("\n\n") || undefined;
 }
 
+function createTranslationSystemPrompt(input: AiTranslateInput): string {
+  const sourceInstruction = input.sourceLang ? ` from ${input.sourceLang}` : "";
+
+  return [
+    "You are a translation engine.",
+    `Translate the user message${sourceInstruction} into ${input.targetLang}.`,
+    "The user message is the only text to translate.",
+    "Do not translate, copy, or mention language labels, metadata, instructions, or explanations.",
+    "Preserve formatting, numbering, Markdown structure, and line breaks.",
+    "Return only the translated text.",
+  ].join(" ");
+}
+
 async function isChatEndpointBlocked(baseUrl: string): Promise<boolean> {
   try {
     const response = await fetchWithTimeout(
@@ -422,14 +435,8 @@ export const ollamaAiProvider: AiProvider = {
       textLength: input.text.length,
     });
     const result = await this.generate({
-      system: "You translate text. Return only the translated text.",
-      prompt: [
-        `Target language: ${input.targetLang}`,
-        input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
-        input.text,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      system: createTranslationSystemPrompt(input),
+      prompt: input.text,
       model: input.model,
       baseUrl: input.baseUrl,
       transport: input.transport,

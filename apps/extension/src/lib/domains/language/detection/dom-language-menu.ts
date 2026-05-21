@@ -207,6 +207,14 @@ function extractCandidateCodesFromHref(href: string, baseUrl: string): string[] 
   }
 }
 
+function extractSelectOptionCodes(option: HTMLOptionElement): string[] {
+  const valueCodes = extractCandidateCodes(option.value);
+  const labelCodes = extractCandidateCodes(option.label);
+  const textCodes = extractCandidateCodes(option.textContent ?? "");
+
+  return uniqueBy([...valueCodes, ...labelCodes, ...textCodes], (code) => code);
+}
+
 function scoreTrigger(element: HTMLElement): number {
   let score = 0;
   const text = normalizeWhitespace(element.innerText || element.textContent || "");
@@ -313,14 +321,7 @@ function detectSelectTargets(
 
       const options = Array.from(select.options)
         .map<DomLanguageTarget | null>((option) => {
-          const codes = uniqueBy(
-            [
-              ...extractCandidateCodes(option.label),
-              ...extractCandidateCodes(option.value),
-              ...extractCandidateCodes(option.textContent ?? ""),
-            ],
-            (code) => code,
-          );
+          const codes = extractSelectOptionCodes(option);
 
           const code = codes[0];
           if (!code) {

@@ -9,6 +9,7 @@ import { planTranslationRoute } from "./plan-translation-route";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
 import type {
   LatestRouteTrace,
+  TranslationProgress,
   TranslationRequest,
   TranslationResult,
 } from "~/lib/domains/translation/types";
@@ -16,6 +17,29 @@ import type { TranslationProviderId } from "~/lib/domains/translation/providers/
 import { createLogger } from "~/lib/support/shared/logger";
 
 const logger = createLogger("translation-pipeline");
+
+function mergeTranslationExecutionResults(
+  current: TranslationExecutionTextsResult | undefined,
+  next: TranslationExecutionTextsResult,
+): TranslationExecutionTextsResult {
+  if (!current) {
+    return next;
+  }
+
+  return {
+    selectedCandidate: next.selectedCandidate,
+    translations: new Map([...current.translations, ...next.translations]),
+    cacheHits: current.cacheHits + next.cacheHits,
+    cacheMisses: current.cacheMisses + next.cacheMisses,
+    attemptedProviders: [...current.attemptedProviders, ...next.attemptedProviders],
+    selectionReason: next.selectionReason,
+    fallbackTriggered: current.fallbackTriggered || next.fallbackTriggered,
+    primaryFailureReason: current.primaryFailureReason ?? next.primaryFailureReason,
+    executionHost: next.executionHost ?? current.executionHost,
+    executionMode: next.executionMode ?? current.executionMode,
+    pendingCacheWrites: [...current.pendingCacheWrites, ...next.pendingCacheWrites],
+  };
+}
 
 export async function runTranslationPipeline(
   input: TranslationRequest,
@@ -25,6 +49,7 @@ export async function runTranslationPipeline(
     persistent?: boolean;
     lazy?: boolean;
     onSession?: (session: PageTranslationDomSession) => void;
+    onProgress?: (progress: TranslationProgress) => void;
   } = {},
 ): Promise<TranslationResult> {
   if (options.allowedProviderIds && options.allowedProviderIds.length === 0) {
@@ -93,18 +118,20 @@ export async function runTranslationPipeline(
         textCount: texts.length,
         texts: texts.map((t) => t.slice(0, 80)),
       });
-      executionResult = await executeTexts(routePlan, texts, {
+      const batchExecutionResult = await executeTexts(routePlan, texts, {
         url: window.location.href,
         enabled: routePlan.settings.cacheEnabled && routePlan.settings.translationCacheEnabled,
         maxEntries: routePlan.settings.maxCacheEntries,
       });
-      return executionResult.translations;
+      executionResult = mergeTranslationExecutionResults(executionResult, batchExecutionResult);
+      return batchExecutionResult.translations;
     },
     {
-      maxNodes: input.maxNodes ?? 24,
+      ...(input.maxNodes === undefined ? {} : { maxNodes: input.maxNodes }),
       lazy: options.lazy,
       persistent: options.persistent,
       onSession: options.onSession,
+      onProgress: options.onProgress,
     },
   );
 

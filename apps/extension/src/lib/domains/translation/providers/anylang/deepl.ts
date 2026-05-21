@@ -1,4 +1,4 @@
-import { DeepLTranslator } from "anylang/esm/translators";
+import { DeepLTranslator } from "anylang/esm/translators/DeepLTranslator";
 import type {
   TranslationPairSupportResult,
   TranslationProviderContext,

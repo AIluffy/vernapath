@@ -46,6 +46,7 @@
     clampFloatingLauncherPosition,
     createFloatingWasmNmtModelLoad,
     createFloatingWebLlmModelLoad,
+    createFloatingProviderModelLoadPlan,
     createFloatingProviderSettingsModel,
     createEmptyCapability,
     createNativeChoiceCountLabel,
@@ -157,8 +158,16 @@
       ? createFloatingProviderSettingsModel(currentSettings, {
           ollamaModelOptions: ollamaModels,
           lmstudioModelOptions: lmstudioModels,
+          sourceLanguage: currentCapability.pageLang,
+          targetLanguage: selectedLanguage,
         })
       : null,
+  );
+  const selectedProviderCompatibility = $derived(
+    providerSettingsModel?.selectedProviderCompatibility,
+  );
+  const applySwitchDisabled = $derived(
+    !selectedLanguage || isApplying || selectedProviderCompatibility?.compatible === false,
   );
   const webllmModelLoad = $derived(
     currentSettings
@@ -191,23 +200,43 @@
     currentSettings = settings;
     selectedLanguage = getConfiguredSelection(settings.defaultTargetLanguage);
     nativeFirstEnabled = settings.nativeFirst;
-    selectedFallbackProvider = createFloatingProviderSettingsModel(settings).selectedProviderId;
+    const settingsModel = createFloatingProviderSettingsModel(settings);
+    selectedFallbackProvider = settingsModel.selectedProviderId;
+    const modelLoadPlan = createFloatingProviderModelLoadPlan(selectedFallbackProvider);
 
-    if (selectedFallbackProvider === "lmstudio") {
+    if (modelLoadPlan.clearOllamaModels) {
+      ollamaModels = [];
+    }
+
+    if (modelLoadPlan.clearLmStudioModels) {
+      lmstudioModels = [];
+    }
+
+    if (modelLoadPlan.loadOllamaModels) {
+      void loadOllamaModels(settings);
+    }
+
+    if (modelLoadPlan.loadLmStudioModels) {
       void loadLmStudioModels(settings);
     }
   }
 
-  async function loadOllamaModels(): Promise<void> {
+  async function loadOllamaModels(settingsOverride?: ExtensionSettings): Promise<void> {
     if (ollamaModelsLoading) {
       return;
     }
 
     ollamaModelsLoading = true;
     try {
-      const settings = await getSettings();
+      const settings = settingsOverride ?? (await getSettings());
+      if (createFloatingProviderSettingsModel(settings).selectedProviderId !== "ollama") {
+        ollamaModels = [];
+        return;
+      }
       const result = await requestProviderModels("ollama", settings.ollamaBaseUrl);
-      ollamaModels = result.models;
+      if (selectedFallbackProvider === "ollama") {
+        ollamaModels = result.models;
+      }
     } catch {
       ollamaModels = [];
     } finally {
@@ -223,9 +252,15 @@
     lmstudioModelsLoading = true;
     try {
       const settings = settingsOverride ?? (await getSettings());
+      if (createFloatingProviderSettingsModel(settings).selectedProviderId !== "lmstudio") {
+        lmstudioModels = [];
+        return;
+      }
       const baseUrl = settings.fallbackTranslation.providerConfigs.lmstudio?.baseUrl;
       const result = await requestProviderModels("lmstudio", baseUrl);
-      lmstudioModels = result.models;
+      if (selectedFallbackProvider === "lmstudio") {
+        lmstudioModels = result.models;
+      }
     } catch {
       lmstudioModels = [];
     } finally {
@@ -287,14 +322,6 @@
   async function handleFallbackProviderChange(providerId: TranslationProviderId): Promise<void> {
     selectedFallbackProvider = providerId;
     await persistPanelSetting("fallback-provider", () => setExclusiveFallbackProvider(providerId));
-
-    if (providerId === "ollama") {
-      void loadOllamaModels();
-    }
-
-    if (providerId === "lmstudio") {
-      void loadLmStudioModels();
-    }
 
     if (providerId === "webllm") {
       void loadWebLlmState();
@@ -524,7 +551,6 @@
     document.addEventListener("pointercancel", releaseDrag);
     window.addEventListener("resize", syncLauncherPositionToViewport);
     void getSettings().then(syncSettings);
-    void loadOllamaModels();
     void loadWebLlmState();
     void loadWasmNmtState();
     void initializeLauncherPosition();
@@ -568,6 +594,12 @@
 
   async function handleApply() {
     if (!selectedLanguage || isApplying) {
+      return;
+    }
+
+    if (selectedProviderCompatibility?.compatible === false) {
+      status = "failed";
+      statusDetail = selectedProviderCompatibility.detail;
       return;
     }
 
@@ -790,6 +822,24 @@
               {/each}
             </select>
 
+            {#if providerSettingsModel.selectedProviderDescription}
+              <p class="mt-2 text-[12px] leading-5 text-muted-foreground">
+                {providerSettingsModel.selectedProviderDescription}
+              </p>
+            {/if}
+
+            {#if providerSettingsModel.selectedProviderCompatibility}
+              <p
+                class={`mt-2 text-[12px] leading-5 ${
+                  providerSettingsModel.selectedProviderCompatibility.compatible
+                    ? "text-muted-foreground"
+                    : "text-destructive"
+                }`}
+              >
+                {providerSettingsModel.selectedProviderCompatibility.detail}
+              </p>
+            {/if}
+
             {#if providerSettingsModel.configFields.length > 0}
               <div class="launcher-provider-config-list">
                 {#each providerSettingsModel.configFields as field (field.key)}
@@ -985,7 +1035,7 @@
             class="h-10 w-full rounded-[14px] font-semibold shadow-[0_12px_20px_-16px_hsl(var(--primary)/0.9)]"
             type="button"
             onclick={handleApply}
-            disabled={!selectedLanguage || isApplying}
+            disabled={applySwitchDisabled}
           >
             {isApplying ? "Switching..." : "Apply Switch"}
           </Button>

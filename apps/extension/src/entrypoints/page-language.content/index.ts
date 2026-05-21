@@ -21,6 +21,7 @@ type ContentUiComponent = Component<{
   defaultTargetLanguage?: string;
   showCompactLauncher?: boolean;
 }>;
+type ProgressUiComponent = Component;
 
 function createEmptyCapability(): SiteLanguageCapability {
   return {
@@ -47,7 +48,9 @@ export default defineContentScript({
     let currentUiPlan = resolveContentUiPlan(currentSettings);
     let compactState = createEmptyResolvePayload();
     let currentUiComponent: ContentUiComponent | null = null;
+    let currentProgressComponent: ProgressUiComponent | null = null;
     let mounted = false;
+    let progressMounted = false;
 
     async function warmCaches(settings: ExtensionSettings): Promise<void> {
       if (!settings.recipeCacheEnabled) {
@@ -80,6 +83,15 @@ export default defineContentScript({
 
       const module = await import("./ui/PageLanguageLauncher.svelte");
       currentUiComponent = module.default as ContentUiComponent;
+    }
+
+    async function ensureProgressUiComponent(): Promise<void> {
+      if (currentProgressComponent) {
+        return;
+      }
+
+      const module = await import("./ui/PageTranslationProgress.svelte");
+      currentProgressComponent = module.default as ProgressUiComponent;
     }
 
     const ui = await createShadowRootUi(ctx, {
@@ -118,6 +130,34 @@ export default defineContentScript({
       },
     });
 
+    const progressUi = await createShadowRootUi(ctx, {
+      name: "page-translation-progress-root",
+      position: "modal",
+      anchor: "body",
+      zIndex: 2147483647,
+      onMount(container) {
+        if (!currentProgressComponent) {
+          throw new Error("Translation progress UI component is not loaded.");
+        }
+
+        const app = mount(currentProgressComponent, {
+          target: container,
+        });
+
+        logger.info("Translation progress UI mounted", {
+          href: window.location.href,
+        });
+        return {
+          destroy() {
+            void unmount(app);
+          },
+        };
+      },
+      onRemove(mounted) {
+        mounted?.destroy();
+      },
+    });
+
     async function syncUi(forceFresh = false): Promise<void> {
       currentUiPlan = resolveContentUiPlan(currentSettings);
 
@@ -142,6 +182,10 @@ export default defineContentScript({
       ui.mount();
       mounted = true;
     }
+
+    await ensureProgressUiComponent();
+    progressUi.mount();
+    progressMounted = true;
 
     if (currentUiPlan.showContentUi) {
       await syncUi();
@@ -183,6 +227,9 @@ export default defineContentScript({
       browser.storage.onChanged.removeListener(handleStorageChange);
       if (mounted) {
         ui.remove();
+      }
+      if (progressMounted) {
+        progressUi.remove();
       }
     });
   },

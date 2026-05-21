@@ -13,7 +13,7 @@
     applyDocumentTheme,
     coerceThemePreference,
     resolveThemeMode,
-  } from "~/lib/support/shared/theme";
+  } from "./lib/theme";
   import DashboardPage from "./routes/DashboardPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
   import AppShell from "./components/AppShell.svelte";

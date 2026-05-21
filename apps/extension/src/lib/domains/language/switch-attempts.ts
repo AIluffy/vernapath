@@ -25,6 +25,13 @@ export function buildNativeSwitchAttempts(
   return [
     {
       mode: "dom-click",
+      navigation: true,
+      canSwitchTo: (lang) => Boolean(domSwitcher.resolveTargetUrl(lang)),
+      switchTo: (lang) => domSwitcher.switchTo(lang),
+      resolveTargetUrl: (lang) => domSwitcher.resolveTargetUrl(lang),
+    },
+    {
+      mode: "dom-click",
       navigation: false,
       canSwitchTo: (lang) => domSwitcher.canSwitchTo(lang),
       switchTo: (lang) => domSwitcher.switchTo(lang),

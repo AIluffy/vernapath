@@ -44,6 +44,21 @@ const providerState = vi.hoisted(() => ({
         capabilities: {},
       },
     },
+    "tartu-nlp": {
+      id: "tartu-nlp",
+      kind: "remote-service",
+      meta: {
+        label: "TartuNLP",
+        description: "TartuNLP public endpoint.",
+        transport: "browser-direct",
+        capabilities: {},
+      },
+      supportsPair: vi.fn(() => ({
+        supported: false,
+        reason:
+          "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
+      })),
+    },
   },
 }));
 
@@ -490,5 +505,39 @@ describe("translation router", () => {
     expect(inspection.attempts[0]?.providerId).toBe("ollama");
     expect(inspection.attempts[0]?.reasonCode).toBe("not-ready");
     expect(inspection.decision).toBeUndefined();
+  });
+
+  it("includes the selected provider pair support reason when strict routing cannot use it", async () => {
+    routeTestState.statuses.set(
+      "tartu-nlp",
+      createStatus({
+        id: "tartu-nlp",
+        kind: "remote-service",
+        label: "TartuNLP",
+        transport: "browser-direct",
+      }),
+    );
+
+    await expect(
+      resolveTranslationProviderRoute(
+        {
+          sourceLanguage: "en",
+          targetLanguage: "zh-CN",
+        },
+        {
+          settings: createSettings({
+            selectedProviderId: "tartu-nlp",
+            providerConfigs: {
+              "tartu-nlp": {
+                enabled: true,
+                transport: "browser-direct",
+              },
+            },
+          }),
+        },
+      ),
+    ).rejects.toThrow(
+      "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
+    );
   });
 });

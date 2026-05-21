@@ -1,4 +1,4 @@
-import type { TranslationMutation } from "~/lib/domains/translation/types";
+import type { TranslationMutation, TranslationProgress } from "~/lib/domains/translation/types";
 
 export interface PageTranslationDomSession {
   readonly root: Element;
@@ -14,6 +14,7 @@ export interface PageTranslationDomTranslateInput {
   persistent?: boolean;
   filter?: (node: Node) => boolean;
   resolveTranslations(texts: string[]): Promise<Map<string, string>>;
+  onProgress?(progress: TranslationProgress): void;
 }
 
 export interface PageTranslationDomTranslateResult {

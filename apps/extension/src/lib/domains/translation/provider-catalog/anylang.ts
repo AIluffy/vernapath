@@ -9,6 +9,63 @@ const ANYLANG_PROVIDER_FAMILY = "anylang";
 
 export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderDefinition[] = [
   {
+    id: "google-translate-free",
+    family: ANYLANG_PROVIDER_FAMILY,
+    kind: "remote-service",
+    defaultExecutionHost: "background",
+    defaultConfig: {
+      enabled: false,
+      transport: "browser-direct",
+    },
+    configSchema: [],
+    summary: {
+      role: "No-key public fallback",
+      providerClass: "Free Public Service",
+      level: 3,
+    },
+    capabilities: {
+      requiresConfiguredBaseUrl: false,
+    },
+  },
+  {
+    id: "microsoft-edge-free",
+    family: ANYLANG_PROVIDER_FAMILY,
+    kind: "remote-service",
+    defaultExecutionHost: "background",
+    defaultConfig: {
+      enabled: false,
+      transport: "browser-direct",
+    },
+    configSchema: [],
+    summary: {
+      role: "No-key public fallback",
+      providerClass: "Free Public Service",
+      level: 3,
+    },
+    capabilities: {
+      requiresConfiguredBaseUrl: false,
+    },
+  },
+  {
+    id: "tartu-nlp",
+    family: ANYLANG_PROVIDER_FAMILY,
+    kind: "remote-service",
+    defaultExecutionHost: "background",
+    defaultConfig: {
+      enabled: false,
+      transport: "browser-direct",
+    },
+    configSchema: [],
+    summary: {
+      role: "No-key public fallback",
+      providerClass: "Free Public Service",
+      level: 3,
+    },
+    capabilities: {
+      requiresConfiguredBaseUrl: false,
+    },
+  },
+  {
     id: "microsoft-translator",
     family: ANYLANG_PROVIDER_FAMILY,
     kind: "remote-service",

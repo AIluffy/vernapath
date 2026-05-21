@@ -591,6 +591,21 @@ export async function inspectAutoFallbackTranslationProviderRoute(
   };
 }
 
+function createRouteFailureMessage(
+  summary: string,
+  inspection: TranslationRouteInspection,
+): string {
+  const attemptReasons = inspection.attempts
+    .map((attempt) => attempt.reason.trim())
+    .filter((reason, index, reasons) => reason && reasons.indexOf(reason) === index);
+
+  if (attemptReasons.length === 0) {
+    return summary;
+  }
+
+  return `${summary} ${attemptReasons.join(" ")}`;
+}
+
 export async function resolveTranslationProviderRoute(
   input: TranslationRequest,
   context?: TranslationRouterContext,
@@ -601,7 +616,10 @@ export async function resolveTranslationProviderRoute(
   }
 
   throw new Error(
-    "The selected fallback provider is not ready or compatible with the requested language pair.",
+    createRouteFailureMessage(
+      "The selected fallback provider is not ready or compatible with the requested language pair.",
+      inspection,
+    ),
   );
 }
 
@@ -615,7 +633,10 @@ export async function resolveAutoFallbackTranslationProviderRoute(
   }
 
   throw new Error(
-    "No provider in the explicit auto-fallback route is ready or compatible with the requested language pair.",
+    createRouteFailureMessage(
+      "No provider in the explicit auto-fallback route is ready or compatible with the requested language pair.",
+      inspection,
+    ),
   );
 }
 

@@ -22,6 +22,13 @@ export interface TranslationMutation {
   translatedText: string;
 }
 
+export interface TranslationProgress {
+  state: "running" | "complete";
+  translatedNodes: number;
+  totalNodes: number;
+  percentage: number;
+}
+
 export interface LatestRouteTraceAttempt {
   providerId: TranslationProviderId;
   modelRef?: string;

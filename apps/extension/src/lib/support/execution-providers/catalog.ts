@@ -8,6 +8,7 @@ import { mockAiProvider } from "~/lib/domains/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/domains/ai/providers/ollama";
 import { webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
 import { deeplTranslationProvider } from "~/lib/domains/translation/providers/anylang/deepl";
+import { FREE_ANYLANG_TRANSLATION_PROVIDERS } from "~/lib/domains/translation/providers/anylang/free";
 import { libretranslateTranslationProvider } from "~/lib/domains/translation/providers/anylang/libretranslate";
 import { microsoftTranslationProvider } from "~/lib/domains/translation/providers/anylang/microsoft";
 import { listBuiltinTranslationProviderDefinitions } from "~/lib/domains/translation/provider-definitions";
@@ -436,6 +437,12 @@ export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
     loadWasmNmtTranslationProvider,
   ),
   createAiExecutionProvider("webllm", async () => webLlmAiProvider),
+  ...FREE_ANYLANG_TRANSLATION_PROVIDERS.map((provider) =>
+    createTranslationExecutionProvider(provider, "remote-service", [
+      "translate-text",
+      "translate-batch",
+    ]),
+  ),
   createTranslationExecutionProvider(microsoftTranslationProvider, "remote-service", [
     "translate-text",
     "translate-batch",

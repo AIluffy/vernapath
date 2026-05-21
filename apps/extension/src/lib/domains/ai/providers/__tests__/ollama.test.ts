@@ -58,6 +58,25 @@ describe("ollama ai provider", () => {
     mocks.readJsonWithTimeout.mockResolvedValue(null);
   });
 
+  function mockReadyOllamaEndpoint(model = "llama3.2:3b") {
+    mocks.fetchWithTimeout.mockImplementation(
+      mockFetchForUrls({
+        "/api/chat": { ok: true, status: 200 },
+        "/api/tags": { ok: true, status: 200 },
+      }),
+    );
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [{ name: model }],
+    });
+    mocks.createOllama.mockReturnValue({
+      chat: vi.fn(() => ({ provider: "ollama-model" })),
+    });
+    mocks.generateText.mockResolvedValue({
+      text: "引言",
+      response: { modelId: model },
+    });
+  }
+
   function mockFetchForUrls(responses: Record<string, { ok: boolean; status: number }>) {
     return (input: string) => {
       for (const [urlPattern, resp] of Object.entries(responses)) {
@@ -108,5 +127,27 @@ describe("ollama ai provider", () => {
     expect(inspection.available).toBe(false);
     expect(inspection.message).toContain("OLLAMA_ORIGINS");
     expect(inspection.message).toContain("chrome-extension://test-extension-id");
+  });
+
+  it("keeps translation language metadata out of the user text", async () => {
+    mockReadyOllamaEndpoint();
+
+    const result = await ollamaAiProvider.translate({
+      sourceLang: "en",
+      targetLang: "zh-CN",
+      text: "Introduction",
+      model: "llama3.2:3b",
+    });
+
+    expect(result.text).toBe("引言");
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        system: expect.stringContaining("zh-CN"),
+        messages: [{ role: "user", content: "Introduction" }],
+      }),
+    );
+    const request = mocks.generateText.mock.calls[0]?.[0] as { messages?: Array<{ content: string }> };
+    expect(request.messages?.[0]?.content).not.toContain("Target language");
+    expect(request.messages?.[0]?.content).not.toContain("Source language");
   });
 });

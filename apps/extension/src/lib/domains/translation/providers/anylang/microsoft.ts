@@ -1,4 +1,4 @@
-import { MicrosoftTranslator } from "anylang/esm/translators";
+import { MicrosoftTranslator } from "anylang/esm/translators/MicrosoftTranslator";
 import type { FetcherOptions, FetcherRequestType } from "anylang/esm/utils/fetcher/types";
 import type {
   TranslationPairSupportResult,

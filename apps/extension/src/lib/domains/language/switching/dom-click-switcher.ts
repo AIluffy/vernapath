@@ -13,6 +13,11 @@ interface DomClickSwitcherOptions {
   probes: DetectionProbeResult[];
   url?: string;
   useRecipeHints?: boolean;
+  windowRef?: Window;
+}
+
+function isUrlLikeOptionValue(value: string | undefined): value is string {
+  return Boolean(value && /^(?:\/|\.\/|\.\.\/|https?:\/\/|\?)/i.test(value));
 }
 
 function getDomMetadata(probes: DetectionProbeResult[]): DomLanguageMenuMetadata | null {
@@ -71,12 +76,14 @@ export class DomClickSwitcher implements LanguageSwitcher {
   private readonly probes: DetectionProbeResult[];
   private readonly url: string;
   private readonly useRecipeHints: boolean;
+  private readonly windowRef: Window;
 
   constructor(options: DomClickSwitcherOptions) {
     this.documentRef = options.documentRef ?? document;
     this.probes = options.probes;
     this.url = options.url ?? window.location.href;
     this.useRecipeHints = options.useRecipeHints ?? true;
+    this.windowRef = options.windowRef ?? window;
   }
 
   private getMetadata(): DomLanguageMenuMetadata | null {
@@ -166,6 +173,19 @@ export class DomClickSwitcher implements LanguageSwitcher {
     return Promise.resolve(Boolean(this.resolveTarget(lang)));
   }
 
+  resolveTargetUrl(lang: string): string | undefined {
+    const target = this.resolveTarget(lang);
+    if (target?.kind !== "select-option" || !isUrlLikeOptionValue(target.optionValue)) {
+      return undefined;
+    }
+
+    try {
+      return new URL(target.optionValue, this.url).toString();
+    } catch {
+      return undefined;
+    }
+  }
+
   async switchTo(lang: string): Promise<void> {
     const target = this.resolveTarget(lang);
     if (!target) {
@@ -173,6 +193,12 @@ export class DomClickSwitcher implements LanguageSwitcher {
     }
 
     if (target.kind === "select-option") {
+      const targetUrl = this.resolveTargetUrl(lang);
+      if (targetUrl) {
+        this.windowRef.location.assign(targetUrl);
+        return;
+      }
+
       const select = target.controlPath
         ? this.documentRef.querySelector<HTMLSelectElement>(target.controlPath)
         : null;

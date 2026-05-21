@@ -170,6 +170,14 @@ export function registerContentHandlers(): void {
                 onSession(session) {
                   pendingSession = session;
                 },
+                onProgress(progress) {
+                  emitStatus({
+                    status: "fallback",
+                    targetLanguage: message.payload.targetLanguage,
+                    detail: "Translating page content.",
+                    translationProgress: progress,
+                  });
+                },
               },
             );
             const nextSession = pendingSession as PageTranslationDomSession | null;

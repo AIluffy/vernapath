@@ -45,6 +45,7 @@ describe("runTranslationPipeline", () => {
   });
 
   it("runs the strict selected-provider pipeline with a single primary candidate", async () => {
+    const onProgress = vi.fn();
     const routePlan = {
       request: {
         sourceLanguage: "en",
@@ -121,6 +122,9 @@ describe("runTranslationPipeline", () => {
           tagName: "HTML",
         },
       } as unknown as Document,
+      {
+        onProgress,
+      },
     );
 
     expect(mocks.executeTranslationTexts).toHaveBeenCalledWith(routePlan, ["Hello"], {
@@ -129,6 +133,168 @@ describe("runTranslationPipeline", () => {
       maxEntries: 25,
     });
     expect(mocks.executeAutoFallbackTranslationTexts).not.toHaveBeenCalled();
+    expect(mocks.applyDomTranslations).toHaveBeenCalledWith(
+      { tagName: "BODY" },
+      expect.any(Function),
+      expect.objectContaining({
+        onProgress,
+      }),
+    );
+    expect(result).toEqual(assembledResult);
+  });
+
+  it("aggregates execution metadata across multi-batch DOM translation", async () => {
+    const routePlan = {
+      request: {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      settings: {
+        cacheEnabled: true,
+        translationCacheEnabled: true,
+        maxCacheEntries: 25,
+      },
+      primary: {
+        providerId: "ollama",
+        providerContext: {
+          transport: "http-api",
+          baseUrl: "http://127.0.0.1:11434",
+        },
+        providerVariant: "http-api|base=http://127.0.0.1:11434",
+        selectionReason: "Selected Ollama.",
+        attempts: [
+          {
+            providerId: "ollama",
+            transport: "http-api",
+            state: "ready",
+            available: true,
+            pairSupported: true,
+            reason: "Ollama is ready.",
+          },
+        ],
+      },
+      fallbacks: [],
+      fallbackPolicy: {
+        mode: "strict-selected-provider" as const,
+      },
+    };
+    const firstExecutionResult = {
+      selectedCandidate: routePlan.primary,
+      translations: new Map([["First", "Premier"]]),
+      cacheHits: 1,
+      cacheMisses: 0,
+      attemptedProviders: [
+        {
+          providerId: "ollama",
+          state: "ready",
+          available: true,
+          pairSupported: true,
+          reason: "First batch selected Ollama.",
+        },
+      ],
+      selectionReason: "First batch selected Ollama.",
+      fallbackTriggered: false,
+      executionHost: "content" as const,
+      executionMode: "provider-batch" as const,
+      pendingCacheWrites: [],
+    };
+    const secondExecutionResult = {
+      selectedCandidate: routePlan.primary,
+      translations: new Map([["Second", "Deuxieme"]]),
+      cacheHits: 0,
+      cacheMisses: 1,
+      attemptedProviders: [
+        {
+          providerId: "ollama",
+          state: "ready",
+          available: true,
+          pairSupported: true,
+          reason: "Second batch selected Ollama.",
+        },
+      ],
+      selectionReason: "Second batch selected Ollama.",
+      fallbackTriggered: false,
+      executionHost: "background" as const,
+      executionMode: "single" as const,
+      pendingCacheWrites: [
+        {
+          originalText: "Second",
+          translatedText: "Deuxieme",
+          providerId: "ollama",
+          providerVariant: "http-api|base=http://127.0.0.1:11434",
+        },
+      ],
+    };
+    const domResult = {
+      translatedNodes: 2,
+      mutations: [
+        {
+          originalText: "First",
+          translatedText: "Premier",
+        },
+        {
+          originalText: "Second",
+          translatedText: "Deuxieme",
+        },
+      ],
+    };
+    const assembledResult = {
+      status: "success" as const,
+      provider: "ollama" as const,
+      sourceLanguage: "en",
+      targetLanguage: "fr",
+      translatedNodes: 2,
+      mutations: domResult.mutations,
+    };
+
+    mocks.planTranslationRoute.mockResolvedValue(routePlan);
+    mocks.executeTranslationTexts
+      .mockResolvedValueOnce(firstExecutionResult)
+      .mockResolvedValueOnce(secondExecutionResult);
+    mocks.applyDomTranslations.mockImplementation(async (_root, resolver, options) => {
+      expect(options).not.toHaveProperty("maxNodes");
+      expect(await resolver(["First"])).toEqual(new Map([["First", "Premier"]]));
+      expect(await resolver(["Second"])).toEqual(new Map([["Second", "Deuxieme"]]));
+      return domResult;
+    });
+    mocks.assembleTranslationResult.mockResolvedValue(assembledResult);
+
+    const result = await runTranslationPipeline(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        body: {
+          tagName: "BODY",
+        },
+        documentElement: {
+          tagName: "HTML",
+        },
+      } as unknown as Document,
+    );
+
+    expect(mocks.executeTranslationTexts).toHaveBeenCalledTimes(2);
+    expect(mocks.assembleTranslationResult).toHaveBeenCalledWith(
+      routePlan,
+      expect.objectContaining({
+        translations: new Map([
+          ["First", "Premier"],
+          ["Second", "Deuxieme"],
+        ]),
+        cacheHits: 1,
+        cacheMisses: 1,
+        attemptedProviders: [
+          ...firstExecutionResult.attemptedProviders,
+          ...secondExecutionResult.attemptedProviders,
+        ],
+        executionHost: "background",
+        executionMode: "single",
+        pendingCacheWrites: secondExecutionResult.pendingCacheWrites,
+      }),
+      domResult,
+      expect.any(Object),
+    );
     expect(result).toEqual(assembledResult);
   });
 

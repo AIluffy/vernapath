@@ -1,5 +1,6 @@
 import { createDomTranslatorEngine } from "~/lib/domains/translation/dom/domtranslator-engine";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
+import type { TranslationProgress } from "~/lib/domains/translation/types";
 
 export async function applyDomTranslations(
   root: Element,
@@ -9,15 +10,17 @@ export async function applyDomTranslations(
     lazy?: boolean;
     persistent?: boolean;
     onSession?: (session: PageTranslationDomSession) => void;
+    onProgress?: (progress: TranslationProgress) => void;
   } = {},
 ) {
   const domEngine = createDomTranslatorEngine();
   const result = await domEngine.translate({
     root,
-    maxNodes: options.maxNodes ?? 24,
+    ...(options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes }),
     lazy: options.lazy,
     persistent: options.persistent,
     resolveTranslations: resolver,
+    onProgress: options.onProgress,
   });
 
   options.onSession?.(result.session);

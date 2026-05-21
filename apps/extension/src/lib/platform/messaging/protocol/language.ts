@@ -6,7 +6,7 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/domains/language/types";
 import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
-import type { TranslationResult } from "~/lib/domains/translation/types";
+import type { TranslationProgress, TranslationResult } from "~/lib/domains/translation/types";
 
 export interface LanguageResolveMessage {
   type: "language.resolve";
@@ -45,6 +45,7 @@ export interface LanguageStatusMessage {
     status: LanguageUiStatus;
     targetLanguage?: string;
     detail?: string;
+    translationProgress?: TranslationProgress;
   };
 }
 

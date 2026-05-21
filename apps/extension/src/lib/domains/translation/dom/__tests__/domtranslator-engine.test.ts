@@ -28,6 +28,7 @@ class TestElement {
   constructor(
     tagName: string,
     public childNodes: Array<TestElement | TestTextNode> = [],
+    private readonly rect: Partial<DOMRect> = {},
   ) {
     this.nodeName = tagName.toUpperCase();
     for (const child of childNodes) {
@@ -49,15 +50,20 @@ class TestElement {
   }
 
   getBoundingClientRect(): DOMRect {
+    const top = this.rect.top ?? 0;
+    const left = this.rect.left ?? 0;
+    const width = this.rect.width ?? 320;
+    const height = this.rect.height ?? 24;
+
     return {
-      bottom: 24,
-      height: 24,
-      left: 0,
-      right: 320,
-      top: 0,
-      width: 320,
-      x: 0,
-      y: 0,
+      bottom: this.rect.bottom ?? top + height,
+      height,
+      left,
+      right: this.rect.right ?? left + width,
+      top,
+      width,
+      x: this.rect.x ?? left,
+      y: this.rect.y ?? top,
       toJSON: () => ({}),
     } as DOMRect;
   }
@@ -159,6 +165,140 @@ describe("createDomTranslatorEngine", () => {
 
     expect(result.translatedNodes).toBe(1);
     expect(textNode.nodeValue).toBe("translated Foreword");
+  });
+
+  it("translates visible nodes before continuing through offscreen page content", async () => {
+    const belowFoldTextNode = new TestTextNode("Below fold");
+    const visibleTextNode = new TestTextNode("Visible lead");
+    const belowFold = new TestElement("p", [belowFoldTextNode], { top: 1200 });
+    const visible = new TestElement("p", [visibleTextNode], { top: 0 });
+    const root = new TestElement("main", [belowFold, visible]);
+    const resolveCalls: string[][] = [];
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      lazy: true,
+      resolveTranslations: async (texts) => {
+        resolveCalls.push([...texts]);
+        return new Map(texts.map((text) => [text, `translated ${text}`]));
+      },
+    });
+
+    expect(result.translatedNodes).toBe(2);
+    expect(resolveCalls).toEqual([["Visible lead"], ["Below fold"]]);
+    expect(visibleTextNode.nodeValue).toBe("translated Visible lead");
+    expect(belowFoldTextNode.nodeValue).toBe("translated Below fold");
+  });
+
+  it("translates all eligible page nodes when no explicit maxNodes limit is provided", async () => {
+    const textNodes = Array.from({ length: 25 }, (_, index) => new TestTextNode(`Block ${index}`));
+    const root = new TestElement(
+      "main",
+      textNodes.map((textNode, index) => new TestElement("p", [textNode], { top: index * 20 })),
+    );
+    const resolveCalls: string[][] = [];
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      resolveTranslations: async (texts) => {
+        resolveCalls.push([...texts]);
+        return new Map(texts.map((text) => [text, `translated ${text}`]));
+      },
+    });
+
+    expect(result.translatedNodes).toBe(25);
+    expect(resolveCalls.map((call) => call.length)).toEqual([24, 1]);
+    expect(textNodes.at(-1)?.nodeValue).toBe("translated Block 24");
+  });
+
+  it("honors explicit maxNodes limits for debug-bounded page translation", async () => {
+    const textNodes = Array.from({ length: 3 }, (_, index) => new TestTextNode(`Block ${index}`));
+    const root = new TestElement(
+      "main",
+      textNodes.map((textNode) => new TestElement("p", [textNode])),
+    );
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      maxNodes: 2,
+      resolveTranslations: async (texts) =>
+        new Map(texts.map((text) => [text, `translated ${text}`])),
+    });
+
+    expect(result.translatedNodes).toBe(2);
+    expect(textNodes.map((node) => node.nodeValue)).toEqual([
+      "translated Block 0",
+      "translated Block 1",
+      "Block 2",
+    ]);
+  });
+
+  it("reports page translation progress as translatable nodes are rewritten", async () => {
+    const firstTextNode = new TestTextNode("Foreword");
+    const secondTextNode = new TestTextNode("Introduction");
+    const root = new TestElement("main", [firstTextNode, secondTextNode]);
+    const progressUpdates: unknown[] = [];
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      resolveTranslations: async (texts) =>
+        new Map(texts.map((text) => [text, `translated ${text}`])),
+      onProgress: (progress) => progressUpdates.push({ ...progress }),
+    });
+
+    expect(result.translatedNodes).toBe(2);
+    expect(progressUpdates).toEqual([
+      {
+        state: "running",
+        translatedNodes: 0,
+        totalNodes: 2,
+        percentage: 0,
+      },
+      {
+        state: "running",
+        translatedNodes: 1,
+        totalNodes: 2,
+        percentage: 50,
+      },
+      {
+        state: "complete",
+        translatedNodes: 2,
+        totalNodes: 2,
+        percentage: 100,
+      },
+    ]);
+  });
+
+  it("counts unchanged translated nodes as completed progress", async () => {
+    const changedTextNode = new TestTextNode("Foreword");
+    const unchangedTextNode = new TestTextNode("Rust");
+    const root = new TestElement("main", [changedTextNode, unchangedTextNode]);
+    const progressUpdates: unknown[] = [];
+    testDocument.body = root;
+
+    const result = await createDomTranslatorEngine().translate({
+      root: root as unknown as Element,
+      resolveTranslations: async () =>
+        new Map([
+          ["Foreword", "前言"],
+          ["Rust", "Rust"],
+        ]),
+      onProgress: (progress) => progressUpdates.push({ ...progress }),
+    });
+
+    expect(result.translatedNodes).toBe(1);
+    expect(changedTextNode.nodeValue).toBe("前言");
+    expect(unchangedTextNode.nodeValue).toBe("Rust");
+    expect(progressUpdates.at(-1)).toEqual({
+      state: "complete",
+      translatedNodes: 2,
+      totalNodes: 2,
+      percentage: 100,
+    });
   });
 
   it("translates currently visible nodes before returning when persistent lazy scheduling is enabled", async () => {

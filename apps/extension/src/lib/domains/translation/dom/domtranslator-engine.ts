@@ -12,7 +12,15 @@ import type {
   PageTranslationDomTranslateInput,
   PageTranslationDomTranslateResult,
 } from "~/lib/domains/translation/dom/engine";
+import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createPageTranslationNodeFilter } from "~/lib/domains/translation/dom/filter";
+
+const DEFAULT_TRANSLATION_BATCH_SIZE = 24;
+
+interface ScheduledTranslationNode {
+  node: Node;
+  callback: (node: Node) => void;
+}
 
 class ForwardingDomTranslator {
   readonly #translator: DOMTranslator;
@@ -53,12 +61,12 @@ class ForwardingDomTranslator {
 function collectTranslatableNodes(
   root: Element,
   filter: (node: Node) => boolean,
-  maxNodes: number,
+  maxNodes?: number,
 ): Node[] {
   const queue: Node[] = [root];
   const result: Node[] = [];
 
-  while (queue.length > 0 && result.length < maxNodes) {
+  while (queue.length > 0 && (maxNodes === undefined || result.length < maxNodes)) {
     const current = queue.shift();
     if (!current) {
       break;
@@ -66,7 +74,7 @@ function collectTranslatableNodes(
 
     if (current instanceof Element) {
       for (const attribute of Array.from(current.attributes)) {
-        if (result.length >= maxNodes) {
+        if (maxNodes !== undefined && result.length >= maxNodes) {
           break;
         }
 
@@ -89,8 +97,13 @@ function collectTranslatableNodes(
   return result;
 }
 
-function extractNodeText(node: Node): string {
-  return normalizeWhitespace(node.nodeValue ?? "");
+function createNodeSet(nodes: readonly Node[]): WeakSet<Node> {
+  const nodeSet = new WeakSet<Node>();
+  for (const node of nodes) {
+    nodeSet.add(node);
+  }
+
+  return nodeSet;
 }
 
 function resolveSchedulerElement(node: Node): Element | null {
@@ -126,22 +139,138 @@ function isElementInViewport(element: Element): boolean {
   return rect.bottom > 0 && rect.right > 0 && rect.top < height && rect.left < width;
 }
 
-class InitialViewportScheduler {
-  #scheduler: IntersectionScheduler | null = null;
+class ViewportPriorityBatchScheduler {
+  readonly #batchSize: number;
+  readonly #visibleQueue: ScheduledTranslationNode[] = [];
+  readonly #backgroundQueue: ScheduledTranslationNode[] = [];
+  #intersectionScheduler: IntersectionScheduler | null = null;
+  #initialFlushComplete = false;
+
+  constructor(batchSize: number) {
+    this.#batchSize = Math.max(1, batchSize);
+  }
+
+  get initialFlushComplete(): boolean {
+    return this.#initialFlushComplete;
+  }
 
   add(node: Node, callback: (node: Node) => void): void {
-    const ownerElement = resolveSchedulerElement(node);
-    if (ownerElement && isElementInViewport(ownerElement)) {
-      callback(node);
+    if (this.#initialFlushComplete) {
+      const ownerElement = resolveSchedulerElement(node);
+      if (ownerElement && isElementInViewport(ownerElement)) {
+        callback(node);
+        return;
+      }
+
+      this.#intersectionScheduler ??= new IntersectionScheduler();
+      this.#intersectionScheduler.add(node, callback);
       return;
     }
 
-    this.#scheduler ??= new IntersectionScheduler();
-    this.#scheduler.add(node, callback);
+    const ownerElement = resolveSchedulerElement(node);
+    const targetQueue =
+      ownerElement && isElementInViewport(ownerElement)
+        ? this.#visibleQueue
+        : this.#backgroundQueue;
+    targetQueue.push({ node, callback });
   }
 
   remove(node: Node): void {
-    this.#scheduler?.remove(node);
+    this.#removeQueuedNode(this.#visibleQueue, node);
+    this.#removeQueuedNode(this.#backgroundQueue, node);
+    this.#intersectionScheduler?.remove(node);
+  }
+
+  async flushInitialBatches(afterBatch: () => Promise<void>): Promise<void> {
+    await this.#flushQueue(this.#visibleQueue, afterBatch);
+    await this.#flushQueue(this.#backgroundQueue, afterBatch);
+    this.#initialFlushComplete = true;
+  }
+
+  #removeQueuedNode(queue: ScheduledTranslationNode[], node: Node): void {
+    const index = queue.findIndex((entry) => entry.node === node);
+    if (index !== -1) {
+      queue.splice(index, 1);
+    }
+  }
+
+  async #flushQueue(
+    queue: ScheduledTranslationNode[],
+    afterBatch: () => Promise<void>,
+  ): Promise<void> {
+    while (queue.length > 0) {
+      const batch = queue.splice(0, this.#batchSize);
+      for (const { node, callback } of batch) {
+        callback(node);
+      }
+      await afterBatch();
+    }
+  }
+}
+
+function scheduleMicrotask(callback: () => void): void {
+  if (typeof queueMicrotask === "function") {
+    queueMicrotask(callback);
+    return;
+  }
+
+  void Promise.resolve().then(callback);
+}
+
+class BatchedTranslationResolver {
+  readonly #resolver: (texts: string[]) => Promise<Map<string, string>>;
+  readonly #cache = new Map<string, string>();
+  #pending = new Map<string, Array<(value: string) => void>>();
+  #flushScheduled = false;
+
+  constructor(resolver: (texts: string[]) => Promise<Map<string, string>>) {
+    this.#resolver = resolver;
+  }
+
+  translate(rawText: string): Promise<string> {
+    const normalizedText = normalizeWhitespace(rawText);
+    if (!normalizedText) {
+      return Promise.resolve(rawText);
+    }
+
+    const cachedTranslation = this.#cache.get(normalizedText);
+    if (cachedTranslation !== undefined) {
+      return Promise.resolve(cachedTranslation);
+    }
+
+    return new Promise((resolve) => {
+      const resolvers = this.#pending.get(normalizedText) ?? [];
+      resolvers.push(resolve);
+      this.#pending.set(normalizedText, resolvers);
+      this.#scheduleFlush();
+    });
+  }
+
+  #scheduleFlush(): void {
+    if (this.#flushScheduled) {
+      return;
+    }
+
+    this.#flushScheduled = true;
+    scheduleMicrotask(() => {
+      void this.#flush();
+    });
+  }
+
+  async #flush(): Promise<void> {
+    this.#flushScheduled = false;
+    const pending = this.#pending;
+    this.#pending = new Map();
+    const texts = Array.from(pending.keys());
+    const translations = await resolveTranslationsSafely(texts, this.#resolver);
+
+    for (const text of texts) {
+      const translatedText = translations.get(text) ?? text;
+      this.#cache.set(text, translatedText);
+      for (const resolve of pending.get(text) ?? []) {
+        resolve(translatedText);
+      }
+    }
   }
 }
 
@@ -161,6 +290,23 @@ async function resolveTranslationsSafely(
   } catch {
     return new Map();
   }
+}
+
+function createTranslationProgress(
+  translatedNodes: number,
+  totalNodes: number,
+  state: TranslationProgress["state"],
+): TranslationProgress {
+  const normalizedTotal = Math.max(0, totalNodes);
+  const normalizedTranslated = Math.min(Math.max(0, translatedNodes), normalizedTotal);
+
+  return {
+    state,
+    translatedNodes: normalizedTranslated,
+    totalNodes: normalizedTotal,
+    percentage:
+      normalizedTotal === 0 ? 100 : Math.round((normalizedTranslated / normalizedTotal) * 100),
+  };
 }
 
 class DomTranslatorSession implements PageTranslationDomSession {
@@ -203,40 +349,70 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
       input: PageTranslationDomTranslateInput,
     ): Promise<PageTranslationDomTranslateResult> {
       const filter = input.filter ?? createPageTranslationNodeFilter();
-      const maxNodes = input.maxNodes ?? 24;
-      const candidateNodes = collectTranslatableNodes(input.root, filter, maxNodes);
-      const candidateTexts = Array.from(
-        new Set(candidateNodes.map((node) => extractNodeText(node)).filter(Boolean)),
-      );
-      const resolveTranslations = (texts: string[]) => input.resolveTranslations(texts);
-      const initialTranslations =
-        candidateTexts.length > 0
-          ? await resolveTranslationsSafely(candidateTexts, resolveTranslations)
-          : new Map<string, string>();
-
+      const candidateNodes = collectTranslatableNodes(input.root, filter, input.maxNodes);
+      const candidateNodeSet = createNodeSet(candidateNodes);
       const pendingTranslations = new Set<Promise<unknown>>();
       const mutations: PageTranslationDomTranslateResult["mutations"] = [];
       const translatedNodes = new WeakSet<Node>();
+      const progressedNodes = new WeakSet<Node>();
+      const scheduler = new ViewportPriorityBatchScheduler(DEFAULT_TRANSLATION_BATCH_SIZE);
+      let progressedNodeCount = 0;
+      let latestProgress: TranslationProgress | null = null;
+      const emitProgress = (state: TranslationProgress["state"]) => {
+        if (!input.onProgress || candidateNodes.length === 0) {
+          return;
+        }
+
+        const progress = createTranslationProgress(
+          progressedNodeCount,
+          candidateNodes.length,
+          state,
+        );
+        if (
+          latestProgress &&
+          latestProgress.state === progress.state &&
+          latestProgress.translatedNodes === progress.translatedNodes &&
+          latestProgress.totalNodes === progress.totalNodes &&
+          latestProgress.percentage === progress.percentage
+        ) {
+          return;
+        }
+
+        latestProgress = progress;
+        input.onProgress(progress);
+      };
+      const markProgressNodeProcessed = (node: Node) => {
+        if (!candidateNodeSet.has(node) || progressedNodes.has(node)) {
+          return;
+        }
+
+        progressedNodes.add(node);
+        progressedNodeCount += 1;
+        emitProgress(progressedNodeCount >= candidateNodes.length ? "complete" : "running");
+      };
+      emitProgress("running");
+      const translationResolver = new BatchedTranslationResolver((texts) =>
+        input.resolveTranslations(texts),
+      );
+
       const nodesTranslator = new NodesTranslator((rawText) => {
-        const normalizedText = normalizeWhitespace(rawText);
-        const resolvedTranslation =
-          initialTranslations.get(normalizedText) ??
-          resolveTranslationsSafely([normalizedText], resolveTranslations).then(
-            (translations) => translations.get(normalizedText) ?? normalizedText,
-          );
-        const translationPromise = Promise.resolve(resolvedTranslation);
+        const translationPromise = translationResolver.translate(rawText);
         pendingTranslations.add(translationPromise);
         void translationPromise
           .finally(() => pendingTranslations.delete(translationPromise))
           .catch(() => undefined);
         return translationPromise;
       });
+      const shouldTranslateNode = (node: Node) =>
+        candidateNodeSet.has(node) || (scheduler.initialFlushComplete && filter(node));
       const domTranslator = new DOMTranslator(nodesTranslator, {
-        filter,
-        scheduler: input.lazy ? new InitialViewportScheduler() : undefined,
+        filter: shouldTranslateNode,
+        scheduler,
       });
 
       const handleProcessedNode = (node: Node) => {
+        markProgressNodeProcessed(node);
+
         if (translatedNodes.has(node)) {
           return;
         }
@@ -281,7 +457,10 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
 
       session.observe();
 
-      await flushPendingTranslations(pendingTranslations);
+      await scheduler.flushInitialBatches(() => flushPendingTranslations(pendingTranslations));
+      if (!input.persistent || mutations.length >= candidateNodes.length) {
+        emitProgress("complete");
+      }
 
       return {
         translatedNodes: mutations.length,

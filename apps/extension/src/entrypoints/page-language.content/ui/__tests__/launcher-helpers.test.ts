@@ -3,11 +3,13 @@ import * as launcherHelpers from "../launcher-helpers";
 import {
   clampFloatingLauncherPosition,
   createFloatingWasmNmtModelLoad,
+  createFloatingTranslationProgressModel,
   createFloatingWebLlmModelLoad,
   createFloatingProviderSettingsModel,
   getDefaultFloatingLauncherPosition,
   getInitialLanguageStatus,
   createNativeChoiceCountLabel,
+  createFloatingProviderModelLoadPlan,
 } from "../launcher-helpers";
 
 describe("launcher helpers", () => {
@@ -93,6 +95,40 @@ describe("launcher helpers", () => {
     ).toBe("1 choice");
   });
 
+  it("creates a clamped circular progress model for page fallback translation", () => {
+    expect(createFloatingTranslationProgressModel(null)).toBeNull();
+    expect(
+      createFloatingTranslationProgressModel({
+        state: "running",
+        translatedNodes: 3,
+        totalNodes: 8,
+        percentage: 37.5,
+      }),
+    ).toEqual({
+      ariaValueText: "3 of 8 blocks processed",
+      complete: false,
+      label: "3/8",
+      percentage: 38,
+      statusLabel: "Translating",
+      style: "--launcher-translation-progress: 38;",
+    });
+    expect(
+      createFloatingTranslationProgressModel({
+        state: "complete",
+        translatedNodes: 12,
+        totalNodes: 10,
+        percentage: 120,
+      }),
+    ).toEqual({
+      ariaValueText: "10 of 10 blocks processed",
+      complete: true,
+      label: "10/10",
+      percentage: 100,
+      statusLabel: "Complete",
+      style: "--launcher-translation-progress: 100;",
+    });
+  });
+
   it("renders config fields only for the selected floating fallback provider", () => {
     const model = createFloatingProviderSettingsModel({
       fallbackTranslation: {
@@ -123,6 +159,9 @@ describe("launcher helpers", () => {
       "lmstudio",
       "webllm",
       "wasm-nmt",
+      "google-translate-free",
+      "microsoft-edge-free",
+      "tartu-nlp",
       "microsoft-translator",
       "deepl",
       "libretranslate",
@@ -132,6 +171,119 @@ describe("launcher helpers", () => {
       "deepl-key",
       "https://deepl.example/v2",
     ]);
+  });
+
+  it("shows public free anylang providers without unnecessary configuration fields", () => {
+    const model = createFloatingProviderSettingsModel({
+      fallbackTranslation: {
+        mode: "strict-selected-provider",
+        selection: {
+          selectedProviderId: "google-translate-free",
+        },
+        providerConfigs: {
+          "google-translate-free": {
+            enabled: true,
+            transport: "browser-direct",
+          },
+        },
+      },
+    });
+
+    expect(model.selectedProviderId).toBe("google-translate-free");
+    expect(model.configFields).toEqual([]);
+    expect(model.providerOptions).toContainEqual(
+      expect.objectContaining({
+        value: "google-translate-free",
+        label: "Google Translate Free",
+        description: expect.stringContaining("free public endpoint"),
+      }),
+    );
+    expect(model.selectedProviderDescription).toContain("free public endpoint");
+  });
+
+  it("loads model discovery only for the selected local fallback provider", () => {
+    expect(createFloatingProviderModelLoadPlan("google-translate-free")).toEqual({
+      loadOllamaModels: false,
+      loadLmStudioModels: false,
+      clearOllamaModels: true,
+      clearLmStudioModels: true,
+    });
+    expect(createFloatingProviderModelLoadPlan("webllm")).toEqual({
+      loadOllamaModels: false,
+      loadLmStudioModels: false,
+      clearOllamaModels: true,
+      clearLmStudioModels: true,
+    });
+    expect(createFloatingProviderModelLoadPlan("ollama")).toEqual({
+      loadOllamaModels: true,
+      loadLmStudioModels: false,
+      clearOllamaModels: false,
+      clearLmStudioModels: true,
+    });
+    expect(createFloatingProviderModelLoadPlan("lmstudio")).toEqual({
+      loadOllamaModels: false,
+      loadLmStudioModels: true,
+      clearOllamaModels: true,
+      clearLmStudioModels: false,
+    });
+  });
+
+  it("warns when the selected TartuNLP provider cannot handle the current language pair", () => {
+    const model = createFloatingProviderSettingsModel(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "tartu-nlp",
+          },
+          providerConfigs: {
+            "tartu-nlp": {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        },
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(model.selectedProviderId).toBe("tartu-nlp");
+    expect(model.selectedProviderCompatibility).toEqual({
+      compatible: false,
+      detail:
+        "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
+    });
+  });
+
+  it("marks the selected TartuNLP provider compatible for supported explicit pairs", () => {
+    const model = createFloatingProviderSettingsModel(
+      {
+        fallbackTranslation: {
+          mode: "strict-selected-provider",
+          selection: {
+            selectedProviderId: "tartu-nlp",
+          },
+          providerConfigs: {
+            "tartu-nlp": {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        },
+      },
+      {
+        sourceLanguage: "en-US",
+        targetLanguage: "et",
+      },
+    );
+
+    expect(model.selectedProviderCompatibility).toEqual({
+      compatible: true,
+      detail: "TartuNLP can translate en-US -> et.",
+    });
   });
 
   it("renders LM Studio as a configurable floating fallback provider", () => {

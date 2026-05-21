@@ -132,4 +132,55 @@ describe("content handlers", () => {
       }),
     );
   });
+
+  it("publishes fallback translation progress through local language status subscribers", async () => {
+    const { registerContentHandlers, subscribeLanguageStatus } = await import("../content-handlers");
+    const statusListener = vi.fn();
+    subscribeLanguageStatus(statusListener);
+    mocks.runTranslationPipeline.mockImplementation(async (_request, _document, options) => {
+      options.onProgress?.({
+        state: "running",
+        translatedNodes: 1,
+        totalNodes: 4,
+        percentage: 25,
+      });
+
+      return {
+        status: "success",
+        provider: "ollama",
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+        translatedNodes: 1,
+        mutations: [],
+      };
+    });
+    registerContentHandlers();
+
+    const handler = mocks.messageHandler;
+    expect(handler).toBeDefined();
+    await new Promise((resolve) => {
+      handler?.(
+        {
+          type: "translation.fallback.local",
+          payload: {
+            targetLanguage: "fr",
+          },
+        },
+        {},
+        resolve,
+      );
+    });
+
+    expect(statusListener).toHaveBeenCalledWith({
+      status: "fallback",
+      targetLanguage: "fr",
+      detail: "Translating page content.",
+      translationProgress: {
+        state: "running",
+        translatedNodes: 1,
+        totalNodes: 4,
+        percentage: 25,
+      },
+    });
+  });
 });

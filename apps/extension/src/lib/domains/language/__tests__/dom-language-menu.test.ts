@@ -111,6 +111,27 @@ class FakeElement {
   }
 }
 
+class FakeOptionElement extends FakeElement {
+  readonly label: string;
+  readonly value: string;
+
+  constructor(label: string, value: string, attributes: FakeAttributes = {}) {
+    super("option", label, attributes);
+    this.label = label;
+    this.value = value;
+  }
+}
+
+class FakeSelectElement extends FakeElement {
+  readonly options: FakeOptionElement[] = [];
+
+  append(...children: FakeOptionElement[]): this {
+    super.append(...children);
+    this.options.push(...children);
+    return this;
+  }
+}
+
 class FakeAnchorElement extends FakeElement {
   readonly href: string;
 
@@ -140,7 +161,7 @@ function installFakeDomGlobals(): void {
   });
   vi.stubGlobal("HTMLElement", FakeElement);
   vi.stubGlobal("HTMLAnchorElement", FakeAnchorElement);
-  vi.stubGlobal("HTMLSelectElement", class FakeSelectElement extends FakeElement {});
+  vi.stubGlobal("HTMLSelectElement", FakeSelectElement);
 }
 
 describe("detectDomLanguageMenu", () => {
@@ -249,5 +270,25 @@ describe("detectDomLanguageMenu", () => {
 
     expect(probe.languages).toEqual(["en", "fr"]);
     expect(probe.switchMode).toBe("dom-click");
+  });
+
+  it("uses precise locale values before broad localized labels in native selects", () => {
+    installFakeDomGlobals();
+
+    const languageSelect = new FakeSelectElement("select").append(
+      new FakeOptionElement("English", "/"),
+      new FakeOptionElement("Português do Brasil", "/pt-br/"),
+      new FakeOptionElement("Português", "/pt-pt/"),
+      new FakeOptionElement("简体中文", "/zh-cn/"),
+    );
+    const root = new FakeElement("starlight-lang-select").append(
+      new FakeElement("label").append(languageSelect),
+    );
+
+    const probe = detectDomLanguageMenu(new FakeDocument(root) as unknown as Document);
+
+    expect(probe.languages).toEqual(["en", "pt-BR", "pt-PT", "zh-CN"]);
+    expect(probe.languages).not.toContain("pt");
+    expect(probe.languages).not.toContain("zh");
   });
 });
