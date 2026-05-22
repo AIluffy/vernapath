@@ -161,7 +161,9 @@ describe("resolveSiteLanguageCapability", () => {
         }),
     );
 
-    const normalResolve = resolveSiteLanguageCapability(documentRef, url, true);
+    const normalResolve = resolveSiteLanguageCapability(documentRef, url, {
+      useRecipeCache: true,
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const freshResolve = resolveSiteLanguageCapability(documentRef, url, {

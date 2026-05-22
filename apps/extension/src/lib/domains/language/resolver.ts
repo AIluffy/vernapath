@@ -52,9 +52,9 @@ function isRecipeSiteDisabledByPolicy(url: string, policy: ResolvedRuntimePolicy
 export async function resolveSiteLanguageCapability(
   documentRef: Document = document,
   url = window.location.href,
-  options: ResolverOptions | boolean = true,
+  options: ResolverOptions = { useRecipeCache: true },
 ): Promise<SiteLanguageCapability> {
-  const forceFresh = typeof options === "object" ? Boolean(options.forceFresh) : false;
+  const forceFresh = Boolean(options.forceFresh);
   const shouldReuseInFlight = !forceFresh;
   const existingResolve = shouldReuseInFlight ? inFlightCapabilityResolves.get(url) : undefined;
   if (existingResolve) {
@@ -64,19 +64,14 @@ export async function resolveSiteLanguageCapability(
 
   const resolveTask = (async (): Promise<SiteLanguageCapability> => {
     const startedAt = performance.now();
-    const settings =
-      typeof options === "object" && options.settings ? options.settings : await getSettings();
-    const policy =
-      typeof options === "object" && options.settings
-        ? resolveRuntimePolicy(settings)
-        : await getResolvedRuntimePolicy();
-    const suppressPersistence =
-      typeof options === "object" ? Boolean(options.suppressPersistence) : false;
+    const settings = options.settings ? options.settings : await getSettings();
+    const policy = options.settings
+      ? resolveRuntimePolicy(settings)
+      : await getResolvedRuntimePolicy();
+    const suppressPersistence = Boolean(options.suppressPersistence);
     const useRecipeCache = suppressPersistence
       ? false
-      : typeof options === "boolean"
-        ? options
-        : (options.useRecipeCache ?? policy.translation.recipeCacheEnabled);
+      : (options.useRecipeCache ?? policy.translation.recipeCacheEnabled);
     const cacheEnabled = suppressPersistence ? false : policy.diagnostics.cacheEnabled;
     const recipeCacheAllowed =
       !forceFresh && useRecipeCache && !isRecipeSiteDisabledByPolicy(url, policy);
@@ -89,9 +84,7 @@ export async function resolveSiteLanguageCapability(
     };
 
     const sessionState =
-      typeof options === "object" && typeof options.tabId === "number"
-        ? await getTabSessionState(options.tabId)
-        : null;
+      typeof options.tabId === "number" ? await getTabSessionState(options.tabId) : null;
     if (
       !suppressPersistence &&
       !forceFresh &&

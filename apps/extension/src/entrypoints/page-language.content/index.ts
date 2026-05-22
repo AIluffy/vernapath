@@ -29,6 +29,18 @@ type ProgressUiComponent = Component<{
   initialProgress?: TranslationProgress | null;
 }>;
 
+async function loadLazyComponent<TComponent extends Component>(
+  currentComponent: TComponent | null,
+  loadModule: () => Promise<{ default: Component }>,
+): Promise<TComponent> {
+  if (currentComponent) {
+    return currentComponent;
+  }
+
+  const module = await loadModule();
+  return module.default as TComponent;
+}
+
 function createEmptyCapability(): SiteLanguageCapability {
   return {
     supportedLanguages: [],
@@ -84,21 +96,17 @@ export default defineContentScript({
     }
 
     async function ensureUiComponent(): Promise<void> {
-      if (currentUiComponent) {
-        return;
-      }
-
-      const module = await import("./ui/PageLanguageLauncher.svelte");
-      currentUiComponent = module.default as ContentUiComponent;
+      currentUiComponent = await loadLazyComponent(
+        currentUiComponent,
+        () => import("./ui/PageLanguageLauncher.svelte"),
+      );
     }
 
     async function ensureProgressUiComponent(): Promise<void> {
-      if (currentProgressComponent) {
-        return;
-      }
-
-      const module = await import("./ui/PageTranslationProgress.svelte");
-      currentProgressComponent = module.default as ProgressUiComponent;
+      currentProgressComponent = await loadLazyComponent(
+        currentProgressComponent,
+        () => import("./ui/PageTranslationProgress.svelte"),
+      );
     }
 
     const ui = await createShadowRootUi(ctx, {

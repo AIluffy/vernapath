@@ -22,9 +22,44 @@ vi.mock("~/lib/domains/language/normalization/locale-matcher", () => ({
   getLocaleLabel: (locale: string) => locale,
 }));
 
-import { decideLlmEscalation, reconcileCapabilityWithLlm } from "../llm-escalation";
+import { createLlmProbe, decideLlmEscalation, reconcileCapabilityWithLlm } from "../llm-escalation";
 
 describe("llm escalation", () => {
+  it("stores structured LLM probe metadata without reusing the raw detector output", () => {
+    const output = {
+      hasLanguageSwitcher: true,
+      currentLanguage: "English",
+      supportedLanguages: ["English", "French"],
+      switchMode: "dom-click" as const,
+      triggerSelectorHint: "button.language",
+      itemSelectorHint: "a[lang]",
+      localeMap: {
+        English: "a[lang='en']",
+        French: "a[lang='fr']",
+      },
+      confidence: 0.82,
+      reasoning: ["Language menu contains English and French entries."],
+    };
+
+    const probe = createLlmProbe(output);
+
+    expect(probe?.metadata).not.toBe(output);
+    expect(probe?.metadata).toEqual({
+      hasLanguageSwitcher: true,
+      currentLanguage: "English",
+      supportedLanguages: ["English", "French"],
+      switchMode: "dom-click",
+      triggerSelectorHint: "button.language",
+      itemSelectorHint: "a[lang]",
+      localeMap: {
+        English: "a[lang='en']",
+        French: "a[lang='fr']",
+      },
+      confidence: 0.82,
+      reasoning: ["Language menu contains English and French entries."],
+    });
+  });
+
   it("does not escalate when heuristic confidence is already high", () => {
     const decision = decideLlmEscalation(
       [

@@ -40,6 +40,7 @@ import {
 
 const logger = createLogger("language-orchestrator");
 const inFlightSwitches = new Map<string, number>();
+const DOM_SWITCH_SETTLE_DELAY_MS = 700;
 
 export const DEFAULT_FALLBACK_LANGUAGE_CODES = ["en", "zh-CN", "ja", "de", "fr", "es"] as const;
 
@@ -87,6 +88,41 @@ export function resolveLanguageEntries(
         left.label.localeCompare(right.label)
       );
     });
+}
+
+interface NativeSwitchCompletionOptions {
+  targetLanguage: string;
+  switchMode: SiteLanguageCapability["switchMode"];
+  capability: SiteLanguageCapability;
+  verification: NativeSwitchAttemptResult["verification"];
+  metricName: "switch.native.success" | "switch.native.partial";
+  logMessage: string;
+  logPayload: Record<string, unknown>;
+  startedAt: number;
+}
+
+function completeNativeSwitch({
+  targetLanguage,
+  switchMode,
+  capability,
+  verification,
+  metricName,
+  logMessage,
+  logPayload,
+  startedAt,
+}: NativeSwitchCompletionOptions): NativeSwitchAttemptResult {
+  recordDuration("native.switch.duration", performance.now() - startedAt);
+  incrementMetric(metricName, 1);
+  recordProviderSelection("native-site-switch", `Selected native ${switchMode} switch.`);
+  logger.info(logMessage, logPayload);
+
+  return {
+    status: verification.status,
+    targetLanguage,
+    switchMode,
+    capability,
+    verification,
+  };
 }
 
 export async function switchPageLanguage(
@@ -161,25 +197,24 @@ export async function switchPageLanguage(
 
         await attempt.switchTo(plan.matchedSiteLanguage);
 
-        recordDuration("native.switch.duration", performance.now() - startedAt);
-        incrementMetric("switch.native.success", 1);
-        recordProviderSelection("native-site-switch", `Selected native ${attempt.mode} switch.`);
-        logger.info("Native navigation switch succeeded", {
-          url,
-          targetLanguage: plan.matchedSiteLanguage,
-          mode: attempt.mode,
-        });
-        return {
-          status: verification.status,
+        return completeNativeSwitch({
           targetLanguage: plan.matchedSiteLanguage,
           switchMode: attempt.mode,
           capability,
           verification,
-        };
+          metricName: "switch.native.success",
+          logMessage: "Native navigation switch succeeded",
+          logPayload: {
+            url,
+            targetLanguage: plan.matchedSiteLanguage,
+            mode: attempt.mode,
+          },
+          startedAt,
+        });
       }
 
       await attempt.switchTo(plan.matchedSiteLanguage);
-      await sleep(700);
+      await sleep(DOM_SWITCH_SETTLE_DELAY_MS);
 
       const verification = verifyLanguageSwitch({
         before,
@@ -217,25 +252,22 @@ export async function switchPageLanguage(
           await invalidateRecipe(url);
         }
 
-        recordDuration("native.switch.duration", performance.now() - startedAt);
-        incrementMetric(
-          verification.status === "success" ? "switch.native.success" : "switch.native.partial",
-          1,
-        );
-        recordProviderSelection("native-site-switch", `Selected native ${attempt.mode} switch.`);
-        logger.info("Native DOM switch completed", {
-          url,
-          targetLanguage: plan.matchedSiteLanguage,
-          mode: attempt.mode,
-          status: verification.status,
-        });
-        return {
-          status: verification.status,
+        return completeNativeSwitch({
           targetLanguage: plan.matchedSiteLanguage,
           switchMode: attempt.mode,
           capability,
           verification,
-        };
+          metricName:
+            verification.status === "success" ? "switch.native.success" : "switch.native.partial",
+          logMessage: "Native DOM switch completed",
+          logPayload: {
+            url,
+            targetLanguage: plan.matchedSiteLanguage,
+            mode: attempt.mode,
+            status: verification.status,
+          },
+          startedAt,
+        });
       }
     }
 

@@ -103,7 +103,21 @@ export function createLlmProbe(output: LlmDetectorOutput | undefined): Detection
     languages: supportedLanguages,
     switchMode: output.switchMode,
     confidence: output.confidence,
-    metadata: output as unknown as Record<string, unknown>,
+    metadata: createLlmProbeMetadata(output),
+  };
+}
+
+function createLlmProbeMetadata(output: LlmDetectorOutput): Record<string, unknown> {
+  return {
+    hasLanguageSwitcher: output.hasLanguageSwitcher,
+    currentLanguage: output.currentLanguage,
+    supportedLanguages: [...output.supportedLanguages],
+    switchMode: output.switchMode,
+    triggerSelectorHint: output.triggerSelectorHint,
+    itemSelectorHint: output.itemSelectorHint,
+    localeMap: { ...output.localeMap },
+    confidence: output.confidence,
+    reasoning: [...output.reasoning],
   };
 }
 

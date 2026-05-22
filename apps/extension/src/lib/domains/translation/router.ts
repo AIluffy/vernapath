@@ -98,6 +98,34 @@ function cloneProviderCandidateEvaluation(
   };
 }
 
+function getProviderAttemptReasonCode(
+  evaluation: ProviderCandidateEvaluation,
+  setupRequiredReason: string | undefined,
+  routeReady: boolean,
+): TranslationRouteAttemptReasonCode {
+  if (!evaluation.enabled) {
+    return "disabled";
+  }
+
+  if (!evaluation.policyAllowed) {
+    return evaluation.policyReasonCode ?? "blocked-by-policy";
+  }
+
+  if (setupRequiredReason) {
+    return "setup-required";
+  }
+
+  if (!routeReady) {
+    return "not-ready";
+  }
+
+  if (!evaluation.pairSupport.supported) {
+    return "pair-unsupported";
+  }
+
+  return "selected";
+}
+
 function createProviderInspectionCacheKey(
   providerId: TranslationProviderId,
   input: TranslationRequest,
@@ -499,23 +527,14 @@ async function inspectProviderRouteById(
   const evaluation = await evaluateProviderCandidate(providerId, input, settings, providerContext);
   const setupRequiredReason = getSetupRequiredReason(evaluation);
   const routeReady = isProviderReadyForRoute(evaluation);
+  const reasonCode = getProviderAttemptReasonCode(evaluation, setupRequiredReason, routeReady);
   const attempt: ProviderAttemptTrace = {
     providerId,
     transport: evaluation.resolvedTransport,
     state: evaluation.status.state,
     available: evaluation.status.available,
     pairSupported: evaluation.pairSupport.supported,
-    reasonCode: !evaluation.enabled
-      ? "disabled"
-      : !evaluation.policyAllowed
-        ? (evaluation.policyReasonCode ?? "blocked-by-policy")
-        : setupRequiredReason
-          ? "setup-required"
-          : !routeReady
-            ? "not-ready"
-            : !evaluation.pairSupport.supported
-              ? "pair-unsupported"
-              : "selected",
+    reasonCode,
     stage: "route",
     reason: getSelectedProviderAttemptReason(evaluation, routeMode, setupRequiredReason),
   };

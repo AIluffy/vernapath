@@ -18,84 +18,14 @@
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
-  import {
-    applyModePreset,
-    clearAiProviderApiKeyAction,
-    clearWasmNmtCachesAction,
-    initializeWasmNmtProvider,
-    initializeWebLlmProvider,
-    openCurrentPageLauncherHint,
-    refreshAiCatalogAction,
-    refreshAiProviderHealthAction,
-    refreshOllamaModels,
-    removeAiCustomProviderAction,
-    resetAllSettingsAction,
-    resetCapabilityCacheAction,
-    resetProviderStatesAction,
-    resetRecipeCacheAction,
-    resetTranslationCacheAction,
-    retryWasmNmtProvider,
-    retryWebLlmProvider,
-    saveAppStartBehavior,
-    saveAiCatalogMaxAgeHoursValue,
-    saveAiCustomProviderValue,
-    saveAiDisabledProvidersValue,
-    saveAiEnabledProvidersValue,
-    saveAiProviderApiKeyValue,
-    saveAiProviderBaseUrlValue,
-    saveAiProviderDefaultModelValue,
-    saveAiProviderEnabledValue,
-    saveAiRetryCountValue,
-    saveAiSmallModelValue,
-    saveAiTimeoutValue,
-    saveAutoSwitchToDefaultLanguage,
-    saveCacheEnabledValue,
-    saveDebugValue,
-    saveDefaultLanguage,
-    saveDefaultPageBehaviorValue,
-    saveDetectionStrictnessValue,
-    saveDiagnosticsEnabledValue,
-    saveLlmRecipeAssistValue,
-    saveLocaleNormalizationStrategyValue,
-    saveMaxCacheEntriesValue,
-    saveMaxRecentLogsValue,
-    saveMinConfidenceValue,
-    saveNativeFirstEnabled,
-    saveOllamaAutoDetectValue,
-    saveOllamaHealthCheckIntervalValue,
-    savePerformanceTracingEnabledValue,
-    savePreferredWebllmModelValue,
-    saveRecipeCacheEnabledValue,
-    saveRecipeCacheTtlValue,
-    saveSelectedFallbackProviderConfigFieldValue,
-    saveSelectedFallbackProviderValue,
-    saveShowFloatingSwitcherValue,
-    saveSourceLanguageValue,
-    saveThemePreferenceValue,
-    saveTranslationCacheEnabledValue,
-    saveWasmNmtAutoInitializeValue,
-    saveWasmNmtEnabledValue,
-    saveWebllmAutoWarmupValue,
-    saveWebllmEnabledValue,
-    testOllamaConnection,
-    warmupWebLlmProvider,
-  } from "../lib/app-settings-actions";
+  import { openCurrentPageLauncherHint } from "../lib/app-settings-actions";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import {
     buildSettingsPageModel,
     type SettingsPageModel,
   } from "../lib/settings-page-model";
+  import { createSettingsActionHandlers } from "../lib/settings-action-handlers";
   import { MOCK_TRANSLATION_ENABLED } from "~/lib/platform/runtime/feature-flags";
-  import type {
-    DefaultMode,
-    DefaultPageBehavior,
-    DetectionStrictness,
-    LocaleNormalizationStrategy,
-    StartupMode,
-    ThemePreference,
-  } from "~/lib/platform/storage/settings";
-  import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import { SETTINGS_SECTIONS, type SettingsSectionId } from "../settings-sections";
 
   type StorageChangeMap = Record<string, { oldValue?: unknown; newValue?: unknown }>;
@@ -236,6 +166,8 @@
     }
   }
 
+  const settingsActions = createSettingsActionHandlers(runAction);
+
   async function handleOpenCurrentPageLauncherHint() {
     busyAction = "Launcher hint";
     notice = "";
@@ -336,177 +268,44 @@
     {:else if activeSection === "general"}
       <GeneralSettingsSection
         value={pageModel.general}
-        onDefaultLanguageChange={(value) =>
-          runAction("Default language", () => saveDefaultLanguage(value), "Default language updated.")}
-        onThemeChange={(value) =>
-          runAction("Theme", () => saveThemePreferenceValue(value), "Theme preference updated.")}
-        onDefaultModeChange={(value) =>
-          runAction("Default mode", () => applyModePreset(value), "Mode preset updated.")}
-        onStartupModeChange={(value) =>
-          runAction("App start behavior", () => saveAppStartBehavior(value), "Startup behavior updated.")}
-        onNativeFirstChange={(value) =>
-          runAction("Native First", () => saveNativeFirstEnabled(value), "Native First updated.")}
-        onAutoSwitchChange={(value) =>
-          runAction("Auto switch", () => saveAutoSwitchToDefaultLanguage(value), "Auto switch preference updated.")}
+        {...settingsActions.general}
       />
     {:else if activeSection === "providers"}
       <ProvidersSection
         value={pageModel.providersExperimental}
         mockTranslationEnabled={MOCK_TRANSLATION_ENABLED}
-        onNativeFirstToggle={(value) =>
-          runAction("Native First", () => saveNativeFirstEnabled(value), "Native First toggled.")}
+        {...settingsActions.providers}
         onOpenCurrentPageLauncherHint={handleOpenCurrentPageLauncherHint}
-        onApplyLitePreset={() =>
-          runAction("Lite preset", () => applyModePreset("lite"), "Lite preset applied.")}
-        onTestOllamaConnection={() =>
-          runAction("Ollama connection", () => testOllamaConnection(), "Ollama connection status refreshed.")}
-        onRefreshOllamaModels={() =>
-          runAction("Ollama models", () => refreshOllamaModels(), "Ollama model list refreshed.")}
         onOpenWebLlmSettings={() => setActiveSection("webllm")}
-        onInitializeWasm={() =>
-          runAction("WASM initialize", () => initializeWasmNmtProvider(), "WASM NMT initialization triggered.")}
-        onRetryWasm={() =>
-          runAction("WASM retry", () => retryWasmNmtProvider(), "WASM NMT retry triggered.")}
-        onClearWasmCaches={() =>
-          runAction("WASM cache clear", () => clearWasmNmtCachesAction(), "WASM NMT cached language pairs cleared.")}
-        onReselectMockProvider={() =>
-          runAction("Mock provider", () => saveSelectedFallbackProviderValue("mock"), "Mock provider selected.")}
-        onRefreshAiCatalog={() =>
-          runAction("AI catalog", () => refreshAiCatalogAction(), "AI catalog refreshed.")}
-        onAiSmallModelChange={(value) =>
-          runAction("AI small model", () => saveAiSmallModelValue(value), "AI small model updated.")}
-        onAiEnabledProvidersChange={(value) =>
-          runAction("AI enabled providers", () => saveAiEnabledProvidersValue(value), "AI enabled providers updated.")}
-        onAiDisabledProvidersChange={(value) =>
-          runAction("AI disabled providers", () => saveAiDisabledProvidersValue(value), "AI disabled providers updated.")}
-        onAiRetryCountChange={(value) =>
-          runAction("AI retry count", () => saveAiRetryCountValue(value), "AI retry count updated.")}
-        onAiTimeoutChange={(value) =>
-          runAction("AI timeout", () => saveAiTimeoutValue(value), "AI timeout updated.")}
-        onAiCatalogMaxAgeChange={(value) =>
-          runAction("AI catalog age", () => saveAiCatalogMaxAgeHoursValue(value), "AI catalog cache policy updated.")}
-        onAiProviderEnabledChange={(providerId, value) =>
-          runAction(`${providerId} availability`, () => saveAiProviderEnabledValue(providerId, value), `${providerId} gateway availability updated.`)}
-        onAiCustomProviderChange={(config: OpenAiCompatibleProviderConfig) =>
-          runAction(`Custom provider ${config.providerId}`, () => saveAiCustomProviderValue(config), `${config.providerId} saved.`)}
-        onAiProviderBaseUrlChange={(providerId, value) =>
-          runAction(`${providerId} base URL`, () => saveAiProviderBaseUrlValue(providerId, value), `${providerId} base URL updated.`)}
-        onAiProviderDefaultModelChange={(providerId, value) =>
-          runAction(`${providerId} default model`, () => saveAiProviderDefaultModelValue(providerId, value), `${providerId} default model updated.`)}
-        onAiProviderApiKeyChange={(providerId, value) =>
-          runAction(`${providerId} API key`, () => saveAiProviderApiKeyValue(providerId, value), `${providerId} API key updated.`)}
-        onRefreshAiProviderHealth={(providerId) =>
-          runAction(`${providerId} health`, () => refreshAiProviderHealthAction(providerId), `${providerId} health refreshed.`)}
-        onClearAiProviderApiKey={(providerId) =>
-          runAction(`${providerId} API key`, () => clearAiProviderApiKeyAction(providerId), `${providerId} API key cleared.`)}
-        onRemoveAiCustomProvider={(providerId) =>
-          runAction(`${providerId} remove`, () => removeAiCustomProviderAction(providerId), `${providerId} removed.`)}
-        onOllamaAutoDetectChange={(value) =>
-          runAction("Ollama auto detect", () => saveOllamaAutoDetectValue(value), "Ollama auto detect updated.")}
       />
     {:else if activeSection === "webllm"}
       <WebLlmSection
         value={pageModel.webllm}
         busy={busyAction.startsWith("WebLLM")}
-        onEnabledChange={(value) =>
-          runAction("WebLLM enable", () => saveWebllmEnabledValue(value), "WebLLM enabled state updated.")}
-        onAutoWarmupChange={(value) =>
-          runAction("WebLLM auto warmup", () => saveWebllmAutoWarmupValue(value), "WebLLM auto warmup updated.")}
-        onModelChange={(value) =>
-          runAction("WebLLM model", () => savePreferredWebllmModelValue(value), "WebLLM model updated.")}
-        onUseAsFallback={() =>
-          runAction("WebLLM fallback", () => saveSelectedFallbackProviderValue("webllm"), "WebLLM selected for fallback translation.")}
-        onInitialize={() =>
-          runAction("WebLLM download", () => initializeWebLlmProvider(), "WebLLM model download triggered.")}
-        onWarmup={() =>
-          runAction("WebLLM warmup", () => warmupWebLlmProvider(), "WebLLM warmup triggered.")}
-        onRetry={() =>
-          runAction("WebLLM retry", () => retryWebLlmProvider(), "WebLLM retry triggered.")}
+        {...settingsActions.webllm}
       />
     {:else if activeSection === "language"}
       <LanguageBehaviorSection
         value={pageModel.language}
-        onSourceLanguageChange={(value) =>
-          runAction("Source language", () => saveSourceLanguageValue(value), "Source language updated.")}
-        onDefaultPageBehaviorChange={(value) =>
-          runAction("Default page behavior", () => saveDefaultPageBehaviorValue(value), "Default page behavior updated.")}
-        onDetectionStrictnessChange={(value) =>
-          runAction("Detection strictness", () => saveDetectionStrictnessValue(value), "Detection strictness updated.")}
-        onLocaleNormalizationChange={(value) =>
-          runAction("Locale normalization", () => saveLocaleNormalizationStrategyValue(value), "Locale normalization strategy updated.")}
-        onMinConfidenceChange={(value) =>
-          runAction("Min confidence", () => saveMinConfidenceValue(value), "Minimum confidence updated.")}
-        onShowFloatingSwitcherChange={(value) =>
-          runAction("Floating switcher", () => saveShowFloatingSwitcherValue(value), "Floating switcher preference updated.")}
-        onLlmAssistChange={(value) =>
-          runAction("LLM recipe assist", () => saveLlmRecipeAssistValue(value), "LLM-assisted detection updated.")}
+        {...settingsActions.language}
       />
     {:else if activeSection === "fallback"}
       <FallbackSection
         value={pageModel.fallback}
         busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}
-        onNativeFirstChange={(value) =>
-          runAction("Native First", () => saveNativeFirstEnabled(value), "Native First updated.")}
-        onSelectedProviderChange={(value: TranslationProviderId) =>
-          runAction("Selected fallback provider", () => saveSelectedFallbackProviderValue(value), "Selected fallback provider updated.")}
-        onProviderConfigFieldChange={(providerId, fieldKey, value) =>
-          runAction(
-            `${providerId} ${fieldKey}`,
-            () => saveSelectedFallbackProviderConfigFieldValue(providerId, fieldKey, value),
-            `${fieldKey} updated.`,
-          )}
-        onInitializeWebLlm={() =>
-          runAction("WebLLM download", () => initializeWebLlmProvider(), "WebLLM model download triggered.")}
-        onRetryWebLlm={() =>
-          runAction("WebLLM retry", () => retryWebLlmProvider(), "WebLLM retry triggered.")}
-        onInitializeWasmNmt={() =>
-          runAction("WASM NMT download", () => initializeWasmNmtProvider(), "WASM NMT language pair download triggered.")}
-        onRetryWasmNmt={() =>
-          runAction("WASM NMT retry", () => retryWasmNmtProvider(), "WASM NMT retry triggered.")}
+        {...settingsActions.fallback}
       />
     {:else if activeSection === "cache"}
       <CacheSection
         value={pageModel.cacheExperimental}
-        onCacheEnabledChange={(value) =>
-          runAction("Capability cache", () => saveCacheEnabledValue(value), "Capability cache updated.")}
-        onRecipeCacheEnabledChange={(value) =>
-          runAction("Recipe cache", () => saveRecipeCacheEnabledValue(value), "Recipe cache updated.")}
-        onTranslationCacheEnabledChange={(value) =>
-          runAction("Translation cache", () => saveTranslationCacheEnabledValue(value), "Translation cache updated.")}
-        onRecipeCacheTtlChange={(value) =>
-          runAction("Cache TTL", () => saveRecipeCacheTtlValue(value), "Cache TTL updated.")}
-        onMaxCacheEntriesChange={(value) =>
-          runAction("Max cache entries", () => saveMaxCacheEntriesValue(value), "Max cache entries updated.")}
-        onOllamaHealthCheckIntervalChange={(value) =>
-          runAction("Ollama health interval", () => saveOllamaHealthCheckIntervalValue(value), "Ollama health check interval updated.")}
-        onWasmEnabledChange={(value) =>
-          runAction("WASM enable", () => saveWasmNmtEnabledValue(value), "WASM NMT enabled state updated.")}
-        onWasmAutoInitializeChange={(value) =>
-          runAction("WASM auto init", () => saveWasmNmtAutoInitializeValue(value), "WASM auto initialize updated.")}
-        onResetCapabilityCache={() =>
-          runAction("Reset capability cache", () => resetCapabilityCacheAction(), "Capability cache reset.")}
-        onResetRecipeCache={() =>
-          runAction("Reset recipe cache", () => resetRecipeCacheAction(), "Recipe cache reset.")}
-        onResetTranslationCache={() =>
-          runAction("Reset translation cache", () => resetTranslationCacheAction(), "Translation cache reset.")}
-        onResetProviderStates={() =>
-          runAction("Reset provider states", () => resetProviderStatesAction(), "Provider states reset.")}
-        onResetAllSettings={() =>
-          runAction("Reset all settings", () => resetAllSettingsAction(), "All settings reset to defaults.")}
+        {...settingsActions.cache}
       />
     {:else if activeSection === "diagnostics"}
       <DiagnosticsSection
         value={pageModel.diagnostics}
         {providerBadgeTone}
         {diagnosticsStatusTone}
-        onDebugChange={(value) =>
-          runAction("Debug logs", () => saveDebugValue(value), "Debug logging updated.")}
-        onDiagnosticsEnabledChange={(value) =>
-          runAction("Diagnostics", () => saveDiagnosticsEnabledValue(value), "Diagnostics updated.")}
-        onPerformanceTracingChange={(value) =>
-          runAction("Performance tracing", () => savePerformanceTracingEnabledValue(value), "Performance tracing updated.")}
-        onMaxRecentLogsChange={(value) =>
-          runAction("Max recent logs", () => saveMaxRecentLogsValue(value), "Max recent logs updated.")}
+        {...settingsActions.diagnostics}
       />
     {/if}
   </SettingsContent>
