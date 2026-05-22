@@ -1,5 +1,8 @@
 import { getActiveTab } from "~/lib/platform/browser/tabs";
-import { webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
+import {
+  ensureWebLlmInitialized,
+  unloadWebLlmRuntime,
+} from "~/lib/domains/ai/runtime/webllm-runtime";
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
 import {
   clearRuntimeModeOverride,
@@ -21,6 +24,7 @@ import {
   setDebug,
   setDefaultTargetLanguage,
   setDiagnosticsEnabled,
+  getSettings,
   setLlmRecipeAssistEnabled,
   setMaxCacheEntries,
   setMaxRecentLogs,
@@ -196,7 +200,20 @@ export async function switchPreferredWebllmModel(
   preferredWebllmModel: string,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await webLlmAiProvider.switchModel(preferredWebllmModel);
+    const settings = await getSettings();
+    await unloadWebLlmRuntime(settings.preferredWebllmModel);
+    await setPreferredWebllmModel(preferredWebllmModel);
+
+    if (!settings.webllmEnabled) {
+      return;
+    }
+
+    if (settings.webllmAutoWarmup) {
+      await ensureWebLlmInitialized(preferredWebllmModel);
+      return;
+    }
+
+    await unloadWebLlmRuntime(preferredWebllmModel);
   });
 }
 

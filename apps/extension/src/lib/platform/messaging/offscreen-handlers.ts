@@ -3,16 +3,26 @@ import {
   dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
-import { runWebLlmOffscreenTask } from "~/lib/domains/ai/providers/webllm";
+import { runWebLlmOffscreenTask, webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
+import { toExecutionProviderStatusFromAiState } from "~/lib/support/execution-providers/catalog";
 import type {
   ExtensionMessage,
   ExtensionResponse,
   OffscreenTaskPayload,
   OffscreenTaskResult,
 } from "~/lib/platform/messaging/protocol";
+import type { TranslationProviderContext } from "~/lib/domains/translation/providers/base";
 import { createLogger } from "~/lib/support/shared/logger";
 
 const logger = createLogger("offscreen-handlers");
+const WEBLLM_PROVIDER_ID = "webllm";
+const WEBLLM_TRANSPORT = "browser-direct";
+
+type ExecutionProviderTaskPayload = Extract<
+  OffscreenTaskPayload,
+  { task: "execution.provider-task" }
+>;
+type ExecutionTranslatePayload = Extract<OffscreenTaskPayload, { task: "execution.translate" }>;
 
 async function runWebLlmTask(
   payload: Extract<
@@ -44,6 +54,65 @@ async function runWebLlmTask(
   return runWebLlmOffscreenTask(payload);
 }
 
+function toOffscreenWebLlmContext(
+  context: Partial<TranslationProviderContext> | undefined,
+): Partial<TranslationProviderContext> & { currentHost: "offscreen" } {
+  return {
+    ...context,
+    currentHost: "offscreen",
+  };
+}
+
+async function runWebLlmProviderTask(
+  payload: ExecutionProviderTaskPayload,
+): Promise<Extract<OffscreenTaskResult, { task: "execution.provider-task" }>> {
+  if (!webLlmAiProvider.runTask) {
+    throw new Error("WebLLM provider does not support lifecycle tasks.");
+  }
+
+  const state = await webLlmAiProvider.runTask({
+    ...toOffscreenWebLlmContext(payload.providerContext),
+    task: payload.providerTask,
+  });
+
+  return {
+    task: "execution.provider-task",
+    providerId: WEBLLM_PROVIDER_ID,
+    status: toExecutionProviderStatusFromAiState(state),
+  };
+}
+
+async function runWebLlmTranslate(
+  payload: ExecutionTranslatePayload,
+): Promise<OffscreenTaskResult> {
+  const context = toOffscreenWebLlmContext(payload.providerContext);
+  const translated = await webLlmAiProvider.translate({
+    sourceLang: payload.sourceLanguage,
+    targetLang: payload.targetLanguage,
+    text: payload.text,
+    model: context.model,
+    baseUrl: context.baseUrl,
+    transport: context.transport,
+    currentHost: context.currentHost,
+    timeoutMs: context.timeoutMs,
+  });
+
+  return {
+    task: "execution.translate",
+    providerId: WEBLLM_PROVIDER_ID,
+    result: {
+      texts: [translated.text],
+      providerId: WEBLLM_PROVIDER_ID,
+      transport: context.transport ?? WEBLLM_TRANSPORT,
+      executionHost: "offscreen",
+      executionMode: "single",
+      model: translated.model ?? context.model,
+      baseUrl: context.baseUrl,
+      registryUrl: context.registryUrl,
+    },
+  };
+}
+
 export function registerOffscreenHandlers(): void {
   browser.runtime.onMessage.addListener(
     (message: ExtensionMessage, _sender, sendResponse: (response: ExtensionResponse) => void) => {
@@ -54,6 +123,15 @@ export function registerOffscreenHandlers(): void {
       void (async () => {
         try {
           if (message.payload.task === "execution.provider-task") {
+            if (message.payload.providerId === WEBLLM_PROVIDER_ID) {
+              sendResponse({
+                ok: true,
+                type: "offscreen.task.local",
+                data: await runWebLlmProviderTask(message.payload),
+              });
+              return;
+            }
+
             const result = await dispatchExecutionProviderTask(
               message.payload.providerTask,
               message.payload.providerId,
@@ -76,6 +154,15 @@ export function registerOffscreenHandlers(): void {
           }
 
           if (message.payload.task === "execution.translate") {
+            if (message.payload.providerId === WEBLLM_PROVIDER_ID) {
+              sendResponse({
+                ok: true,
+                type: "offscreen.task.local",
+                data: await runWebLlmTranslate(message.payload),
+              });
+              return;
+            }
+
             const result = await dispatchExecutionTranslate(
               {
                 providerId: message.payload.providerId,

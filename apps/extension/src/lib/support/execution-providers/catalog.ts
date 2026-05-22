@@ -6,12 +6,20 @@ import { gatewayAiProvider } from "~/lib/domains/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/domains/ai/providers/lmstudio";
 import { mockAiProvider } from "~/lib/domains/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/domains/ai/providers/ollama";
-import { webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
+import {
+  ensureWebLlmInitialized,
+  generateWithWebLlmRuntime,
+  getWebLlmProviderState,
+  getWebLlmRuntimeMessage,
+  translateWithWebLlmRuntime,
+  warmupWebLlmRuntime,
+} from "~/lib/domains/ai/runtime/webllm-runtime";
 import { deeplTranslationProvider } from "~/lib/domains/translation/providers/anylang/deepl";
 import { FREE_ANYLANG_TRANSLATION_PROVIDERS } from "~/lib/domains/translation/providers/anylang/free";
 import { libretranslateTranslationProvider } from "~/lib/domains/translation/providers/anylang/libretranslate";
 import { microsoftTranslationProvider } from "~/lib/domains/translation/providers/anylang/microsoft";
 import { listBuiltinTranslationProviderDefinitions } from "~/lib/domains/translation/provider-definitions";
+import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type {
   ExecutionCapability,
   ExecutionProvider,
@@ -373,6 +381,76 @@ function createAiExecutionProvider(
   };
 }
 
+function toWebLlmExecutionProviderStatus(state: StoredWebLlmRuntimeState): ExecutionProviderStatus {
+  return toExecutionProviderStatusFromAiState({
+    id: "webllm",
+    status: state.state,
+    available: state.state === "ready",
+    message: getWebLlmRuntimeMessage(state),
+    modelId: state.model,
+    updatedAt: Date.parse(state.updatedAt) || Date.now(),
+  });
+}
+
+function createWebLlmExecutionProvider(): ExecutionProvider {
+  const definition = getAiExecutionProviderMeta("webllm");
+  if (!definition) {
+    throw new Error("Missing execution provider metadata for AI provider webllm.");
+  }
+
+  return {
+    id: "webllm",
+    kind: definition.kind,
+    meta: definition.meta,
+    executionCapabilities: definition.executionCapabilities,
+    async getStatus(context) {
+      return toExecutionProviderStatusFromAiState(await getWebLlmProviderState(context?.model));
+    },
+    async initialize(context) {
+      return toWebLlmExecutionProviderStatus(await ensureWebLlmInitialized(context?.model));
+    },
+    async warmup(context) {
+      return toWebLlmExecutionProviderStatus(await warmupWebLlmRuntime(context?.model));
+    },
+    async supportsPair() {
+      return {
+        supported: true,
+        reason: `${definition.meta.label} is treated as broadly capable when the provider is ready.`,
+      };
+    },
+    async translate(request, context) {
+      const result = await translateWithWebLlmRuntime(
+        {
+          sourceLang: request.sourceLanguage,
+          targetLang: request.targetLanguage,
+          text: request.text,
+          model: context?.model,
+          baseUrl: context?.baseUrl,
+          transport: context?.transport,
+          currentHost: context?.currentHost,
+          timeoutMs: context?.timeoutMs,
+        },
+        context?.model,
+      );
+
+      return result.text;
+    },
+    async generate(input, context) {
+      return generateWithWebLlmRuntime(
+        {
+          ...input,
+          model: input.model ?? context?.model,
+          baseUrl: input.baseUrl ?? context?.baseUrl,
+          transport: input.transport ?? context?.transport,
+          currentHost: input.currentHost ?? context?.currentHost,
+          timeoutMs: input.timeoutMs ?? context?.timeoutMs,
+        },
+        input.model ?? context?.model,
+      );
+    },
+  };
+}
+
 function createTranslationExecutionProvider(
   provider: TranslationProvider,
   kind: ExecutionProviderKind,
@@ -464,7 +542,7 @@ export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
     ["translate-text", "translate-batch"],
     loadWasmNmtTranslationProvider,
   ),
-  createAiExecutionProvider("webllm", async () => webLlmAiProvider),
+  createWebLlmExecutionProvider(),
   ...FREE_ANYLANG_TRANSLATION_PROVIDERS.map((provider) =>
     createTranslationExecutionProvider(provider, "remote-service", [
       "translate-text",

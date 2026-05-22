@@ -11,7 +11,11 @@ import {
   translateWithOpenAiCompatibleProvider,
 } from "~/lib/domains/ai/openai-compatible";
 import { ollamaAiProvider, inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
-import { webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
+import {
+  generateWithWebLlmRuntime,
+  getWebLlmProviderState,
+  translateWithWebLlmRuntime,
+} from "~/lib/domains/ai/runtime/webllm-runtime";
 import { fetchWithTimeout, probeHttpEndpoint } from "~/lib/domains/ai/runtime/healthcheck";
 import { setStoredAiProviderState } from "~/lib/domains/ai/runtime/model-state";
 import type {
@@ -301,9 +305,7 @@ async function createHealthSnapshot(
   }
 
   if (config.providerId === "webllm") {
-    const status = await webLlmAiProvider.getStatus({
-      model: config.modelId,
-    });
+    const status = await getWebLlmProviderState(config.modelId);
     return {
       providerId: config.providerId,
       status: status.status,
@@ -437,11 +439,14 @@ async function executeResolvedGenerationCandidate(
   }
 
   if (candidate.providerId === "webllm") {
-    return webLlmAiProvider.generate({
-      ...input,
-      model: candidate.modelId,
-      timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-    });
+    return generateWithWebLlmRuntime(
+      {
+        ...input,
+        model: candidate.modelId,
+        timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
+      },
+      candidate.modelId,
+    );
   }
 
   return generateWithOpenAiCompatibleProvider(candidate, {
@@ -468,11 +473,14 @@ async function executeResolvedTranslationCandidate(
   }
 
   if (candidate.providerId === "webllm") {
-    return webLlmAiProvider.translate({
-      ...input,
-      model: candidate.modelId,
-      timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-    });
+    return translateWithWebLlmRuntime(
+      {
+        ...input,
+        model: candidate.modelId,
+        timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
+      },
+      candidate.modelId,
+    );
   }
 
   return translateWithOpenAiCompatibleProvider(candidate, {

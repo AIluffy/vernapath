@@ -14,6 +14,21 @@ const mocks = vi.hoisted(() => {
     dispatchExecutionTranslate: vi.fn(),
     dispatchExecutionTranslateBatch: vi.fn(),
     runWebLlmOffscreenTask: vi.fn(),
+    webLlmRunTask: vi.fn(),
+    webLlmTranslate: vi.fn(),
+    toExecutionProviderStatusFromAiState: vi.fn(
+      (state: { status: string; available: boolean }) => ({
+        id: "webllm",
+        kind: "browser-runtime",
+        label: "WebLLM",
+        description: "Browser runtime provider.",
+        transport: "browser-direct",
+        state: state.status,
+        available: state.available,
+        detail: "WebLLM is ready.",
+        checkedAt: "2026-05-22T00:00:00.000Z",
+      }),
+    ),
     getListener: () => capturedListener,
     browser: {
       runtime: {
@@ -35,6 +50,14 @@ vi.mock("~/lib/support/execution-providers/dispatcher", () => ({
 
 vi.mock("~/lib/domains/ai/providers/webllm", () => ({
   runWebLlmOffscreenTask: mocks.runWebLlmOffscreenTask,
+  webLlmAiProvider: {
+    runTask: mocks.webLlmRunTask,
+    translate: mocks.webLlmTranslate,
+  },
+}));
+
+vi.mock("~/lib/support/execution-providers/catalog", () => ({
+  toExecutionProviderStatusFromAiState: mocks.toExecutionProviderStatusFromAiState,
 }));
 
 vi.mock("~/lib/support/shared/logger", () => ({
@@ -201,21 +224,14 @@ describe("registerOffscreenHandlers", () => {
     });
   });
 
-  it("forwards provider lifecycle tasks through the execution dispatcher", async () => {
-    mocks.dispatchExecutionProviderTask.mockResolvedValue({
-      providerId: "webllm",
-      executionHost: "offscreen",
-      status: {
-        id: "webllm",
-        kind: "browser-runtime",
-        label: "WebLLM",
-        description: "Browser runtime provider.",
-        transport: "browser-direct",
-        state: "initializing",
-        available: false,
-        detail: "Loading runtime.",
-        checkedAt: "2026-04-18T00:00:00.000Z",
-      },
+  it("handles WebLLM provider lifecycle tasks locally in the offscreen host", async () => {
+    mocks.webLlmRunTask.mockResolvedValue({
+      id: "webllm",
+      status: "ready",
+      available: true,
+      message: "WebLLM is ready.",
+      modelId: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+      updatedAt: 1_776_705_600_000,
     });
 
     registerOffscreenHandlers();
@@ -245,15 +261,13 @@ describe("registerOffscreenHandlers", () => {
       expect(sendResponse).toHaveBeenCalled();
     });
 
-    expect(mocks.dispatchExecutionProviderTask).toHaveBeenCalledWith(
-      "provider.initialize",
-      "webllm",
-      {
-        transport: "browser-direct",
-        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-        currentHost: "offscreen",
-      },
-    );
+    expect(mocks.dispatchExecutionProviderTask).not.toHaveBeenCalled();
+    expect(mocks.webLlmRunTask).toHaveBeenCalledWith({
+      task: "provider.initialize",
+      transport: "browser-direct",
+      model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+      currentHost: "offscreen",
+    });
     expect(sendResponse).toHaveBeenCalledWith({
       ok: true,
       type: "offscreen.task.local",
@@ -266,10 +280,73 @@ describe("registerOffscreenHandlers", () => {
           label: "WebLLM",
           description: "Browser runtime provider.",
           transport: "browser-direct",
-          state: "initializing",
-          available: false,
-          detail: "Loading runtime.",
-          checkedAt: "2026-04-18T00:00:00.000Z",
+          state: "ready",
+          available: true,
+          detail: "WebLLM is ready.",
+          checkedAt: "2026-05-22T00:00:00.000Z",
+        },
+      },
+    });
+  });
+
+  it("handles WebLLM translation locally in the offscreen host", async () => {
+    mocks.webLlmTranslate.mockResolvedValue({
+      text: "bonjour",
+      providerId: "webllm",
+      model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    });
+
+    registerOffscreenHandlers();
+
+    const listener = mocks.getListener();
+    expect(listener).toBeTypeOf("function");
+
+    const sendResponse = vi.fn();
+    listener?.(
+      {
+        type: "offscreen.task.local",
+        payload: {
+          task: "execution.translate",
+          providerId: "webllm",
+          sourceLanguage: "en",
+          targetLanguage: "fr",
+          text: "hello",
+          providerContext: {
+            transport: "browser-direct",
+            model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          },
+        },
+      },
+      {},
+      sendResponse,
+    );
+
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalled();
+    });
+
+    expect(mocks.dispatchExecutionTranslate).not.toHaveBeenCalled();
+    expect(mocks.webLlmTranslate).toHaveBeenCalledWith({
+      sourceLang: "en",
+      targetLang: "fr",
+      text: "hello",
+      transport: "browser-direct",
+      model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+      currentHost: "offscreen",
+    });
+    expect(sendResponse).toHaveBeenCalledWith({
+      ok: true,
+      type: "offscreen.task.local",
+      data: {
+        task: "execution.translate",
+        providerId: "webllm",
+        result: {
+          texts: ["bonjour"],
+          providerId: "webllm",
+          transport: "browser-direct",
+          executionHost: "offscreen",
+          executionMode: "single",
+          model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
         },
       },
     });

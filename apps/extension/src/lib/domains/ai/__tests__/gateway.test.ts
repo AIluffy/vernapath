@@ -60,12 +60,10 @@ vi.mock("~/lib/domains/ai/providers/ollama", () => ({
   inspectOllamaEndpoint: mocks.inspectOllamaEndpoint,
 }));
 
-vi.mock("~/lib/domains/ai/providers/webllm", () => ({
-  webLlmAiProvider: {
-    getStatus: mocks.webllmGetStatus,
-    generate: mocks.webllmGenerate,
-    translate: mocks.webllmTranslate,
-  },
+vi.mock("~/lib/domains/ai/runtime/webllm-runtime", () => ({
+  getWebLlmProviderState: mocks.webllmGetStatus,
+  generateWithWebLlmRuntime: mocks.webllmGenerate,
+  translateWithWebLlmRuntime: mocks.webllmTranslate,
 }));
 
 vi.mock("~/lib/domains/ai/model-ref", () => ({
