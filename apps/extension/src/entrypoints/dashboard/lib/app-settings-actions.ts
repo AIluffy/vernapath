@@ -44,6 +44,7 @@ export {
   saveNativeFirstEnabled,
   saveOllamaAutoDetectValue,
   saveOllamaHealthCheckIntervalValue,
+  savePerformanceTracingEnabledValue,
   savePreferredWebllmModelValue,
   saveProviderBaseUrl,
   saveProviderEnabled,

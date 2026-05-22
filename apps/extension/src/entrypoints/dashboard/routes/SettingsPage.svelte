@@ -22,7 +22,6 @@
     applyModePreset,
     clearAiProviderApiKeyAction,
     clearWasmNmtCachesAction,
-    getAppSettingsSummary,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
     openCurrentPageLauncherHint,
@@ -80,8 +79,8 @@
     saveWebllmEnabledValue,
     testOllamaConnection,
     warmupWebLlmProvider,
-    type AppSettingsSummary,
-  } from "../lib/app-settings-summary";
+  } from "../lib/app-settings-actions";
+  import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import {
     buildSettingsPageModel,
     type SettingsPageModel,

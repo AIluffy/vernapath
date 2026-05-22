@@ -203,6 +203,20 @@ import {
   saveSelectedFallbackProviderValue,
 } from "../app-settings-service";
 
+describe("app settings module boundaries", () => {
+  it("keeps summary and action exports separated", async () => {
+    const [summaryModule, actionsModule] = await Promise.all([
+      import("../app-settings-summary"),
+      import("../app-settings-actions"),
+    ]);
+
+    expect("getAppSettingsSummary" in summaryModule).toBe(true);
+    expect("saveDefaultLanguage" in summaryModule).toBe(false);
+    expect("saveDefaultLanguage" in actionsModule).toBe(true);
+    expect("getAppSettingsSummary" in actionsModule).toBe(false);
+  });
+});
+
 function createSettings() {
   return {
     ai: {
