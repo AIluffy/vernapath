@@ -39,6 +39,7 @@ export interface TranslationCacheWriteInput {
 const TRANSLATION_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 3;
 const translationCache = new Map<string, CachedTranslationResultEntry>();
 let translationCacheHydrated = false;
+const sourceTextEncoder = new TextEncoder();
 
 function createScope(url: string): string {
   try {
@@ -53,25 +54,38 @@ export function createTranslationCacheScope(url: string): string {
   return createScope(url);
 }
 
-function hashSourceText(text: string): string {
-  let hash = 5381;
-
-  for (const character of text) {
-    hash = (hash * 33) ^ character.charCodeAt(0);
-  }
-
-  return (hash >>> 0).toString(16);
+function encodeDigestHex(digest: ArrayBuffer): string {
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function createTranslationCacheKey(
+async function hashSourceText(text: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", sourceTextEncoder.encode(text));
+  return encodeDigestHex(digest);
+}
+
+function createTranslationCacheKeyFromParts(
+  scope: string,
+  sourceTextHash: string,
+  targetLanguage: string,
+  providerId: string,
+  providerVariant: string,
+): string {
+  return [scope, sourceTextHash, targetLanguage, providerId, providerVariant].join("::");
+}
+
+async function createTranslationCacheKey(
   url: string,
   text: string,
   targetLanguage: string,
   providerId: string,
   providerVariant: string,
-): string {
-  return [createScope(url), hashSourceText(text), targetLanguage, providerId, providerVariant].join(
-    "::",
+): Promise<string> {
+  return createTranslationCacheKeyFromParts(
+    createScope(url),
+    await hashSourceText(text),
+    targetLanguage,
+    providerId,
+    providerVariant,
   );
 }
 
@@ -125,21 +139,24 @@ async function persistTranslationCache(maxEntries = 200): Promise<void> {
   );
 }
 
-function createCachedTranslationResultEntry(
+async function createCachedTranslationResultEntry(
   input: TranslationCacheWriteInput,
   createdAt: string,
   expiresAt: number,
-): CachedTranslationResultEntry {
+): Promise<CachedTranslationResultEntry> {
+  const scope = createScope(input.url);
+  const sourceTextHash = await hashSourceText(input.text);
+
   return {
-    key: createTranslationCacheKey(
-      input.url,
-      input.text,
+    key: createTranslationCacheKeyFromParts(
+      scope,
+      sourceTextHash,
       input.targetLanguage,
       input.providerId,
       input.providerVariant,
     ),
-    scope: createScope(input.url),
-    sourceTextHash: hashSourceText(input.text),
+    scope,
+    sourceTextHash,
     targetLanguage: input.targetLanguage,
     providerId: input.providerId,
     providerVariant: input.providerVariant,
@@ -174,31 +191,49 @@ export async function getCachedTranslationResults(
 ): Promise<TranslationCacheLookupResult[]> {
   await hydrateTranslationCache();
 
-  return inputs.map((input) => {
-    const key = createTranslationCacheKey(
-      input.url,
-      input.text,
-      input.targetLanguage,
-      input.providerId,
-      input.providerVariant,
-    );
-    const entry = translationCache.get(key);
+  let removedStaleEntry = false;
+  const results = await Promise.all(
+    inputs.map(async (input) => {
+      const key = await createTranslationCacheKey(
+        input.url,
+        input.text,
+        input.targetLanguage,
+        input.providerId,
+        input.providerVariant,
+      );
+      const entry = translationCache.get(key);
 
-    if (!entry || !isFreshEntry(entry)) {
-      translationCache.delete(key);
-      incrementMetric("cache.translation.miss", 1);
+      if (!entry) {
+        incrementMetric("cache.translation.miss", 1);
+        return {
+          hit: false,
+          entry: null,
+        };
+      }
+
+      if (!isFreshEntry(entry)) {
+        translationCache.delete(key);
+        removedStaleEntry = true;
+        incrementMetric("cache.translation.miss", 1);
+        return {
+          hit: false,
+          entry: null,
+        };
+      }
+
+      incrementMetric("cache.translation.hit", 1);
       return {
-        hit: false,
-        entry: null,
+        hit: true,
+        entry,
       };
-    }
+    }),
+  );
 
-    incrementMetric("cache.translation.hit", 1);
-    return {
-      hit: true,
-      entry,
-    };
-  });
+  if (removedStaleEntry) {
+    await persistTranslationCache();
+  }
+
+  return results;
 }
 
 export async function setCachedTranslationResult(
@@ -238,8 +273,8 @@ export async function setCachedTranslationResults(
 
   const createdAt = new Date().toISOString();
   const expiresAt = Date.now() + TRANSLATION_CACHE_TTL_MS;
-  const entries = inputs.map((input) =>
-    createCachedTranslationResultEntry(input, createdAt, expiresAt),
+  const entries = await Promise.all(
+    inputs.map((input) => createCachedTranslationResultEntry(input, createdAt, expiresAt)),
   );
 
   for (const entry of entries) {

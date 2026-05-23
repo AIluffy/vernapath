@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   getStoredTranslationCache: vi.fn(),
@@ -42,12 +42,22 @@ function createStoredEntry(input: {
   };
 }
 
+async function hashTextForCacheKey(text: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 describe("translation cache persistence", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
+    vi.useRealTimers();
     mocks.getStoredTranslationCache.mockResolvedValue({});
     mocks.setStoredTranslationCache.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("persists batched cache writes with a single storage update", async () => {
@@ -131,10 +141,82 @@ describe("translation cache persistence", () => {
     expect(results[1]?.hit).toBe(false);
   });
 
+  it("keeps non-BMP source texts from colliding in cache keys", async () => {
+    const { getCachedTranslationResult, setCachedTranslationResults } = await import("../cache");
+
+    await setCachedTranslationResults([
+      {
+        url: "https://example.test/docs/page",
+        text: "🍕",
+        targetLanguage: "zh-CN",
+        providerId: "ollama",
+        providerVariant: "http-api|model=qwen",
+        translatedText: "披萨",
+      },
+      {
+        url: "https://example.test/docs/page",
+        text: "🍔",
+        targetLanguage: "zh-CN",
+        providerId: "ollama",
+        providerVariant: "http-api|model=qwen",
+        translatedText: "汉堡",
+      },
+    ]);
+
+    const pizza = await getCachedTranslationResult(
+      "https://example.test/docs/page",
+      "🍕",
+      "zh-CN",
+      "ollama",
+      "http-api|model=qwen",
+    );
+    const burger = await getCachedTranslationResult(
+      "https://example.test/docs/page",
+      "🍔",
+      "zh-CN",
+      "ollama",
+      "http-api|model=qwen",
+    );
+
+    expect(pizza.entry?.translatedText).toBe("披萨");
+    expect(burger.entry?.translatedText).toBe("汉堡");
+  });
+
+  it("persists cleanup when a hydrated entry expires during runtime", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-21T00:00:00.000Z"));
+    const { getCachedTranslationResult, setCachedTranslationResults } = await import("../cache");
+
+    await setCachedTranslationResults([
+      {
+        url: "https://example.test/docs/page",
+        text: "Hello",
+        targetLanguage: "zh-CN",
+        providerId: "ollama",
+        providerVariant: "http-api|model=qwen",
+        translatedText: "你好",
+      },
+    ]);
+    mocks.setStoredTranslationCache.mockClear();
+
+    vi.setSystemTime(new Date("2026-05-25T00:00:00.000Z"));
+    const expired = await getCachedTranslationResult(
+      "https://example.test/docs/page",
+      "Hello",
+      "zh-CN",
+      "ollama",
+      "http-api|model=qwen",
+    );
+
+    expect(expired.hit).toBe(false);
+    expect(mocks.setStoredTranslationCache).toHaveBeenCalledWith({});
+  });
+
   it("hydrates a cold batch lookup once and prunes stale stored entries", async () => {
+    const sourceTextHash = await hashTextForCacheKey("Hello");
     const freshEntry = createStoredEntry({
-      key: "https://example.test/docs/page::d462e07::zh-CN::ollama::http-api|model=qwen",
-      sourceTextHash: "d462e07",
+      key: `https://example.test/docs/page::${sourceTextHash}::zh-CN::ollama::http-api|model=qwen`,
+      sourceTextHash,
       translatedText: "你好",
       expiresAt: Date.now() + 60_000,
     });

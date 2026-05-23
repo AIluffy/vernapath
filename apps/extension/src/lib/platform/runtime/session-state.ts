@@ -33,16 +33,28 @@ export interface TabRuntimeSessionState {
 const MAX_TAB_SESSIONS = 30;
 const tabSessions = new Map<number, TabRuntimeSessionState>();
 
-function shouldProxySharedStateMutation(): boolean {
-  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  return (
-    typeof document !== "undefined" &&
-    (Boolean(browserApi?.runtime?.sendMessage) ||
-      Boolean(
-        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
-          .chrome?.runtime?.sendMessage,
-      ))
+type RuntimeMessagingGlobal = typeof globalThis & {
+  browser?: Pick<typeof browser, "runtime">;
+  chrome?: {
+    runtime?: {
+      sendMessage?: unknown;
+    };
+  };
+};
+
+function getRuntimeMessagingGlobal(): RuntimeMessagingGlobal {
+  return globalThis as RuntimeMessagingGlobal;
+}
+
+function hasRuntimeSendMessage(): boolean {
+  const runtimeGlobal = getRuntimeMessagingGlobal();
+  return Boolean(
+    runtimeGlobal.browser?.runtime?.sendMessage || runtimeGlobal.chrome?.runtime?.sendMessage,
   );
+}
+
+function shouldProxySharedStateMutation(): boolean {
+  return typeof document !== "undefined" && hasRuntimeSendMessage();
 }
 
 function sortSessionsByRecency(sessions: TabRuntimeSessionState[]): TabRuntimeSessionState[] {

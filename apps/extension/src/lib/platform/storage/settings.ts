@@ -6,6 +6,7 @@ import type {
 import { normalizeAiModelRef } from "~/lib/domains/ai/model-ref";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
+import { dedupe } from "~/utils";
 import {
   createExclusiveFallbackTranslationSettings,
   getFallbackProviderConfig,
@@ -40,17 +41,10 @@ import {
   normalizeUserSettings,
   resolveRuntimePolicy,
   syncLegacyProviderRuntimeFields,
-  type DefaultMode,
-  type DefaultPageBehavior,
-  type DetectionStrictness,
-  type LocaleNormalizationStrategy,
   type ProviderRuntimeSettings,
   type ProviderSettingsEntry,
-  type QualityStrategy,
   type ResolvedRuntimePolicy,
-  type StartupMode,
   type SystemTuning,
-  type ThemePreference,
   type UserSettings,
 } from "~/lib/domains/settings/index";
 
@@ -188,6 +182,24 @@ export async function updateSettings(
   return nextSettings;
 }
 
+type DirectSettingKey = keyof Omit<ExtensionSettings, "ai" | "fallbackTranslation">;
+type DirectSettingPatch = Partial<Omit<ExtensionSettings, "ai" | "fallbackTranslation">>;
+
+function setDirectSetting<TKey extends DirectSettingKey>(
+  key: TKey,
+  value: ExtensionSettings[TKey],
+): Promise<ExtensionSettings> {
+  return updateSettings({
+    [key]: value,
+  } as DirectSettingPatch);
+}
+
+function createDirectSettingSetter<TKey extends DirectSettingKey>(
+  key: TKey,
+): (value: ExtensionSettings[TKey]) => Promise<ExtensionSettings> {
+  return (value) => setDirectSetting(key, value);
+}
+
 export async function getFallbackTranslationSettings(): Promise<FallbackTranslationSettings> {
   return (await getSettings()).fallbackTranslation;
 }
@@ -278,47 +290,23 @@ export async function setFallbackProviderConfig(
   });
 }
 
-export async function setDefaultTargetLanguage(
-  defaultTargetLanguage: string,
-): Promise<ExtensionSettings> {
-  return updateSettings({ defaultTargetLanguage });
-}
+export const setDefaultTargetLanguage = createDirectSettingSetter("defaultTargetLanguage");
 
-export async function setSourceLanguage(sourceLanguage: string): Promise<ExtensionSettings> {
-  return updateSettings({ sourceLanguage });
-}
+export const setSourceLanguage = createDirectSettingSetter("sourceLanguage");
 
-export async function setThemePreference(
-  themePreference: ThemePreference,
-): Promise<ExtensionSettings> {
-  return updateSettings({ themePreference });
-}
+export const setThemePreference = createDirectSettingSetter("themePreference");
 
-export async function setDefaultMode(defaultMode: DefaultMode): Promise<ExtensionSettings> {
-  return updateSettings({ defaultMode });
-}
+export const setDefaultMode = createDirectSettingSetter("defaultMode");
 
-export async function setNativeFirst(nativeFirst: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ nativeFirst });
-}
+export const setNativeFirst = createDirectSettingSetter("nativeFirst");
 
-export async function setAutoSwitchToDefaultLanguage(
-  autoSwitchToDefaultLanguage: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ autoSwitchToDefaultLanguage });
-}
+export const setAutoSwitchToDefaultLanguage = createDirectSettingSetter(
+  "autoSwitchToDefaultLanguage",
+);
 
-export async function setDefaultPageBehavior(
-  defaultPageBehavior: DefaultPageBehavior,
-): Promise<ExtensionSettings> {
-  return updateSettings({ defaultPageBehavior });
-}
+export const setDefaultPageBehavior = createDirectSettingSetter("defaultPageBehavior");
 
-export async function setShowFloatingSwitcher(
-  showFloatingSwitcher: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ showFloatingSwitcher });
-}
+export const setShowFloatingSwitcher = createDirectSettingSetter("showFloatingSwitcher");
 
 export function createRecipeSiteHost(url: string): string | null {
   try {
@@ -337,9 +325,7 @@ export async function setDisabledRecipeHosts(
   disabledRecipeHosts: string[],
 ): Promise<ExtensionSettings> {
   return updateSettings({
-    disabledRecipeHosts: disabledRecipeHosts.filter(
-      (value, index, collection) => Boolean(value) && collection.indexOf(value) === index,
-    ),
+    disabledRecipeHosts: dedupe(disabledRecipeHosts.filter(Boolean)),
   });
 }
 
@@ -361,9 +347,7 @@ export async function enableRecipeForHost(host: string): Promise<ExtensionSettin
   return setDisabledRecipeHosts(settings.disabledRecipeHosts.filter((value) => value !== host));
 }
 
-export async function setDebug(debug: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ debug });
-}
+export const setDebug = createDirectSettingSetter("debug");
 
 export async function setOllamaBaseUrl(ollamaBaseUrl: string): Promise<ExtensionSettings> {
   const normalizedBaseUrl = normalizeProviderString(ollamaBaseUrl) ?? DEFAULT_OLLAMA_BASE_URL;
@@ -395,9 +379,7 @@ export async function setPreferredOllamaModel(
   });
 }
 
-export async function setOllamaAutoDetect(ollamaAutoDetect: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ ollamaAutoDetect });
-}
+export const setOllamaAutoDetect = createDirectSettingSetter("ollamaAutoDetect");
 
 export async function setWebllmEnabled(webllmEnabled: boolean): Promise<ExtensionSettings> {
   return updateSettings({
@@ -441,9 +423,7 @@ export async function setPreferredWebllmModel(
   });
 }
 
-export async function setStartupMode(startupMode: StartupMode): Promise<ExtensionSettings> {
-  return updateSettings({ startupMode });
-}
+export const setStartupMode = createDirectSettingSetter("startupMode");
 
 export async function setWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<ExtensionSettings> {
   return updateSettings({
@@ -594,23 +574,13 @@ export async function setFallbackProviderConfigField(
   }
 }
 
-export async function setDetectionStrictness(
-  detectionStrictness: DetectionStrictness,
-): Promise<ExtensionSettings> {
-  return updateSettings({ detectionStrictness });
-}
+export const setDetectionStrictness = createDirectSettingSetter("detectionStrictness");
 
-export async function setLocaleNormalizationStrategy(
-  localeNormalizationStrategy: LocaleNormalizationStrategy,
-): Promise<ExtensionSettings> {
-  return updateSettings({ localeNormalizationStrategy });
-}
+export const setLocaleNormalizationStrategy = createDirectSettingSetter(
+  "localeNormalizationStrategy",
+);
 
-export async function setLlmRecipeAssistEnabled(
-  llmRecipeAssistEnabled: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ llmRecipeAssistEnabled });
-}
+export const setLlmRecipeAssistEnabled = createDirectSettingSetter("llmRecipeAssistEnabled");
 
 export async function setRecipeCacheEnabled(
   recipeCacheEnabled: boolean,
@@ -621,77 +591,37 @@ export async function setRecipeCacheEnabled(
   });
 }
 
-export async function setRecipeCacheTtlHours(
-  recipeCacheTtlHours: number,
-): Promise<ExtensionSettings> {
-  return updateSettings({ recipeCacheTtlHours });
-}
+export const setRecipeCacheTtlHours = createDirectSettingSetter("recipeCacheTtlHours");
 
-export async function setMinConfidenceForSkippingLlm(
-  minConfidenceForSkippingLlm: number,
-): Promise<ExtensionSettings> {
-  return updateSettings({ minConfidenceForSkippingLlm });
-}
+export const setMinConfidenceForSkippingLlm = createDirectSettingSetter(
+  "minConfidenceForSkippingLlm",
+);
 
-export async function setAutoVerify(autoVerify: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ autoVerify });
-}
+export const setAutoVerify = createDirectSettingSetter("autoVerify");
 
-export async function setAutoFallback(autoFallback: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ autoFallback });
-}
+export const setAutoFallback = createDirectSettingSetter("autoFallback");
 
-export async function setQualityStrategy(
-  qualityStrategy: QualityStrategy,
-): Promise<ExtensionSettings> {
-  return updateSettings({ qualityStrategy });
-}
+export const setQualityStrategy = createDirectSettingSetter("qualityStrategy");
 
-export async function setMaxRetry(maxRetry: number): Promise<ExtensionSettings> {
-  return updateSettings({ maxRetry });
-}
+export const setMaxRetry = createDirectSettingSetter("maxRetry");
 
-export async function setAllowRecipeAutoPromote(
-  allowRecipeAutoPromote: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ allowRecipeAutoPromote });
-}
+export const setAllowRecipeAutoPromote = createDirectSettingSetter("allowRecipeAutoPromote");
 
-export async function setDiagnosticsEnabled(
-  diagnosticsEnabled: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ diagnosticsEnabled });
-}
+export const setDiagnosticsEnabled = createDirectSettingSetter("diagnosticsEnabled");
 
-export async function setPerformanceTracingEnabled(
-  performanceTracingEnabled: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ performanceTracingEnabled });
-}
+export const setPerformanceTracingEnabled = createDirectSettingSetter("performanceTracingEnabled");
 
-export async function setCacheEnabled(cacheEnabled: boolean): Promise<ExtensionSettings> {
-  return updateSettings({ cacheEnabled });
-}
+export const setCacheEnabled = createDirectSettingSetter("cacheEnabled");
 
-export async function setTranslationCacheEnabled(
-  translationCacheEnabled: boolean,
-): Promise<ExtensionSettings> {
-  return updateSettings({ translationCacheEnabled });
-}
+export const setTranslationCacheEnabled = createDirectSettingSetter("translationCacheEnabled");
 
-export async function setOllamaHealthCheckIntervalMinutes(
-  ollamaHealthCheckIntervalMinutes: number,
-): Promise<ExtensionSettings> {
-  return updateSettings({ ollamaHealthCheckIntervalMinutes });
-}
+export const setOllamaHealthCheckIntervalMinutes = createDirectSettingSetter(
+  "ollamaHealthCheckIntervalMinutes",
+);
 
-export async function setMaxRecentLogs(maxRecentLogs: number): Promise<ExtensionSettings> {
-  return updateSettings({ maxRecentLogs });
-}
+export const setMaxRecentLogs = createDirectSettingSetter("maxRecentLogs");
 
-export async function setMaxCacheEntries(maxCacheEntries: number): Promise<ExtensionSettings> {
-  return updateSettings({ maxCacheEntries });
-}
+export const setMaxCacheEntries = createDirectSettingSetter("maxCacheEntries");
 
 export async function setAiSmallModel(smallModel?: string): Promise<ExtensionSettings> {
   return updateSettings({

@@ -18,6 +18,7 @@ import type {
   TranslationFallbackRouteCandidate,
 } from "./fallback-policy";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
+import { dedupe } from "~/utils";
 
 export interface TranslationRoutePlan {
   request: TranslationRequest;
@@ -74,10 +75,8 @@ async function collectExplicitAutoFallbackCandidates(
   settings: ExtensionSettings,
   allowedProviderIds: TranslationProviderId[] | undefined,
 ): Promise<TranslationFallbackRouteCandidate[]> {
-  const orderedProviderIds = getFallbackTranslationProviderIds(settings).filter(
-    (providerId, index, collection) =>
-      collection.indexOf(providerId) === index &&
-      (!allowedProviderIds || allowedProviderIds.includes(providerId)),
+  const orderedProviderIds = dedupe(getFallbackTranslationProviderIds(settings)).filter(
+    (providerId) => !allowedProviderIds || allowedProviderIds.includes(providerId),
   );
   const candidates: TranslationFallbackRouteCandidate[] = [];
 

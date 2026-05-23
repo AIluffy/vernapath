@@ -32,16 +32,14 @@ import type {
   AiTranslateResult,
   ResolvedAiExecutionConfig,
 } from "~/lib/domains/ai/types";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { dedupe } from "~/utils";
 
 const RETRYABLE_ERROR_PATTERN = /timeout|timed out|fetch|network|offline|ECONN|abort|not ready/i;
 const BACKGROUND_HOSTED_AI_PROVIDER_IDS = new Set(["gateway", "lmstudio", "ollama"]);
 
 function normalizeProviderIds(providerIds: readonly string[]): string[] {
-  return providerIds.filter(
-    (providerId, index, collection) =>
-      Boolean(providerId) && collection.indexOf(providerId) === index,
-  );
+  return dedupe(providerIds.filter(Boolean));
 }
 
 function isProviderEnabled(providerId: string, settings: AiSettings): boolean {
@@ -240,18 +238,17 @@ async function resolveSyntheticExecutionConfig(
 
 function parseModelDiscoveryPayload(payload: unknown): string[] {
   if (Array.isArray(payload)) {
-    return payload
-      .map((item) =>
-        typeof item === "string"
-          ? item
-          : item && typeof item === "object" && "id" in item && typeof item.id === "string"
-            ? item.id
-            : undefined,
-      )
-      .filter(
-        (modelId, index, collection): modelId is string =>
-          Boolean(modelId) && collection.indexOf(modelId) === index,
-      );
+    return dedupe(
+      payload
+        .map((item) =>
+          typeof item === "string"
+            ? item
+            : item && typeof item === "object" && "id" in item && typeof item.id === "string"
+              ? item.id
+              : undefined,
+        )
+        .filter((modelId): modelId is string => Boolean(modelId)),
+    );
   }
 
   if (!payload || typeof payload !== "object") {
@@ -260,16 +257,15 @@ function parseModelDiscoveryPayload(payload: unknown): string[] {
 
   const data = "data" in payload ? (payload as { data?: unknown }).data : undefined;
   if (Array.isArray(data)) {
-    return data
-      .map((item) =>
-        item && typeof item === "object" && "id" in item && typeof item.id === "string"
-          ? item.id
-          : undefined,
-      )
-      .filter(
-        (modelId, index, collection): modelId is string =>
-          Boolean(modelId) && collection.indexOf(modelId) === index,
-      );
+    return dedupe(
+      data
+        .map((item) =>
+          item && typeof item === "object" && "id" in item && typeof item.id === "string"
+            ? item.id
+            : undefined,
+        )
+        .filter((modelId): modelId is string => Boolean(modelId)),
+    );
   }
 
   return [];
@@ -381,7 +377,7 @@ async function getFreshHealthSnapshot(
 export async function refreshAiGatewayProviderHealth(
   providerId: string,
   options: {
-    settings?: Awaited<ReturnType<typeof getSettings>>;
+    settings?: ExtensionSettings;
   } = {},
 ): Promise<AiProviderHealthSnapshot> {
   const settings = options.settings ?? (await getSettings());
@@ -424,83 +420,83 @@ export async function refreshAiGatewayProviderHealth(
   });
 }
 
-async function executeResolvedGenerationCandidate(
+type ResolvedProviderInput = AiGenerateInput | AiTranslateInput;
+type ResolvedProviderDispatcher<TInput extends ResolvedProviderInput, TResult> = {
+  ollama(input: TInput): Promise<TResult>;
+  webllm(input: TInput, modelId: string): Promise<TResult>;
+  openAiCompatible(candidate: ResolvedAiExecutionConfig, input: TInput): Promise<TResult>;
+};
+
+function createResolvedProviderInput<TInput extends ResolvedProviderInput>(
   candidate: ResolvedAiExecutionConfig,
-  input: AiGenerateInput,
-): Promise<AiGenerateResult> {
-  if (candidate.providerId === "ollama") {
-    return ollamaAiProvider.generate({
-      ...input,
-      model: candidate.modelId,
-      baseUrl: candidate.baseUrl,
-      headers: candidate.headers,
-      timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-    });
-  }
-
-  if (candidate.providerId === "webllm") {
-    return generateWithWebLlmRuntime(
-      {
-        ...input,
-        model: candidate.modelId,
-        timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-      },
-      candidate.modelId,
-    );
-  }
-
-  return generateWithOpenAiCompatibleProvider(candidate, {
+  input: TInput,
+): TInput {
+  return {
     ...input,
     model: candidate.modelId,
     baseUrl: candidate.baseUrl,
     headers: candidate.headers,
     timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-  });
+  };
 }
 
-async function executeResolvedTranslationCandidate(
+function createResolvedBrowserRuntimeInput<TInput extends ResolvedProviderInput>(
   candidate: ResolvedAiExecutionConfig,
-  input: AiTranslateInput,
-): Promise<AiTranslateResult> {
-  if (candidate.providerId === "ollama") {
-    return ollamaAiProvider.translate({
-      ...input,
-      model: candidate.modelId,
-      baseUrl: candidate.baseUrl,
-      headers: candidate.headers,
-      timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-    });
-  }
-
-  if (candidate.providerId === "webllm") {
-    return translateWithWebLlmRuntime(
-      {
-        ...input,
-        model: candidate.modelId,
-        timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-      },
-      candidate.modelId,
-    );
-  }
-
-  return translateWithOpenAiCompatibleProvider(candidate, {
+  input: TInput,
+): TInput {
+  return {
     ...input,
     model: candidate.modelId,
-    baseUrl: candidate.baseUrl,
-    headers: candidate.headers,
     timeoutMs: input.timeoutMs ?? candidate.timeoutMs,
-  });
+  };
 }
+
+function resolveProviderDispatcher<TInput extends ResolvedProviderInput, TResult>(
+  dispatcher: ResolvedProviderDispatcher<TInput, TResult>,
+): (candidate: ResolvedAiExecutionConfig, input: TInput) => Promise<TResult> {
+  return async (candidate, input) => {
+    if (candidate.providerId === "ollama") {
+      return dispatcher.ollama(createResolvedProviderInput(candidate, input));
+    }
+
+    if (candidate.providerId === "webllm") {
+      return dispatcher.webllm(
+        createResolvedBrowserRuntimeInput(candidate, input),
+        candidate.modelId,
+      );
+    }
+
+    return dispatcher.openAiCompatible(candidate, createResolvedProviderInput(candidate, input));
+  };
+}
+
+const executeResolvedGenerationCandidate = resolveProviderDispatcher<
+  AiGenerateInput,
+  AiGenerateResult
+>({
+  ollama: (input) => ollamaAiProvider.generate(input),
+  webllm: (input, modelId) => generateWithWebLlmRuntime(input, modelId),
+  openAiCompatible: (candidate, input) => generateWithOpenAiCompatibleProvider(candidate, input),
+});
+
+const executeResolvedTranslationCandidate = resolveProviderDispatcher<
+  AiTranslateInput,
+  AiTranslateResult
+>({
+  ollama: (input) => ollamaAiProvider.translate(input),
+  webllm: (input, modelId) => translateWithWebLlmRuntime(input, modelId),
+  openAiCompatible: (candidate, input) => translateWithOpenAiCompatibleProvider(candidate, input),
+});
 
 type GatewayExecutionCandidate = ResolvedAiExecutionConfig & {
   health?: AiProviderHealthSnapshot | null;
 };
 
 function createGatewayExecutionResult(
-  config: ResolvedAiExecutionConfig,
+  fallbackModelId: string,
   result: { providerId: string; model?: string; text: string; raw?: unknown },
 ): AiGatewayExecutionResult {
-  const modelId = result.model ?? config.modelId;
+  const modelId = result.model ?? fallbackModelId;
 
   return {
     providerId: result.providerId,
@@ -552,7 +548,7 @@ export async function translateTextsWithAiGatewayCandidate(
 
 export async function inspectAiGatewayCandidates(options: {
   task: "translation" | "structured-detection" | "general";
-  settings?: Awaited<ReturnType<typeof getSettings>>;
+  settings?: ExtensionSettings;
   forceCatalogRefresh?: boolean;
   excludeBackgroundHosts?: boolean;
 }): Promise<AiGatewayCandidate[]> {
@@ -618,7 +614,7 @@ export async function resolveAiProviderExecutionConfig(
   input: AiResolvedProviderInput,
   options: {
     task?: "translation" | "structured-detection" | "general";
-    settings?: Awaited<ReturnType<typeof getSettings>>;
+    settings?: ExtensionSettings;
     forceCatalogRefresh?: boolean;
   } = {},
 ): Promise<ResolvedAiExecutionConfig> {
@@ -730,7 +726,7 @@ export async function generateWithResolvedAiProvider(
       }),
   );
 
-  return createGatewayExecutionResult(resolvedConfig, result);
+  return createGatewayExecutionResult(resolvedConfig.modelId, result);
 }
 
 export async function translateWithResolvedAiProvider(
@@ -750,5 +746,5 @@ export async function translateWithResolvedAiProvider(
       }),
   );
 
-  return createGatewayExecutionResult(resolvedConfig, result);
+  return createGatewayExecutionResult(resolvedConfig.modelId, result);
 }

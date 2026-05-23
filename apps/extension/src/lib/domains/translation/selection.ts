@@ -1,6 +1,7 @@
 import { filterRuntimeProviderIds } from "~/lib/platform/runtime/feature-flags";
 import type { ExecutionProviderLoadPolicy } from "~/lib/support/execution-providers/types";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
+import { dedupe } from "~/utils";
 import {
   getRegisteredTranslationProviders,
   listRegisteredTranslationProviderIds,
@@ -113,13 +114,19 @@ function normalizeProviderConfig(
   return normalized;
 }
 
+function fromEntries<K extends string, V>(entries: readonly (readonly [K, V])[]): Record<K, V> {
+  return Object.fromEntries(entries) as Record<K, V>;
+}
+
 function createDefaultProviderConfigs(): FallbackTranslationSettings["providerConfigs"] {
-  return Object.fromEntries(
-    getRuntimeTranslationProviderIds().map((providerId) => [
-      providerId,
-      getDefaultFallbackProviderConfig(providerId),
-    ]),
-  ) as FallbackTranslationSettings["providerConfigs"];
+  return fromEntries(
+    getRuntimeTranslationProviderIds().map(
+      (providerId): [TranslationProviderId, TranslationProviderUserConfig] => [
+        providerId,
+        getDefaultFallbackProviderConfig(providerId),
+      ],
+    ),
+  );
 }
 
 function normalizeSelection(
@@ -162,12 +169,14 @@ export const DEFAULT_FALLBACK_TRANSLATION_SETTINGS = createDefaultFallbackTransl
 export function normalizeFallbackTranslationSettings(
   settings: Partial<FallbackTranslationSettings> | undefined,
 ): FallbackTranslationSettings {
-  const providerConfigs = Object.fromEntries(
-    getRuntimeTranslationProviderIds().map((providerId) => [
-      providerId,
-      normalizeProviderConfig(providerId, settings?.providerConfigs?.[providerId]),
-    ]),
-  ) as FallbackTranslationSettings["providerConfigs"];
+  const providerConfigs = fromEntries(
+    getRuntimeTranslationProviderIds().map(
+      (providerId): [TranslationProviderId, TranslationProviderUserConfig] => [
+        providerId,
+        normalizeProviderConfig(providerId, settings?.providerConfigs?.[providerId]),
+      ],
+    ),
+  );
 
   return {
     mode: settings?.mode === "auto-fallback" ? "auto-fallback" : "strict-selected-provider",
@@ -191,15 +200,15 @@ export function createExclusiveFallbackTranslationSettings(
     normalizedSettings.selection.selectedProviderId === exclusiveProviderId
       ? normalizedSettings.selection.selectedModel
       : undefined;
-  const providerConfigs = Object.fromEntries(
-    runtimeProviderIds.map((providerId) => [
+  const providerConfigs = fromEntries(
+    runtimeProviderIds.map((providerId): [TranslationProviderId, TranslationProviderUserConfig] => [
       providerId,
       {
         ...normalizeProviderConfig(providerId, normalizedSettings.providerConfigs[providerId]),
         enabled: providerId === exclusiveProviderId,
       },
     ]),
-  ) as FallbackTranslationSettings["providerConfigs"];
+  );
 
   return normalizeFallbackTranslationSettings({
     mode: "strict-selected-provider",
@@ -248,8 +257,7 @@ export function getFallbackProviderPriority(
     return enabledProviderIds.includes(selectedProviderId) ? [selectedProviderId] : [];
   }
 
-  return [selectedProviderId, ...getRuntimeTranslationProviderIds()].filter(
-    (providerId, index, collection) =>
-      enabledProviderIds.includes(providerId) && collection.indexOf(providerId) === index,
+  return dedupe([selectedProviderId, ...getRuntimeTranslationProviderIds()]).filter((providerId) =>
+    enabledProviderIds.includes(providerId),
   );
 }

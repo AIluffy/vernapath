@@ -24,19 +24,21 @@ interface CreateAnylangFetcherOptions {
   ) => HttpApiRequestOverride<T>;
 }
 
+type ResponseBodyReaders = {
+  [T in FetcherRequestType]: (response: Response) => Promise<FetcherResponseDataByTypeMap[T]>;
+};
+
+const RESPONSE_BODY_READERS: ResponseBodyReaders = {
+  arrayBuffer: (response) => response.arrayBuffer(),
+  json: (response) => response.json(),
+  text: (response) => response.text(),
+};
+
 function readResponseBody<T extends FetcherRequestType>(
   response: Response,
   responseType: T,
 ): Promise<FetcherResponseDataByTypeMap[T]> {
-  if (responseType === "arrayBuffer") {
-    return response.arrayBuffer() as Promise<FetcherResponseDataByTypeMap[T]>;
-  }
-
-  if (responseType === "text") {
-    return response.text() as Promise<FetcherResponseDataByTypeMap[T]>;
-  }
-
-  return response.json() as Promise<FetcherResponseDataByTypeMap[T]>;
+  return RESPONSE_BODY_READERS[responseType](response) as Promise<FetcherResponseDataByTypeMap[T]>;
 }
 
 function normalizeHeaders(headers: Headers): Map<string, string> {

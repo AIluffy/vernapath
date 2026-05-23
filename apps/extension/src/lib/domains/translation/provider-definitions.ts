@@ -206,69 +206,62 @@ function getBooleanCapability(
   return capabilities?.[capability] === true;
 }
 
+interface InferredProviderKindMeta {
+  family: string;
+  providerClass: string;
+  role: string;
+}
+
+const DEFAULT_INFERRED_PROVIDER_KIND_META: InferredProviderKindMeta = {
+  family: "provider",
+  providerClass: "Provider",
+  role: "Fallback provider",
+};
+
+const INFERRED_PROVIDER_KIND_META: Partial<
+  Record<ExecutionProviderKind, InferredProviderKindMeta>
+> = {
+  "browser-runtime": {
+    family: "browser-runtime",
+    providerClass: "Browser Runtime",
+    role: "Browser runtime fallback",
+  },
+  "wasm-runtime": {
+    family: "wasm-runtime",
+    providerClass: "Offline Engine",
+    role: "Offline fallback",
+  },
+  "local-server": {
+    family: "local-server",
+    providerClass: "Local Server",
+    role: "Local server fallback",
+  },
+  "remote-service": {
+    family: "remote-service",
+    providerClass: "Remote Service",
+    role: "Remote fallback adapter",
+  },
+};
+
+function getInferredProviderKindMeta(kind: ExecutionProviderKind): InferredProviderKindMeta {
+  return INFERRED_PROVIDER_KIND_META[kind] ?? DEFAULT_INFERRED_PROVIDER_KIND_META;
+}
+
 function inferProviderFamily(kind: ExecutionProviderKind, meta?: TranslationProviderMeta): string {
   const explicitFamily = meta?.capabilities?.providerFamily;
   if (typeof explicitFamily === "string" && explicitFamily.trim()) {
     return explicitFamily;
   }
 
-  if (kind === "browser-runtime") {
-    return "browser-runtime";
-  }
-
-  if (kind === "wasm-runtime") {
-    return "wasm-runtime";
-  }
-
-  if (kind === "local-server") {
-    return "local-server";
-  }
-
-  if (kind === "remote-service") {
-    return "remote-service";
-  }
-
-  return "provider";
+  return getInferredProviderKindMeta(kind).family;
 }
 
 function inferProviderClass(kind: ExecutionProviderKind): string {
-  if (kind === "browser-runtime") {
-    return "Browser Runtime";
-  }
-
-  if (kind === "wasm-runtime") {
-    return "Offline Engine";
-  }
-
-  if (kind === "local-server") {
-    return "Local Server";
-  }
-
-  if (kind === "remote-service") {
-    return "Remote Service";
-  }
-
-  return "Provider";
+  return getInferredProviderKindMeta(kind).providerClass;
 }
 
 function inferProviderRole(kind: ExecutionProviderKind): string {
-  if (kind === "browser-runtime") {
-    return "Browser runtime fallback";
-  }
-
-  if (kind === "wasm-runtime") {
-    return "Offline fallback";
-  }
-
-  if (kind === "local-server") {
-    return "Local server fallback";
-  }
-
-  if (kind === "remote-service") {
-    return "Remote fallback adapter";
-  }
-
-  return "Fallback provider";
+  return getInferredProviderKindMeta(kind).role;
 }
 
 export function getTranslationProviderDefinition(

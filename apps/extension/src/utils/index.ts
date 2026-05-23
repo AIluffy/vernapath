@@ -2,7 +2,7 @@ export function noop(): void {
   return undefined;
 }
 
-export function dedupe<T>(items: T[]): T[] {
+export function dedupe<T>(items: readonly T[]): T[] {
   return Array.from(new Set(items));
 }
 

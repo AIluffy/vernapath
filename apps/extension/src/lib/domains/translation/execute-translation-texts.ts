@@ -43,6 +43,15 @@ export interface TranslationExecutionCacheContext {
   maxEntries: number;
 }
 
+interface CandidateTextsExecutionResult {
+  translations: Map<string, string>;
+  cacheHits: number;
+  cacheMisses: number;
+  pendingCacheWrites: PendingTranslationCacheWrite[];
+  executionHost?: ExecutionDispatchResult["executionHost"];
+  executionMode?: ExecutionDispatchResult["executionMode"];
+}
+
 function markFailedAttempt(
   attempts: LatestRouteTraceAttempt[],
   detail: string,
@@ -88,14 +97,7 @@ async function executeCandidateTexts(
   candidate: TranslationFallbackRouteCandidate,
   uniqueTexts: string[],
   cacheContext: TranslationExecutionCacheContext,
-): Promise<{
-  translations: Map<string, string>;
-  cacheHits: number;
-  cacheMisses: number;
-  pendingCacheWrites: PendingTranslationCacheWrite[];
-  executionHost?: ExecutionDispatchResult["executionHost"];
-  executionMode?: ExecutionDispatchResult["executionMode"];
-}> {
+): Promise<CandidateTextsExecutionResult> {
   const translations = new Map<string, string>();
   let cacheHits = 0;
   let cacheMisses = 0;
@@ -224,7 +226,7 @@ export async function executeTranslationTexts(
     return createEmptyExecutionResult(plan);
   }
 
-  let result: Awaited<ReturnType<typeof executeCandidateTexts>>;
+  let result: CandidateTextsExecutionResult;
   try {
     result = await executeCandidateTexts(plan, plan.primary, uniqueTexts, cacheContext);
   } catch (error: unknown) {
