@@ -1,13 +1,8 @@
 export {
-  COMMON_LANGUAGE_OPTIONS,
   MODE_PRESETS,
   START_BEHAVIOR_OPTIONS,
   THEME_OPTIONS,
   WEBLLM_MODEL_PRESETS,
-  getAppSettingsSummary,
-  getRuntimeModeLabel,
-  getStartBehaviorLabel,
-  parseProviderPriorityOrderInput,
   type AppSettingsAiModelOption,
   type AppSettingsAiProviderSummary,
   type AppSettingsAiSummary,
@@ -18,4 +13,11 @@ export {
   type ModePresetSummary,
   type ThemeOption,
   type WebLlmModelPreset,
-} from "./app-settings-service";
+} from "./app-settings-types";
+export { COMMON_LANGUAGE_OPTIONS } from "~/lib/domains/language/common-language-options";
+export {
+  getRuntimeModeLabel,
+  getStartBehaviorLabel,
+  parseProviderPriorityOrderInput,
+} from "./app-settings-parsers";
+export { getAppSettingsSummary } from "./app-settings-summary-builder";
