@@ -140,5 +140,6 @@ describe("reset manager", () => {
       expectedTranslationSettings.fallbackTranslation,
     );
     expect(storedSettings.ai).toEqual(DEFAULT_AI_SETTINGS);
+    expect(mocks.storageLocalSet).toHaveBeenCalledTimes(1);
   });
 });

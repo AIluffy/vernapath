@@ -1,4 +1,4 @@
-import { getSettingsDocument, setSettingsDocument } from "~/lib/domains/settings/document-store";
+import { getSettingsDocument, updateSettingsDocument } from "~/lib/domains/settings/document-store";
 import { DEFAULT_LM_STUDIO_BASE_URL } from "~/lib/domains/ai/providers/lmstudio";
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { normalizeProviderString } from "~/lib/domains/settings/index";
@@ -175,31 +175,35 @@ export async function getAiSettings(): Promise<AiSettings> {
 }
 
 async function updateAiSettings(patch: Partial<AiSettings>): Promise<AiSettings> {
-  const document = await getSettingsDocument();
-  const currentAi = normalizeAiSettings(document.ai as Partial<AiSettings> | undefined);
-  const nextAi = normalizeAiSettings({
-    ...currentAi,
-    ...patch,
-  });
+  return updateSettingsDocument((document) => {
+    const currentAi = normalizeAiSettings(document.ai as Partial<AiSettings> | undefined);
+    const nextAi = normalizeAiSettings({
+      ...currentAi,
+      ...patch,
+    });
 
-  await setSettingsDocument({
-    ...document,
-    ai: nextAi,
+    return {
+      settings: {
+        ...document,
+        ai: nextAi,
+      },
+      result: nextAi,
+    };
   });
-
-  return nextAi;
 }
 
 export async function resetAiSettings(): Promise<AiSettings> {
-  const document = await getSettingsDocument();
-  const nextAi = normalizeAiSettings(undefined);
+  return updateSettingsDocument((document) => {
+    const nextAi = normalizeAiSettings(undefined);
 
-  await setSettingsDocument({
-    ...document,
-    ai: nextAi,
+    return {
+      settings: {
+        ...document,
+        ai: nextAi,
+      },
+      result: nextAi,
+    };
   });
-
-  return nextAi;
 }
 
 export async function setAiSmallModel(smallModel?: string): Promise<AiSettings> {

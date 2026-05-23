@@ -1,4 +1,4 @@
-import { getSettingsDocument, setSettingsDocument } from "~/lib/domains/settings/document-store";
+import { getSettingsDocument, updateSettingsDocument } from "~/lib/domains/settings/document-store";
 import {
   DEFAULT_SYSTEM_TUNING,
   DEFAULT_USER_SETTINGS,
@@ -40,30 +40,34 @@ export async function getSystemTuning(): Promise<SystemTuning> {
 }
 
 export async function updateSettings(patch: Partial<SettingsState>): Promise<SettingsState> {
-  const currentDocument = await getSettingsDocument();
-  const nextSettings = normalizeSettings({
-    ...currentDocument,
-    ...patch,
-  });
+  return updateSettingsDocument((currentDocument) => {
+    const nextSettings = normalizeSettings({
+      ...currentDocument,
+      ...patch,
+    });
 
-  await setSettingsDocument({
-    ...currentDocument,
-    ...nextSettings,
+    return {
+      settings: {
+        ...currentDocument,
+        ...nextSettings,
+      },
+      result: nextSettings,
+    };
   });
-
-  return nextSettings;
 }
 
 export async function resetSettings(): Promise<SettingsState> {
-  const currentDocument = await getSettingsDocument();
-  const nextSettings = normalizeSettings(DEFAULT_SETTINGS);
+  return updateSettingsDocument((currentDocument) => {
+    const nextSettings = normalizeSettings(DEFAULT_SETTINGS);
 
-  await setSettingsDocument({
-    ...currentDocument,
-    ...nextSettings,
+    return {
+      settings: {
+        ...currentDocument,
+        ...nextSettings,
+      },
+      result: nextSettings,
+    };
   });
-
-  return nextSettings;
 }
 
 type DirectSettingKey = keyof SettingsState;

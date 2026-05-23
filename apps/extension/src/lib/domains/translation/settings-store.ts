@@ -1,4 +1,4 @@
-import { getSettingsDocument, setSettingsDocument } from "~/lib/domains/settings/document-store";
+import { getSettingsDocument, updateSettingsDocument } from "~/lib/domains/settings/document-store";
 import { normalizeProviderString } from "~/lib/domains/settings/index";
 import {
   createExclusiveFallbackTranslationSettings,
@@ -123,35 +123,39 @@ export async function updateTranslationSettings(
     fallbackTranslation?: FallbackTranslationPatch;
   },
 ): Promise<TranslationSettings> {
-  const document = await getSettingsDocument();
-  const currentSettings = normalizeTranslationSettings(document);
-  const nextSettings = normalizeTranslationSettings({
-    ...currentSettings,
-    ...patch,
-    fallbackTranslation: mergeFallbackTranslationPatch(
-      currentSettings.fallbackTranslation,
-      patch.fallbackTranslation,
-    ),
-  });
+  return updateSettingsDocument((document) => {
+    const currentSettings = normalizeTranslationSettings(document);
+    const nextSettings = normalizeTranslationSettings({
+      ...currentSettings,
+      ...patch,
+      fallbackTranslation: mergeFallbackTranslationPatch(
+        currentSettings.fallbackTranslation,
+        patch.fallbackTranslation,
+      ),
+    });
 
-  await setSettingsDocument({
-    ...document,
-    ...nextSettings,
+    return {
+      settings: {
+        ...document,
+        ...nextSettings,
+      },
+      result: nextSettings,
+    };
   });
-
-  return nextSettings;
 }
 
 export async function resetTranslationSettings(): Promise<TranslationSettings> {
-  const document = await getSettingsDocument();
-  const nextSettings = normalizeTranslationSettings(undefined);
+  return updateSettingsDocument((document) => {
+    const nextSettings = normalizeTranslationSettings(undefined);
 
-  await setSettingsDocument({
-    ...document,
-    ...nextSettings,
+    return {
+      settings: {
+        ...document,
+        ...nextSettings,
+      },
+      result: nextSettings,
+    };
   });
-
-  return nextSettings;
 }
 
 export async function getFallbackTranslationSettings(): Promise<FallbackTranslationSettings> {
