@@ -5,6 +5,7 @@ import {
   normalizeBaseUrl,
   readJsonWithTimeout,
 } from "~/lib/domains/ai/runtime/healthcheck";
+import { DEFAULT_AI_REQUEST_TIMEOUT_MS } from "~/lib/domains/ai/runtime/constants";
 import { setStoredAiProviderState } from "~/lib/domains/ai/runtime/model-state";
 import type {
   AiGenerateInput,
@@ -20,7 +21,6 @@ import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { createLogger } from "~/lib/support/shared/logger";
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
-const DEFAULT_TIMEOUT_MS = 1_500;
 export const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
 
 const logger = createLogger("ollama-provider");
@@ -74,7 +74,7 @@ async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint>
         {
           method: "GET",
         },
-        DEFAULT_TIMEOUT_MS,
+        DEFAULT_AI_REQUEST_TIMEOUT_MS,
       );
 
       if (response.ok) {
@@ -118,7 +118,7 @@ export async function listOllamaModels(baseUrl: string): Promise<string[]> {
   const tagsPayload = await readJsonWithTimeout<OllamaModelListResponse>(
     `${normalizedBaseUrl}/api/tags`,
     { method: "GET" },
-    DEFAULT_TIMEOUT_MS,
+    DEFAULT_AI_REQUEST_TIMEOUT_MS,
   );
 
   for (const model of tagsPayload?.models ?? []) {
@@ -131,7 +131,7 @@ export async function listOllamaModels(baseUrl: string): Promise<string[]> {
   const modelsPayload = await readJsonWithTimeout<OllamaModelListResponse>(
     `${normalizedBaseUrl}/v1/models`,
     { method: "GET" },
-    DEFAULT_TIMEOUT_MS,
+    DEFAULT_AI_REQUEST_TIMEOUT_MS,
   );
 
   for (const model of modelsPayload?.models ?? []) {
@@ -248,7 +248,7 @@ async function isChatEndpointBlocked(baseUrl: string): Promise<boolean> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stream: false }),
       },
-      DEFAULT_TIMEOUT_MS,
+      DEFAULT_AI_REQUEST_TIMEOUT_MS,
     );
 
     return response.status === 403;

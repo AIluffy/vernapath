@@ -12,7 +12,7 @@ export async function withTimeout<T>(
     return run();
   }
 
-  return await Promise.race([
+  return Promise.race([
     run(),
     new Promise<T>((_, reject) => {
       globalThis.setTimeout(

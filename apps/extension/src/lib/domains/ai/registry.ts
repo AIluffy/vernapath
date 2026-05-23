@@ -14,6 +14,20 @@ import {
   listExecutionProvidersByCapability,
 } from "~/lib/support/execution-providers/registry";
 
+function normalizeProviderStatusError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function createFailedProviderState(providerId: AiProviderId, error: unknown): AiProviderState {
+  return {
+    id: providerId,
+    status: "error",
+    available: false,
+    message: normalizeProviderStatusError(error),
+    updatedAt: Date.now(),
+  };
+}
+
 function toAiProvider(providerId: AiProviderId): AiProvider | null {
   const provider = getExecutionProviderById(providerId);
   if (!provider) {
@@ -114,12 +128,17 @@ export async function getAiProviderStates(
   preferredProviderIds: readonly string[] = DEFAULT_AI_PROVIDER_PRIORITY,
 ): Promise<AiProviderState[]> {
   const orderedProviderIds = getConfiguredAiProviderOrder(preferredProviderIds);
+  const providers = orderedProviderIds
+    .map((providerId) => getAiProviderById(providerId))
+    .filter((provider): provider is AiProvider => provider !== null);
+  const providerStates = await Promise.allSettled(
+    providers.map((provider) => provider.getStatus()),
+  );
 
-  return Promise.all(
-    orderedProviderIds
-      .map((providerId) => getAiProviderById(providerId))
-      .filter((provider): provider is AiProvider => provider !== null)
-      .map((provider) => provider.getStatus()),
+  return providerStates.map((result, index) =>
+    result.status === "fulfilled"
+      ? result.value
+      : createFailedProviderState(providers[index]!.id, result.reason),
   );
 }
 

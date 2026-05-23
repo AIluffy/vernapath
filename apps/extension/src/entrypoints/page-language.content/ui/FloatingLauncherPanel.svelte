@@ -15,7 +15,7 @@
   import NativeSwitchControl from "./NativeSwitchControl.svelte";
   import PanelLanguageSelector from "./PanelLanguageSelector.svelte";
   import ProviderConfigPanel from "./ProviderConfigPanel.svelte";
-  import StatusBadge from "./StatusBadge.svelte";
+  import LauncherStatusBadge from "./LauncherStatusBadge.svelte";
 
   interface Props {
     controller: FloatingLauncherController;
@@ -37,7 +37,7 @@
           <CardTitle class="min-w-0 truncate text-[1.05rem] font-semibold leading-tight">
             {controller.activeLanguage}
           </CardTitle>
-          <StatusBadge status={controller.status} />
+          <LauncherStatusBadge status={controller.status} />
         </div>
       </button>
 

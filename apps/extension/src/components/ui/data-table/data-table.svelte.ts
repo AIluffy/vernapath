@@ -77,6 +77,7 @@ export function createSvelteTable<TData extends RowData>(options: TableOptions<T
 }
 
 type MaybeThunk<T extends object> = T | (() => T | null | undefined);
+type ResolvedThunk<T> = T extends () => infer TResult ? NonNullable<TResult> : T;
 type Intersection<T extends readonly unknown[]> = (T extends [infer H, ...infer R]
   ? H & Intersection<R>
   : unknown) & {};
@@ -87,10 +88,9 @@ type Intersection<T extends readonly unknown[]> = (T extends [infer H, ...infer 
  *
  * Proxy-based to avoid known WebKit recursion issue.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mergeObjects<Sources extends readonly MaybeThunk<any>[]>(
+export function mergeObjects<Sources extends readonly MaybeThunk<object>[]>(
   ...sources: Sources
-): Intersection<{ [K in keyof Sources]: Sources[K] }> {
+): Intersection<{ [K in keyof Sources]: ResolvedThunk<Sources[K]> }> {
   const resolve = <T extends object>(src: MaybeThunk<T>): T | undefined =>
     typeof src === "function" ? (src() ?? undefined) : src;
 
@@ -106,7 +106,7 @@ export function mergeObjects<Sources extends readonly MaybeThunk<any>[]>(
     get(_, key) {
       const src = findSourceWithKey(key);
 
-      return src?.[key as never];
+      return src ? Reflect.get(src, key) : undefined;
     },
 
     has(_, key) {
@@ -133,10 +133,9 @@ export function mergeObjects<Sources extends readonly MaybeThunk<any>[]>(
       return {
         configurable: true,
         enumerable: true,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        value: (src as any)[key],
+        value: Reflect.get(src, key),
         writable: true,
       };
     },
-  }) as Intersection<{ [K in keyof Sources]: Sources[K] }>;
+  }) as Intersection<{ [K in keyof Sources]: ResolvedThunk<Sources[K]> }>;
 }

@@ -4,6 +4,7 @@ import type {
   OpenAiCompatibleProviderConfig,
 } from "~/lib/domains/ai/types";
 import { createAiModelRef, normalizeAiModelRef } from "~/lib/domains/ai/model-ref";
+import { DEFAULT_AI_REQUEST_TIMEOUT_MS } from "~/lib/domains/ai/runtime/constants";
 import {
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
   getFallbackProviderConfig,
@@ -26,7 +27,6 @@ import type {
   UserSettings,
 } from "./types";
 
-const DEFAULT_GATEWAY_TIMEOUT_MS = 1_500;
 const DEFAULT_AI_CATALOG_MAX_AGE_HOURS = 24;
 
 export function normalizeProviderString(value: string | undefined): string | undefined {
@@ -149,7 +149,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   },
   customProviders: createDefaultAiCustomProviders(),
   retryCount: 2,
-  timeoutMs: DEFAULT_GATEWAY_TIMEOUT_MS,
+  timeoutMs: DEFAULT_AI_REQUEST_TIMEOUT_MS,
   catalogMaxAgeHours: DEFAULT_AI_CATALOG_MAX_AGE_HOURS,
 };
 

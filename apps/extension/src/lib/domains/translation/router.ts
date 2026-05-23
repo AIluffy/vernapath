@@ -421,7 +421,7 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
         ? [resolveSelectedFallbackProvider(settings, context)!]
         : [];
 
-  return Promise.all(
+  const statusResults = await Promise.allSettled(
     providerIds.map(async (providerId) => {
       const status = await getPassiveTranslationProviderStatus(providerId, settings, {
         ...providerContext,
@@ -434,6 +434,23 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
       };
     }),
   );
+
+  return statusResults.map((result, index) => {
+    const providerId = providerIds[index]!;
+    if (result.status === "fulfilled") {
+      return result.value;
+    }
+
+    logger.warn("Fallback provider status check failed", {
+      providerId,
+      error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+    });
+
+    return {
+      providerId,
+      available: false,
+    };
+  });
 }
 
 export async function getTranslationProvider(

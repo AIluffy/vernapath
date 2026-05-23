@@ -5,6 +5,7 @@ import type {
   TranslationBatchRequest,
   TranslationProviderContext,
 } from "~/lib/domains/translation-runtime";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 type AnylangBatchExecutor = (
   translator: TranslatorInstanceMembers,
@@ -60,7 +61,7 @@ export function createAnylangSchedulerBatchExecutor(
       createSchedulerCache(providerVariant),
     );
 
-    return Promise.all(
+    const results = await Promise.allSettled(
       request.texts.map((text) =>
         scheduler.translate(text, sourceLanguage, request.targetLanguage, {
           context: `${providerVariant}:${request.targetLanguage}`,
@@ -69,5 +70,19 @@ export function createAnylangSchedulerBatchExecutor(
         }),
       ),
     );
+
+    return results.map((result, index) => {
+      if (result.status === "fulfilled") {
+        return result.value;
+      }
+
+      const text = request.texts[index] ?? "";
+      reportSuppressedError("anylang-scheduler", "Failed to translate batch item.", result.reason, {
+        providerVariant,
+        index,
+        targetLanguage: request.targetLanguage,
+      });
+      return text;
+    });
   };
 }

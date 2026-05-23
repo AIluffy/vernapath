@@ -1,6 +1,7 @@
 <script lang="ts">
   import SettingRow from "../SettingRow.svelte";
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
+  import { DEFAULT_AI_REQUEST_TIMEOUT_MS } from "~/lib/domains/ai/runtime/constants";
   import type { ProvidersExperimentalModel } from "../../lib/settings-page-model";
   import { formatStoredAt } from "./experimental-section-helpers";
 
@@ -128,7 +129,7 @@
         min="0"
         step="100"
         value={value.ai.timeoutMs === false ? "" : value.ai.timeoutMs}
-        placeholder="1500"
+        placeholder={String(DEFAULT_AI_REQUEST_TIMEOUT_MS)}
         onchange={(event) => {
           const nextValue = (event.currentTarget as HTMLInputElement).value.trim();
           return onAiTimeoutChange?.(nextValue ? Number(nextValue) : false);

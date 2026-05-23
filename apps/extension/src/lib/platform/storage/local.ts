@@ -122,7 +122,7 @@ export async function sendStorageProxyMessage(
     throw new Error("Extension runtime messaging is unavailable in this context.");
   }
 
-  return await new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     chromeApi.runtime?.sendMessage?.(message, (response) => {
       const runtimeError = chromeApi.runtime?.lastError?.message;
       if (runtimeError) {

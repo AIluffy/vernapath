@@ -288,6 +288,7 @@ vi.mock("~/lib/domains/translation/providers/anylang/transport-policy", () => ({
 
 import {
   clearTranslationRouteInspectionCache,
+  getFallbackProviderStatuses,
   inspectTranslationProviderCandidate,
   inspectTranslationProviderRoute,
   resolveNativeFirstRoute,
@@ -608,5 +609,47 @@ describe("translation router", () => {
     ).rejects.toThrow(
       "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
     );
+  });
+
+  it("keeps fallback provider status checks independent when one provider fails", async () => {
+    routeTestState.statuses.set(
+      "ollama",
+      createStatus({
+        id: "ollama",
+        label: "Ollama",
+        transport: "http-api",
+      }),
+    );
+    routeTestState.statuses.set(
+      "webllm",
+      createStatus({
+        id: "webllm",
+        label: "WebLLM",
+        transport: "browser-direct",
+      }),
+    );
+
+    const statuses = await getFallbackProviderStatuses({
+      sourceLanguage: "en",
+      targetLanguage: "fr",
+      settings: createSettings({
+        fallbackMode: "auto-fallback",
+      }),
+    });
+
+    expect(statuses).toEqual([
+      {
+        providerId: "ollama",
+        available: true,
+      },
+      {
+        providerId: "wasm-nmt",
+        available: false,
+      },
+      {
+        providerId: "webllm",
+        available: true,
+      },
+    ]);
   });
 });

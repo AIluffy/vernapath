@@ -3,7 +3,7 @@
   import LanguagesIcon from "@lucide/svelte/icons/languages";
   import { Button } from "~/components/ui/button/index.js";
   import type { LanguageUiStatus } from "~/lib/domains/language/types";
-  import StatusBadge from "./StatusBadge.svelte";
+  import LauncherStatusBadge from "./LauncherStatusBadge.svelte";
 
   interface Props {
     activeLanguage: string;
@@ -42,7 +42,7 @@
     <div class="floating-launcher-copy">
       <div class="floating-launcher-title-row">
         <p class="floating-launcher-title">{activeLanguage}</p>
-        <StatusBadge {status} />
+        <LauncherStatusBadge {status} />
       </div>
 
       <div class="floating-launcher-chip-row" aria-label="Launcher summary">

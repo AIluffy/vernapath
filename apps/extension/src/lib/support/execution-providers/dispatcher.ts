@@ -193,7 +193,7 @@ async function dispatchProviderTaskToExecutionHost(
   currentHost: ExecutionProviderContext["currentHost"],
 ): Promise<ProviderTaskResult | null> {
   if (executionHost === "background" && currentHost !== "background") {
-    return await runBackgroundTask<ProviderTaskResult>(payload);
+    return runBackgroundTask<ProviderTaskResult>(payload);
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {
@@ -211,7 +211,7 @@ async function dispatchTranslateTaskToExecutionHost(
   currentHost: ExecutionProviderContext["currentHost"],
 ): Promise<TranslateTaskResult | null> {
   if (executionHost === "background" && currentHost !== "background") {
-    return await runBackgroundTask<TranslateTaskResult>(payload);
+    return runBackgroundTask<TranslateTaskResult>(payload);
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {
@@ -229,7 +229,7 @@ async function dispatchTranslateBatchTaskToExecutionHost(
   currentHost: ExecutionProviderContext["currentHost"],
 ): Promise<TranslateBatchTaskResult | null> {
   if (executionHost === "background" && currentHost !== "background") {
-    return await runBackgroundTask<TranslateBatchTaskResult>(payload);
+    return runBackgroundTask<TranslateBatchTaskResult>(payload);
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {

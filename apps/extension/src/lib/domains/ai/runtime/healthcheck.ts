@@ -1,6 +1,5 @@
+import { DEFAULT_AI_REQUEST_TIMEOUT_MS } from "./constants";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
-
-const DEFAULT_TIMEOUT_MS = 1_500;
 
 export function normalizeBaseUrl(baseUrl?: string, fallback = "http://localhost:11434"): string {
   return (baseUrl || fallback).replace(/\/+$/, "");
@@ -9,7 +8,7 @@ export function normalizeBaseUrl(baseUrl?: string, fallback = "http://localhost:
 export async function fetchWithTimeout(
   input: string,
   init: RequestInit,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = DEFAULT_AI_REQUEST_TIMEOUT_MS,
 ): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
@@ -27,7 +26,7 @@ export async function fetchWithTimeout(
 export async function probeHttpEndpoint(
   baseUrl: string,
   path: string,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = DEFAULT_AI_REQUEST_TIMEOUT_MS,
 ): Promise<boolean> {
   try {
     const response = await fetchWithTimeout(
@@ -50,7 +49,7 @@ export async function probeHttpEndpoint(
 export async function readJsonWithTimeout<T>(
   input: string,
   init: RequestInit,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = DEFAULT_AI_REQUEST_TIMEOUT_MS,
 ): Promise<T | null> {
   try {
     const response = await fetchWithTimeout(input, init, timeoutMs);

@@ -1,0 +1,1 @@
+export const DEFAULT_AI_REQUEST_TIMEOUT_MS = 1_500;
