@@ -1,4 +1,4 @@
-import type { ThemePreference } from "~/lib/platform/storage/settings";
+import type { ThemePreference } from "~/lib/domains/settings/store";
 
 export type ResolvedThemeMode = "light" | "dark";
 

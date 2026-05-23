@@ -3,7 +3,7 @@ import {
   translateWithResolvedAiProvider,
 } from "~/lib/domains/ai/gateway";
 import type { AiTranslateInput, AiTranslateResult } from "~/lib/domains/ai/types";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings } from "~/lib/domains/settings/store";
 import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import { isManagedAiTranslationProviderId } from "~/lib/domains/translation/providers/base";
 

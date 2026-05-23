@@ -2,12 +2,11 @@ import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { PermissionStatusSummary } from "~/lib/platform/browser/permissions";
 import type { BrowserTargetCapabilities } from "~/lib/platform/browser/target";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
-import { getStoredWebLlmRuntimeState } from "~/lib/platform/storage/state";
-import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/domains/settings/store";
 import {
   getProviderSettingsEntry,
   getSelectedFallbackProviderId,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import {
   getRegisteredTranslationProviders,
   type ExtensionTranslationProvider,
@@ -339,6 +338,7 @@ async function collectProviderStatusSnapshot(
   currentMode: "lite" | "enhanced",
   browserTarget: BrowserTargetCapabilities,
   permissionSummary: PermissionStatusSummary,
+  webllmRuntimeState: StoredWebLlmRuntimeState | null,
 ): Promise<ProviderStatusSnapshot> {
   const nativeSupported = Boolean(
     capability?.supportedLanguages.some((option) => option.available),
@@ -374,7 +374,7 @@ async function collectProviderStatusSnapshot(
     nativeStatus: createNativeStatus(nativeSupported),
     registeredProviders,
     providerStatuses: new Map(providerStatuses),
-    webllmRuntimeState: await getStoredWebLlmRuntimeState(),
+    webllmRuntimeState,
   };
 }
 
@@ -935,6 +935,7 @@ export async function buildProviderSummaries(
   currentMode: "lite" | "enhanced",
   browserTarget: BrowserTargetCapabilities,
   permissionSummary: PermissionStatusSummary,
+  webllmRuntimeState: StoredWebLlmRuntimeState | null,
 ): Promise<ProviderSummary[]> {
   const snapshot = await collectProviderStatusSnapshot(
     capability,
@@ -942,6 +943,7 @@ export async function buildProviderSummaries(
     currentMode,
     browserTarget,
     permissionSummary,
+    webllmRuntimeState,
   );
   return createProviderSummaries(snapshot, settings);
 }

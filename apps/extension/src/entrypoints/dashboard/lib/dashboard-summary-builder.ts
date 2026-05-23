@@ -5,12 +5,16 @@ import { resolveRuntimeMode } from "~/lib/platform/runtime/mode-manager";
 import { getRecentLogEvents } from "~/lib/support/shared/logger";
 import { getMetricsSnapshot } from "~/lib/support/shared/metrics";
 import { buildProviderSummaries } from "~/lib/support/observability/provider-summary";
-import { getDismissedDashboardNoticeIds, getExtensionState } from "~/lib/platform/storage/state";
+import {
+  getDismissedDashboardNoticeIds,
+  getExtensionState,
+  getStoredWebLlmRuntimeState,
+} from "~/lib/platform/storage/state";
 import {
   createRecipeSiteHost,
   getSettings,
   getSelectedFallbackProviderId,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { getTranslationCacheSnapshot } from "~/lib/domains/translation/cache";
 import { getCapabilitySnapshot } from "./dashboard-capability-snapshot";
 import {
@@ -45,6 +49,7 @@ export async function getDashboardSummary(
     capabilityCache,
     recipeCache,
     translationCache,
+    webllmRuntimeState,
   ] = await Promise.all([
     getExtensionState(),
     resolveRuntimeMode(settings),
@@ -54,6 +59,7 @@ export async function getDashboardSummary(
     getCapabilityCacheSnapshot(),
     getRecipeCacheSnapshot(),
     getTranslationCacheSnapshot(),
+    getStoredWebLlmRuntimeState(),
   ]);
 
   const browserTarget = getBrowserTargetCapabilities();
@@ -65,6 +71,7 @@ export async function getDashboardSummary(
     requestedMode,
     browserTarget,
     capabilitySnapshot.permissionSummary,
+    webllmRuntimeState,
   );
   const enhancedProviderReady = providers.some(
     (provider) =>

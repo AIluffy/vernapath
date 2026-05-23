@@ -9,7 +9,7 @@ import type {
 import { normalizeLlmDetectorOutput } from "~/lib/support/shared/llm-detector-schema";
 import { clamp, uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/domains/ai/types";
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   generateWithResolvedAiProvider,

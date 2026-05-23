@@ -13,7 +13,7 @@ import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createLogger } from "~/lib/support/shared/logger";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
 import { resolveContentUiPlan } from "./content-ui-plan";
 import "./style.css";
 

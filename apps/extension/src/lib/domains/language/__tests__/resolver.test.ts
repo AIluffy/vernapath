@@ -45,7 +45,7 @@ vi.mock("~/lib/domains/language/inference/llm-detector", () => ({
   inferLanguageCapabilityWithLlm: mocks.inferLanguageCapabilityWithLlm,
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getResolvedRuntimePolicy: mocks.getResolvedRuntimePolicy,
   getSettings: mocks.getSettings,
 }));

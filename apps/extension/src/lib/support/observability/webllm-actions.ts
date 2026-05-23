@@ -1,5 +1,5 @@
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings } from "~/lib/domains/settings/store";
 
 export async function retryWebLlmOffscreenRuntime(): Promise<void> {
   const settings = await getSettings();

@@ -1,6 +1,6 @@
 import { runOffscreenTask } from "~/lib/platform/browser/offscreen";
 import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/messaging/protocol";
-import { getSettings, getProviderSettingsEntry } from "~/lib/platform/storage/settings";
+import { getSettings, getProviderSettingsEntry } from "~/lib/domains/settings/store";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getExecutionProviderById, hasExecutionCapability } from "./registry";
 import { createLogger } from "~/lib/support/shared/logger";

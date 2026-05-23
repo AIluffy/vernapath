@@ -9,7 +9,7 @@ import {
   setProviderTransport,
   setSelectedFallbackModel,
   updateSettings,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import type { RuntimeSummary } from "~/lib/support/observability/runtime-summary";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";

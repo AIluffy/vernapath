@@ -34,7 +34,7 @@ import type {
   AiTranslateResult,
   ResolvedAiExecutionConfig,
 } from "~/lib/domains/ai/types";
-import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
 
 export { refreshAiGatewayProviderHealth } from "~/lib/domains/ai/provider-health";
 

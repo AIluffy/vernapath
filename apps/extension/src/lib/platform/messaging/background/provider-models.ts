@@ -2,7 +2,7 @@ import { getAiProviderCredentials } from "~/lib/domains/ai/credentials";
 import { inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
 import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings } from "~/lib/domains/settings/store";
 
 type ProviderModelsMessage = Extract<ExtensionMessage, { type: "provider.models" }>;
 

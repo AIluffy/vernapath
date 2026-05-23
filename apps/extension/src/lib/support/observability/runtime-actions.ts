@@ -43,7 +43,7 @@ import {
   setWebllmAutoWarmup,
   setWebllmEnabled,
   type StartupMode,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { TranslationProviderContext } from "~/lib/domains/translation-runtime/index.js";

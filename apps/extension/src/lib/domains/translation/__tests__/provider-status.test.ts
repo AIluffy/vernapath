@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { normalizeFallbackTranslationSettings } from "~/lib/domains/translation/selection";
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import { buildProviderScopedTranslationProviderContext } from "../provider-status";
 
 describe("buildProviderScopedTranslationProviderContext", () => {

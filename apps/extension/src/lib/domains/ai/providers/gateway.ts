@@ -13,7 +13,7 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
-import { getProviderSettingsEntry, getSettings } from "~/lib/platform/storage/settings";
+import { getProviderSettingsEntry, getSettings } from "~/lib/domains/settings/store";
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalizedValue = value?.trim();

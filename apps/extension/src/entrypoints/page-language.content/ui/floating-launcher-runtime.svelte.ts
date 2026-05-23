@@ -10,7 +10,7 @@ import {
   getStoredWebLlmRuntimeState,
   getStoredWasmNmtRuntimeState,
 } from "~/lib/platform/storage/state";
-import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
 import {
   createFloatingProviderModelLoadPlan,
   createFloatingProviderSettingsModel,

@@ -8,7 +8,7 @@
     type DashboardPageRoute,
   } from "~/lib/platform/browser/dashboard-page";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-  import { getSettings, setThemePreference, type ThemePreference } from "~/lib/platform/storage/settings";
+  import { getSettings, setThemePreference, type ThemePreference } from "~/lib/domains/settings/store";
   import {
     applyDocumentTheme,
     coerceThemePreference,

@@ -12,7 +12,7 @@ import {
   type TranslationProviderStatus,
   type TranslationRouteAttemptReasonCode,
 } from "~/lib/domains/translation/providers/base";
-import { DEFAULT_SETTINGS, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { DEFAULT_SETTINGS, type ExtensionSettings } from "~/lib/domains/settings/store";
 
 const DEFAULT_ROUTER_POLICY_SETTINGS = DEFAULT_SETTINGS;
 

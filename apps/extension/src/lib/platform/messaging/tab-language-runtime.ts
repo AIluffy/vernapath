@@ -14,7 +14,7 @@ import {
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings } from "~/lib/domains/settings/store";
 import {
   DEFAULT_FALLBACK_LANGUAGE_CODES,
   resolveLanguageEntries,

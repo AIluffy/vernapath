@@ -4,7 +4,7 @@ import {
   getResolvedRuntimePolicy,
   getSettings,
   type ExtensionSettings,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { resolveRuntimePolicy, type ResolvedRuntimePolicy } from "~/lib/domains/settings/index";
 import { inferLanguageCapabilityWithLlm } from "~/lib/domains/language/inference/llm-detector";

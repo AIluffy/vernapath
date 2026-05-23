@@ -17,7 +17,7 @@ import {
   setDefaultMode,
   setSelectedFallbackProvider,
   setStartupMode,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { clearTranslationCacheScope } from "~/lib/domains/translation/cache";
 import {
   buildNoticeScope,

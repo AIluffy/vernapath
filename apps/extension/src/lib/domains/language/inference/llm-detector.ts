@@ -8,7 +8,7 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/domains/language/types";
 import { inferLanguageCapabilityWithAiUseCase } from "~/lib/domains/ai/use-cases/llm-detection";
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import { uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/domains/ai/types";
 

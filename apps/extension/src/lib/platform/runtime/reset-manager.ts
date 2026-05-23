@@ -4,7 +4,7 @@ import { clearTranslationCache } from "~/lib/domains/translation/cache";
 import { clearRecentLogEvents } from "~/lib/support/shared/logger";
 import { resetMetrics } from "~/lib/support/shared/metrics";
 import { resetRuntimeModeState } from "~/lib/platform/runtime/mode-manager";
-import { DEFAULT_SETTINGS, updateSettings } from "~/lib/platform/storage/settings";
+import { DEFAULT_SETTINGS, updateSettings } from "~/lib/domains/settings/store";
 import {
   clearStoredProviderStates,
   clearStoredTabSessionStates,

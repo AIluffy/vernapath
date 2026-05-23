@@ -1,4 +1,4 @@
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import { getExtensionState, updateExtensionState } from "~/lib/platform/storage/state";
 
 export type RuntimeMode = "lite" | "standard" | "enhanced" | "safe";

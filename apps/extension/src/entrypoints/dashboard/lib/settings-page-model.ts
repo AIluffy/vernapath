@@ -22,7 +22,7 @@ import type {
   LocaleNormalizationStrategy,
   StartupMode,
   ThemePreference,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
 export interface SettingsPageModel {

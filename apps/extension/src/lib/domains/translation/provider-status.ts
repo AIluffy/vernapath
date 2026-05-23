@@ -4,7 +4,7 @@ import {
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
 import { isRuntimeProviderEnabled } from "~/lib/platform/runtime/feature-flags";
-import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/domains/settings/store";
 import {
   getTranslationProviderById,
   getTranslationProviderTransport,

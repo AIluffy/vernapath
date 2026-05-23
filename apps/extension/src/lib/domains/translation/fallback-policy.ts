@@ -1,4 +1,4 @@
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
 import type {
   TranslationProviderContext,

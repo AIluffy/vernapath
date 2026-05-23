@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   unloadWebLlmHost: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
   setPreferredWebllmModel: mocks.setPreferredWebllmModel,
 }));

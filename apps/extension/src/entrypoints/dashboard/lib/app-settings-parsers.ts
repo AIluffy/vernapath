@@ -1,7 +1,7 @@
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import type { RuntimeMode } from "~/lib/platform/runtime/mode-manager";
-import type { StartupMode } from "~/lib/platform/storage/settings";
+import type { StartupMode } from "~/lib/domains/settings/store";
 import {
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,

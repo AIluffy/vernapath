@@ -13,7 +13,7 @@ import {
   setAiRetryCount,
   setAiSmallModel,
   setAiTimeout,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { dedupeStrings, parseDelimitedProviderIds } from "./app-settings-parsers";
 import { refreshAfter } from "./app-settings-action-refresh";

@@ -45,7 +45,7 @@ vi.mock("~/lib/platform/runtime/mode-manager", () => ({
   recordRuntimeSuccess: mocks.recordRuntimeSuccess,
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
 }));
 

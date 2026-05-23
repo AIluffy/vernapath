@@ -3,7 +3,7 @@ import {
   resolveLanguageEntries,
 } from "~/lib/domains/language/orchestrator";
 import { createLogger } from "~/lib/support/shared/logger";
-import { getSettings } from "~/lib/platform/storage/settings";
+import { getSettings } from "~/lib/domains/settings/store";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
 import type {
   ExtensionMessage,

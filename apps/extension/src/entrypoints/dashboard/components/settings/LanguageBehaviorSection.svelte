@@ -9,7 +9,7 @@
     DefaultPageBehavior,
     DetectionStrictness,
     LocaleNormalizationStrategy,
-  } from "~/lib/platform/storage/settings";
+  } from "~/lib/domains/settings/store";
 
   interface Props {
     value: LanguageBehaviorModel;

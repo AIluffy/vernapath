@@ -63,9 +63,9 @@ vi.mock("~/lib/support/shared/metrics", () => ({
   },
 }));
 
-vi.mock("~/lib/platform/storage/settings", async () => {
-  const actual = await vi.importActual<typeof import("~/lib/platform/storage/settings")>(
-    "~/lib/platform/storage/settings",
+vi.mock("~/lib/domains/settings/store", async () => {
+  const actual = await vi.importActual<typeof import("~/lib/domains/settings/store")>(
+    "~/lib/domains/settings/store",
   );
   return {
     ...actual,

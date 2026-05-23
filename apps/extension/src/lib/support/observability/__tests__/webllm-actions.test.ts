@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   requestOffscreenTask: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
 }));
 

@@ -10,7 +10,7 @@ import type {
   AiTranslateResult,
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
-import { getSettings, setPreferredWebllmModel } from "~/lib/platform/storage/settings";
+import { getSettings, setPreferredWebllmModel } from "~/lib/domains/settings/store";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
 type WebLlmOffscreenHostModule = typeof import("~/lib/domains/ai/runtime/webllm-offscreen-host");

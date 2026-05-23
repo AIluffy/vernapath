@@ -200,7 +200,7 @@ vi.mock("~/lib/domains/translation/selection", () => ({
   normalizeFallbackTranslationSettings: (settings: any) => settings,
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   DEFAULT_SETTINGS: createSettings(),
   getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
     settings.fallbackTranslation.selection.selectedProviderId,

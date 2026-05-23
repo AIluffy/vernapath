@@ -7,7 +7,7 @@ import {
   setFallbackProviderConfigField,
   setNativeFirst,
   type ExtensionSettings,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import { createFloatingProviderSettingsModel } from "./launcher-helpers";
 import { createFloatingLauncherLanguageController } from "./floating-launcher-language.svelte";

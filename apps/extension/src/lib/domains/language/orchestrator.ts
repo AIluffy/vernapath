@@ -10,13 +10,13 @@ import {
   invalidateRecipe,
   promoteRecipeToVerified,
 } from "~/lib/domains/language/recipe-cache";
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import {
   areLocalesEquivalent,
   getLocaleLabel,
   matchLocaleLoose,
 } from "~/lib/domains/language/normalization/locale-matcher";
-import { isRecipeSiteDisabled } from "~/lib/platform/storage/settings";
+import { isRecipeSiteDisabled } from "~/lib/domains/settings/store";
 import {
   captureLanguageSnapshot,
   verifyLanguageSwitch,

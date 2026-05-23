@@ -6,7 +6,7 @@ import { fetchWithTimeout, probeHttpEndpoint } from "~/lib/domains/ai/runtime/he
 import { setStoredAiProviderState } from "~/lib/domains/ai/runtime/model-state";
 import { getWebLlmProviderState } from "~/lib/domains/ai/runtime/webllm-runtime";
 import type { AiProviderHealthSnapshot, ResolvedAiExecutionConfig } from "~/lib/domains/ai/types";
-import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { dedupe } from "~/utils";
 

@@ -2,7 +2,7 @@ import {
   getResolvedRuntimePolicy,
   getSettings,
   type ExtensionSettings,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { resolveRuntimePolicy } from "~/lib/domains/settings/index";
 import { getExtensionState } from "~/lib/platform/storage/state";
 import { recordProviderSelection } from "~/lib/support/shared/metrics";

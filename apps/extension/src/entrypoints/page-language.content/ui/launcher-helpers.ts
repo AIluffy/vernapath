@@ -28,7 +28,7 @@ import {
   getTranslationProviderById,
   type TranslationProviderId,
 } from "~/lib/domains/translation/providers/base";
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 
 export interface FloatingProviderOption {
   value: TranslationProviderId;

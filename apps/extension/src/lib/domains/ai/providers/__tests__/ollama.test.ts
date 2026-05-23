@@ -17,7 +17,7 @@ vi.mock("ai", () => ({
   generateText: mocks.generateText,
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
 }));
 

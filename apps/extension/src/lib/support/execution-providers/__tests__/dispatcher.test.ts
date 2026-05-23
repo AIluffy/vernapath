@@ -50,7 +50,7 @@ vi.mock("~/lib/platform/browser/offscreen", () => ({
   runOffscreenTask: mocks.runOffscreenTask,
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
 }));

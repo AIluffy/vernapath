@@ -10,7 +10,7 @@ vi.mock("~/lib/domains/ai/credentials", () => ({
   getAiProviderCredentials: mocks.getAiProviderCredentials,
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
 }));
 

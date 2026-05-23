@@ -92,7 +92,7 @@ vi.mock("~/lib/platform/runtime/mode-manager", () => ({
   clearRuntimeModeOverride: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
   getSettings: mocks.getSettings,
   removeAiCustomProvider: vi.fn(),

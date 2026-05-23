@@ -7,7 +7,7 @@ import type {
   ExtensionSettings,
   StartupMode,
   ThemePreference,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";

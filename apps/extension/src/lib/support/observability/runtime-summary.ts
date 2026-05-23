@@ -1,4 +1,3 @@
-import { getActiveTab } from "~/lib/platform/browser/tabs";
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import {
@@ -11,28 +10,16 @@ import {
   type BrowserTargetCapabilities,
 } from "~/lib/platform/browser/target";
 import { getCapabilityCacheSnapshot } from "~/lib/domains/language/capability-cache";
-import {
-  DEFAULT_FALLBACK_LANGUAGE_CODES,
-  resolveLanguageEntries,
-} from "~/lib/domains/language/orchestrator";
+import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/domains/language/orchestrator";
 import { getRecipeCacheSnapshot } from "~/lib/domains/language/recipe-cache";
 import { getLocaleLabel } from "~/lib/domains/language/normalization/locale-matcher";
-import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
-import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
-import { sendTabMessage } from "~/lib/platform/messaging/rpc";
+import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import {
   listTabSessionStates,
-  getTabSessionState,
-  updateTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
-import { getLiveDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
 import { resolveRuntimeMode, type RuntimeMode } from "~/lib/platform/runtime/mode-manager";
-import {
-  createLogger,
-  getRecentLogEvents,
-  type RuntimeLogEvent,
-} from "~/lib/support/shared/logger";
+import { getRecentLogEvents, type RuntimeLogEvent } from "~/lib/support/shared/logger";
 import { getTranslationCacheSnapshot } from "~/lib/domains/translation/cache";
 import {
   buildProviderSummaries,
@@ -47,7 +34,7 @@ import {
   getSettings,
   getSelectedFallbackProviderId,
   type StartupMode,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { resolveLanguagePreference } from "~/lib/domains/language/language-preferences";
 import {
   getExtensionState,
@@ -69,8 +56,10 @@ import {
   buildPageRouteExplanation,
   type RouteTraceSummary,
 } from "~/lib/domains/translation/route-trace";
-
-const logger = createLogger("runtime-summary");
+import {
+  resolveCapabilityFromActiveTab,
+  type RuntimeTabCapabilityState,
+} from "~/lib/support/observability/runtime-tab-context";
 
 export type { ProviderId, ProviderSummary } from "~/lib/support/observability/provider-summary";
 export * from "./runtime-actions";
@@ -80,7 +69,7 @@ export interface RuntimeSummary {
   currentTabTitle?: string;
   currentTabUrl?: string;
   capability: SiteLanguageCapability | null;
-  entries: ResolvedLanguageEntry[];
+  entries: RuntimeTabCapabilityState["entries"];
   nativeSupported: boolean;
   lightweightMode: boolean;
   fallbackAvailable: boolean;
@@ -186,14 +175,6 @@ export const FALLBACK_PROVIDER_OPTIONS: Array<{
 
 export const PROVIDER_PRIORITY_OPTIONS = FALLBACK_PROVIDER_OPTIONS.map((option) => option.value);
 
-function createEmptyCapability(): SiteLanguageCapability {
-  return {
-    supportedLanguages: [],
-    switchMode: "unknown",
-    confidence: 0,
-  };
-}
-
 function createNeutralPermissionSummary(): PermissionStatusSummary {
   return {
     hasStorage: true,
@@ -205,139 +186,6 @@ function createNeutralPermissionSummary(): PermissionStatusSummary {
     missingOrigins: [],
     injectable: false,
   };
-}
-
-async function resolveCurrentRuntimeTabContext(): Promise<{
-  tabId?: number;
-  sessionState?: TabRuntimeSessionState | null;
-  title?: string;
-  url?: string;
-  analyzable: boolean;
-}> {
-  const activeTab = await getActiveTab();
-
-  if (activeTab?.id && activeTab.url && !isDashboardPageUrl(activeTab.url)) {
-    return {
-      tabId: activeTab.id,
-      sessionState: await getTabSessionState(activeTab.id),
-      title: activeTab.title,
-      url: activeTab.url,
-      analyzable: /^(https?:|file:)/.test(activeTab.url),
-    };
-  }
-
-  const liveTarget = await getLiveDashboardTargetTab();
-  if (liveTarget?.stored.tabId != null) {
-    return {
-      tabId: liveTarget.stored.tabId,
-      sessionState: await getTabSessionState(liveTarget.stored.tabId),
-      title: liveTarget.liveTab?.title ?? liveTarget.stored.title,
-      url: liveTarget.liveTab?.url ?? liveTarget.stored.url,
-      analyzable: liveTarget.analyzable,
-    };
-  }
-
-  return {
-    tabId: activeTab?.id,
-    sessionState: activeTab?.id != null ? await getTabSessionState(activeTab.id) : null,
-    title: activeTab?.title,
-    url: activeTab?.url,
-    analyzable: Boolean(activeTab?.url && /^(https?:|file:)/.test(activeTab.url)),
-  };
-}
-
-async function resolveCapabilityFromActiveTab(): Promise<{
-  activeTabId?: number;
-  capability: SiteLanguageCapability | null;
-  entries: ResolvedLanguageEntry[];
-  currentTabTitle?: string;
-  currentTabUrl?: string;
-  sessionState?: TabRuntimeSessionState | null;
-}> {
-  const runtimeTab = await resolveCurrentRuntimeTabContext();
-  if (!runtimeTab.tabId || !runtimeTab.url) {
-    const emptyCapability = createEmptyCapability();
-    return {
-      capability: null,
-      entries: resolveLanguageEntries(emptyCapability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
-    };
-  }
-
-  const sessionState = runtimeTab.sessionState;
-  if (!runtimeTab.analyzable) {
-    const emptyCapability = createEmptyCapability();
-    return {
-      activeTabId: runtimeTab.tabId,
-      capability: null,
-      entries: resolveLanguageEntries(emptyCapability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
-      currentTabTitle: runtimeTab.title,
-      currentTabUrl: runtimeTab.url,
-      sessionState,
-    };
-  }
-
-  if (
-    sessionState?.url === runtimeTab.url &&
-    sessionState.lastCapability &&
-    sessionState.lastCapabilityAt &&
-    Date.now() - new Date(sessionState.lastCapabilityAt).getTime() < 20_000
-  ) {
-    logger.debug("Using tab session capability snapshot", {
-      tabId: runtimeTab.tabId,
-      url: runtimeTab.url,
-    });
-    return {
-      activeTabId: runtimeTab.tabId,
-      capability: sessionState.lastCapability,
-      entries: resolveLanguageEntries(sessionState.lastCapability, [
-        ...DEFAULT_FALLBACK_LANGUAGE_CODES,
-      ]),
-      currentTabTitle: runtimeTab.title,
-      currentTabUrl: runtimeTab.url,
-      sessionState,
-    };
-  }
-
-  try {
-    const response = await sendTabMessage(runtimeTab.tabId, {
-      type: "language.resolve.local",
-    });
-
-    if (!response.ok) {
-      throw new Error(response.error);
-    }
-
-    const data = response.data as LanguageResolvePayload;
-    await updateTabSessionState(runtimeTab.tabId, {
-      url: runtimeTab.url,
-      title: runtimeTab.title,
-      lastCapability: data.capability,
-      lastCapabilityAt: new Date().toISOString(),
-    });
-
-    return {
-      activeTabId: runtimeTab.tabId,
-      capability: data.capability,
-      entries: data.entries,
-      currentTabTitle: runtimeTab.title,
-      currentTabUrl: runtimeTab.url,
-      sessionState: await getTabSessionState(runtimeTab.tabId),
-    };
-  } catch (error: unknown) {
-    logger.warn("Failed to resolve capability in active tab", {
-      error: error instanceof Error ? error.message : String(error),
-      tabId: runtimeTab.tabId,
-    });
-    const emptyCapability = createEmptyCapability();
-    return {
-      activeTabId: runtimeTab.tabId,
-      capability: null,
-      entries: resolveLanguageEntries(emptyCapability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
-      currentTabTitle: runtimeTab.title,
-      currentTabUrl: runtimeTab.url,
-      sessionState,
-    };
-  }
 }
 
 function getCounter(metrics: MetricsSnapshot, counterName: string): number {
@@ -440,6 +288,7 @@ export async function getRuntimeSummary(): Promise<RuntimeSummary> {
     requestedMode,
     browserTarget,
     permissionSummary,
+    webllmRuntimeState,
   );
   const enhancedProviderReady = providers.some((provider) => isReadyFallbackProvider(provider));
   const currentMode = requestedMode === "enhanced" && enhancedProviderReady ? "enhanced" : "lite";

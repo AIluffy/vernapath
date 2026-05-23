@@ -17,7 +17,7 @@ import {
   getProviderSettingsEntry,
   getSettings,
   type ExtensionSettings,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { buildDiagnosticsSummary } from "~/lib/support/diagnostics/diagnostics-contract";
 import {
   getRuntimeSummary,

@@ -30,7 +30,7 @@ import {
   type DetectionStrictness,
   type LocaleNormalizationStrategy,
   type QualityStrategy,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { switchPreferredWebllmModel } from "~/lib/support/observability/runtime-actions";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { buildOllamaBaseUrl } from "./app-settings-parsers";

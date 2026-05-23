@@ -14,7 +14,7 @@ import {
   type DefaultPageBehavior,
   type StartupMode,
   type ThemePreference,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";

@@ -11,7 +11,7 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
-import { getProviderSettingsEntry, getSettings } from "~/lib/platform/storage/settings";
+import { getProviderSettingsEntry, getSettings } from "~/lib/domains/settings/store";
 
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 

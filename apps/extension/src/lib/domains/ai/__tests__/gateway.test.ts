@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import type {
   AiCatalogProvider,
   AiGenerateResult,
@@ -37,7 +37,7 @@ function shiftProviderResult<TResult>(queue: Array<TResult | Error>, label: stri
   return result;
 }
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: async () => gatewayState.settings,
 }));
 

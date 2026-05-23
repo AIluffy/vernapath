@@ -2,7 +2,7 @@ import {
   getSettings,
   getFallbackTranslationProviderIds,
   type ExtensionSettings,
-} from "~/lib/platform/storage/settings";
+} from "~/lib/domains/settings/store";
 import {
   getTranslationProviderVariant,
   type TranslationProviderId,

@@ -5,7 +5,7 @@
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { GeneralSettingsModel } from "../../lib/settings-page-model";
-  import type { DefaultMode, StartupMode, ThemePreference } from "~/lib/platform/storage/settings";
+  import type { DefaultMode, StartupMode, ThemePreference } from "~/lib/domains/settings/store";
 
   interface Props {
     value: GeneralSettingsModel;

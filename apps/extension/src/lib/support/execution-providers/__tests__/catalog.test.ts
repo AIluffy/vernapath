@@ -16,7 +16,7 @@ vi.mock("~/lib/domains/translation/provider-definitions", () => ({
   listBuiltinTranslationProviderDefinitions: () => [],
 }));
 
-vi.mock("~/lib/platform/storage/settings", () => ({
+vi.mock("~/lib/domains/settings/store", () => ({
   getProviderSettingsEntry: () => ({}),
   getSettings: async () => ({}),
   setPreferredWebllmModel: async () => {},

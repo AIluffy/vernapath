@@ -168,7 +168,7 @@ import {
   setFallbackTranslationMode,
   setSelectedFallbackModel,
   setSelectedFallbackProvider,
-} from "../settings";
+} from "../store";
 
 describe("fallback translation settings", () => {
   beforeEach(() => {
