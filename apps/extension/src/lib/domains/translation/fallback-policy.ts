@@ -1,5 +1,5 @@
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
+import type { TranslationRouterSettings } from "~/lib/domains/translation/router-types";
 import type {
   TranslationProviderContext,
   TranslationProviderId,
@@ -22,7 +22,7 @@ export interface TranslationFallbackExecutionPlan {
 
 export interface TranslationFallbackPolicyContext {
   input: TranslationRequest;
-  settings: ExtensionSettings;
+  settings: TranslationRouterSettings;
   allowedProviderIds?: TranslationProviderId[];
 }
 

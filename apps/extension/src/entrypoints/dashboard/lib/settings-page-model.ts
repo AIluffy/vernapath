@@ -18,11 +18,11 @@ import type {
   DefaultMode,
   DefaultPageBehavior,
   DetectionStrictness,
-  ExtensionSettings,
   LocaleNormalizationStrategy,
   StartupMode,
   ThemePreference,
 } from "~/lib/domains/settings/store";
+import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 
 export interface SettingsPageModel {
@@ -178,17 +178,17 @@ const SECTION_FIELD_ALLOWLIST = {
     "preferredOllamaModel",
     "ollamaAutoDetect",
   ],
-} satisfies Record<SettingsLogicalSection, readonly (keyof ExtensionSettings)[]>;
+} satisfies Record<SettingsLogicalSection, readonly (keyof AppSettingsSnapshot)[]>;
 
 export function applySettingsSectionPatch(
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   section: SettingsLogicalSection,
-  patch: Partial<ExtensionSettings>,
-): ExtensionSettings {
-  const allowedFields = new Set<keyof ExtensionSettings>(SECTION_FIELD_ALLOWLIST[section]);
+  patch: Partial<AppSettingsSnapshot>,
+): AppSettingsSnapshot {
+  const allowedFields = new Set<keyof AppSettingsSnapshot>(SECTION_FIELD_ALLOWLIST[section]);
   const filteredPatch = Object.fromEntries(
-    Object.entries(patch).filter(([key]) => allowedFields.has(key as keyof ExtensionSettings)),
-  ) as Partial<ExtensionSettings>;
+    Object.entries(patch).filter(([key]) => allowedFields.has(key as keyof AppSettingsSnapshot)),
+  ) as Partial<AppSettingsSnapshot>;
 
   return {
     ...settings,

@@ -8,16 +8,16 @@ import { getAiHealthStore } from "~/lib/domains/ai/health";
 import type { AiCatalogProvider } from "~/lib/domains/ai/types";
 import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
-import { resolveRuntimePolicy } from "~/lib/domains/settings/index";
+import { resolveRuntimePolicy } from "~/lib/support/runtime-policy";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import { getRegisteredTranslationProviders } from "~/lib/domains/translation/providers/base";
 import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
+import { getProviderSettingsEntry } from "~/lib/domains/translation/settings-store";
 import {
-  getProviderSettingsEntry,
-  getSettings,
-  type ExtensionSettings,
-} from "~/lib/domains/settings/store";
+  getAppSettingsSnapshot,
+  type AppSettingsSnapshot,
+} from "~/lib/support/app-settings-snapshot";
 import { buildDiagnosticsSummary } from "~/lib/support/diagnostics/diagnostics-contract";
 import {
   getRuntimeSummary,
@@ -33,7 +33,7 @@ import {
 import { dedupeStrings, parseOllamaBaseUrl } from "./app-settings-parsers";
 
 function resolveAiProviderBaseUrl(
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   provider: AiCatalogProvider,
 ): string | undefined {
   const providerOverride = settings.ai.providerOverrides[provider.id];
@@ -48,7 +48,7 @@ function resolveAiProviderBaseUrl(
   );
 }
 
-function isAiProviderEnabled(settings: ExtensionSettings, providerId: string): boolean {
+function isAiProviderEnabled(settings: AppSettingsSnapshot, providerId: string): boolean {
   if (settings.ai.disabledProviders.includes(providerId)) {
     return false;
   }
@@ -63,7 +63,7 @@ function isAiProviderEnabled(settings: ExtensionSettings, providerId: string): b
 function createSyntheticAiModelOption(
   provider: AiCatalogProvider,
   modelId: string,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
 ): AppSettingsAiModelOption {
   const customProvider = settings.ai.customProviders[provider.id];
   const providerOverride = settings.ai.providerOverrides[provider.id];
@@ -83,7 +83,7 @@ function createSyntheticAiModelOption(
 }
 
 function buildAiSummary(input: {
-  settings: ExtensionSettings;
+  settings: AppSettingsSnapshot;
   catalogProviders: AiCatalogProvider[];
   modelOptions: AppSettingsAiModelOption[];
   credentialStore: Awaited<ReturnType<typeof getAiCredentialStore>>;
@@ -194,7 +194,7 @@ function getConfigFieldValue(
 }
 
 function buildFallbackProviderDefinition(
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   providers: ProviderSummary[],
 ): AppSettingsSummary["fallbackProviderDefinition"] {
   const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
@@ -220,7 +220,7 @@ function buildFallbackProviderDefinition(
 }
 
 function buildFallbackProviderConfigFields(
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   ollamaModelOptions: string[],
   lmstudioModelOptions: string[],
 ): AppSettingsSummary["fallbackProviderConfigFields"] {
@@ -253,7 +253,7 @@ function buildFallbackProviderConfigFields(
 }
 
 async function listSelectedLmStudioModels(
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   credentialStore: Awaited<ReturnType<typeof getAiCredentialStore>>,
 ): Promise<string[]> {
   if (settings.fallbackTranslation.selection.selectedProviderId !== "lmstudio") {
@@ -267,7 +267,7 @@ async function listSelectedLmStudioModels(
 }
 
 export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
-  const settings = await getSettings();
+  const settings = await getAppSettingsSnapshot();
   const policy = resolveRuntimePolicy(settings);
   const runtime = await getRuntimeSummary();
   const [catalog, credentialStore, healthStore] = await Promise.all([

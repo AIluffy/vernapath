@@ -13,11 +13,16 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
-import { getProviderSettingsEntry, getSettings } from "~/lib/domains/settings/store";
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalizedValue = value?.trim();
   return normalizedValue ? normalizedValue : undefined;
+}
+
+async function getGatewayProviderSettings() {
+  const { getProviderSettingsEntry, getTranslationSettings } =
+    await import("~/lib/domains/translation/settings-store");
+  return getProviderSettingsEntry(await getTranslationSettings(), "gateway");
 }
 
 function createGatewayMessages(input: AiGenerateInput) {
@@ -47,8 +52,7 @@ function createSystemPrompt(input: AiGenerateInput): string | undefined {
 async function resolveGatewayConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<{ baseUrl?: string; modelId?: string }> {
-  const settings = await getSettings();
-  const providerSettings = getProviderSettingsEntry(settings, "gateway");
+  const providerSettings = await getGatewayProviderSettings();
 
   return {
     baseUrl:

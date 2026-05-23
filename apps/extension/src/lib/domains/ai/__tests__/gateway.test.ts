@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
 import type {
   AiCatalogProvider,
   AiGenerateResult,
@@ -9,7 +8,7 @@ import type {
 } from "../types";
 
 const gatewayState = vi.hoisted(() => ({
-  settings: null as ExtensionSettings | null,
+  settings: null as AiSettings | null,
   catalog: null as {
     source: string;
     updatedAt: string;
@@ -37,8 +36,8 @@ function shiftProviderResult<TResult>(queue: Array<TResult | Error>, label: stri
   return result;
 }
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: async () => gatewayState.settings,
+vi.mock("~/lib/domains/ai/settings-store", () => ({
+  getAiSettings: async () => gatewayState.settings,
 }));
 
 vi.mock("~/lib/domains/ai/catalog", () => ({
@@ -140,27 +139,18 @@ function createProvider(providerId: string, modelIds: string[]): AiCatalogProvid
   };
 }
 
-function createSettings(ai: Partial<AiSettings>): ExtensionSettings {
+function createSettings(ai: Partial<AiSettings>): AiSettings {
   return {
-    ai: {
-      smallModel: "webllm/Llama-3.2-1B-Instruct-q4f16_1-MLC",
-      enabledProviders: [],
-      disabledProviders: [],
-      providerOverrides: {},
-      customProviders: {},
-      retryCount: 2,
-      timeoutMs: 1_500,
-      catalogMaxAgeHours: 24,
-      ...ai,
-    },
-    fallbackTranslation: {
-      mode: "strict-selected-provider",
-      selection: {
-        selectedProviderId: "ollama",
-      },
-      providerConfigs: {},
-    },
-  } as ExtensionSettings;
+    smallModel: "webllm/Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    enabledProviders: [],
+    disabledProviders: [],
+    providerOverrides: {},
+    customProviders: {},
+    retryCount: 2,
+    timeoutMs: 1_500,
+    catalogMaxAgeHours: 24,
+    ...ai,
+  };
 }
 
 function createReadyHealthStore(providerIds: string[]): AiHealthStore["providers"] {
@@ -323,7 +313,7 @@ describe("ai gateway resolved execution", () => {
       },
       resolved,
       {
-        retryCount: settings.ai.retryCount,
+        retryCount: settings.retryCount,
       },
     );
 

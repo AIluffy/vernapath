@@ -27,6 +27,7 @@ export type TranslationProviderExecutionHost = "background" | "offscreen";
 export interface TranslationProviderDefinitionDefaultConfig {
   enabled?: boolean;
   transport?: TranslationTransport;
+  supportedTransports?: readonly TranslationTransport[];
   baseUrl?: string;
   model?: string;
   loadPolicy?: ExecutionProviderLoadPolicy;
@@ -68,6 +69,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     defaultConfig: {
       enabled: true,
       transport: "http-api",
+      supportedTransports: ["http-api"],
       baseUrl: DEFAULT_OLLAMA_BASE_URL,
       model: "",
       loadPolicy: "on-select",
@@ -95,6 +97,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     defaultConfig: {
       enabled: true,
       transport: "browser-direct",
+      supportedTransports: ["browser-direct"],
       model: DEFAULT_WEBLLM_MODEL,
       loadPolicy: "manual",
     },
@@ -119,6 +122,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     defaultConfig: {
       enabled: true,
       transport: "local-runtime",
+      supportedTransports: ["local-runtime"],
       loadPolicy: "on-select",
       registryUrl: DEFAULT_WASM_NMT_REGISTRY_URL,
     },
@@ -141,6 +145,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     defaultConfig: {
       enabled: false,
       transport: "http-api",
+      supportedTransports: ["http-api"],
       baseUrl: "",
       model: "",
     },
@@ -163,6 +168,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     defaultConfig: {
       enabled: false,
       transport: "http-api",
+      supportedTransports: ["http-api"],
       baseUrl: DEFAULT_LM_STUDIO_BASE_URL,
       model: "",
     },
@@ -185,6 +191,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
     defaultConfig: {
       enabled: true,
       transport: "local-runtime",
+      supportedTransports: ["local-runtime"],
     },
     configSchema: [TRANSPORT_CONFIG_FIELD],
     summary: {
@@ -264,6 +271,18 @@ function inferProviderRole(kind: ExecutionProviderKind): string {
   return getInferredProviderKindMeta(kind).role;
 }
 
+function normalizeSupportedTransports(
+  transport: TranslationTransport | undefined,
+  supportedTransports: readonly TranslationTransport[] | undefined,
+): TranslationTransport[] | undefined {
+  const transports = [...(supportedTransports ?? []), ...(transport ? [transport] : [])];
+  const normalized = transports.filter(
+    (candidate, index, collection) => collection.indexOf(candidate) === index,
+  );
+
+  return normalized.length > 0 ? normalized : undefined;
+}
+
 export function getTranslationProviderDefinition(
   providerId: string,
 ): TranslationProviderDefinition | undefined {
@@ -323,6 +342,10 @@ export function inferTranslationProviderDefinition(input: {
       enabled:
         input.meta?.capabilities?.[TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED] !== false,
       transport: input.meta?.recommendedTransport ?? input.meta?.transport,
+      supportedTransports: normalizeSupportedTransports(
+        input.meta?.recommendedTransport ?? input.meta?.transport,
+        input.meta?.supportedTransports,
+      ),
     },
     summary: {
       role: inferProviderRole(input.kind),

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { normalizeFallbackTranslationSettings } from "~/lib/domains/translation/selection";
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
-import { buildProviderScopedTranslationProviderContext } from "../provider-status";
+import {
+  buildProviderScopedTranslationProviderContext,
+  type TranslationProviderSettings,
+} from "../provider-status";
 
 describe("buildProviderScopedTranslationProviderContext", () => {
   it("passes translation API credential fields from provider config into provider context", () => {
@@ -17,7 +19,7 @@ describe("buildProviderScopedTranslationProviderContext", () => {
         },
       }),
       startupMode: "auto",
-    } as ExtensionSettings;
+    } satisfies TranslationProviderSettings;
 
     const context = buildProviderScopedTranslationProviderContext(settings, "microsoft-translator");
 
@@ -37,7 +39,7 @@ describe("buildProviderScopedTranslationProviderContext", () => {
         },
       }),
       startupMode: "lite",
-    } as ExtensionSettings;
+    } satisfies TranslationProviderSettings;
 
     const context = buildProviderScopedTranslationProviderContext(settings, "webllm");
 

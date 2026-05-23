@@ -1,15 +1,14 @@
-import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import {
   setExclusiveFallbackProvider,
+  setFallbackProviderConfigField,
   setFallbackTranslationMode,
   setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
   setProviderTransport,
   setSelectedFallbackModel,
-  updateSettings,
-} from "~/lib/domains/settings/store";
+} from "~/lib/domains/translation/settings-store";
 import type { RuntimeSummary } from "~/lib/support/observability/runtime-summary";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";
@@ -95,54 +94,11 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
     case "model":
       return saveSelectedFallbackModelValue(String(value));
     case "loadPolicy":
-      return refreshAfter(async () => {
-        await updateSettings({
-          fallbackTranslation: {
-            providerConfigs: {
-              [providerId]: {
-                loadPolicy: (String(value) || undefined) as ReturnType<
-                  typeof getFallbackProviderConfig
-                >["loadPolicy"],
-              },
-            },
-          },
-        });
-      });
     case "registryUrl":
-      return refreshAfter(async () => {
-        await updateSettings({
-          fallbackTranslation: {
-            providerConfigs: {
-              [providerId]: {
-                registryUrl: String(value) || undefined,
-              },
-            },
-          },
-        });
-      });
     case "apiKeyRef":
-      return refreshAfter(async () => {
-        await updateSettings({
-          fallbackTranslation: {
-            providerConfigs: {
-              [providerId]: {
-                apiKeyRef: String(value) || undefined,
-              },
-            },
-          },
-        });
-      });
     case "region":
       return refreshAfter(async () => {
-        await updateSettings({
-          fallbackTranslation: {
-            providerConfigs: {
-              [providerId]: {
-                region: String(value) || undefined,
-              },
-            },
-          },
-        });
+        await setFallbackProviderConfigField(providerId, fieldKey, value);
       });
     default:
       return getAppSettingsSummary();

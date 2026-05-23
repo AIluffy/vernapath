@@ -15,10 +15,10 @@ import {
   disableRecipeForHost,
   enableRecipeForHost,
   setDefaultMode,
-  setSelectedFallbackProvider,
   setStartupMode,
 } from "~/lib/domains/settings/store";
 import { clearTranslationCacheScope } from "~/lib/domains/translation/cache";
+import { setSelectedFallbackProvider } from "~/lib/domains/translation/settings-store";
 import {
   buildNoticeScope,
   getDashboardSummary,

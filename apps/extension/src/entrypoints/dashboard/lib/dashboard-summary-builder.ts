@@ -10,11 +10,9 @@ import {
   getExtensionState,
   getStoredWebLlmRuntimeState,
 } from "~/lib/platform/storage/state";
-import {
-  createRecipeSiteHost,
-  getSettings,
-  getSelectedFallbackProviderId,
-} from "~/lib/domains/settings/store";
+import { createRecipeSiteHost } from "~/lib/domains/settings/store";
+import { getSelectedFallbackProviderId } from "~/lib/domains/translation/settings-store";
+import { getAppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import { getTranslationCacheSnapshot } from "~/lib/domains/translation/cache";
 import { getCapabilitySnapshot } from "./dashboard-capability-snapshot";
 import {
@@ -39,7 +37,7 @@ export { buildNoticeScope } from "./dashboard-summary-presenters";
 export async function getDashboardSummary(
   options: { forceFresh?: boolean } = {},
 ): Promise<DashboardSummary> {
-  const settings = await getSettings();
+  const settings = await getAppSettingsSnapshot();
   const [
     extensionState,
     runtimeModeState,

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(),
+  getTranslationSettings: vi.fn(),
   requestOffscreenTask: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getTranslationSettings: mocks.getTranslationSettings,
 }));
 
 vi.mock("~/lib/platform/messaging/rpc", () => ({
@@ -18,7 +18,7 @@ import { retryWebLlmOffscreenRuntime } from "../webllm-actions";
 describe("WebLLM observability actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue({
+    mocks.getTranslationSettings.mockResolvedValue({
       preferredWebllmModel: "SmolLM2-360M-Instruct-q4f16_1-MLC",
     });
   });

@@ -1,16 +1,17 @@
 export * from "./types";
 export * from "./user-settings";
 export * from "./system-tuning";
-export * from "./resolved-policy";
 
-import type {
-  ExtensionSettingsShape,
-  ProviderRuntimeSettings,
-  SystemTuning,
-  UserSettings,
-} from "./types";
+import type { SystemTuning, UserSettings } from "./types";
 
-export function getUserSettingsSlice(settings: ExtensionSettingsShape): UserSettings {
+export type SettingsState = UserSettings & SystemTuning;
+
+export function normalizeProviderString(value: string | undefined): string | undefined {
+  const normalizedValue = value?.trim();
+  return normalizedValue ? normalizedValue : undefined;
+}
+
+export function getUserSettingsSlice(settings: Partial<SettingsState>): UserSettings {
   const {
     themePreference,
     sourceLanguage,
@@ -22,7 +23,6 @@ export function getUserSettingsSlice(settings: ExtensionSettingsShape): UserSett
     showFloatingSwitcher,
     disabledRecipeHosts,
     debug,
-    fallbackTranslation,
   } = settings;
 
   return {
@@ -36,11 +36,10 @@ export function getUserSettingsSlice(settings: ExtensionSettingsShape): UserSett
     showFloatingSwitcher,
     disabledRecipeHosts,
     debug,
-    fallbackTranslation,
-  };
+  } as UserSettings;
 }
 
-export function getSystemTuningSlice(settings: ExtensionSettingsShape): SystemTuning {
+export function getSystemTuningSlice(settings: Partial<SettingsState>): SystemTuning {
   const {
     enableSiteRecipeCache,
     startupMode,
@@ -85,33 +84,5 @@ export function getSystemTuningSlice(settings: ExtensionSettingsShape): SystemTu
     ollamaHealthCheckIntervalMinutes,
     maxRecentLogs,
     maxCacheEntries,
-  };
-}
-
-export function getProviderRuntimeSettingsSlice(
-  settings: ExtensionSettingsShape,
-): ProviderRuntimeSettings {
-  const {
-    ai,
-    ollamaBaseUrl,
-    preferredOllamaModel,
-    ollamaAutoDetect,
-    webllmEnabled,
-    webllmAutoWarmup,
-    preferredWebllmModel,
-    wasmNmtEnabled,
-    wasmNmtAutoInitialize,
-  } = settings;
-
-  return {
-    ai,
-    ollamaBaseUrl,
-    preferredOllamaModel,
-    ollamaAutoDetect,
-    webllmEnabled,
-    webllmAutoWarmup,
-    preferredWebllmModel,
-    wasmNmtEnabled,
-    wasmNmtAutoInitialize,
-  };
+  } as SystemTuning;
 }

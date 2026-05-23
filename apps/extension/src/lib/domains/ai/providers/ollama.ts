@@ -16,7 +16,6 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
-import { getSettings } from "~/lib/domains/settings/store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { createLogger } from "~/lib/support/shared/logger";
 
@@ -24,6 +23,23 @@ export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 export const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
 
 const logger = createLogger("ollama-provider");
+
+interface ResolvedOllamaConfig {
+  baseUrl: string;
+  modelId: string;
+}
+
+async function getOllamaTranslationSettings(): Promise<{
+  ollamaBaseUrl: string;
+  preferredOllamaModel: string;
+}> {
+  const { getTranslationSettings } = await import("~/lib/domains/translation/settings-store");
+  const settings = await getTranslationSettings();
+  return {
+    ollamaBaseUrl: settings.ollamaBaseUrl,
+    preferredOllamaModel: settings.preferredOllamaModel,
+  };
+}
 
 interface OllamaModelListResponse {
   models?: Array<{ name?: string; id?: string; model?: string }>;
@@ -309,8 +325,8 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
 
 async function getResolvedConfig(
   overrides: AiProviderExecutionContext = {},
-): Promise<{ baseUrl: string; modelId: string }> {
-  const settings = await getSettings();
+): Promise<ResolvedOllamaConfig> {
+  const settings = await getOllamaTranslationSettings();
   const baseUrl = normalizeBaseUrl(
     overrides.baseUrl ?? settings.ollamaBaseUrl,
     DEFAULT_OLLAMA_BASE_URL,
@@ -325,8 +341,11 @@ async function getResolvedConfig(
   return { baseUrl, modelId };
 }
 
-async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiProviderState> {
-  const { baseUrl, modelId } = await getResolvedConfig(input);
+async function createStatus(
+  input: AiProviderExecutionContext = {},
+  resolvedConfig?: ResolvedOllamaConfig,
+): Promise<AiProviderState> {
+  const { baseUrl, modelId } = resolvedConfig ?? (await getResolvedConfig(input));
   const inspection = await inspectOllamaEndpoint(baseUrl);
 
   const state: AiProviderState = {
@@ -346,6 +365,16 @@ async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiP
     message: state.message,
   });
   return state;
+}
+
+async function ensureReadyWithResolvedConfig(
+  input: AiProviderExecutionContext = {},
+  resolvedConfig?: ResolvedOllamaConfig,
+): Promise<void> {
+  const status = await createStatus(input, resolvedConfig);
+  if (!status.available) {
+    throw new Error(status.message ?? "Ollama is not ready.");
+  }
 }
 
 async function generateViaAiSdk(input: AiGenerateInput, modelId: string, baseUrl: string) {
@@ -409,15 +438,13 @@ export const ollamaAiProvider: AiProvider = {
     return createStatus(input);
   },
   async ensureReady(input) {
-    const status = await createStatus(input);
-    if (!status.available) {
-      throw new Error(status.message ?? "Ollama is not ready.");
-    }
+    await ensureReadyWithResolvedConfig(input);
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
-    const { baseUrl, modelId } = await getResolvedConfig(input);
+    const resolvedConfig = await getResolvedConfig(input);
+    const { baseUrl, modelId } = resolvedConfig;
     logger.info("Ollama generate starting", { model: modelId, baseUrl });
-    await this.ensureReady?.(input);
+    await ensureReadyWithResolvedConfig(input, resolvedConfig);
 
     const result = await generateViaAiSdk(input, modelId, baseUrl);
     if (!result.text) {

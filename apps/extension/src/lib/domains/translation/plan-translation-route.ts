@@ -1,8 +1,8 @@
+import { getSettings } from "~/lib/domains/settings/store";
 import {
-  getSettings,
   getFallbackTranslationProviderIds,
-  type ExtensionSettings,
-} from "~/lib/domains/settings/store";
+  getTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 import {
   getTranslationProviderVariant,
   type TranslationProviderId,
@@ -17,12 +17,13 @@ import type {
   TranslationFallbackPolicyContext,
   TranslationFallbackRouteCandidate,
 } from "./fallback-policy";
+import type { TranslationRouterSettings } from "~/lib/domains/translation/router-types";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 import { dedupe } from "~/utils";
 
 export interface TranslationRoutePlan {
   request: TranslationRequest;
-  settings: ExtensionSettings;
+  settings: TranslationRouterSettings;
   primary: TranslationFallbackRouteCandidate;
   fallbacks: TranslationFallbackRouteCandidate[];
   allowedProviderIds?: TranslationProviderId[];
@@ -72,7 +73,7 @@ const strictSelectedProviderPolicy: TranslationFallbackPolicy = {
 
 async function collectExplicitAutoFallbackCandidates(
   input: TranslationRequest,
-  settings: ExtensionSettings,
+  settings: TranslationRouterSettings,
   allowedProviderIds: TranslationProviderId[] | undefined,
 ): Promise<TranslationFallbackRouteCandidate[]> {
   const orderedProviderIds = dedupe(getFallbackTranslationProviderIds(settings)).filter(
@@ -126,7 +127,7 @@ const explicitAutoFallbackPolicy: TranslationFallbackPolicy = {
   },
 };
 
-function resolveFallbackPolicy(settings: ExtensionSettings): TranslationFallbackPolicy {
+function resolveFallbackPolicy(settings: TranslationRouterSettings): TranslationFallbackPolicy {
   return settings.fallbackTranslation.mode === "auto-fallback"
     ? explicitAutoFallbackPolicy
     : strictSelectedProviderPolicy;
@@ -135,11 +136,16 @@ function resolveFallbackPolicy(settings: ExtensionSettings): TranslationFallback
 export async function planTranslationRoute(
   input: TranslationRequest,
   options: {
-    settings?: ExtensionSettings;
+    settings?: TranslationRouterSettings;
     allowedProviderIds?: TranslationProviderId[];
   } = {},
 ): Promise<TranslationRoutePlan> {
-  const settings = options.settings ?? (await getSettings());
+  const settings =
+    options.settings ??
+    ({
+      ...(await getSettings()),
+      ...(await getTranslationSettings()),
+    } satisfies TranslationRouterSettings);
   const policy = resolveFallbackPolicy(settings);
   const fallbackPolicy = await policy.createExecutionPlan({
     input,

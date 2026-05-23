@@ -4,7 +4,9 @@ import { clearTranslationCache } from "~/lib/domains/translation/cache";
 import { clearRecentLogEvents } from "~/lib/support/shared/logger";
 import { resetMetrics } from "~/lib/support/shared/metrics";
 import { resetRuntimeModeState } from "~/lib/platform/runtime/mode-manager";
-import { DEFAULT_SETTINGS, updateSettings } from "~/lib/domains/settings/store";
+import { resetAiSettings } from "~/lib/domains/ai/settings-store";
+import { resetSettings } from "~/lib/domains/settings/store";
+import { resetTranslationSettings } from "~/lib/domains/translation/settings-store";
 import {
   clearStoredProviderStates,
   clearStoredTabSessionStates,
@@ -53,7 +55,9 @@ export async function resetProviderStates(): Promise<void> {
 }
 
 export async function resetAllSettings(): Promise<void> {
-  await updateSettings(DEFAULT_SETTINGS);
+  await resetSettings();
+  await resetTranslationSettings();
+  await resetAiSettings();
   await resetCaches();
   await resetProviderStates();
 }

@@ -13,7 +13,7 @@ import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createLogger } from "~/lib/support/shared/logger";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
+import { getSettings, type SettingsState } from "~/lib/domains/settings/store";
 import { resolveContentUiPlan } from "./content-ui-plan";
 import "./style.css";
 
@@ -71,7 +71,7 @@ export default defineContentScript({
     let mounted = false;
     let progressMounted = false;
 
-    async function warmCaches(settings: ExtensionSettings): Promise<void> {
+    async function warmCaches(settings: SettingsState): Promise<void> {
       if (!settings.recipeCacheEnabled) {
         return;
       }
@@ -230,27 +230,26 @@ export default defineContentScript({
         return;
       }
 
-      const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
-        | ExtensionSettings
-        | undefined;
-      if (!nextSettings) {
+      if (!changes[STORAGE_KEYS.settings]?.newValue) {
         return;
       }
 
-      const nextUiPlan = resolveContentUiPlan(nextSettings);
-      const uiPlanChanged =
-        nextUiPlan.showContentUi !== currentUiPlan.showContentUi ||
-        nextUiPlan.showCompactLauncher !== currentUiPlan.showCompactLauncher;
-      const compactTargetChanged =
-        nextUiPlan.showCompactLauncher &&
-        nextSettings.defaultTargetLanguage !== currentSettings.defaultTargetLanguage;
+      void getSettings().then((nextSettings) => {
+        const nextUiPlan = resolveContentUiPlan(nextSettings);
+        const uiPlanChanged =
+          nextUiPlan.showContentUi !== currentUiPlan.showContentUi ||
+          nextUiPlan.showCompactLauncher !== currentUiPlan.showCompactLauncher;
+        const compactTargetChanged =
+          nextUiPlan.showCompactLauncher &&
+          nextSettings.defaultTargetLanguage !== currentSettings.defaultTargetLanguage;
 
-      currentSettings = nextSettings;
-      currentUiPlan = nextUiPlan;
+        currentSettings = nextSettings;
+        currentUiPlan = nextUiPlan;
 
-      if (uiPlanChanged || compactTargetChanged) {
-        void syncUi();
-      }
+        if (uiPlanChanged || compactTargetChanged) {
+          void syncUi();
+        }
+      });
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
     providers,
     providerSettings,
     definitions,
-    getSettings: vi.fn(async () => ({})),
+    getTranslationSettings: vi.fn(async () => ({})),
     runOffscreenTask: vi.fn(),
     sendMessage: vi.fn(),
     getProviderSettingsEntry: vi.fn((_settings: unknown, providerId: string) => {
@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => {
       for (const key of Object.keys(definitions)) {
         delete definitions[key];
       }
-      mocks.getSettings.mockResolvedValue({});
+      mocks.getTranslationSettings.mockResolvedValue({});
     },
   };
 });
@@ -50,8 +50,8 @@ vi.mock("~/lib/platform/browser/offscreen", () => ({
   runOffscreenTask: mocks.runOffscreenTask,
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getTranslationSettings: mocks.getTranslationSettings,
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
 }));
 

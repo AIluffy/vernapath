@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   updateSettings: vi.fn(),
+  getAiSettings: vi.fn(),
   getSettings: vi.fn(),
+  getTranslationSettings: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
+  setFallbackProviderConfigField: vi.fn(),
+  setFallbackTranslationMode: vi.fn(),
   setExclusiveFallbackProvider: vi.fn(),
   getRuntimeSummary: vi.fn(),
   inferTranslationProviderDefinition: vi.fn(),
@@ -93,17 +97,7 @@ vi.mock("~/lib/platform/runtime/mode-manager", () => ({
 }));
 
 vi.mock("~/lib/domains/settings/store", () => ({
-  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
   getSettings: mocks.getSettings,
-  removeAiCustomProvider: vi.fn(),
-  setAiCatalogMaxAgeHours: vi.fn(),
-  setAiCustomProvider: vi.fn(),
-  setAiDisabledProviders: vi.fn(),
-  setAiEnabledProviders: vi.fn(),
-  setAiProviderOverride: vi.fn(),
-  setAiRetryCount: vi.fn(),
-  setAiSmallModel: vi.fn(),
-  setAiTimeout: vi.fn(),
   setAutoFallback: vi.fn(),
   setAutoSwitchToDefaultLanguage: vi.fn(),
   setAutoVerify: vi.fn(),
@@ -115,7 +109,6 @@ vi.mock("~/lib/domains/settings/store", () => ({
   setDetectionStrictness: vi.fn(),
   setDiagnosticsEnabled: vi.fn(),
   setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
-  setFallbackTranslationMode: vi.fn(),
   setLlmRecipeAssistEnabled: vi.fn(),
   setLocaleNormalizationStrategy: vi.fn(),
   setMaxCacheEntries: vi.fn(),
@@ -123,33 +116,57 @@ vi.mock("~/lib/domains/settings/store", () => ({
   setMaxRetry: vi.fn(),
   setMinConfidenceForSkippingLlm: vi.fn(),
   setNativeFirst: vi.fn(),
-  setOllamaAutoDetect: vi.fn(),
-  setOllamaBaseUrl: vi.fn(),
   setOllamaHealthCheckIntervalMinutes: vi.fn(),
   setPerformanceTracingEnabled: vi.fn(),
-  setProviderBaseUrl: vi.fn(),
-  setProviderEnabled: vi.fn(),
-  setProviderModel: vi.fn(),
-  setPreferredOllamaModel: vi.fn(),
-  setProviderTransport: vi.fn(),
   setQualityStrategy: vi.fn(),
   setRecipeCacheEnabled: vi.fn(),
   setRecipeCacheTtlHours: vi.fn(),
   setShowFloatingSwitcher: vi.fn(),
   setSourceLanguage: vi.fn(),
   setStartupMode: vi.fn(),
-  setSelectedFallbackModel: vi.fn(),
-  setSelectedFallbackProvider: vi.fn(),
   setThemePreference: vi.fn(),
   setTranslationCacheEnabled: vi.fn(),
+  updateSettings: mocks.updateSettings,
+}));
+
+vi.mock("~/lib/domains/ai/settings-store", () => ({
+  getAiSettings: mocks.getAiSettings,
+  removeAiCustomProvider: vi.fn(),
+  setAiCatalogMaxAgeHours: vi.fn(),
+  setAiCustomProvider: vi.fn(),
+  setAiDisabledProviders: vi.fn(),
+  setAiEnabledProviders: vi.fn(),
+  setAiProviderOverride: vi.fn(),
+  setAiRetryCount: vi.fn(),
+  setAiSmallModel: vi.fn(),
+  setAiTimeout: vi.fn(),
+}));
+
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
+  getSelectedFallbackProviderId: (settings: {
+    fallbackTranslation: { selection: { selectedProviderId: string } };
+  }) => settings.fallbackTranslation.selection.selectedProviderId,
+  getTranslationSettings: mocks.getTranslationSettings,
+  setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
+  setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
+  setFallbackTranslationMode: mocks.setFallbackTranslationMode,
+  setOllamaAutoDetect: vi.fn(),
+  setOllamaBaseUrl: vi.fn(),
+  setPreferredOllamaModel: vi.fn(),
+  setProviderBaseUrl: vi.fn(),
+  setProviderEnabled: vi.fn(),
+  setProviderModel: vi.fn(),
+  setProviderTransport: vi.fn(),
+  setSelectedFallbackModel: vi.fn(),
+  setSelectedFallbackProvider: vi.fn(),
   setWasmNmtAutoInitialize: vi.fn(),
   setWasmNmtEnabled: vi.fn(),
   setWebllmAutoWarmup: vi.fn(),
   setWebllmEnabled: vi.fn(),
-  updateSettings: mocks.updateSettings,
 }));
 
-vi.mock("~/lib/domains/settings/index", () => ({
+vi.mock("~/lib/support/runtime-policy", () => ({
   resolveRuntimePolicy: vi.fn(() => ({
     translation: {
       fallbackMode: "strict-selected-provider",
@@ -183,6 +200,13 @@ vi.mock("~/lib/domains/translation/providers/base", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/selection", () => ({
+  DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
+    mode: "strict-selected-provider",
+    selection: {
+      selectedProviderId: "ollama",
+    },
+    providerConfigs: {},
+  },
   getFallbackProviderConfig: mocks.getFallbackProviderConfig.mockImplementation(() => ({})),
 }));
 
@@ -314,7 +338,7 @@ describe("getAppSettingsSummary", () => {
 
       return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
-    mocks.getSettings.mockResolvedValue({
+    const settings = {
       ...createSettings(),
       fallbackTranslation: {
         mode: "strict-selected-provider",
@@ -330,7 +354,10 @@ describe("getAppSettingsSummary", () => {
           },
         },
       },
-    });
+    };
+    mocks.getSettings.mockResolvedValue(settings);
+    mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getTranslationSettings.mockResolvedValue(settings);
     mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
     mocks.getRegisteredTranslationProviders.mockReturnValue([{ id: "lmstudio" }]);
     mocks.inferTranslationProviderDefinition.mockReturnValue({
@@ -385,8 +412,11 @@ describe("getAppSettingsSummary", () => {
 describe("saveSelectedFallbackProviderConfigFieldValue", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue(createSettings());
-    mocks.updateSettings.mockResolvedValue(createSettings());
+    const settings = createSettings();
+    mocks.getSettings.mockResolvedValue(settings);
+    mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getTranslationSettings.mockResolvedValue(settings);
+    mocks.updateSettings.mockResolvedValue(settings);
   });
 
   it("persists API credential fields for translation API providers", async () => {
@@ -396,29 +426,21 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
       "azure-key",
     );
 
-    expect(mocks.updateSettings).toHaveBeenCalledWith({
-      fallbackTranslation: {
-        providerConfigs: {
-          "microsoft-translator": {
-            apiKeyRef: "azure-key",
-          },
-        },
-      },
-    });
+    expect(mocks.setFallbackProviderConfigField).toHaveBeenCalledWith(
+      "microsoft-translator",
+      "apiKeyRef",
+      "azure-key",
+    );
   });
 
   it("persists provider region fields for translation API providers", async () => {
     await saveSelectedFallbackProviderConfigFieldValue("microsoft-translator", "region", "eastus");
 
-    expect(mocks.updateSettings).toHaveBeenCalledWith({
-      fallbackTranslation: {
-        providerConfigs: {
-          "microsoft-translator": {
-            region: "eastus",
-          },
-        },
-      },
-    });
+    expect(mocks.setFallbackProviderConfigField).toHaveBeenCalledWith(
+      "microsoft-translator",
+      "region",
+      "eastus",
+    );
   });
 
   it("applies provider selection as an exclusive fallback route", async () => {
@@ -431,8 +453,11 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
 describe("applyModePreset", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue(createSettings());
-    mocks.updateSettings.mockResolvedValue(createSettings());
+    const settings = createSettings();
+    mocks.getSettings.mockResolvedValue(settings);
+    mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getTranslationSettings.mockResolvedValue(settings);
+    mocks.updateSettings.mockResolvedValue(settings);
   });
 
   it("preserves the user's selected fallback provider when applying global mode presets", async () => {
@@ -440,9 +465,7 @@ describe("applyModePreset", () => {
 
     expect(mocks.updateSettings).toHaveBeenCalledWith({
       startupMode: "auto",
-      fallbackTranslation: {
-        mode: "auto-fallback",
-      },
     });
+    expect(mocks.setFallbackTranslationMode).toHaveBeenCalledWith("auto-fallback");
   });
 });

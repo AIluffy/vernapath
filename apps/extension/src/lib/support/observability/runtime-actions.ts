@@ -24,26 +24,28 @@ import {
   setDebug,
   setDefaultTargetLanguage,
   setDiagnosticsEnabled,
-  getSettings,
   setLlmRecipeAssistEnabled,
   setMaxCacheEntries,
   setMaxRecentLogs,
   setMinConfidenceForSkippingLlm,
   setNativeFirst,
-  setOllamaBaseUrl,
   setPerformanceTracingEnabled,
-  setPreferredWebllmModel,
   setRecipeCacheEnabled,
   setRecipeCacheTtlHours,
-  setSelectedFallbackProvider,
   setStartupMode,
   setTranslationCacheEnabled,
+  type StartupMode,
+} from "~/lib/domains/settings/store";
+import {
+  getTranslationSettings,
+  setOllamaBaseUrl,
+  setPreferredWebllmModel,
+  setSelectedFallbackProvider,
   setWasmNmtAutoInitialize,
   setWasmNmtEnabled,
   setWebllmAutoWarmup,
   setWebllmEnabled,
-  type StartupMode,
-} from "~/lib/domains/settings/store";
+} from "~/lib/domains/translation/settings-store";
 import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { TranslationProviderContext } from "~/lib/domains/translation-runtime/index.js";
@@ -200,7 +202,7 @@ export async function switchPreferredWebllmModel(
   preferredWebllmModel: string,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    const settings = await getSettings();
+    const settings = await getTranslationSettings();
     await unloadWebLlmRuntime(settings.preferredWebllmModel);
     await setPreferredWebllmModel(preferredWebllmModel);
 

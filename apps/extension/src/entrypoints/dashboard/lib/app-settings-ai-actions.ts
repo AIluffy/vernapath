@@ -3,7 +3,7 @@ import { clearAiProviderCredentials, setAiProviderCredentials } from "~/lib/doma
 import { refreshAiGatewayProviderHealth } from "~/lib/domains/ai/gateway";
 import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
 import {
-  getSettings,
+  getAiSettings,
   removeAiCustomProvider,
   setAiCatalogMaxAgeHours,
   setAiCustomProvider,
@@ -13,7 +13,7 @@ import {
   setAiRetryCount,
   setAiSmallModel,
   setAiTimeout,
-} from "~/lib/domains/settings/store";
+} from "~/lib/domains/ai/settings-store";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { dedupeStrings, parseDelimitedProviderIds } from "./app-settings-parsers";
 import { refreshAfter } from "./app-settings-action-refresh";
@@ -75,15 +75,15 @@ export async function saveAiProviderEnabledValue(
   enabled: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
+    const settings = await getAiSettings();
     const enabledProviders = enabled
-      ? settings.ai.enabledProviders.length > 0
-        ? dedupeStrings([...settings.ai.enabledProviders, providerId])
-        : settings.ai.enabledProviders
-      : settings.ai.enabledProviders.filter((value) => value !== providerId);
+      ? settings.enabledProviders.length > 0
+        ? dedupeStrings([...settings.enabledProviders, providerId])
+        : settings.enabledProviders
+      : settings.enabledProviders.filter((value) => value !== providerId);
     const disabledProviders = enabled
-      ? settings.ai.disabledProviders.filter((value) => value !== providerId)
-      : dedupeStrings([...settings.ai.disabledProviders, providerId]);
+      ? settings.disabledProviders.filter((value) => value !== providerId)
+      : dedupeStrings([...settings.disabledProviders, providerId]);
 
     await setAiEnabledProviders(enabledProviders);
     await setAiDisabledProviders(disabledProviders);
@@ -95,8 +95,8 @@ export async function saveAiProviderBaseUrlValue(
   baseUrl: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
-    const currentOverride = settings.ai.providerOverrides[providerId];
+    const settings = await getAiSettings();
+    const currentOverride = settings.providerOverrides[providerId];
     await setAiProviderOverride(providerId, {
       ...currentOverride,
       options: {
@@ -112,8 +112,8 @@ export async function saveAiProviderDefaultModelValue(
   modelRefOrId: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
-    const currentOverride = settings.ai.providerOverrides[providerId];
+    const settings = await getAiSettings();
+    const currentOverride = settings.providerOverrides[providerId];
     const normalizedModelId = modelRefOrId.includes("/")
       ? modelRefOrId.slice(modelRefOrId.indexOf("/") + 1)
       : modelRefOrId.trim();
@@ -149,8 +149,7 @@ export async function clearAiProviderApiKeyAction(providerId: string): Promise<A
 
 export async function refreshAiCatalogAction(): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
-    await refreshAiCatalog(settings.ai);
+    await refreshAiCatalog(await getAiSettings());
   });
 }
 

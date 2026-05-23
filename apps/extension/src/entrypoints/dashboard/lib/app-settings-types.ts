@@ -2,12 +2,8 @@ import type { AiCatalogProvider, OpenAiCompatibleProviderConfig } from "~/lib/do
 import type { getMaskedAiCredentialState } from "~/lib/domains/ai/credentials";
 import type { DashboardDiagnosticsSummary } from "~/lib/support/diagnostics/diagnostics-contract";
 import type { ProviderSummary, RuntimeSummary } from "~/lib/support/observability/runtime-summary";
-import type {
-  DefaultMode,
-  ExtensionSettings,
-  StartupMode,
-  ThemePreference,
-} from "~/lib/domains/settings/store";
+import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
+import type { DefaultMode, StartupMode, ThemePreference } from "~/lib/domains/settings/store";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
@@ -38,7 +34,7 @@ export interface WebLlmModelPreset {
 }
 
 export interface AppSettingsSummary {
-  settings: ExtensionSettings;
+  settings: AppSettingsSnapshot;
   runtime: RuntimeSummary;
   providers: ProviderSummary[];
   fallbackTranslationMode: FallbackTranslationMode;

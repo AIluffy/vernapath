@@ -5,15 +5,15 @@ const mocks = vi.hoisted(() => ({
   messageHandler: undefined as
     | ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean)
     | undefined,
-  getSettings: vi.fn(),
+  getRuntimePolicySettings: vi.fn(),
   resolveSiteLanguageCapability: vi.fn(),
   runTranslationPipeline: vi.fn(),
   resolveLanguagePreference: vi.fn(),
   resolveLanguageEntries: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
+vi.mock("~/lib/support/runtime-policy", () => ({
+  getRuntimePolicySettings: mocks.getRuntimePolicySettings,
 }));
 
 vi.mock("~/lib/domains/language/resolver", () => ({
@@ -49,7 +49,7 @@ describe("content handlers", () => {
     mocks.addListener.mockImplementation((handler) => {
       mocks.messageHandler = handler;
     });
-    mocks.getSettings.mockResolvedValue({
+    mocks.getRuntimePolicySettings.mockResolvedValue({
       recipeCacheEnabled: true,
       sourceLanguage: "auto",
       defaultTargetLanguage: "fr",
@@ -227,7 +227,7 @@ describe("content handlers", () => {
       confidence: 0.95,
       switchMode: "unknown",
     };
-    mocks.getSettings.mockResolvedValue({
+    mocks.getRuntimePolicySettings.mockResolvedValue({
       recipeCacheEnabled: true,
       sourceLanguage: "auto",
       defaultTargetLanguage: "fr",

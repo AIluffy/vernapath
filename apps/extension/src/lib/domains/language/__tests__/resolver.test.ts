@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   decideLlmEscalation: vi.fn(),
   inferLanguageCapabilityWithLlm: vi.fn(),
   getResolvedRuntimePolicy: vi.fn(),
-  getSettings: vi.fn(),
+  getRuntimePolicySettings: vi.fn(),
   getTabSessionState: vi.fn(),
   incrementMetric: vi.fn(),
   recordDetectorSummary: vi.fn(),
@@ -45,12 +45,9 @@ vi.mock("~/lib/domains/language/inference/llm-detector", () => ({
   inferLanguageCapabilityWithLlm: mocks.inferLanguageCapabilityWithLlm,
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
+vi.mock("~/lib/support/runtime-policy", () => ({
   getResolvedRuntimePolicy: mocks.getResolvedRuntimePolicy,
-  getSettings: mocks.getSettings,
-}));
-
-vi.mock("~/lib/domains/settings/index", () => ({
+  getRuntimePolicySettings: mocks.getRuntimePolicySettings,
   resolveRuntimePolicy: vi.fn((settings) => settings.policy),
 }));
 
@@ -92,7 +89,7 @@ const defaultPolicy = {
 describe("resolveSiteLanguageCapability", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue(defaultSettings);
+    mocks.getRuntimePolicySettings.mockResolvedValue(defaultSettings);
     mocks.getResolvedRuntimePolicy.mockResolvedValue(defaultPolicy);
     mocks.getTabSessionState.mockResolvedValue(null);
     mocks.readCachedCapability.mockReturnValue(null);

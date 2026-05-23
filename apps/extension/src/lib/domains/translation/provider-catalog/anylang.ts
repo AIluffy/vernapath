@@ -16,6 +16,7 @@ export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderD
     defaultConfig: {
       enabled: false,
       transport: "browser-direct",
+      supportedTransports: ["browser-direct"],
     },
     configSchema: [],
     summary: {
@@ -35,6 +36,7 @@ export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderD
     defaultConfig: {
       enabled: false,
       transport: "browser-direct",
+      supportedTransports: ["browser-direct"],
     },
     configSchema: [],
     summary: {
@@ -54,6 +56,7 @@ export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderD
     defaultConfig: {
       enabled: false,
       transport: "browser-direct",
+      supportedTransports: ["browser-direct"],
     },
     configSchema: [],
     summary: {
@@ -73,6 +76,7 @@ export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderD
     defaultConfig: {
       enabled: false,
       transport: "http-api",
+      supportedTransports: ["http-api"],
     },
     configSchema: [API_KEY_REF_CONFIG_FIELD, REGION_CONFIG_FIELD],
     summary: {
@@ -92,6 +96,7 @@ export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderD
     defaultConfig: {
       enabled: false,
       transport: "http-api",
+      supportedTransports: ["http-api"],
       baseUrl: "",
     },
     configSchema: [API_KEY_REF_CONFIG_FIELD, BASE_URL_CONFIG_FIELD],
@@ -112,6 +117,7 @@ export const CURATED_ANYLANG_PROVIDER_DEFINITIONS: readonly TranslationProviderD
     defaultConfig: {
       enabled: false,
       transport: "http-api",
+      supportedTransports: ["browser-direct", "http-api"],
       baseUrl: "",
     },
     configSchema: [BASE_URL_CONFIG_FIELD],

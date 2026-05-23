@@ -1,12 +1,13 @@
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import { getCapabilityCacheSnapshot } from "~/lib/domains/language/capability-cache";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   getResolvedRuntimePolicy,
-  getSettings,
-  type ExtensionSettings,
-} from "~/lib/domains/settings/store";
-import { reportSuppressedError } from "~/lib/support/shared/errors";
-import { resolveRuntimePolicy, type ResolvedRuntimePolicy } from "~/lib/domains/settings/index";
+  getRuntimePolicySettings,
+  resolveRuntimePolicy,
+  type ResolvedRuntimePolicy,
+  type RuntimePolicySettings,
+} from "~/lib/support/runtime-policy";
 import { inferLanguageCapabilityWithLlm } from "~/lib/domains/language/inference/llm-detector";
 import {
   hydrateCapabilityFromRecipeCache,
@@ -36,7 +37,7 @@ const inFlightCapabilityResolves = new Map<string, Promise<SiteLanguageCapabilit
 export interface ResolverOptions {
   tabId?: number;
   useRecipeCache?: boolean;
-  settings?: ExtensionSettings;
+  settings?: RuntimePolicySettings;
   forceFresh?: boolean;
   suppressPersistence?: boolean;
 }
@@ -68,7 +69,7 @@ export async function resolveSiteLanguageCapability(
 
   const resolveTask = (async (): Promise<SiteLanguageCapability> => {
     const startedAt = performance.now();
-    const settings = options.settings ? options.settings : await getSettings();
+    const settings = options.settings ? options.settings : await getRuntimePolicySettings();
     const policy = options.settings
       ? resolveRuntimePolicy(settings)
       : await getResolvedRuntimePolicy();

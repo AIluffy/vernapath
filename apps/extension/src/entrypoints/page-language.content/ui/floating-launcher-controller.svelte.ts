@@ -1,13 +1,14 @@
 import { tick } from "svelte";
 import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
+import { setDefaultTargetLanguage, setNativeFirst } from "~/lib/domains/settings/store";
 import {
-  getSettings,
-  setDefaultTargetLanguage,
   setExclusiveFallbackProvider,
   setFallbackProviderConfigField,
-  setNativeFirst,
-  type ExtensionSettings,
-} from "~/lib/domains/settings/store";
+} from "~/lib/domains/translation/settings-store";
+import {
+  getAppSettingsSnapshot,
+  type AppSettingsSnapshot,
+} from "~/lib/support/app-settings-snapshot";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import { createFloatingProviderSettingsModel } from "./launcher-helpers";
 import { createFloatingLauncherLanguageController } from "./floating-launcher-language.svelte";
@@ -23,7 +24,7 @@ interface FloatingLauncherControllerInput {
 export function createFloatingLauncherController(getInput: () => FloatingLauncherControllerInput) {
   const input = getInput();
   let isExpanded = $state(false);
-  let currentSettings = $state<ExtensionSettings | null>(null);
+  let currentSettings = $state<AppSettingsSnapshot | null>(null);
   let nativeFirstEnabled = $state(true);
   let selectedFallbackProvider = $state<TranslationProviderId>("ollama");
   let settingsSavingKey = $state("");
@@ -59,7 +60,7 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
       selectedProviderCompatibility?.compatible === false,
   );
 
-  function syncSettings(settings: ExtensionSettings): void {
+  function syncSettings(settings: AppSettingsSnapshot): void {
     currentSettings = settings;
     languageController.syncDefaultTargetLanguage(settings.defaultTargetLanguage);
     nativeFirstEnabled = settings.nativeFirst;
@@ -68,17 +69,15 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
     runtimeController.syncProviderModelSources(settings);
   }
 
-  async function persistPanelSetting(
-    key: string,
-    action: () => Promise<ExtensionSettings>,
-  ): Promise<void> {
+  async function persistPanelSetting(key: string, action: () => Promise<unknown>): Promise<void> {
     if (settingsSavingKey) {
       return;
     }
 
     settingsSavingKey = key;
     try {
-      syncSettings(await action());
+      await action();
+      syncSettings(await getAppSettingsSnapshot());
     } catch (error: unknown) {
       languageController.setStatusDetail(
         error instanceof Error ? error.message : "Unable to save the floating panel setting.",
@@ -158,7 +157,7 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
     const languageCleanup = languageController.mount();
     const positionCleanup = positionController.mount();
     const runtimeCleanup = runtimeController.mount();
-    void getSettings().then(syncSettings);
+    void getAppSettingsSnapshot().then(syncSettings);
 
     return () => {
       languageCleanup();

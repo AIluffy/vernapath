@@ -1,4 +1,4 @@
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
+import type { SettingsState } from "~/lib/domains/settings/store";
 
 export interface ContentUiPlan {
   showContentUi: boolean;
@@ -6,7 +6,7 @@ export interface ContentUiPlan {
 }
 
 export function resolveContentUiPlan(
-  settings: Pick<ExtensionSettings, "showFloatingSwitcher">,
+  settings: Pick<SettingsState, "showFloatingSwitcher">,
 ): ContentUiPlan {
   if (!settings.showFloatingSwitcher) {
     return {

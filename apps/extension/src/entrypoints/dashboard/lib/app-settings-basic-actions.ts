@@ -15,6 +15,7 @@ import {
   type StartupMode,
   type ThemePreference,
 } from "~/lib/domains/settings/store";
+import { setFallbackTranslationMode } from "~/lib/domains/translation/settings-store";
 import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";
@@ -78,26 +79,20 @@ export async function applyModePreset(defaultMode: DefaultMode): Promise<AppSett
     if (defaultMode === "lite") {
       await updateSettings({
         startupMode: "lite",
-        fallbackTranslation: {
-          mode: "strict-selected-provider",
-        },
       });
+      await setFallbackTranslationMode("strict-selected-provider");
       await setLightweightMode(true);
     } else if (defaultMode === "balanced") {
       await updateSettings({
         startupMode: "auto",
-        fallbackTranslation: {
-          mode: "auto-fallback",
-        },
       });
+      await setFallbackTranslationMode("auto-fallback");
       await setLightweightMode(false);
     } else {
       await updateSettings({
         startupMode: "enhanced",
-        fallbackTranslation: {
-          mode: "auto-fallback",
-        },
       });
+      await setFallbackTranslationMode("auto-fallback");
       await setLightweightMode(false);
     }
 

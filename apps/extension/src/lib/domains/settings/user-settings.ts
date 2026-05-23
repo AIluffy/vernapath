@@ -1,9 +1,5 @@
 import appConfig from "~/app.config";
 import { resolveDefaultTargetLanguage } from "~/lib/domains/language/language-preferences";
-import {
-  DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
-  normalizeFallbackTranslationSettings,
-} from "~/lib/domains/translation/selection";
 import type { ThemePreference, UserSettings } from "./types";
 
 export function normalizeThemePreference(value: string | undefined): ThemePreference {
@@ -25,7 +21,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   showFloatingSwitcher: true,
   disabledRecipeHosts: [],
   debug: false,
-  fallbackTranslation: DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
 };
 
 export function normalizeUserSettings(
@@ -41,6 +36,5 @@ export function normalizeUserSettings(
     themePreference: normalizeThemePreference(merged.themePreference),
     defaultTargetLanguage: resolveDefaultTargetLanguage(storedSettings?.defaultTargetLanguage)
       .targetLanguage,
-    fallbackTranslation: normalizeFallbackTranslationSettings(storedSettings?.fallbackTranslation),
   };
 }

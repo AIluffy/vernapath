@@ -10,7 +10,10 @@ import {
   getStoredWebLlmRuntimeState,
   getStoredWasmNmtRuntimeState,
 } from "~/lib/platform/storage/state";
-import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
+import {
+  getAppSettingsSnapshot,
+  type AppSettingsSnapshot,
+} from "~/lib/support/app-settings-snapshot";
 import {
   createFloatingProviderModelLoadPlan,
   createFloatingProviderSettingsModel,
@@ -19,12 +22,12 @@ import {
 } from "./launcher-helpers";
 
 interface FloatingLauncherRuntimeOptions {
-  getCurrentSettings: () => ExtensionSettings | null;
+  getCurrentSettings: () => AppSettingsSnapshot | null;
   getCurrentCapability: () => SiteLanguageCapability;
   getSelectedLanguage: () => string;
   getSelectedFallbackProvider: () => TranslationProviderId;
   setStatusDetail: (detail: string) => void;
-  onSettingsChanged: (settings: ExtensionSettings) => void;
+  onSettingsChanged: (settings: AppSettingsSnapshot) => void;
 }
 
 export function createFloatingLauncherRuntimeController(options: FloatingLauncherRuntimeOptions) {
@@ -69,14 +72,14 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
       : null;
   });
 
-  async function loadOllamaModels(settingsOverride?: ExtensionSettings): Promise<void> {
+  async function loadOllamaModels(settingsOverride?: AppSettingsSnapshot): Promise<void> {
     if (ollamaModelsLoading) {
       return;
     }
 
     ollamaModelsLoading = true;
     try {
-      const settings = settingsOverride ?? (await getSettings());
+      const settings = settingsOverride ?? (await getAppSettingsSnapshot());
       if (createFloatingProviderSettingsModel(settings).selectedProviderId !== "ollama") {
         ollamaModels = [];
         return;
@@ -93,14 +96,14 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
     }
   }
 
-  async function loadLmStudioModels(settingsOverride?: ExtensionSettings): Promise<void> {
+  async function loadLmStudioModels(settingsOverride?: AppSettingsSnapshot): Promise<void> {
     if (lmstudioModelsLoading) {
       return;
     }
 
     lmstudioModelsLoading = true;
     try {
-      const settings = settingsOverride ?? (await getSettings());
+      const settings = settingsOverride ?? (await getAppSettingsSnapshot());
       if (createFloatingProviderSettingsModel(settings).selectedProviderId !== "lmstudio") {
         lmstudioModels = [];
         return;
@@ -142,7 +145,7 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
     }
   }
 
-  function syncProviderModelSources(settings: ExtensionSettings): void {
+  function syncProviderModelSources(settings: AppSettingsSnapshot): void {
     const settingsModel = createFloatingProviderSettingsModel(settings);
     const modelLoadPlan = createFloatingProviderModelLoadPlan(settingsModel.selectedProviderId);
 
@@ -240,11 +243,8 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
       }
 
       if (STORAGE_KEYS.settings in changes) {
-        const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
-          | ExtensionSettings
-          | undefined;
-        if (nextSettings) {
-          options.onSettingsChanged(nextSettings);
+        if (changes[STORAGE_KEYS.settings]?.newValue) {
+          void getAppSettingsSnapshot().then(options.onSettingsChanged);
         }
       }
 

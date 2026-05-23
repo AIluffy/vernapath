@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
+  getTranslationSettings: vi.fn(),
   getAiProviderCredentials: vi.fn(),
   inspectOllamaEndpoint: vi.fn(),
 }));
@@ -10,8 +11,9 @@ vi.mock("~/lib/domains/ai/credentials", () => ({
   getAiProviderCredentials: mocks.getAiProviderCredentials,
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
+  getTranslationSettings: mocks.getTranslationSettings,
 }));
 
 vi.mock("~/lib/domains/ai/providers/ollama", () => ({
@@ -23,7 +25,7 @@ import { handleProviderModelsBackgroundMessage } from "../background/provider-mo
 describe("provider model background messages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue({
+    mocks.getTranslationSettings.mockResolvedValue({
       ollamaBaseUrl: "http://localhost:11434",
       fallbackTranslation: {
         providerConfigs: {
@@ -32,6 +34,9 @@ describe("provider model background messages", () => {
           },
         },
       },
+    });
+    mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
+      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
     mocks.getAiProviderCredentials.mockResolvedValue(null);
     vi.stubGlobal(

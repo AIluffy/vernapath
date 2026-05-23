@@ -10,7 +10,7 @@ import {
   invalidateRecipe,
   promoteRecipeToVerified,
 } from "~/lib/domains/language/recipe-cache";
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
+import type { RuntimePolicySettings } from "~/lib/support/runtime-policy";
 import {
   areLocalesEquivalent,
   getLocaleLabel,
@@ -130,7 +130,7 @@ export async function switchPageLanguage(
   documentRef: Document = document,
   url = window.location.href,
   useRecipeCache = true,
-  settings?: ExtensionSettings,
+  settings?: RuntimePolicySettings,
 ): Promise<NativeSwitchAttemptResult> {
   if (inFlightSwitches.has(url)) {
     incrementMetric("switch.native.blocked-repeat", 1);

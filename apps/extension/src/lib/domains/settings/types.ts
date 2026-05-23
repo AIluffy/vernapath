@@ -1,9 +1,3 @@
-import type { AiSettings, OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
-import type {
-  FallbackTranslationSettings,
-  TranslationProviderUserConfig,
-} from "~/lib/domains/translation/selection";
-
 export type StartupMode = "lite" | "auto" | "enhanced";
 export type DefaultMode = "lite" | "balanced" | "quality";
 export type DefaultPageBehavior =
@@ -15,7 +9,6 @@ export type DetectionStrictness = "relaxed" | "balanced" | "strict";
 export type LocaleNormalizationStrategy = "smart" | "exact" | "base-locale";
 export type QualityStrategy = "speed" | "balanced" | "quality";
 export type ThemePreference = "system" | "light" | "dark";
-export type ProviderSettingsEntry = TranslationProviderUserConfig;
 
 export interface UserSettings {
   themePreference: ThemePreference;
@@ -28,7 +21,6 @@ export interface UserSettings {
   showFloatingSwitcher: boolean;
   disabledRecipeHosts: string[];
   debug: boolean;
-  fallbackTranslation: FallbackTranslationSettings;
 }
 
 export interface SystemTuning {
@@ -53,20 +45,3 @@ export interface SystemTuning {
   maxRecentLogs: number;
   maxCacheEntries: number;
 }
-
-export interface ProviderRuntimeSettings {
-  ai: AiSettings;
-  ollamaBaseUrl: string;
-  preferredOllamaModel: string;
-  ollamaAutoDetect: boolean;
-  webllmEnabled: boolean;
-  webllmAutoWarmup: boolean;
-  preferredWebllmModel: string;
-  wasmNmtEnabled: boolean;
-  wasmNmtAutoInitialize: boolean;
-}
-
-export interface ExtensionSettingsShape
-  extends UserSettings, SystemTuning, ProviderRuntimeSettings {}
-
-export type CustomProviderSettings = OpenAiCompatibleProviderConfig;

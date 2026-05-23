@@ -11,13 +11,18 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
-import { getProviderSettingsEntry, getSettings } from "~/lib/domains/settings/store";
 
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalizedValue = value?.trim();
   return normalizedValue ? normalizedValue : undefined;
+}
+
+async function getLmStudioProviderSettings() {
+  const { getProviderSettingsEntry, getTranslationSettings } =
+    await import("~/lib/domains/translation/settings-store");
+  return getProviderSettingsEntry(await getTranslationSettings(), "lmstudio");
 }
 
 function createLmStudioMessages(input: AiGenerateInput) {
@@ -47,8 +52,7 @@ function createSystemPrompt(input: AiGenerateInput): string | undefined {
 async function resolveLmStudioConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<{ baseUrl: string; modelId?: string }> {
-  const settings = await getSettings();
-  const providerSettings = getProviderSettingsEntry(settings, "lmstudio");
+  const providerSettings = await getLmStudioProviderSettings();
 
   return {
     baseUrl: normalizeBaseUrl(

@@ -1,14 +1,14 @@
 import { filterRuntimeProviderIds } from "~/lib/platform/runtime/feature-flags";
 import type { ExecutionProviderLoadPolicy } from "~/lib/support/execution-providers/types";
-import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
-import { dedupe } from "~/utils";
 import {
-  getRegisteredTranslationProviders,
-  listRegisteredTranslationProviderIds,
-  normalizeRegisteredTranslationProviderId,
-  type TranslationProviderId,
-  type TranslationTransport,
-} from "~/lib/domains/translation/providers/base";
+  getTranslationProviderDefinition,
+  listBuiltinTranslationProviderDefinitions,
+} from "~/lib/domains/translation/provider-definitions";
+import { dedupe } from "~/utils";
+import type {
+  TranslationProviderId,
+  TranslationTransport,
+} from "~/lib/domains/translation-runtime/index.js";
 
 export type FallbackTranslationMode = "strict-selected-provider" | "auto-fallback";
 
@@ -43,55 +43,53 @@ function normalizeConfiguredValue(value: string | undefined): string | undefined
 
 export function getRuntimeTranslationProviderIds(): TranslationProviderId[] {
   return filterRuntimeProviderIds(
-    listRegisteredTranslationProviderIds(),
+    listBuiltinTranslationProviderDefinitions().map((definition) => definition.id),
   ) as TranslationProviderId[];
+}
+
+export function normalizeFallbackProviderId(
+  providerId: string | undefined | null,
+): TranslationProviderId | undefined {
+  const normalizedProviderId = normalizeConfiguredValue(providerId ?? undefined);
+  if (!normalizedProviderId) {
+    return undefined;
+  }
+
+  return getRuntimeTranslationProviderIds().includes(normalizedProviderId)
+    ? normalizedProviderId
+    : undefined;
 }
 
 function normalizeTransportSelection(
   providerId: TranslationProviderId,
   transport: TranslationTransport | undefined,
 ): TranslationTransport | undefined {
-  const provider = getRegisteredTranslationProviders().find(
-    (candidate) => candidate.id === providerId,
-  );
-  if (!provider) {
-    return undefined;
-  }
+  const defaultConfig = getTranslationProviderDefinition(providerId)?.defaultConfig;
+  const supportedTransports = [
+    ...(defaultConfig?.supportedTransports ?? []),
+    ...(defaultConfig?.transport ? [defaultConfig.transport] : []),
+  ].filter((candidate, index, collection) => collection.indexOf(candidate) === index);
 
-  const supportedTransports = provider.meta.supportedTransports ?? [provider.meta.transport];
   if (transport && supportedTransports.includes(transport)) {
     return transport;
   }
 
-  if (
-    provider.meta.recommendedTransport &&
-    supportedTransports.includes(provider.meta.recommendedTransport)
-  ) {
-    return provider.meta.recommendedTransport;
-  }
-
-  return supportedTransports[0] ?? provider.meta.transport;
+  return defaultConfig?.transport ?? supportedTransports[0];
 }
 
 export function getDefaultFallbackProviderConfig(
   providerId: TranslationProviderId,
 ): TranslationProviderUserConfig {
-  const provider = getRegisteredTranslationProviders().find(
-    (candidate) => candidate.id === providerId,
-  );
-  const definition = provider ? inferTranslationProviderDefinition(provider) : undefined;
+  const definition = getTranslationProviderDefinition(providerId);
+  const defaultConfig = definition?.defaultConfig;
 
   return {
-    enabled:
-      definition?.defaultConfig?.enabled ?? provider?.meta.capabilities?.defaultEnabled !== false,
-    transport: normalizeTransportSelection(
-      providerId,
-      definition?.defaultConfig?.transport ?? provider?.meta.transport,
-    ),
-    baseUrl: definition?.defaultConfig?.baseUrl,
-    model: definition?.defaultConfig?.model,
-    loadPolicy: definition?.defaultConfig?.loadPolicy,
-    registryUrl: definition?.defaultConfig?.registryUrl,
+    enabled: defaultConfig?.enabled ?? true,
+    transport: normalizeTransportSelection(providerId, defaultConfig?.transport),
+    baseUrl: defaultConfig?.baseUrl,
+    model: defaultConfig?.model,
+    loadPolicy: defaultConfig?.loadPolicy,
+    registryUrl: defaultConfig?.registryUrl,
   };
 }
 
@@ -133,9 +131,7 @@ function normalizeSelection(
   selection: Partial<FallbackTranslationSelection> | undefined,
 ): FallbackTranslationSelection {
   const runtimeProviderIds = getRuntimeTranslationProviderIds();
-  const preferredProviderId = normalizeRegisteredTranslationProviderId(
-    selection?.selectedProviderId,
-  );
+  const preferredProviderId = normalizeFallbackProviderId(selection?.selectedProviderId);
   const selectedProviderId =
     (preferredProviderId && runtimeProviderIds.includes(preferredProviderId)
       ? preferredProviderId
@@ -191,7 +187,7 @@ export function createExclusiveFallbackTranslationSettings(
 ): FallbackTranslationSettings {
   const normalizedSettings = normalizeFallbackTranslationSettings(settings);
   const runtimeProviderIds = getRuntimeTranslationProviderIds();
-  const normalizedProviderId = normalizeRegisteredTranslationProviderId(selectedProviderId);
+  const normalizedProviderId = normalizeFallbackProviderId(selectedProviderId);
   const exclusiveProviderId =
     normalizedProviderId && runtimeProviderIds.includes(normalizedProviderId)
       ? normalizedProviderId

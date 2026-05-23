@@ -8,7 +8,7 @@ import type {
   SiteLanguageCapability,
 } from "~/lib/domains/language/types";
 import { inferLanguageCapabilityWithAiUseCase } from "~/lib/domains/ai/use-cases/llm-detection";
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
+import type { RuntimePolicySettings } from "~/lib/support/runtime-policy";
 import { uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/domains/ai/types";
 
@@ -105,7 +105,7 @@ function createStructuredSummary(
 }
 
 export async function inferLanguageCapabilityWithLlm(options: {
-  settings: ExtensionSettings;
+  settings: RuntimePolicySettings;
   url: string;
   documentRef: Document;
   probes: DetectionProbeResult[];

@@ -1,6 +1,7 @@
 import { matchLocaleLoose } from "~/lib/domains/language/normalization/locale-matcher";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
-import { resolveRuntimePolicy } from "~/lib/domains/settings/index";
+import type { SettingsState } from "~/lib/domains/settings";
+import { getFallbackProviderPriority } from "~/lib/domains/translation/selection";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { resolveAnylangTransportPolicy } from "~/lib/domains/translation/providers/anylang/transport-policy";
 import {
@@ -12,9 +13,7 @@ import {
   type TranslationProviderStatus,
   type TranslationRouteAttemptReasonCode,
 } from "~/lib/domains/translation/providers/base";
-import { DEFAULT_SETTINGS, type ExtensionSettings } from "~/lib/domains/settings/store";
-
-const DEFAULT_ROUTER_POLICY_SETTINGS = DEFAULT_SETTINGS;
+import type { TranslationSettings } from "~/lib/domains/translation/settings-store";
 
 export interface NativeFirstRouteDecision {
   providerId: "native-site-switch";
@@ -43,13 +42,9 @@ export interface ProviderSetupRequirement {
 export function resolveNativeFirstRoute(
   capability: SiteLanguageCapability | null | undefined,
   targetLanguage: string,
-  settings: Pick<ExtensionSettings, "nativeFirst">,
+  settings: Pick<SettingsState, "nativeFirst">,
 ): NativeFirstRouteDecision | null {
-  const nativeLanguagePolicy = resolveRuntimePolicy({
-    ...DEFAULT_ROUTER_POLICY_SETTINGS,
-    ...settings,
-  }).nativeLanguage;
-  if (!nativeLanguagePolicy.nativeFirst || !capability) {
+  if (!settings.nativeFirst || !capability) {
     return null;
   }
 
@@ -75,16 +70,13 @@ export function resolveNativeFirstRoute(
 }
 
 export function resolveSelectedFallbackProvider(
-  settings: Pick<ExtensionSettings, "fallbackTranslation">,
+  settings: Pick<TranslationSettings, "fallbackTranslation">,
   context?: {
     excludedProviderIds?: TranslationProviderId[];
     allowedProviderIds?: TranslationProviderId[];
   },
 ): TranslationProviderId | null {
-  const providerId = resolveRuntimePolicy({
-    ...DEFAULT_ROUTER_POLICY_SETTINGS,
-    ...settings,
-  }).translation.selectedProviderId;
+  const providerId = settings.fallbackTranslation.selection.selectedProviderId;
   const allowedProviderIds = context?.allowedProviderIds;
   const excludedProviderIds = context?.excludedProviderIds ?? [];
 
@@ -108,14 +100,13 @@ export function resolveSelectedFallbackProvider(
 }
 
 export function resolveAutoFallbackProviderIds(
-  settings: ExtensionSettings,
+  settings: Pick<TranslationSettings, "fallbackTranslation">,
   context?: {
     excludedProviderIds?: TranslationProviderId[];
     allowedProviderIds?: TranslationProviderId[];
   },
 ): TranslationProviderId[] {
-  const policy = resolveRuntimePolicy(settings);
-  return policy.translation.providerPriority.filter(
+  return getFallbackProviderPriority(settings.fallbackTranslation).filter(
     (providerId) =>
       !context?.excludedProviderIds?.includes(providerId) &&
       (!context?.allowedProviderIds || context.allowedProviderIds.includes(providerId)),
@@ -269,13 +260,10 @@ export function getSelectedProviderAttemptReason(
 
 export function getStrictSelectionReason(
   providerId: TranslationProviderId,
-  settings: Pick<ExtensionSettings, "fallbackTranslation">,
+  settings: Pick<TranslationSettings, "fallbackTranslation">,
 ): string {
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
-  const selectedProviderId = resolveRuntimePolicy({
-    ...DEFAULT_ROUTER_POLICY_SETTINGS,
-    ...settings,
-  }).translation.selectedProviderId;
+  const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
 
   return selectedProviderId === providerId
     ? `Selected ${label} because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.`

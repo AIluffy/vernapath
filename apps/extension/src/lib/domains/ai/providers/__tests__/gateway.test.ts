@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
+  getTranslationSettings: vi.fn(),
   setStoredAiProviderState: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
-  getProviderSettingsEntry: (settings: {
-    fallbackTranslation: { providerConfigs: Record<string, unknown> };
-  }) => settings.fallbackTranslation.providerConfigs.gateway,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
+  getTranslationSettings: mocks.getTranslationSettings,
 }));
 
 vi.mock("../../runtime/model-state", () => ({
@@ -21,7 +20,7 @@ import { gatewayAiProvider } from "../gateway";
 describe("gateway ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue({
+    mocks.getTranslationSettings.mockResolvedValue({
       fallbackTranslation: {
         providerConfigs: {
           gateway: {
@@ -32,6 +31,9 @@ describe("gateway ai provider", () => {
           },
         },
       },
+    });
+    mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
+      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
   });
 

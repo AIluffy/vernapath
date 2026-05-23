@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("~/app.config", () => ({
+  default: {
+    defaultSourceLanguage: "auto",
+    defaultTargetLanguage: "zh-CN",
+  },
+}));
+
+import { DEFAULT_AI_SETTINGS } from "~/lib/domains/ai/settings-store";
+import {
+  DEFAULT_SYSTEM_TUNING,
+  DEFAULT_USER_SETTINGS,
+  getSystemTuningSlice,
+  getUserSettingsSlice,
+} from "~/lib/domains/settings";
+import {
+  DEFAULT_TRANSLATION_SETTINGS,
+  normalizeTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
+import { resolveRuntimePolicy } from "../runtime-policy";
+
+describe("runtime policy", () => {
+  it("maps defaults into grouped runtime policy", () => {
+    const settings = {
+      ...DEFAULT_USER_SETTINGS,
+      ...DEFAULT_SYSTEM_TUNING,
+      ...DEFAULT_TRANSLATION_SETTINGS,
+      ai: DEFAULT_AI_SETTINGS,
+    };
+
+    const policy = resolveRuntimePolicy(settings);
+
+    expect(policy.user.defaultTargetLanguage).toBe("zh-CN");
+    expect(policy.nativeLanguage.nativeFirst).toBe(false);
+    expect(policy.translation.fallbackMode).toBe("strict-selected-provider");
+    expect(policy.providerRuntime.ollama.baseUrl).toBe(DEFAULT_TRANSLATION_SETTINGS.ollamaBaseUrl);
+    expect(policy.diagnostics.cacheEnabled).toBe(true);
+  });
+
+  it("keeps layer slices stable when recomposed", () => {
+    const translationSettings = normalizeTranslationSettings({
+      fallbackTranslation: {
+        ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation,
+        providerConfigs: {
+          ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation.providerConfigs,
+          webllm: {
+            enabled: true,
+            transport: "browser-direct",
+            model: "custom-webllm",
+            loadPolicy: "eager",
+          },
+        },
+      },
+    });
+
+    const recomposed = {
+      ...getUserSettingsSlice({
+        ...DEFAULT_USER_SETTINGS,
+        ...DEFAULT_SYSTEM_TUNING,
+      }),
+      ...getSystemTuningSlice({
+        ...DEFAULT_USER_SETTINGS,
+        ...DEFAULT_SYSTEM_TUNING,
+      }),
+      ...translationSettings,
+      ai: DEFAULT_AI_SETTINGS,
+    };
+
+    expect(recomposed.preferredWebllmModel).toBe("custom-webllm");
+    expect(recomposed.webllmAutoWarmup).toBe(true);
+    expect(recomposed.recipeCacheEnabled).toBe(DEFAULT_SYSTEM_TUNING.recipeCacheEnabled);
+  });
+
+  it("preserves critical fallback behavior fields after normalization", () => {
+    const settings = normalizeTranslationSettings({
+      fallbackTranslation: {
+        ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation,
+        selection: {
+          selectedProviderId: "webllm",
+          selectedModel: "custom-webllm",
+        },
+        providerConfigs: {
+          ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation.providerConfigs,
+          webllm: {
+            enabled: false,
+            transport: "browser-direct",
+            model: "custom-webllm",
+            loadPolicy: "eager",
+          },
+        },
+      },
+    });
+
+    expect(settings.webllmEnabled).toBe(false);
+    expect(settings.webllmAutoWarmup).toBe(true);
+    expect(settings.preferredWebllmModel).toBe("custom-webllm");
+  });
+});

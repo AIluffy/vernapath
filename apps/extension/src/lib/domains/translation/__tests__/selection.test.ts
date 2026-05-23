@@ -63,4 +63,24 @@ describe("fallback translation selection", () => {
     expect(next.providerConfigs["microsoft-edge-free"]?.enabled).toBe(false);
     expect(next.providerConfigs["tartu-nlp"]?.enabled).toBe(false);
   });
+
+  it("normalizes transports against each provider definition", () => {
+    const settings = normalizeFallbackTranslationSettings({
+      providerConfigs: {
+        ollama: {
+          transport: "browser-direct",
+        },
+        webllm: {
+          transport: "http-api",
+        },
+        libretranslate: {
+          transport: "browser-direct",
+        },
+      },
+    });
+
+    expect(settings.providerConfigs.ollama?.transport).toBe("http-api");
+    expect(settings.providerConfigs.webllm?.transport).toBe("browser-direct");
+    expect(settings.providerConfigs.libretranslate?.transport).toBe("browser-direct");
+  });
 });

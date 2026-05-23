@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   createOllama: vi.fn(),
   generateText: vi.fn(),
-  getSettings: vi.fn(),
+  getTranslationSettings: vi.fn(),
   fetchWithTimeout: vi.fn(),
   readJsonWithTimeout: vi.fn(),
   setStoredAiProviderState: vi.fn(),
@@ -17,8 +17,8 @@ vi.mock("ai", () => ({
   generateText: mocks.generateText,
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getTranslationSettings: mocks.getTranslationSettings,
 }));
 
 vi.mock("~/lib/domains/ai/runtime/healthcheck", () => ({
@@ -51,7 +51,7 @@ describe("ollama ai provider", () => {
         getURL: () => "chrome-extension://test-extension-id/",
       },
     });
-    mocks.getSettings.mockResolvedValue({
+    mocks.getTranslationSettings.mockResolvedValue({
       ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
       preferredOllamaModel: "",
     });
@@ -151,5 +151,16 @@ describe("ollama ai provider", () => {
     };
     expect(request.messages?.[0]?.content).not.toContain("Target language");
     expect(request.messages?.[0]?.content).not.toContain("Source language");
+  });
+
+  it("reuses the resolved config when checking readiness for generation", async () => {
+    mockReadyOllamaEndpoint();
+
+    await ollamaAiProvider.generate({
+      prompt: "Introduction",
+      model: "llama3.2:3b",
+    });
+
+    expect(mocks.getTranslationSettings).toHaveBeenCalledTimes(1);
   });
 });

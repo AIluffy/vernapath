@@ -1,7 +1,5 @@
 import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import {
-  getProviderSettingsEntry,
-  getSettings,
   setAutoFallback,
   setAutoVerify,
   setCacheEnabled,
@@ -14,23 +12,27 @@ import {
   setMaxRecentLogs,
   setMaxRetry,
   setMinConfidenceForSkippingLlm,
-  setOllamaAutoDetect,
-  setOllamaBaseUrl,
   setOllamaHealthCheckIntervalMinutes,
   setPerformanceTracingEnabled,
-  setPreferredOllamaModel,
   setQualityStrategy,
   setRecipeCacheEnabled,
   setRecipeCacheTtlHours,
   setTranslationCacheEnabled,
-  setWasmNmtAutoInitialize,
-  setWasmNmtEnabled,
-  setWebllmAutoWarmup,
-  setWebllmEnabled,
   type DetectionStrictness,
   type LocaleNormalizationStrategy,
   type QualityStrategy,
 } from "~/lib/domains/settings/store";
+import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
+  setOllamaAutoDetect,
+  setOllamaBaseUrl,
+  setPreferredOllamaModel,
+  setWasmNmtAutoInitialize,
+  setWasmNmtEnabled,
+  setWebllmAutoWarmup,
+  setWebllmEnabled,
+} from "~/lib/domains/translation/settings-store";
 import { switchPreferredWebllmModel } from "~/lib/support/observability/runtime-actions";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { buildOllamaBaseUrl } from "./app-settings-parsers";
@@ -238,7 +240,7 @@ export async function testOllamaConnection(): Promise<AppSettingsSummary> {
 
 export async function refreshOllamaModels(): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getSettings();
+    const settings = await getTranslationSettings();
     const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
     const inspection = await inspectOllamaEndpoint(
       ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,

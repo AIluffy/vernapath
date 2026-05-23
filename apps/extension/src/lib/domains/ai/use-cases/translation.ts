@@ -3,18 +3,25 @@ import {
   translateWithResolvedAiProvider,
 } from "~/lib/domains/ai/gateway";
 import type { AiTranslateInput, AiTranslateResult } from "~/lib/domains/ai/types";
-import { getSettings } from "~/lib/domains/settings/store";
+import { getAiSettings } from "~/lib/domains/ai/settings-store";
+import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
 import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import { isManagedAiTranslationProviderId } from "~/lib/domains/translation/providers/base";
 
 export async function translateWithAiUseCase(input: AiTranslateInput): Promise<AiTranslateResult> {
-  const settings = await getSettings();
-  const providerId = settings.fallbackTranslation.selection.selectedProviderId;
+  const [aiSettings, translationSettings] = await Promise.all([
+    getAiSettings(),
+    getTranslationSettings(),
+  ]);
+  const providerId = translationSettings.fallbackTranslation.selection.selectedProviderId;
   if (!isManagedAiTranslationProviderId(providerId)) {
     throw new Error(`Selected provider ${providerId} is not an AI translation provider.`);
   }
 
-  const providerConfig = getFallbackProviderConfig(settings.fallbackTranslation, providerId);
+  const providerConfig = getFallbackProviderConfig(
+    translationSettings.fallbackTranslation,
+    providerId,
+  );
   if (!providerConfig.model) {
     throw new Error(`Selected AI provider ${providerId} requires an explicit model.`);
   }
@@ -28,12 +35,12 @@ export async function translateWithAiUseCase(input: AiTranslateInput): Promise<A
     },
     {
       task: "translation",
-      settings,
+      settings: aiSettings,
     },
   );
 
   const result = await translateWithResolvedAiProvider(input, resolvedConfig, {
-    retryCount: settings.ai.retryCount,
+    retryCount: aiSettings.retryCount,
   });
 
   return {

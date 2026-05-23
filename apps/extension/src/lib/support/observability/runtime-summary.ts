@@ -31,10 +31,10 @@ import {
 } from "~/lib/domains/translation/providers/base";
 import {
   getFallbackTranslationProviderIds,
-  getSettings,
   getSelectedFallbackProviderId,
-  type StartupMode,
-} from "~/lib/domains/settings/store";
+} from "~/lib/domains/translation/settings-store";
+import { type StartupMode } from "~/lib/domains/settings/store";
+import { getAppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import { resolveLanguagePreference } from "~/lib/domains/language/language-preferences";
 import {
   getExtensionState,
@@ -254,7 +254,7 @@ function getWebLlmDiagnostics(
 }
 
 export async function getRuntimeSummary(): Promise<RuntimeSummary> {
-  const settings = await getSettings();
+  const settings = await getAppSettingsSnapshot();
   const [
     extensionState,
     activeTabState,

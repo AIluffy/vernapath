@@ -10,10 +10,19 @@ import type {
   AiTranslateResult,
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
-import { getSettings, setPreferredWebllmModel } from "~/lib/domains/settings/store";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
 type WebLlmOffscreenHostModule = typeof import("~/lib/domains/ai/runtime/webllm-offscreen-host");
+
+async function getWebLlmTranslationSettings() {
+  const { getTranslationSettings } = await import("~/lib/domains/translation/settings-store");
+  return getTranslationSettings();
+}
+
+async function setPreferredWebLlmModelSetting(model: string): Promise<void> {
+  const { setPreferredWebllmModel } = await import("~/lib/domains/translation/settings-store");
+  await setPreferredWebllmModel(model);
+}
 
 async function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
   return import("~/lib/domains/ai/runtime/webllm-runtime");
@@ -87,7 +96,7 @@ async function persistWebLlmProviderState(
 }
 
 async function resolveWebLlmConfig(input: AiProviderExecutionContext = {}) {
-  const settings = await getSettings();
+  const settings = await getWebLlmTranslationSettings();
   return {
     enabled: settings.webllmEnabled,
     model: input.model ?? settings.preferredWebllmModel,
@@ -294,16 +303,16 @@ export const webLlmAiProvider: AiProvider & {
   async switchModel(newModelId, input) {
     const { enabled, model: currentModel } = await resolveWebLlmConfig(input);
     if (!enabled) {
-      await setPreferredWebllmModel(newModelId);
+      await setPreferredWebLlmModelSetting(newModelId);
       return;
     }
 
     if (isOffscreenHost(input)) {
       const host = await loadWebLlmOffscreenHost();
       await host.unloadWebLlmHost(currentModel);
-      await setPreferredWebllmModel(newModelId);
+      await setPreferredWebLlmModelSetting(newModelId);
 
-      if ((await getSettings()).webllmAutoWarmup) {
+      if ((await getWebLlmTranslationSettings()).webllmAutoWarmup) {
         await this.ensureReady?.({ ...input, model: newModelId });
         return;
       }
@@ -314,9 +323,9 @@ export const webLlmAiProvider: AiProvider & {
 
     const runtime = await loadWebLlmRuntime();
     await runtime.unloadWebLlmRuntime(currentModel);
-    await setPreferredWebllmModel(newModelId);
+    await setPreferredWebLlmModelSetting(newModelId);
 
-    if ((await getSettings()).webllmAutoWarmup) {
+    if ((await getWebLlmTranslationSettings()).webllmAutoWarmup) {
       await this.ensureReady?.({ ...input, model: newModelId });
       return;
     }

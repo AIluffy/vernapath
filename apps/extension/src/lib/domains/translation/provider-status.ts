@@ -4,7 +4,11 @@ import {
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
 import { isRuntimeProviderEnabled } from "~/lib/platform/runtime/feature-flags";
-import { getProviderSettingsEntry, type ExtensionSettings } from "~/lib/domains/settings/store";
+import type { SettingsState } from "~/lib/domains/settings/store";
+import {
+  getProviderSettingsEntry,
+  type TranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 import {
   getTranslationProviderById,
   getTranslationProviderTransport,
@@ -20,9 +24,12 @@ type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsE
   registryUrl?: string;
 };
 
+export type TranslationProviderSettings = Pick<SettingsState, "startupMode"> &
+  Pick<TranslationSettings, "fallbackTranslation">;
+
 export function getTranslationProviderEnabled(
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: Pick<TranslationSettings, "fallbackTranslation">,
 ): boolean {
   if (!isRuntimeProviderEnabled(providerId)) {
     return false;
@@ -42,7 +49,7 @@ export function getTranslationProviderEnabled(
 }
 
 export function buildTranslationProviderContext(
-  settings: ExtensionSettings,
+  settings: Pick<SettingsState, "startupMode">,
   overrides: Partial<TranslationProviderContext> = {},
 ): TranslationProviderContext {
   const currentMode =
@@ -68,7 +75,7 @@ export function buildTranslationProviderContext(
 }
 
 export function buildProviderScopedTranslationProviderContext(
-  settings: ExtensionSettings,
+  settings: TranslationProviderSettings,
   providerId: TranslationProviderId,
   overrides: Partial<TranslationProviderContext> = {},
 ): TranslationProviderContext {
@@ -92,7 +99,7 @@ export function buildProviderScopedTranslationProviderContext(
 
 function resolveProviderEnabled(
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: Pick<TranslationSettings, "fallbackTranslation">,
   context: TranslationProviderContext,
 ): boolean {
   return context.enabled ?? getTranslationProviderEnabled(providerId, settings);
@@ -100,7 +107,7 @@ function resolveProviderEnabled(
 
 function createDisabledTranslationProviderStatus(
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: Pick<TranslationSettings, "fallbackTranslation">,
   context: TranslationProviderContext,
 ): TranslationProviderStatus {
   const provider = getTranslationProviderById(providerId);
@@ -126,7 +133,7 @@ function createDisabledTranslationProviderStatus(
 
 async function getLiveTranslationProviderStatus(
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: TranslationProviderSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   const enabled = resolveProviderEnabled(providerId, settings, context);
@@ -149,7 +156,7 @@ async function getLiveTranslationProviderStatus(
 
 export async function getManagedTranslationProviderStatus(
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: TranslationProviderSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   return getLiveTranslationProviderStatus(providerId, settings, context);
@@ -157,7 +164,7 @@ export async function getManagedTranslationProviderStatus(
 
 export async function getPassiveTranslationProviderStatus(
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: TranslationProviderSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   return getLiveTranslationProviderStatus(providerId, settings, context);
@@ -166,7 +173,7 @@ export async function getPassiveTranslationProviderStatus(
 export async function runManagedTranslationProviderTask(
   task: "provider.get-status" | "provider.initialize" | "provider.warmup",
   providerId: TranslationProviderId,
-  settings: ExtensionSettings,
+  settings: TranslationProviderSettings,
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   const provider = getTranslationProviderById(providerId);

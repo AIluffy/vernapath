@@ -3,7 +3,7 @@ import {
   resolveLanguageEntries,
 } from "~/lib/domains/language/orchestrator";
 import { createLogger } from "~/lib/support/shared/logger";
-import { getSettings } from "~/lib/domains/settings/store";
+import { getRuntimePolicySettings } from "~/lib/support/runtime-policy";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
 import type {
   ExtensionMessage,
@@ -65,7 +65,7 @@ export function registerContentHandlers(): void {
   browser.runtime.onMessage.addListener(
     (message: ExtensionMessage, _sender, sendResponse: (response: ExtensionResponse) => void) => {
       if (message.type === "language.resolve.local") {
-        void getSettings()
+        void getRuntimePolicySettings()
           .then(async (settings) => {
             const { resolveSiteLanguageCapability } = await loadLanguageResolver();
 
@@ -98,7 +98,7 @@ export function registerContentHandlers(): void {
       }
 
       if (message.type === "language.switch.local") {
-        void getSettings()
+        void getRuntimePolicySettings()
           .then(async (settings) => {
             const { switchPageLanguage } = await loadLanguageOrchestrator();
             return switchPageLanguage(
@@ -147,7 +147,7 @@ export function registerContentHandlers(): void {
             if (!message.payload.skipRestore) {
               await restoreActiveTranslationSession();
             }
-            const settings = await getSettings();
+            const settings = await getRuntimePolicySettings();
             const { runTranslationPipeline } = await loadTranslationPipeline();
             const capability =
               message.payload.resolvedCapability ??
@@ -248,7 +248,7 @@ export function registerContentHandlers(): void {
       }
 
       if (message.type === "recipe.promote.local") {
-        void getSettings()
+        void getRuntimePolicySettings()
           .then(async (settings) => {
             const { resolveSiteLanguageCapability, collectDetectionProbes } =
               await loadLanguageResolver();

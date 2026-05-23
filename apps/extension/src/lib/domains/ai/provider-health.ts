@@ -5,8 +5,12 @@ import { inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
 import { fetchWithTimeout, probeHttpEndpoint } from "~/lib/domains/ai/runtime/healthcheck";
 import { setStoredAiProviderState } from "~/lib/domains/ai/runtime/model-state";
 import { getWebLlmProviderState } from "~/lib/domains/ai/runtime/webllm-runtime";
-import type { AiProviderHealthSnapshot, ResolvedAiExecutionConfig } from "~/lib/domains/ai/types";
-import { getSettings, type ExtensionSettings } from "~/lib/domains/settings/store";
+import type {
+  AiProviderHealthSnapshot,
+  AiSettings,
+  ResolvedAiExecutionConfig,
+} from "~/lib/domains/ai/types";
+import { getAiSettings } from "~/lib/domains/ai/settings-store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { dedupe } from "~/utils";
 
@@ -160,18 +164,18 @@ export async function getFreshHealthSnapshot(
 export async function refreshAiGatewayProviderHealth(
   providerId: string,
   options: {
-    settings?: ExtensionSettings;
+    settings?: AiSettings;
   } = {},
 ): Promise<AiProviderHealthSnapshot> {
-  const settings = options.settings ?? (await getSettings());
-  const catalog = await getAiCatalogSnapshot(settings.ai);
+  const settings = options.settings ?? (await getAiSettings());
+  const catalog = await getAiCatalogSnapshot(settings);
   const provider = catalog.providers[providerId];
   if (!provider) {
     throw new Error(`Unknown AI provider ${providerId}.`);
   }
 
   const modelRef =
-    getProviderDefaultModel(providerId, provider, settings.ai) ??
+    getProviderDefaultModel(providerId, provider, settings) ??
     Object.values(provider.models)[0]?.modelRef;
   if (!modelRef) {
     const snapshot: AiProviderHealthSnapshot = {
@@ -185,7 +189,7 @@ export async function refreshAiGatewayProviderHealth(
     return snapshot;
   }
 
-  const resolved = await resolveExecutionConfig(provider, settings.ai, modelRef, "general");
+  const resolved = await resolveExecutionConfig(provider, settings, modelRef, "general");
   if (!resolved) {
     const snapshot: AiProviderHealthSnapshot = {
       providerId,

@@ -1,8 +1,8 @@
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
-import { getSettings } from "~/lib/domains/settings/store";
+import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
 
 export async function retryWebLlmOffscreenRuntime(): Promise<void> {
-  const settings = await getSettings();
+  const settings = await getTranslationSettings();
   await requestOffscreenTask({
     task: "webllm.retry",
     model: settings.preferredWebllmModel,

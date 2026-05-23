@@ -2,11 +2,12 @@ import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { PermissionStatusSummary } from "~/lib/platform/browser/permissions";
 import type { BrowserTargetCapabilities } from "~/lib/platform/browser/target";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
-import type { ExtensionSettings, ProviderSettingsEntry } from "~/lib/domains/settings/store";
+import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import {
   getProviderSettingsEntry,
   getSelectedFallbackProviderId,
-} from "~/lib/domains/settings/store";
+  type ProviderSettingsEntry,
+} from "~/lib/domains/translation/settings-store";
 import {
   getRegisteredTranslationProviders,
   type ExtensionTranslationProvider,
@@ -113,7 +114,7 @@ function getProviderReadinessSentence(
   provider: ExtensionTranslationProvider | undefined,
   status: TranslationProviderStatus,
   settingsEntry: ProviderSettingsEntry | undefined,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   snapshot: ProviderStatusSnapshot,
 ): string {
   if (providerId === "native-site-switch") {
@@ -172,7 +173,7 @@ function getProviderNextAction(
   provider: ExtensionTranslationProvider | undefined,
   status: TranslationProviderStatus,
   settingsEntry: ProviderSettingsEntry | undefined,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
 ): string {
   if (providerId === "native-site-switch") {
     return status.available
@@ -334,7 +335,7 @@ function createNativeStatus(nativeSupported: boolean): TranslationProviderStatus
 
 async function collectProviderStatusSnapshot(
   capability: SiteLanguageCapability | null,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   currentMode: "lite" | "enhanced",
   browserTarget: BrowserTargetCapabilities,
   permissionSummary: PermissionStatusSummary,
@@ -392,7 +393,7 @@ function getProviderStatus(
 
 function getWebLlmActionLabel(
   runtimeState: StoredWebLlmRuntimeState | null,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
 ): string {
   if (getProviderSettingsEntry(settings, "webllm").enabled === false) {
     return "Disabled";
@@ -672,7 +673,7 @@ function createProviderConfiguration(
 function getProviderActionLabel(
   provider: ExtensionTranslationProvider,
   status: TranslationProviderStatus,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
 ): string {
   if (provider.id === "webllm") {
     return getWebLlmActionLabel(null, settings);
@@ -695,7 +696,7 @@ function getProviderActionLabel(
 
 function createNativeSiteSummary(
   snapshot: ProviderStatusSnapshot,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
 ): ProviderSummary {
   const pairSupport = getPairSupport(
     "native-site-switch",
@@ -779,7 +780,7 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
             "Browser-native capabilities exist, but the current page cannot use them right now."),
       },
       undefined,
-      {} as ExtensionSettings,
+      {} as AppSettingsSnapshot,
       snapshot,
     ),
     description:
@@ -805,7 +806,7 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
         state,
       },
       undefined,
-      {} as ExtensionSettings,
+      {} as AppSettingsSnapshot,
     ),
     actionLabel: supportedByBrowser
       ? permissionReady
@@ -835,7 +836,7 @@ function createBrowserBuiltInTranslationSummary(snapshot: ProviderStatusSnapshot
 
 function createRegisteredProviderSummary(
   snapshot: ProviderStatusSnapshot,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   provider: ExtensionTranslationProvider,
 ): ProviderSummary {
   const status = getProviderStatus(snapshot, provider.id);
@@ -918,7 +919,7 @@ function createRegisteredProviderSummary(
 
 function createProviderSummaries(
   snapshot: ProviderStatusSnapshot,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
 ): ProviderSummary[] {
   return [
     createNativeSiteSummary(snapshot, settings),
@@ -931,7 +932,7 @@ function createProviderSummaries(
 
 export async function buildProviderSummaries(
   capability: SiteLanguageCapability | null,
-  settings: ExtensionSettings,
+  settings: AppSettingsSnapshot,
   currentMode: "lite" | "enhanced",
   browserTarget: BrowserTargetCapabilities,
   permissionSummary: PermissionStatusSummary,

@@ -2,7 +2,10 @@ import { getAiProviderCredentials } from "~/lib/domains/ai/credentials";
 import { inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
 import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
-import { getSettings } from "~/lib/domains/settings/store";
+import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 
 type ProviderModelsMessage = Extract<ExtensionMessage, { type: "provider.models" }>;
 
@@ -15,10 +18,11 @@ export function canHandleProviderModelsBackgroundMessage(
 export async function handleProviderModelsBackgroundMessage(
   message: ProviderModelsMessage,
 ): Promise<ExtensionResponse> {
-  const settings = await getSettings();
+  const settings = await getTranslationSettings();
   if (message.payload.providerId === "lmstudio") {
+    const lmstudioSettings = getProviderSettingsEntry(settings, "lmstudio");
     const models = await listLmStudioModels(
-      message.payload.baseUrl ?? settings.fallbackTranslation.providerConfigs.lmstudio?.baseUrl,
+      message.payload.baseUrl ?? lmstudioSettings.baseUrl,
       await getAiProviderCredentials("lmstudio"),
     );
 

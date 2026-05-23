@@ -8,8 +8,8 @@ import type {
 } from "~/lib/support/shared/llm-detector-schema";
 import { normalizeLlmDetectorOutput } from "~/lib/support/shared/llm-detector-schema";
 import { clamp, uniqueBy } from "~/utils";
-import type { AiProviderId } from "~/lib/domains/ai/types";
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
+import type { AiProviderId, AiSettings } from "~/lib/domains/ai/types";
+import type { SettingsState } from "~/lib/domains/settings/store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   generateWithResolvedAiProvider,
@@ -136,7 +136,7 @@ function mergeStructuredOutput(
 }
 
 export async function inferLanguageCapabilityWithAiUseCase(options: {
-  settings: ExtensionSettings;
+  settings: Pick<SettingsState, "llmRecipeAssistEnabled"> & { ai: AiSettings };
   summary: LlmDetectorInputSummary;
   allowedProviderIds?: AiProviderId[];
 }): Promise<LlmDetectionUseCaseResult> {
@@ -154,7 +154,7 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
   const candidates = (
     await inspectAiGatewayCandidates({
       task: "structured-detection",
-      settings: options.settings,
+      settings: options.settings.ai,
       excludeBackgroundHosts: true,
     })
   ).filter((candidate) => allowedProviderIds.includes(candidate.providerId));

@@ -1,16 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
+  getTranslationSettings: vi.fn(),
   probeHttpEndpoint: vi.fn(),
   setStoredAiProviderState: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
-  getProviderSettingsEntry: (settings: {
-    fallbackTranslation: { providerConfigs: Record<string, unknown> };
-  }) => settings.fallbackTranslation.providerConfigs.lmstudio,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
+  getTranslationSettings: mocks.getTranslationSettings,
 }));
 
 vi.mock("../../runtime/healthcheck", () => {
@@ -30,7 +29,7 @@ import { DEFAULT_LM_STUDIO_BASE_URL, lmStudioAiProvider } from "../lmstudio";
 describe("lmstudio ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue({
+    mocks.getTranslationSettings.mockResolvedValue({
       fallbackTranslation: {
         providerConfigs: {
           lmstudio: {
@@ -41,6 +40,9 @@ describe("lmstudio ai provider", () => {
           },
         },
       },
+    });
+    mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
+      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
     mocks.probeHttpEndpoint.mockResolvedValue(false);
   });

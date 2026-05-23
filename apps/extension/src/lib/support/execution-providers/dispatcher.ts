@@ -1,6 +1,9 @@
 import { runOffscreenTask } from "~/lib/platform/browser/offscreen";
 import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/messaging/protocol";
-import { getSettings, getProviderSettingsEntry } from "~/lib/domains/settings/store";
+import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getExecutionProviderById, hasExecutionCapability } from "./registry";
 import { createLogger } from "~/lib/support/shared/logger";
@@ -63,7 +66,7 @@ async function resolveExecutionContext(
   providerId: ExecutionProviderId,
   context: Partial<ExecutionProviderContext> = {},
 ): Promise<ExecutionProviderContext> {
-  const settings = await getSettings();
+  const settings = await getTranslationSettings();
   const providerSettings = getProviderSettingsEntry(settings, providerId);
   const extendedProviderSettings = providerSettings as typeof providerSettings & {
     apiKeyRef?: string;

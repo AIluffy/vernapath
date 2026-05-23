@@ -1,4 +1,4 @@
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
+import type { SettingsState } from "~/lib/domains/settings/store";
 import { getExtensionState, updateExtensionState } from "~/lib/platform/storage/state";
 
 export type RuntimeMode = "lite" | "standard" | "enhanced" | "safe";
@@ -44,7 +44,9 @@ export async function getRuntimeModeState(): Promise<RuntimeModeState> {
   };
 }
 
-export async function resolveRuntimeMode(settings: ExtensionSettings): Promise<RuntimeModeState> {
+export async function resolveRuntimeMode(
+  settings: Pick<SettingsState, "startupMode">,
+): Promise<RuntimeModeState> {
   const state = await getRuntimeModeState();
   if (state.manualModeOverride) {
     return state;

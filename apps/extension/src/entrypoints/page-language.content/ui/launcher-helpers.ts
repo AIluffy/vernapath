@@ -28,7 +28,7 @@ import {
   getTranslationProviderById,
   type TranslationProviderId,
 } from "~/lib/domains/translation/providers/base";
-import type { ExtensionSettings } from "~/lib/domains/settings/store";
+import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 
 export interface FloatingProviderOption {
   value: TranslationProviderId;
@@ -254,7 +254,7 @@ function isFloatingFallbackProviderId(
 
 function getFallbackTranslationSettings(
   settings:
-    | Pick<ExtensionSettings, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "fallbackTranslation">
     | {
         fallbackTranslation: FallbackTranslationSettings;
       },
@@ -356,7 +356,7 @@ function getConfigFieldControl(
 
 export function createFloatingProviderSettingsModel(
   settings:
-    | Pick<ExtensionSettings, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "fallbackTranslation">
     | {
         fallbackTranslation: FallbackTranslationSettings;
       },
@@ -402,7 +402,7 @@ export function createFloatingProviderSettingsModel(
 
 export function createFloatingWebLlmModelLoad(
   settings:
-    | Pick<ExtensionSettings, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "fallbackTranslation">
     | {
         fallbackTranslation: FallbackTranslationSettings;
       },
@@ -430,7 +430,7 @@ export function createFloatingWebLlmModelLoad(
 
 export function createFloatingWasmNmtModelLoad(
   settings:
-    | Pick<ExtensionSettings, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "fallbackTranslation">
     | {
         fallbackTranslation: FallbackTranslationSettings;
       },

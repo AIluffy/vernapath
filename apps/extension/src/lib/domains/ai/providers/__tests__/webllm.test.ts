@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(),
+  getTranslationSettings: vi.fn(),
   setPreferredWebllmModel: vi.fn(),
   setStoredAiProviderState: vi.fn(),
   unloadWebLlmRuntime: vi.fn(),
   unloadWebLlmHost: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  getSettings: mocks.getSettings,
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getTranslationSettings: mocks.getTranslationSettings,
   setPreferredWebllmModel: mocks.setPreferredWebllmModel,
 }));
 
@@ -30,7 +30,7 @@ import { webLlmAiProvider } from "../webllm";
 describe("webLlmAiProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSettings.mockResolvedValue({
+    mocks.getTranslationSettings.mockResolvedValue({
       webllmEnabled: false,
       preferredWebllmModel: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
       webllmAutoWarmup: false,
