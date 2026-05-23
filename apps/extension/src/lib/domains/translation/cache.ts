@@ -1,4 +1,5 @@
 import { createRecipePathPattern } from "~/lib/domains/language/recipe-cache";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { incrementMetric } from "~/lib/support/shared/metrics";
 import { getStoredTranslationCache, setStoredTranslationCache } from "~/lib/platform/storage/state";
 
@@ -45,7 +46,10 @@ function createScope(url: string): string {
   try {
     const parsedUrl = new URL(url);
     return `${parsedUrl.origin}${createRecipePathPattern(parsedUrl.pathname)}`;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("translation-cache", "Failed to create translation cache scope.", error, {
+      url,
+    });
     return url;
   }
 }

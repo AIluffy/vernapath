@@ -1,3 +1,5 @@
+import { reportSuppressedError } from "~/lib/support/shared/errors";
+
 export interface PermissionStatusSummary {
   hasStorage: boolean;
   hasActiveTab: boolean;
@@ -33,7 +35,10 @@ export async function getPermissionStatusSummary(url?: string): Promise<Permissi
   let normalizedOrigin: string | null = null;
   try {
     normalizedOrigin = url ? new URL(url).origin : null;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("permissions", "Failed to normalize permission URL origin.", error, {
+      url,
+    });
     normalizedOrigin = null;
   }
 

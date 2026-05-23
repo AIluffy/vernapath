@@ -10,6 +10,7 @@ import { createAiModelRef } from "~/lib/domains/ai/model-ref";
 import { getAiHealthStore } from "~/lib/domains/ai/health";
 import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import { fetchWithTimeout } from "~/lib/domains/ai/runtime/healthcheck";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
 
@@ -328,7 +329,8 @@ export async function getAiCatalogSnapshot(
 
   try {
     return await refreshAiCatalog(settings);
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("ai-catalog", "Failed to refresh AI catalog.", error);
     if (cachedSnapshot) {
       return buildAiCatalogSnapshot(
         settings,

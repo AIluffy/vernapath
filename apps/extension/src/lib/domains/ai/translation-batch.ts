@@ -1,4 +1,5 @@
 import type { AiTranslateBatchInput } from "~/lib/domains/ai/types";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 interface IndexedTranslation {
   index?: unknown;
@@ -32,7 +33,12 @@ export function parseAiBatchTranslationResponse(
   let payload: BatchTranslationPayload;
   try {
     payload = JSON.parse(rawText.trim()) as BatchTranslationPayload;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "ai-translation-batch",
+      "Failed to parse batch translation response.",
+      error,
+    );
     return null;
   }
 
@@ -78,8 +84,12 @@ export async function translateBatchWithFallback(
     if (parsed) {
       return parsed;
     }
-  } catch {
-    // Fall through to the existing single-text path; batch prompts are an optimization.
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "ai-translation-batch",
+      "Batch translation failed; falling back to single-text translation.",
+      error,
+    );
   }
 
   const translated: string[] = [];

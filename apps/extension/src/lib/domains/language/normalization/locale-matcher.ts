@@ -3,6 +3,7 @@ import {
   LOCALE_NATIVE_LABELS,
 } from "~/lib/domains/language/normalization/locale-map";
 import { normalizeLocaleCode } from "~/lib/domains/language/normalization/locale-normalizer";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { dedupe } from "~/utils";
 
 function getBaseLocale(locale: string | undefined): string | undefined {
@@ -85,8 +86,11 @@ export function getLocaleNativeLabel(locale: string): string {
     if (nativeLabel && nativeLabel.toLowerCase() !== normalized.toLowerCase()) {
       return nativeLabel;
     }
-  } catch {
-    // Fall back to the canonical English label map when Intl.DisplayNames cannot resolve the locale.
+  } catch (error: unknown) {
+    reportSuppressedError("locale-matcher", "Failed to resolve native locale label.", error, {
+      locale,
+      normalized,
+    });
   }
 
   return getLocaleLabel(normalized);

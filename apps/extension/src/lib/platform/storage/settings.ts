@@ -4,6 +4,7 @@ import type {
   OpenAiCompatibleProviderConfig,
 } from "~/lib/domains/ai/types";
 import { normalizeAiModelRef } from "~/lib/domains/ai/model-ref";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
 import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
 import { dedupe } from "~/utils";
@@ -311,7 +312,8 @@ export const setShowFloatingSwitcher = createDirectSettingSetter("showFloatingSw
 export function createRecipeSiteHost(url: string): string | null {
   try {
     return new URL(url).host;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("settings", "Failed to parse recipe site URL.", error, { url });
     return null;
   }
 }

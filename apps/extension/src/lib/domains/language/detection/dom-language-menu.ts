@@ -18,6 +18,7 @@ import {
 import { normalizeLocaleCode } from "~/lib/domains/language/normalization/locale-normalizer";
 import { detectLocaleFromUrl } from "~/lib/domains/language/detection/locale-url";
 import { isInsideExtensionUi } from "~/lib/platform/dom/extension-ui";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 const CLICKABLE_SELECTORS = [
   "button",
@@ -202,7 +203,11 @@ function extractCandidateCodesFromHref(href: string, baseUrl: string): string[] 
   try {
     const absoluteUrl = new URL(href, baseUrl).toString();
     return detectLocaleFromUrl(absoluteUrl).languages;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("dom-language-menu", "Failed to extract locale from href.", error, {
+      href,
+      baseUrl,
+    });
     return [];
   }
 }

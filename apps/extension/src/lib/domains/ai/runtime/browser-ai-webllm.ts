@@ -7,6 +7,7 @@ import {
 } from "@browser-ai/web-llm";
 import type { MLCEngineInterface } from "@mlc-ai/web-llm";
 import type { AiGenerateInput, WebLlmRuntimeDiagnostics } from "~/lib/domains/ai/types";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 const browserAiWebLlmProvider = createWebLLM();
 
@@ -34,6 +35,22 @@ function getBrowserAiWebLlmEngine(
   model: BrowserAiWebLlmModel,
 ): BrowserAiWebLlmEngineLike | undefined {
   return getModelInternals(model).engine;
+}
+
+async function readOptionalWebLlmDiagnostic<T>(
+  label: string,
+  task: Promise<T> | undefined,
+): Promise<T | undefined> {
+  if (!task) {
+    return undefined;
+  }
+
+  try {
+    return await task;
+  } catch (error: unknown) {
+    reportSuppressedError("browser-ai-webllm", `Failed to read ${label} diagnostic.`, error);
+    return undefined;
+  }
 }
 
 function createBrowserAiMessages(input: AiGenerateInput) {
@@ -110,7 +127,11 @@ export async function unloadBrowserAiWebLlmModel(
   const internals = getModelInternals(model);
   await getBrowserAiWebLlmEngine(model)
     ?.unload()
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      reportSuppressedError("browser-ai-webllm", "Failed to unload WebLLM engine.", error, {
+        modelId: model.modelId,
+      });
+    });
   internals.engine = undefined;
   internals.initializationPromise = undefined;
   internals.isInitialized = false;
@@ -125,8 +146,11 @@ export async function captureBrowserAiWebLlmDiagnostics(
   }
 
   const [gpuVendor, maxStorageBufferBindingSize] = await Promise.all([
-    engine.getGPUVendor?.().catch(() => undefined),
-    engine.getMaxStorageBufferBindingSize?.().catch(() => undefined),
+    readOptionalWebLlmDiagnostic("GPU vendor", engine.getGPUVendor?.()),
+    readOptionalWebLlmDiagnostic(
+      "max storage buffer binding size",
+      engine.getMaxStorageBufferBindingSize?.(),
+    ),
   ]);
 
   return {

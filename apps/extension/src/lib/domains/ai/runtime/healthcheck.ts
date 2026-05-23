@@ -1,3 +1,5 @@
+import { reportSuppressedError } from "~/lib/support/shared/errors";
+
 const DEFAULT_TIMEOUT_MS = 1_500;
 
 export function normalizeBaseUrl(baseUrl?: string, fallback = "http://localhost:11434"): string {
@@ -37,7 +39,10 @@ export async function probeHttpEndpoint(
     );
 
     return response.ok;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("ai-healthcheck", "HTTP endpoint probe failed.", error, {
+      input: `${baseUrl}${path}`,
+    });
     return false;
   }
 }
@@ -54,7 +59,8 @@ export async function readJsonWithTimeout<T>(
     }
 
     return (await response.json()) as T;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("ai-healthcheck", "Failed to read JSON endpoint.", error, { input });
     return null;
   }
 }

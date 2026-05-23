@@ -5,6 +5,7 @@ import {
   getSettings,
   type ExtensionSettings,
 } from "~/lib/platform/storage/settings";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { resolveRuntimePolicy, type ResolvedRuntimePolicy } from "~/lib/domains/settings/index";
 import { inferLanguageCapabilityWithLlm } from "~/lib/domains/language/inference/llm-detector";
 import {
@@ -44,7 +45,10 @@ function isRecipeSiteDisabledByPolicy(url: string, policy: ResolvedRuntimePolicy
   try {
     const host = new URL(url).host;
     return policy.translation.disabledRecipeHosts.includes(host);
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("language-resolver", "Failed to parse recipe policy URL.", error, {
+      url,
+    });
     return false;
   }
 }

@@ -1,4 +1,5 @@
 import { getStoredRecentLogs, setStoredRecentLogs } from "~/lib/platform/storage/state";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 type LogPayload = Record<string, unknown> | undefined;
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -41,7 +42,9 @@ async function persistLogs(): Promise<void> {
 
 function enqueueLogMutation(mutator: () => void): Promise<void> {
   const nextMutation = logMutationQueue
-    .catch(() => undefined)
+    .catch((error: unknown) => {
+      reportSuppressedError("logger", "Previous log mutation failed before enqueue.", error);
+    })
     .then(async () => {
       await hydrateLogs();
       mutator();

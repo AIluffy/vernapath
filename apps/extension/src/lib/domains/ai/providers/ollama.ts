@@ -16,6 +16,7 @@ import type {
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
 import { getSettings } from "~/lib/platform/storage/settings";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { createLogger } from "~/lib/support/shared/logger";
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
@@ -48,7 +49,8 @@ const OLLAMA_API_PATH_SUFFIX = "/api";
 function getExtensionOrigin(): string | null {
   try {
     return browser.runtime.getURL("").replace(/\/+$/, "");
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("ollama-provider", "Failed to resolve extension origin.", error);
     return null;
   }
 }
@@ -90,7 +92,11 @@ async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint>
           failureStatus: response.status,
         };
       }
-    } catch {
+    } catch (error: unknown) {
+      reportSuppressedError("ollama-provider", "Origin compatibility probe failed.", error, {
+        baseUrl,
+        origin,
+      });
       continue;
     }
   }
@@ -246,7 +252,8 @@ async function isChatEndpointBlocked(baseUrl: string): Promise<boolean> {
     );
 
     return response.status === 403;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("ollama-provider", "Forbidden-origin probe failed.", error, { baseUrl });
     return false;
   }
 }

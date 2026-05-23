@@ -1,15 +1,16 @@
 import {
   buildLlmDetectorSystemPrompt,
   buildLlmDetectorUserPrompt,
-} from "~/lib/domains/language/inference/prompt";
+} from "~/lib/support/shared/llm-detector-prompt";
 import type {
   LlmDetectorInputSummary,
   LlmDetectorOutput,
-} from "~/lib/domains/language/inference/schema";
-import { normalizeLlmDetectorOutput } from "~/lib/domains/language/inference/schema";
+} from "~/lib/support/shared/llm-detector-schema";
+import { normalizeLlmDetectorOutput } from "~/lib/support/shared/llm-detector-schema";
 import { clamp, uniqueBy } from "~/utils";
 import type { AiProviderId } from "~/lib/domains/ai/types";
 import type { ExtensionSettings } from "~/lib/platform/storage/settings";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   generateWithResolvedAiProvider,
   inspectAiGatewayCandidates,
@@ -201,8 +202,13 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
             : `LLM-assisted structured inference used provider ${response.providerId}.`,
       };
     }
-  } catch {
-    // Fall through to heuristic-compatible structured fallback below.
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "llm-detection",
+      "Structured LLM detection failed; falling back to heuristic output.",
+      error,
+      { providerId: provider.providerId },
+    );
   }
 
   return {

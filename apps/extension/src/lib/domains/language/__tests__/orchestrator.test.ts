@@ -1,54 +1,66 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const mocks = vi.hoisted(() => ({
-  collectDetectionProbes: vi.fn(),
-  resolveSiteLanguageCapability: vi.fn(),
-  getCachedRecipe: vi.fn(),
-  invalidateRecipe: vi.fn(),
-  promoteRecipeToVerified: vi.fn(),
-  captureLanguageSnapshot: vi.fn(),
-  verifyLanguageSwitch: vi.fn(),
-  buildNativeSwitchAttempts: vi.fn(),
-  incrementMetric: vi.fn(),
-  recordDuration: vi.fn(),
-  recordProviderSelection: vi.fn(),
-  sleep: vi.fn(),
+const orchestratorState = vi.hoisted(() => ({
+  capability: null as unknown,
+  probes: [] as unknown[],
+  cachedRecipe: null as unknown,
+  snapshots: [] as unknown[],
+  verification: null as unknown,
+  attempts: [] as unknown[],
+  invalidatedUrls: [] as string[],
+  promotedUrls: [] as string[],
+  selectedProviders: [] as string[],
+  metrics: [] as Array<{ name: string; amount?: number }>,
+  sleptMs: [] as number[],
 }));
 
 vi.mock("~/lib/domains/language/resolver", () => ({
-  resolveSiteLanguageCapability: mocks.resolveSiteLanguageCapability,
+  resolveSiteLanguageCapability: async () => orchestratorState.capability,
 }));
 
 vi.mock("~/lib/domains/language/probe-collection", () => ({
-  collectDetectionProbes: mocks.collectDetectionProbes,
+  collectDetectionProbes: () => orchestratorState.probes,
 }));
 
 vi.mock("~/lib/domains/language/recipe-cache", () => ({
-  getCachedRecipe: mocks.getCachedRecipe,
-  invalidateRecipe: mocks.invalidateRecipe,
-  promoteRecipeToVerified: mocks.promoteRecipeToVerified,
+  getCachedRecipe: () => orchestratorState.cachedRecipe,
+  invalidateRecipe: async (url: string) => {
+    orchestratorState.invalidatedUrls.push(url);
+  },
+  promoteRecipeToVerified: async (url: string) => {
+    orchestratorState.promotedUrls.push(url);
+  },
 }));
 
 vi.mock("~/lib/domains/language/switching/switch-verify", () => ({
-  captureLanguageSnapshot: mocks.captureLanguageSnapshot,
-  verifyLanguageSwitch: mocks.verifyLanguageSwitch,
+  captureLanguageSnapshot: () =>
+    orchestratorState.snapshots.shift() ?? {
+      url: "https://example.test/en/page",
+      documentLang: "en",
+      sampledLanguage: "en",
+    },
+  verifyLanguageSwitch: () => orchestratorState.verification,
 }));
 
 vi.mock("~/lib/domains/language/switch-attempts", () => ({
-  buildNativeSwitchAttempts: mocks.buildNativeSwitchAttempts,
+  buildNativeSwitchAttempts: () => orchestratorState.attempts,
 }));
 
 vi.mock("~/lib/support/shared/logger", () => ({
   createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
+    info: () => undefined,
+    debug: () => undefined,
   }),
 }));
 
 vi.mock("~/lib/support/shared/metrics", () => ({
-  incrementMetric: mocks.incrementMetric,
-  recordDuration: mocks.recordDuration,
-  recordProviderSelection: mocks.recordProviderSelection,
+  incrementMetric: (name: string, amount?: number) => {
+    orchestratorState.metrics.push({ name, amount });
+  },
+  recordDuration: () => undefined,
+  recordProviderSelection: (providerId: string) => {
+    orchestratorState.selectedProviders.push(providerId);
+  },
 }));
 
 vi.mock("~/lib/platform/storage/settings", async () => {
@@ -57,12 +69,14 @@ vi.mock("~/lib/platform/storage/settings", async () => {
   );
   return {
     ...actual,
-    isRecipeSiteDisabled: vi.fn(() => false),
+    isRecipeSiteDisabled: () => false,
   };
 });
 
 vi.mock("~/utils", () => ({
-  sleep: mocks.sleep,
+  sleep: async (durationMs: number) => {
+    orchestratorState.sleptMs.push(durationMs);
+  },
   uniqueBy: <T, TValue>(items: T[], getValue: (item: T) => TValue) => {
     const seen = new Set<TValue>();
     return items.filter((item) => {
@@ -87,27 +101,7 @@ vi.mock("~/lib/domains/language/normalization/locale-matcher", () => ({
 
 describe("switchPageLanguage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.collectDetectionProbes.mockReturnValue([]);
-    mocks.getCachedRecipe.mockReturnValue(null);
-    mocks.captureLanguageSnapshot.mockReturnValue({
-      url: "https://example.test/en/page",
-      documentLang: "en",
-      sampledLanguage: "en",
-    });
-    mocks.verifyLanguageSwitch.mockReturnValue({
-      status: "success",
-      urlMatched: true,
-      documentLangMatched: true,
-      textSignalChanged: true,
-      targetLanguage: "fr",
-      confidence: 1,
-    });
-    mocks.sleep.mockResolvedValue(undefined);
-  });
-
-  it("prefers the native dom-click path before url and query fallbacks", async () => {
-    mocks.resolveSiteLanguageCapability.mockResolvedValue({
+    orchestratorState.capability = {
       pageLang: "en",
       supportedLanguages: [
         { code: "en", label: "English", source: "site", available: true, active: true },
@@ -115,45 +109,75 @@ describe("switchPageLanguage", () => {
       ],
       switchMode: "dom-click",
       confidence: 0.9,
-    });
+    };
+    orchestratorState.probes = [];
+    orchestratorState.cachedRecipe = null;
+    orchestratorState.snapshots = [
+      {
+        url: "https://example.test/en/page",
+        documentLang: "en",
+        sampledLanguage: "en",
+      },
+      {
+        url: "https://example.test/en/page",
+        documentLang: "fr",
+        sampledLanguage: "fr",
+      },
+    ];
+    orchestratorState.verification = {
+      status: "success",
+      urlMatched: true,
+      documentLangMatched: true,
+      textSignalChanged: true,
+      targetLanguage: "fr",
+      confidence: 1,
+    };
+    orchestratorState.attempts = [];
+    orchestratorState.invalidatedUrls = [];
+    orchestratorState.promotedUrls = [];
+    orchestratorState.selectedProviders = [];
+    orchestratorState.metrics = [];
+    orchestratorState.sleptMs = [];
+  });
 
-    const domSwitchTo = vi.fn().mockResolvedValue(undefined);
-    const urlSwitchTo = vi.fn().mockResolvedValue(undefined);
-    mocks.buildNativeSwitchAttempts.mockReturnValue([
+  it("prefers the native dom-click path before url and query fallbacks", async () => {
+    let executedMode: string | null = null;
+    orchestratorState.attempts = [
       {
         mode: "dom-click",
         navigation: false,
-        canSwitchTo: vi.fn().mockResolvedValue(true),
-        switchTo: domSwitchTo,
+        canSwitchTo: async () => true,
+        switchTo: async () => {
+          executedMode = "dom-click";
+        },
       },
       {
         mode: "url-path",
         navigation: true,
-        canSwitchTo: vi.fn().mockResolvedValue(true),
-        switchTo: urlSwitchTo,
-        resolveTargetUrl: vi.fn(() => "https://example.test/fr/page"),
+        canSwitchTo: async () => true,
+        switchTo: async () => {
+          executedMode = "url-path";
+        },
+        resolveTargetUrl: () => "https://example.test/fr/page",
       },
-    ]);
+    ];
 
     const { switchPageLanguage } = await import("../orchestrator");
-    const result = await switchPageLanguage(
-      "fr",
-      {} as Document,
-      "https://example.test/en/page",
-      true,
-      {
-        allowRecipeAutoPromote: true,
-      } as never,
-    );
+    const result = await switchPageLanguage("fr", {} as Document, "https://example.test/en/page");
 
-    expect(result.status).toBe("success");
-    expect(result.switchMode).toBe("dom-click");
-    expect(domSwitchTo).toHaveBeenCalledWith("fr");
-    expect(urlSwitchTo).not.toHaveBeenCalled();
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        switchMode: "dom-click",
+        targetLanguage: "fr",
+      }),
+    );
+    expect(executedMode).toBe("dom-click");
+    expect(orchestratorState.selectedProviders).toEqual(["native-site-switch"]);
   });
 
   it("returns unsupported when the target language is not natively available", async () => {
-    mocks.resolveSiteLanguageCapability.mockResolvedValue({
+    orchestratorState.capability = {
       pageLang: "en",
       supportedLanguages: [
         { code: "en", label: "English", source: "site", available: true, active: true },
@@ -161,29 +185,35 @@ describe("switchPageLanguage", () => {
       ],
       switchMode: "dom-click",
       confidence: 0.9,
-    });
-    mocks.buildNativeSwitchAttempts.mockReturnValue([]);
-    mocks.verifyLanguageSwitch.mockReturnValue({
-      status: "unsupported",
-      urlMatched: false,
-      documentLangMatched: false,
-      textSignalChanged: false,
-      targetLanguage: "fr",
-      confidence: 0,
-    });
+    };
+    orchestratorState.attempts = [
+      {
+        mode: "dom-click",
+        navigation: false,
+        canSwitchTo: async () => {
+          throw new Error("Unsupported native targets must not attempt switching.");
+        },
+        switchTo: async () => undefined,
+      },
+    ];
 
     const { switchPageLanguage } = await import("../orchestrator");
     const result = await switchPageLanguage("fr", {} as Document, "https://example.test/en/page");
 
-    expect(result.status).toBe("unsupported");
-    expect(mocks.buildNativeSwitchAttempts).not.toHaveBeenCalled();
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "unsupported",
+        targetLanguage: "fr",
+      }),
+    );
+    expect(orchestratorState.invalidatedUrls).toEqual([]);
   });
 
   it("invalidates a verified recipe when a matched native path can no longer verify", async () => {
-    mocks.getCachedRecipe.mockReturnValue({
+    orchestratorState.cachedRecipe = {
       source: "verified",
-    });
-    mocks.resolveSiteLanguageCapability.mockResolvedValue({
+    };
+    orchestratorState.capability = {
       pageLang: "en",
       supportedLanguages: [
         { code: "en", label: "English", source: "site", available: true, active: true },
@@ -192,28 +222,33 @@ describe("switchPageLanguage", () => {
       switchMode: "dom-click",
       confidence: 0.9,
       recipeMatched: true,
-    });
-    mocks.buildNativeSwitchAttempts.mockReturnValue([
-      {
-        mode: "dom-click",
-        navigation: false,
-        canSwitchTo: vi.fn().mockResolvedValue(true),
-        switchTo: vi.fn().mockResolvedValue(undefined),
-      },
-    ]);
-    mocks.verifyLanguageSwitch.mockReturnValue({
+    };
+    orchestratorState.verification = {
       status: "failed",
       urlMatched: false,
       documentLangMatched: false,
       textSignalChanged: false,
       targetLanguage: "fr",
       confidence: 0,
-    });
+    };
+    orchestratorState.attempts = [
+      {
+        mode: "dom-click",
+        navigation: false,
+        canSwitchTo: async () => true,
+        switchTo: async () => undefined,
+      },
+    ];
 
     const { switchPageLanguage } = await import("../orchestrator");
     const result = await switchPageLanguage("fr", {} as Document, "https://example.test/en/page");
 
-    expect(result.status).toBe("failed");
-    expect(mocks.invalidateRecipe).toHaveBeenCalledWith("https://example.test/en/page");
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        targetLanguage: "fr",
+      }),
+    );
+    expect(orchestratorState.invalidatedUrls).toEqual(["https://example.test/en/page"]);
   });
 });

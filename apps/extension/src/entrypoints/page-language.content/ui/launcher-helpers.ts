@@ -17,6 +17,7 @@ import {
   type FallbackTranslationSettings,
 } from "~/lib/domains/translation/selection";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type {
   TranslationProviderConfigField,
@@ -363,12 +364,14 @@ export function createFloatingProviderSettingsModel(
 ): FloatingProviderSettingsModel {
   const fallbackTranslation = getFallbackTranslationSettings(settings);
   const providerOptions = createFloatingFallbackProviderOptions();
+  const fallbackProviderId =
+    providerOptions[0]?.value ?? fallbackTranslation.selection.selectedProviderId;
   const selectedProviderId = isFloatingFallbackProviderId(
     fallbackTranslation.selection.selectedProviderId,
     providerOptions,
   )
     ? fallbackTranslation.selection.selectedProviderId
-    : providerOptions[0]!.value;
+    : fallbackProviderId;
   const selectedProviderOption = providerOptions.find(
     (option) => option.value === selectedProviderId,
   );
@@ -562,7 +565,8 @@ export function formatPayload(payload?: Record<string, unknown>): string {
 
   try {
     return JSON.stringify(payload, null, 2);
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("launcher-helpers", "Failed to format floating launcher payload.", error);
     return "";
   }
 }
@@ -570,7 +574,15 @@ export function formatPayload(payload?: Record<string, unknown>): string {
 export function getPageHost(url?: string): string {
   try {
     return url ? new URL(url).host.replace(/^www\./, "") : "No active page";
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "launcher-helpers",
+      "Failed to parse floating launcher page URL.",
+      error,
+      {
+        url,
+      },
+    );
     return "No active page";
   }
 }

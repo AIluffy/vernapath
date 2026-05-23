@@ -1,4 +1,4 @@
-import type { LlmDetectorOutput } from "~/lib/domains/language/inference/schema";
+import type { LlmDetectorOutput } from "~/lib/support/shared/llm-detector-schema";
 import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/domains/language/types";
 import { uniqueBy } from "~/utils";
 import {

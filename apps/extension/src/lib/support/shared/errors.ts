@@ -69,3 +69,17 @@ export function toErrorSummary(
 ): SerializedExtensionError {
   return toExtensionError(error, fallback).toJSON();
 }
+
+export function reportSuppressedError(
+  sourceModule: string,
+  message: string,
+  error: unknown,
+  context?: Record<string, unknown>,
+): void {
+  if (context) {
+    console.error(`[${sourceModule}] ${message}`, { ...context, error });
+    return;
+  }
+
+  console.error(`[${sourceModule}] ${message}`, error);
+}

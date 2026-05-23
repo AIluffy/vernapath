@@ -14,6 +14,7 @@ import type {
 } from "~/lib/domains/translation/dom/engine";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createPageTranslationNodeFilter } from "~/lib/domains/translation/dom/filter";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 const DEFAULT_TRANSLATION_BATCH_SIZE = 24;
 
@@ -296,7 +297,13 @@ async function resolveTranslationsSafely(
 ): Promise<Map<string, string>> {
   try {
     return await resolver(texts);
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "domtranslator-engine",
+      "Failed to resolve DOM translation batch.",
+      error,
+      { textCount: texts.length },
+    );
     return new Map();
   }
 }
@@ -409,9 +416,10 @@ export function createDomTranslatorEngine(): PageTranslationDomEngine {
       const nodesTranslator = new NodesTranslator((rawText) => {
         const translationPromise = translationResolver.translate(rawText);
         pendingTranslations.add(translationPromise);
-        void translationPromise
-          .finally(() => pendingTranslations.delete(translationPromise))
-          .catch(() => undefined);
+        void translationPromise.then(
+          () => pendingTranslations.delete(translationPromise),
+          () => pendingTranslations.delete(translationPromise),
+        );
         return translationPromise;
       });
       const shouldTranslateNode = (node: Node) =>

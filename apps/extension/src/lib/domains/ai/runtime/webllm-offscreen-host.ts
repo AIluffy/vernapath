@@ -21,6 +21,7 @@ import {
   removeWebLlmCachedModel,
   setStoredWebLlmRuntimeState,
 } from "~/lib/platform/storage/state";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 const WARMUP_PROMPT = "warmup";
 const HOST_SESSION_ID = createHostSessionId();
 
@@ -283,7 +284,14 @@ export async function initializeWebLlmHost(
         diagnostics: await captureDiagnostics(),
       });
     } catch (error: unknown) {
-      await removeWebLlmCachedModel(preferredModel).catch(() => undefined);
+      await removeWebLlmCachedModel(preferredModel).catch((cleanupError: unknown) => {
+        reportSuppressedError(
+          "webllm-offscreen-host",
+          "Failed to remove cached WebLLM model after initialization failure.",
+          cleanupError,
+          { model: preferredModel },
+        );
+      });
       return resetRuntimeAfterFailure(
         error instanceof Error ? error.message : "Unknown WebLLM error",
         {

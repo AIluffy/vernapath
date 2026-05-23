@@ -1,6 +1,7 @@
 import type { DetectionProbeResult } from "~/lib/domains/language/types";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { getStoredMetrics, setStoredMetrics } from "~/lib/platform/storage/state";
 
 export interface DurationMetricSummary {
@@ -105,7 +106,9 @@ async function persistMetrics(): Promise<void> {
 
 function enqueueMetricsMutation(mutator: (snapshot: MetricsSnapshot) => void): Promise<void> {
   const nextMutation = metricsMutationQueue
-    .catch(() => undefined)
+    .catch((error: unknown) => {
+      reportSuppressedError("metrics", "Previous metrics mutation failed before enqueue.", error);
+    })
     .then(async () => {
       await hydrateMetrics();
       mutator(metricsSnapshot);

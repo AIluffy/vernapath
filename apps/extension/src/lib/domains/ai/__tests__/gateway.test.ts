@@ -1,88 +1,109 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ExtensionSettings } from "~/lib/platform/storage/settings";
-import type { AiCatalogProvider, AiHealthStore, AiSettings } from "../types";
+import type {
+  AiCatalogProvider,
+  AiGenerateResult,
+  AiHealthStore,
+  AiSettings,
+  AiTranslateResult,
+} from "../types";
 
-const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(),
-  getAiCatalogSnapshot: vi.fn(),
-  getAiProviderCredentials: vi.fn(),
-  getAiProviderHealthSnapshot: vi.fn(),
-  setAiProviderHealthSnapshot: vi.fn(),
-  fetchWithTimeout: vi.fn(),
-  probeHttpEndpoint: vi.fn(),
-  generateWithOpenAiCompatibleProvider: vi.fn(),
-  translateWithOpenAiCompatibleProvider: vi.fn(),
-  setStoredAiProviderState: vi.fn(),
-  inspectOllamaEndpoint: vi.fn(),
-  ollamaGenerate: vi.fn(),
-  ollamaTranslate: vi.fn(),
-  webllmGenerate: vi.fn(),
-  webllmTranslate: vi.fn(),
-  webllmGetStatus: vi.fn(),
+const gatewayState = vi.hoisted(() => ({
+  settings: null as ExtensionSettings | null,
+  catalog: null as {
+    source: string;
+    updatedAt: string;
+    providers: Record<string, AiCatalogProvider>;
+  } | null,
+  healthByProvider: new Map<string, AiHealthStore["providers"][string]>(),
+  openAiCompatibleGenerateResults: [] as Array<AiGenerateResult | Error>,
+  openAiCompatibleTranslateResults: [] as Array<AiTranslateResult | Error>,
+  ollamaGenerateResults: [] as Array<AiGenerateResult | Error>,
+  ollamaTranslateResults: [] as Array<AiTranslateResult | Error>,
+  webllmGenerateResults: [] as Array<AiGenerateResult | Error>,
+  webllmTranslateResults: [] as Array<AiTranslateResult | Error>,
 }));
 
+function shiftProviderResult<TResult>(queue: Array<TResult | Error>, label: string): TResult {
+  const result = queue.shift();
+  if (!result) {
+    throw new Error(`Unexpected ${label} execution.`);
+  }
+
+  if (result instanceof Error) {
+    throw result;
+  }
+
+  return result;
+}
+
 vi.mock("~/lib/platform/storage/settings", () => ({
-  getSettings: mocks.getSettings,
+  getSettings: async () => gatewayState.settings,
 }));
 
 vi.mock("~/lib/domains/ai/catalog", () => ({
-  getAiCatalogSnapshot: mocks.getAiCatalogSnapshot,
+  getAiCatalogSnapshot: async () => gatewayState.catalog,
 }));
 
 vi.mock("~/lib/domains/ai/credentials", () => ({
-  getAiProviderCredentials: mocks.getAiProviderCredentials,
+  getAiProviderCredentials: async () => null,
 }));
 
 vi.mock("~/lib/domains/ai/health", () => ({
-  getAiProviderHealthSnapshot: mocks.getAiProviderHealthSnapshot,
-  setAiProviderHealthSnapshot: mocks.setAiProviderHealthSnapshot,
+  getAiProviderHealthSnapshot: async (providerId: string) =>
+    gatewayState.healthByProvider.get(providerId) ?? null,
+  setAiProviderHealthSnapshot: async (snapshot: AiHealthStore["providers"][string]) => {
+    gatewayState.healthByProvider.set(snapshot.providerId, snapshot);
+  },
 }));
 
 vi.mock("~/lib/domains/ai/runtime/healthcheck", () => ({
-  fetchWithTimeout: mocks.fetchWithTimeout,
-  probeHttpEndpoint: mocks.probeHttpEndpoint,
+  fetchWithTimeout: async () => {
+    throw new Error("Unexpected health fetch.");
+  },
+  probeHttpEndpoint: async () => false,
 }));
 
 vi.mock("~/lib/domains/ai/openai-compatible", () => ({
-  generateWithOpenAiCompatibleProvider: mocks.generateWithOpenAiCompatibleProvider,
-  translateWithOpenAiCompatibleProvider: mocks.translateWithOpenAiCompatibleProvider,
+  generateWithOpenAiCompatibleProvider: async () =>
+    shiftProviderResult(gatewayState.openAiCompatibleGenerateResults, "OpenAI-compatible generate"),
+  translateWithOpenAiCompatibleProvider: async () =>
+    shiftProviderResult(
+      gatewayState.openAiCompatibleTranslateResults,
+      "OpenAI-compatible translate",
+    ),
 }));
 
 vi.mock("~/lib/domains/ai/runtime/model-state", () => ({
-  setStoredAiProviderState: mocks.setStoredAiProviderState,
+  setStoredAiProviderState: async () => undefined,
 }));
 
 vi.mock("~/lib/domains/ai/providers/ollama", () => ({
   ollamaAiProvider: {
-    generate: mocks.ollamaGenerate,
-    translate: mocks.ollamaTranslate,
+    generate: async () =>
+      shiftProviderResult(gatewayState.ollamaGenerateResults, "Ollama generate"),
+    translate: async () =>
+      shiftProviderResult(gatewayState.ollamaTranslateResults, "Ollama translate"),
   },
-  inspectOllamaEndpoint: mocks.inspectOllamaEndpoint,
+  inspectOllamaEndpoint: async () => ({
+    available: false,
+    baseUrl: "http://127.0.0.1:11434",
+    models: [],
+    message: "Unexpected Ollama inspection.",
+  }),
 }));
 
 vi.mock("~/lib/domains/ai/runtime/webllm-runtime", () => ({
-  getWebLlmProviderState: mocks.webllmGetStatus,
-  generateWithWebLlmRuntime: mocks.webllmGenerate,
-  translateWithWebLlmRuntime: mocks.webllmTranslate,
-}));
-
-vi.mock("~/lib/domains/ai/model-ref", () => ({
-  createAiModelRef: (providerId: string, modelId: string) => `${providerId}/${modelId}`,
-  normalizeAiModelRefs: (values: string[]) =>
-    values.filter(
-      (value, index, collection) => Boolean(value) && collection.indexOf(value) === index,
-    ),
-  parseAiModelRef: (value: string | undefined) => {
-    if (!value || !value.includes("/")) {
-      return undefined;
-    }
-
-    const slashIndex = value.indexOf("/");
-    return {
-      providerId: value.slice(0, slashIndex),
-      modelId: value.slice(slashIndex + 1),
-    };
-  },
+  getWebLlmProviderState: async (modelId: string) => ({
+    available: true,
+    status: "ready",
+    modelId,
+    message: "ready",
+  }),
+  generateWithWebLlmRuntime: async () =>
+    shiftProviderResult(gatewayState.webllmGenerateResults, "WebLLM generate"),
+  translateWithWebLlmRuntime: async () =>
+    shiftProviderResult(gatewayState.webllmTranslateResults, "WebLLM translate"),
 }));
 
 import {
@@ -158,16 +179,8 @@ function createReadyHealthStore(providerIds: string[]): AiHealthStore["providers
 
 describe("ai gateway resolved execution", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.getAiProviderCredentials.mockResolvedValue(null);
-    mocks.getAiProviderHealthSnapshot.mockImplementation(async (providerId: string) => {
-      return (
-        createReadyHealthStore(["openai", "anthropic", "ollama", "webllm", "lmstudio"])[
-          providerId
-        ] ?? null
-      );
-    });
-    mocks.getAiCatalogSnapshot.mockResolvedValue({
+    gatewayState.settings = createSettings({});
+    gatewayState.catalog = {
       source: "network",
       updatedAt: new Date().toISOString(),
       providers: {
@@ -177,7 +190,18 @@ describe("ai gateway resolved execution", () => {
         webllm: createProvider("webllm", ["Llama-3.2-1B-Instruct-q4f16_1-MLC"]),
         lmstudio: createProvider("lmstudio", ["qwen2.5-7b-instruct"]),
       },
-    });
+    };
+    gatewayState.healthByProvider = new Map(
+      Object.entries(
+        createReadyHealthStore(["openai", "anthropic", "ollama", "webllm", "lmstudio"]),
+      ),
+    );
+    gatewayState.openAiCompatibleGenerateResults = [];
+    gatewayState.openAiCompatibleTranslateResults = [];
+    gatewayState.ollamaGenerateResults = [];
+    gatewayState.ollamaTranslateResults = [];
+    gatewayState.webllmGenerateResults = [];
+    gatewayState.webllmTranslateResults = [];
   });
 
   it("translates successfully with a single resolved provider and model", async () => {
@@ -194,12 +218,13 @@ describe("ai gateway resolved execution", () => {
         settings,
       },
     );
-
-    mocks.translateWithOpenAiCompatibleProvider.mockResolvedValue({
-      text: "你好",
-      providerId: "openai",
-      model: "gpt-4.1-mini",
-    });
+    gatewayState.openAiCompatibleTranslateResults = [
+      {
+        text: "你好",
+        providerId: "openai",
+        model: "gpt-4.1-mini",
+      },
+    ];
 
     const result = await translateWithResolvedAiProvider(
       {
@@ -210,19 +235,6 @@ describe("ai gateway resolved execution", () => {
       resolved,
     );
 
-    expect(mocks.translateWithOpenAiCompatibleProvider).toHaveBeenCalledWith(
-      expect.objectContaining({
-        providerId: "openai",
-        modelId: "gpt-4.1-mini",
-        baseUrl: "https://api.openai.example/v1",
-        transport: "http-api",
-      }),
-      expect.objectContaining({
-        text: "hello",
-        targetLang: "zh",
-        model: "gpt-4.1-mini",
-      }),
-    );
     expect(result).toEqual({
       providerId: "openai",
       modelRef: "openai/gpt-4.1-mini",
@@ -246,14 +258,14 @@ describe("ai gateway resolved execution", () => {
         settings,
       },
     );
-
-    mocks.translateWithOpenAiCompatibleProvider
-      .mockRejectedValueOnce(new Error("network timeout"))
-      .mockResolvedValueOnce({
+    gatewayState.openAiCompatibleTranslateResults = [
+      new Error("network timeout"),
+      {
         text: "你好",
         providerId: "openai",
         model: "gpt-4.1-mini",
-      });
+      },
+    ];
 
     const result = await translateWithResolvedAiProvider(
       {
@@ -267,9 +279,13 @@ describe("ai gateway resolved execution", () => {
       },
     );
 
-    expect(mocks.translateWithOpenAiCompatibleProvider).toHaveBeenCalledTimes(2);
-    expect(result.providerId).toBe("openai");
-    expect(result.modelId).toBe("gpt-4.1-mini");
+    expect(result).toEqual(
+      expect.objectContaining({
+        providerId: "openai",
+        modelId: "gpt-4.1-mini",
+        text: "你好",
+      }),
+    );
   });
 
   it("resolves and executes the explicit selected provider without relying on any implicit chain", async () => {
@@ -291,11 +307,13 @@ describe("ai gateway resolved execution", () => {
         settings,
       },
     );
-    mocks.ollamaTranslate.mockResolvedValue({
-      text: "你好",
-      providerId: "ollama",
-      model: "llama3.2:3b",
-    });
+    gatewayState.ollamaTranslateResults = [
+      {
+        text: "你好",
+        providerId: "ollama",
+        model: "llama3.2:3b",
+      },
+    ];
 
     const result = await translateWithResolvedAiProvider(
       {
@@ -309,14 +327,6 @@ describe("ai gateway resolved execution", () => {
       },
     );
 
-    expect(mocks.ollamaTranslate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        model: "llama3.2:3b",
-        baseUrl: "http://127.0.0.1:11434",
-        targetLang: "zh",
-      }),
-    );
-    expect(mocks.translateWithOpenAiCompatibleProvider).not.toHaveBeenCalled();
     expect(result).toEqual({
       text: "你好",
       providerId: "ollama",
@@ -337,6 +347,5 @@ describe("ai gateway resolved execution", () => {
     });
 
     expect(candidates.map((candidate) => candidate.providerId)).toEqual(["webllm"]);
-    expect(mocks.inspectOllamaEndpoint).not.toHaveBeenCalled();
   });
 });

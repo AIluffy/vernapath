@@ -1,4 +1,5 @@
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import type { RuntimeMode } from "~/lib/platform/runtime/mode-manager";
 import type { StartupMode } from "~/lib/platform/storage/settings";
 import {
@@ -14,7 +15,10 @@ export function parseOllamaBaseUrl(baseUrl: string): { baseUrl: string; port: st
       baseUrl: `${url.protocol}//${url.hostname}`,
       port: url.port || (url.protocol === "https:" ? "443" : "80"),
     };
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("app-settings-parsers", "Failed to parse Ollama base URL.", error, {
+      baseUrl,
+    });
     return {
       baseUrl: DEFAULT_OLLAMA_BASE_URL,
       port: "11434",
@@ -31,7 +35,11 @@ export function buildOllamaBaseUrl(baseUrl: string, port: string): string {
       url.port = trimmedPort;
     }
     return url.toString().replace(/\/$/, "");
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("app-settings-parsers", "Failed to build Ollama base URL.", error, {
+      baseUrl,
+      port,
+    });
     return DEFAULT_OLLAMA_BASE_URL;
   }
 }

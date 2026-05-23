@@ -2,6 +2,7 @@ import {
   CANONICAL_LOCALE_CODES,
   LOCALE_ALIAS_MAP,
 } from "~/lib/domains/language/normalization/locale-map";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 const SUPPORTED_LOCALE_CODES = new Set(CANONICAL_LOCALE_CODES);
 const BCP47_LOCALE_PATTERN =
@@ -31,7 +32,10 @@ function isRecognizedLanguageSubtag(language: string): boolean {
     const label = displayNames.of(language);
 
     return Boolean(label && label.toLowerCase() !== language.toLowerCase());
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("locale-normalizer", "Failed to recognize language subtag.", error, {
+      language,
+    });
     return false;
   }
 }

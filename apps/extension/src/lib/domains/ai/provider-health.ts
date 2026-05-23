@@ -7,6 +7,7 @@ import { setStoredAiProviderState } from "~/lib/domains/ai/runtime/model-state";
 import { getWebLlmProviderState } from "~/lib/domains/ai/runtime/webllm-runtime";
 import type { AiProviderHealthSnapshot, ResolvedAiExecutionConfig } from "~/lib/domains/ai/types";
 import { getSettings, type ExtensionSettings } from "~/lib/platform/storage/settings";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { dedupe } from "~/utils";
 
 function parseModelDiscoveryPayload(payload: unknown): string[] {
@@ -116,7 +117,16 @@ async function createHealthSnapshot(
     if (response.ok) {
       availableModels = parseModelDiscoveryPayload(await response.json());
     }
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "ai-provider-health",
+      "Model discovery failed; probing endpoint.",
+      error,
+      {
+        providerId: config.providerId,
+        baseUrl: config.baseUrl,
+      },
+    );
     available = await probeHttpEndpoint(config.baseUrl, path, 2_500);
   }
 

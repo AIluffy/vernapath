@@ -1,4 +1,5 @@
 import { isDashboardPageUrl } from "~/lib/platform/browser/dashboard-page";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   getDashboardTargetTabState,
   setDashboardTargetTabState,
@@ -103,7 +104,13 @@ export async function getLiveDashboardTargetTab(): Promise<LiveDashboardTargetTa
       liveTab,
       analyzable: true,
     };
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "dashboard-target",
+      "Failed to resolve live dashboard target tab.",
+      error,
+      { tabId: stored.tabId },
+    );
     return {
       stored,
       liveTab: null,

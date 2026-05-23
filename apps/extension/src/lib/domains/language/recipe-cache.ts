@@ -11,6 +11,7 @@ import type {
   SiteRecipeSource,
 } from "~/lib/domains/language/recipe-types";
 import { clamp, uniqueBy } from "~/utils";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { getLocaleLabel } from "~/lib/domains/language/normalization/locale-matcher";
 import { incrementMetric } from "~/lib/support/shared/metrics";
 import {
@@ -51,7 +52,8 @@ export function createRecipeCacheKey(url: string): string | null {
   try {
     const parsedUrl = new URL(url);
     return `${parsedUrl.host}${createRecipePathPattern(parsedUrl.pathname)}`;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("recipe-cache", "Failed to create recipe cache key.", error, { url });
     return null;
   }
 }

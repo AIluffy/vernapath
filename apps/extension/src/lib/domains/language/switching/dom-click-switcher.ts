@@ -5,6 +5,7 @@ import type {
   LanguageSwitcher,
 } from "~/lib/domains/language/types";
 import { sleep } from "~/utils";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { matchLocaleLoose } from "~/lib/domains/language/normalization/locale-matcher";
 import { getCachedRecipe } from "~/lib/domains/language/recipe-cache";
 
@@ -181,7 +182,11 @@ export class DomClickSwitcher implements LanguageSwitcher {
 
     try {
       return new URL(target.optionValue, this.url).toString();
-    } catch {
+    } catch (error: unknown) {
+      reportSuppressedError("dom-click-switcher", "Failed to resolve target option URL.", error, {
+        optionValue: target.optionValue,
+        baseUrl: this.url,
+      });
       return undefined;
     }
   }

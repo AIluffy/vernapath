@@ -4,6 +4,7 @@ import {
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { recordLatestRouteTrace } from "~/lib/support/shared/metrics";
 import type {
   ExtensionMessage,
@@ -53,8 +54,16 @@ async function notifyStatus(
 ): Promise<void> {
   try {
     await sendTabMessage(tabId, createLanguageStatusMessage(payload));
-  } catch {
-    // Status notification is best-effort and should not block the main flow.
+  } catch (error: unknown) {
+    reportSuppressedError(
+      "background-translation",
+      "Failed to send language status update.",
+      error,
+      {
+        tabId,
+        status: payload.status,
+      },
+    );
   }
 }
 

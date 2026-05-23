@@ -5,6 +5,7 @@ import {
   upsertCapabilityCacheViaProxy,
 } from "~/lib/platform/storage/local";
 import { getStoredCapabilityCache, setStoredCapabilityCache } from "~/lib/platform/storage/state";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { incrementMetric } from "~/lib/support/shared/metrics";
 
 const CAPABILITY_CACHE_VERSION = 2;
@@ -47,7 +48,10 @@ function createCapabilityCacheKey(url: string): string | null {
   try {
     const parsedUrl = new URL(url);
     return `${parsedUrl.host}${createPathnamePattern(parsedUrl.pathname)}`;
-  } catch {
+  } catch (error: unknown) {
+    reportSuppressedError("capability-cache", "Failed to create capability cache key.", error, {
+      url,
+    });
     return null;
   }
 }

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
+  import { reportSuppressedError } from "~/lib/support/shared/errors";
   import { COMMON_LANGUAGE_OPTIONS } from "../lib/app-settings-summary";
   import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import {
@@ -105,7 +106,10 @@
 
     try {
       return languageDisplayNames?.of(code.replace(/_/g, "-")) ?? code.toUpperCase();
-    } catch {
+    } catch (error: unknown) {
+      reportSuppressedError("dashboard-page", "Failed to resolve display language label.", error, {
+        code,
+      });
       return code.toUpperCase();
     }
   }
@@ -144,7 +148,8 @@
   function getCurrentSiteLabel(url: string): string {
     try {
       return new URL(url).hostname.replace(/^www\./, "");
-    } catch {
+    } catch (error: unknown) {
+      reportSuppressedError("dashboard-page", "Failed to parse current site URL.", error, { url });
       return "No active site";
     }
   }

@@ -6,6 +6,7 @@ import {
   type InitProgressReport,
   type MLCEngineConfig,
 } from "@mlc-ai/web-llm";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 export type WebLlmEngineInitProgress = InitProgressReport;
 export type WebLlmEngineChatCompletionRequest = ChatCompletionRequest;
@@ -75,14 +76,26 @@ class OfficialWebLlmEngineAdapter implements WebLlmEngineAdapter {
 
   async getDiagnostics(): Promise<WebLlmEngineDiagnostics> {
     const [gpuVendor, maxStorageBufferBindingSize] = await Promise.all([
-      this.engine.getGPUVendor().catch(() => undefined),
-      this.engine.getMaxStorageBufferBindingSize().catch(() => undefined),
+      this.readDiagnostic("GPU vendor", this.engine.getGPUVendor()),
+      this.readDiagnostic(
+        "max storage buffer binding size",
+        this.engine.getMaxStorageBufferBindingSize(),
+      ),
     ]);
 
     return {
       gpuVendor: gpuVendor || undefined,
       maxStorageBufferBindingSize,
     };
+  }
+
+  private async readDiagnostic<T>(label: string, task: Promise<T>): Promise<T | undefined> {
+    try {
+      return await task;
+    } catch (error: unknown) {
+      reportSuppressedError("webllm-engine", `Failed to read ${label} diagnostic.`, error);
+      return undefined;
+    }
   }
 }
 

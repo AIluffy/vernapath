@@ -2,16 +2,9 @@ import type {
   TranslationLanguagePair,
   TranslationProviderContext,
 } from "~/lib/domains/translation-runtime/index.js";
-import {
-  getStoredWasmNmtRuntimeState,
-  setStoredWasmNmtRuntimeState,
-} from "~/lib/platform/storage/state";
 import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
-import { clearCachedBuffers } from "./wasm-nmt-model-cache";
 import {
-  DEFAULT_WASM_NMT_REGISTRY_URL,
   dedupePairs,
-  getBergamotPairKey,
   normalizeRegistryUrl,
   normalizeSupportedPair,
   toBergamotPair,
@@ -19,176 +12,22 @@ import {
   toModelLocale,
 } from "./wasm-nmt-registry";
 import {
-  ExtensionBergamotBacking,
-  parseBergamotWorkerResponses,
-  resolveWorkerUrl,
-} from "./wasm-nmt-worker";
-import type {
-  BergamotLoadedWorker,
-  BergamotRuntimeOptions,
-  StoredWasmNmtRuntimeState,
-  TranslateBatchOptions,
-} from "./wasm-nmt-types";
+  getRuntimeStateValue,
+  isPairCached,
+  loadStoredRuntimeState,
+  markPairReady,
+  persistRuntimeError,
+  persistRuntimeState,
+  supportsWasmRuntime,
+} from "./wasm-nmt-runtime-state";
+import {
+  clearWasmNmtWorkerCaches,
+  getBacking,
+  translateWithWorker,
+} from "./wasm-nmt-runtime-worker";
+import type { StoredWasmNmtRuntimeState, TranslateBatchOptions } from "./wasm-nmt-types";
 
 export type { StoredWasmNmtRuntimeState } from "./wasm-nmt-types";
-
-let runtimeState: StoredWasmNmtRuntimeState = createDefaultRuntimeState(
-  DEFAULT_WASM_NMT_REGISTRY_URL,
-);
-let backingTask: Promise<ExtensionBergamotBacking> | null = null;
-let translationWorkerTask: Promise<BergamotLoadedWorker> | null = null;
-const workerModelTasks = new Map<string, Promise<void>>();
-
-function createDefaultRuntimeState(registryUrl: string): StoredWasmNmtRuntimeState {
-  return {
-    state: supportsWasmRuntime() ? "download-required" : "unsupported",
-    supportedLanguagePairs: [],
-    cachedLanguagePairs: [],
-    registryUrl,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-function supportsWasmRuntime(): boolean {
-  return (
-    typeof WebAssembly !== "undefined" &&
-    typeof TextEncoder !== "undefined" &&
-    typeof TextDecoder !== "undefined" &&
-    typeof URL !== "undefined"
-  );
-}
-
-function isPairCached(pair: TranslationLanguagePair): boolean {
-  return runtimeState.cachedLanguagePairs.some(
-    (candidate) =>
-      areLocalesEquivalent(candidate.source, pair.source) &&
-      areLocalesEquivalent(candidate.target, pair.target),
-  );
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-async function persistRuntimeState(
-  patch: Partial<StoredWasmNmtRuntimeState> = {},
-): Promise<StoredWasmNmtRuntimeState> {
-  runtimeState = {
-    ...runtimeState,
-    ...patch,
-    updatedAt: new Date().toISOString(),
-  };
-
-  await setStoredWasmNmtRuntimeState(runtimeState);
-  return runtimeState;
-}
-
-async function loadStoredRuntimeState(registryUrl = DEFAULT_WASM_NMT_REGISTRY_URL): Promise<void> {
-  const storedState = await getStoredWasmNmtRuntimeState();
-  if (!storedState) {
-    runtimeState = createDefaultRuntimeState(registryUrl);
-    return;
-  }
-
-  runtimeState = {
-    ...storedState,
-    state: supportsWasmRuntime() ? storedState.state : "unsupported",
-    registryUrl: normalizeRegistryUrl(storedState.registryUrl || registryUrl),
-    supportedLanguagePairs: dedupePairs(storedState.supportedLanguagePairs ?? []),
-    cachedLanguagePairs: dedupePairs(storedState.cachedLanguagePairs ?? []),
-    updatedAt: storedState.updatedAt ?? new Date().toISOString(),
-  };
-}
-
-function resolveRuntimeOptions(context?: TranslationProviderContext): BergamotRuntimeOptions {
-  return {
-    registryUrl: normalizeRegistryUrl(context?.registryUrl),
-    workerUrl: resolveWorkerUrl(),
-  };
-}
-
-async function getBacking(context?: TranslationProviderContext): Promise<ExtensionBergamotBacking> {
-  const options = resolveRuntimeOptions(context);
-  if (!backingTask || runtimeState.registryUrl !== options.registryUrl) {
-    void translationWorkerTask?.then(({ worker }) => worker.terminate()).catch(() => undefined);
-    translationWorkerTask = null;
-    workerModelTasks.clear();
-    backingTask = (async () => {
-      await loadStoredRuntimeState(options.registryUrl);
-      return new ExtensionBergamotBacking(options, async (patch) => {
-        await persistRuntimeState({
-          ...patch,
-          registryUrl: options.registryUrl,
-          supportedLanguagePairs:
-            patch.supportedLanguagePairs ?? runtimeState.supportedLanguagePairs,
-          cachedLanguagePairs: patch.cachedLanguagePairs ?? runtimeState.cachedLanguagePairs,
-        });
-      });
-    })();
-  }
-
-  return backingTask;
-}
-
-async function getTranslationWorker(
-  context?: TranslationProviderContext,
-): Promise<BergamotLoadedWorker> {
-  translationWorkerTask ??= getBacking(context).then((backing) => backing.loadWorker());
-  return translationWorkerTask;
-}
-
-async function ensureWorkerTranslationModel(
-  pair: { from: string; to: string },
-  context?: TranslationProviderContext,
-): Promise<void> {
-  const key = getBergamotPairKey(pair);
-  const existingTask = workerModelTasks.get(key);
-  if (existingTask) {
-    return existingTask;
-  }
-
-  const task = (async () => {
-    const [backing, loadedWorker] = await Promise.all([
-      getBacking(context),
-      getTranslationWorker(context),
-    ]);
-    const hasTranslationModel = await loadedWorker.exports.hasTranslationModel(pair);
-    if (hasTranslationModel) {
-      return;
-    }
-
-    const buffers = await backing.loadTranslationModel(pair);
-    await loadedWorker.exports.loadTranslationModel(pair, buffers);
-  })();
-  workerModelTasks.set(key, task);
-
-  try {
-    await task;
-  } catch (error: unknown) {
-    workerModelTasks.delete(key);
-    throw error;
-  }
-}
-
-async function translateWithWorker(
-  texts: readonly string[],
-  pair: TranslationLanguagePair,
-  context?: TranslationProviderContext,
-): Promise<string[]> {
-  const bergamotPair = toBergamotPair(pair);
-  await ensureWorkerTranslationModel(bergamotPair, context);
-  const loadedWorker = await getTranslationWorker(context);
-  const responses = await loadedWorker.exports.translate({
-    models: [bergamotPair],
-    texts: texts.map((text) => ({
-      text,
-      html: false,
-      qualityScores: false,
-    })),
-  });
-
-  return parseBergamotWorkerResponses(responses, texts);
-}
 
 async function ensureRegistryLoaded(
   context?: TranslationProviderContext,
@@ -205,6 +44,7 @@ async function ensureRegistryLoaded(
 
   const backing = await getBacking(context);
   const entries = await backing.loadModelRegistery();
+  const runtimeState = getRuntimeStateValue();
   return persistRuntimeState({
     state:
       runtimeState.cachedLanguagePairs.length > 0
@@ -223,6 +63,7 @@ function resolveModelPair(
   sourceLanguage: string | undefined,
   targetLanguage: string,
 ): TranslationLanguagePair | null {
+  const runtimeState = getRuntimeStateValue();
   const availableSources = Array.from(
     new Set(runtimeState.supportedLanguagePairs.map((pair) => pair.source)),
   );
@@ -281,31 +122,6 @@ async function resolveRuntimePair(
   return pair;
 }
 
-async function persistRuntimeError(
-  error: unknown,
-  activePair?: TranslationLanguagePair,
-): Promise<StoredWasmNmtRuntimeState> {
-  return persistRuntimeState({
-    state: "error",
-    activePair,
-    lastError: getErrorMessage(error),
-    progress: undefined,
-    progressLabel: undefined,
-  });
-}
-
-async function markPairReady(pair: TranslationLanguagePair): Promise<StoredWasmNmtRuntimeState> {
-  return persistRuntimeState({
-    state: "ready",
-    initializedAt: runtimeState.initializedAt ?? new Date().toISOString(),
-    cachedLanguagePairs: dedupePairs([...runtimeState.cachedLanguagePairs, pair]),
-    activePair: pair,
-    progress: undefined,
-    progressLabel: undefined,
-    lastError: undefined,
-  });
-}
-
 async function preparePairForTranslation(
   pair: TranslationLanguagePair,
   progressLabel: string,
@@ -344,7 +160,7 @@ export async function ensureInitialized(
 
   await getBacking(context);
   return persistRuntimeState({
-    state: runtimeState.cachedLanguagePairs.length > 0 ? "ready" : "download-required",
+    state: getRuntimeStateValue().cachedLanguagePairs.length > 0 ? "ready" : "download-required",
     progress: undefined,
     progressLabel: undefined,
   });
@@ -384,12 +200,7 @@ export async function preloadLanguagePair(
 }
 
 export async function clearRuntimeCaches(): Promise<StoredWasmNmtRuntimeState> {
-  const loadedWorker = await translationWorkerTask?.catch(() => null);
-  loadedWorker?.worker.terminate();
-  translationWorkerTask = null;
-  workerModelTasks.clear();
-  backingTask = null;
-  await clearCachedBuffers();
+  await clearWasmNmtWorkerCaches();
   return persistRuntimeState({
     state: supportsWasmRuntime() ? "download-required" : "unsupported",
     cachedLanguagePairs: [],

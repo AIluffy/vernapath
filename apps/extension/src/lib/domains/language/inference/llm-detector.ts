@@ -1,7 +1,7 @@
 import type {
   LlmDetectorInputSummary,
   LlmDetectorOutput,
-} from "~/lib/domains/language/inference/schema";
+} from "~/lib/support/shared/llm-detector-schema";
 import type {
   DetectionProbeResult,
   DomLanguageMenuMetadata,
