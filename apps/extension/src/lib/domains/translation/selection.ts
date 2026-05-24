@@ -4,13 +4,10 @@ import {
   getTranslationProviderDefinition,
   listBuiltinTranslationProviderDefinitions,
 } from "~/lib/domains/translation/provider-definitions";
-import { dedupe } from "~/utils";
 import type {
   TranslationProviderId,
   TranslationTransport,
 } from "~/lib/domains/translation-runtime/index.js";
-
-export type FallbackTranslationMode = "strict-selected-provider" | "auto-fallback";
 
 export interface TranslationProviderUserConfig {
   enabled?: boolean;
@@ -29,12 +26,11 @@ export interface FallbackTranslationSelection {
 }
 
 export interface FallbackTranslationSettings {
-  mode: FallbackTranslationMode;
   selection: FallbackTranslationSelection;
   providerConfigs: Partial<Record<TranslationProviderId, TranslationProviderUserConfig>>;
 }
 
-const DEFAULT_SELECTED_PROVIDER_ID: TranslationProviderId = "ollama";
+const DEFAULT_SELECTED_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
 
 function normalizeConfiguredValue(value: string | undefined): string | undefined {
   const normalizedValue = value?.trim();
@@ -119,10 +115,16 @@ function fromEntries<K extends string, V>(entries: readonly (readonly [K, V])[])
 function createDefaultProviderConfigs(): FallbackTranslationSettings["providerConfigs"] {
   return fromEntries(
     getRuntimeTranslationProviderIds().map(
-      (providerId): [TranslationProviderId, TranslationProviderUserConfig] => [
-        providerId,
-        getDefaultFallbackProviderConfig(providerId),
-      ],
+      (providerId): [TranslationProviderId, TranslationProviderUserConfig] => {
+        const config = getDefaultFallbackProviderConfig(providerId);
+        return [
+          providerId,
+          {
+            ...config,
+            enabled: providerId === DEFAULT_SELECTED_PROVIDER_ID ? config.enabled !== false : false,
+          },
+        ];
+      },
     ),
   );
 }
@@ -152,7 +154,6 @@ export function createDefaultFallbackTranslationSettings(): FallbackTranslationS
   const providerConfigs = createDefaultProviderConfigs();
 
   return {
-    mode: "strict-selected-provider",
     selection: normalizeSelection({
       selectedProviderId: DEFAULT_SELECTED_PROVIDER_ID,
     }),
@@ -165,18 +166,24 @@ export const DEFAULT_FALLBACK_TRANSLATION_SETTINGS = createDefaultFallbackTransl
 export function normalizeFallbackTranslationSettings(
   settings: Partial<FallbackTranslationSettings> | undefined,
 ): FallbackTranslationSettings {
+  const selection = normalizeSelection(settings?.selection);
   const providerConfigs = fromEntries(
     getRuntimeTranslationProviderIds().map(
-      (providerId): [TranslationProviderId, TranslationProviderUserConfig] => [
-        providerId,
-        normalizeProviderConfig(providerId, settings?.providerConfigs?.[providerId]),
-      ],
+      (providerId): [TranslationProviderId, TranslationProviderUserConfig] => {
+        const config = normalizeProviderConfig(providerId, settings?.providerConfigs?.[providerId]);
+        return [
+          providerId,
+          {
+            ...config,
+            enabled: providerId === selection.selectedProviderId ? config.enabled !== false : false,
+          },
+        ];
+      },
     ),
   );
 
   return {
-    mode: settings?.mode === "auto-fallback" ? "auto-fallback" : "strict-selected-provider",
-    selection: normalizeSelection(settings?.selection),
+    selection,
     providerConfigs,
   };
 }
@@ -207,7 +214,6 @@ export function createExclusiveFallbackTranslationSettings(
   );
 
   return normalizeFallbackTranslationSettings({
-    mode: "strict-selected-provider",
     selection: {
       selectedProviderId: exclusiveProviderId,
       selectedModel,
@@ -249,11 +255,5 @@ export function getFallbackProviderPriority(
   const enabledProviderIds = getEnabledFallbackProviderIds(settings);
   const selectedProviderId = settings.selection.selectedProviderId;
 
-  if (settings.mode === "strict-selected-provider") {
-    return enabledProviderIds.includes(selectedProviderId) ? [selectedProviderId] : [];
-  }
-
-  return dedupe([selectedProviderId, ...getRuntimeTranslationProviderIds()]).filter((providerId) =>
-    enabledProviderIds.includes(providerId),
-  );
+  return enabledProviderIds.includes(selectedProviderId) ? [selectedProviderId] : [];
 }

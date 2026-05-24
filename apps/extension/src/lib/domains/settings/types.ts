@@ -1,5 +1,4 @@
 export type StartupMode = "lite" | "auto" | "enhanced";
-export type DefaultMode = "lite" | "balanced" | "quality";
 export type DefaultPageBehavior =
   | "unavailable-only"
   | "ask-first"
@@ -14,7 +13,6 @@ export interface UserSettings {
   themePreference: ThemePreference;
   sourceLanguage: string;
   defaultTargetLanguage: string;
-  defaultMode: DefaultMode;
   nativeFirst: boolean;
   autoSwitchToDefaultLanguage: boolean;
   defaultPageBehavior: DefaultPageBehavior;

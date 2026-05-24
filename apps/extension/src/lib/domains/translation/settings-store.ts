@@ -5,9 +5,7 @@ import {
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
   getFallbackProviderConfig,
   getFallbackProviderPriority,
-  normalizeFallbackProviderId,
   normalizeFallbackTranslationSettings,
-  type FallbackTranslationMode,
   type FallbackTranslationSettings,
   type TranslationProviderUserConfig,
 } from "~/lib/domains/translation/selection";
@@ -181,30 +179,10 @@ export function getSelectedFallbackProviderId(
   return settings.fallbackTranslation.selection.selectedProviderId;
 }
 
-export async function setFallbackTranslationMode(
-  mode: FallbackTranslationMode,
-): Promise<TranslationSettings> {
-  return updateTranslationSettings({
-    fallbackTranslation: {
-      mode,
-    },
-  });
-}
-
 export async function setSelectedFallbackProvider(
   providerId: TranslationProviderId,
 ): Promise<TranslationSettings> {
-  const normalizedProviderId =
-    normalizeFallbackProviderId(providerId) ??
-    DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation.selection.selectedProviderId;
-
-  return updateTranslationSettings({
-    fallbackTranslation: {
-      selection: {
-        selectedProviderId: normalizedProviderId,
-      },
-    },
-  });
+  return setExclusiveFallbackProvider(providerId);
 }
 
 export async function setExclusiveFallbackProvider(
@@ -218,7 +196,6 @@ export async function setExclusiveFallbackProvider(
 
   return updateTranslationSettings({
     fallbackTranslation: {
-      mode: nextFallback.mode,
       selection: nextFallback.selection,
       providerConfigs: nextFallback.providerConfigs,
     },

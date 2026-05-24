@@ -1,5 +1,4 @@
 export {
-  MODE_PRESETS,
   START_BEHAVIOR_OPTIONS,
   THEME_OPTIONS,
   WEBLLM_MODEL_PRESETS,
@@ -10,7 +9,6 @@ export {
   type AppSettingsFallbackProviderDefinition,
   type AppSettingsSummary,
   type LanguageOption,
-  type ModePresetSummary,
   type ThemeOption,
   type WebLlmModelPreset,
 } from "./app-settings-types";

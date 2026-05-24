@@ -82,7 +82,6 @@ function createSettings(
   overrides: Partial<{
     nativeFirst: boolean;
     selectedProviderId: string;
-    fallbackMode: "strict-selected-provider" | "auto-fallback";
     providerConfigs: Record<string, Record<string, unknown>>;
   }> = {},
 ): any {
@@ -97,7 +96,6 @@ function createSettings(
     nativeFirst: overrides.nativeFirst ?? true,
     startupMode: "enhanced",
     fallbackTranslation: {
-      mode: overrides.fallbackMode ?? "strict-selected-provider",
       selection: {
         selectedProviderId: overrides.selectedProviderId ?? "ollama",
       },
@@ -165,9 +163,8 @@ vi.mock("~/lib/domains/translation/provider-definitions", () => ({
 
 vi.mock("~/lib/domains/translation/selection", () => ({
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
-    mode: "strict-selected-provider",
     selection: {
-      selectedProviderId: "ollama",
+      selectedProviderId: "wasm-nmt",
       selectedModel: undefined,
     },
     providerConfigs: {
@@ -194,9 +191,9 @@ vi.mock("~/lib/domains/translation/selection", () => ({
   getFallbackProviderConfig: (settings: any, providerId: string) =>
     settings.providerConfigs[providerId] ?? {},
   getFallbackProviderPriority: (settings: any) =>
-    [settings.selection.selectedProviderId, ...Object.keys(settings.providerConfigs)].filter(
-      (providerId, index, values) => values.indexOf(providerId) === index,
-    ),
+    settings.providerConfigs[settings.selection.selectedProviderId]?.enabled === false
+      ? []
+      : [settings.selection.selectedProviderId],
   normalizeFallbackTranslationSettings: (settings: any) => settings,
 }));
 
@@ -218,6 +215,8 @@ vi.mock("~/lib/platform/storage/state", () => ({
   getExtensionState: vi.fn(async () => ({
     lightweightMode: false,
   })),
+  getStoredRecentLogs: vi.fn(async () => []),
+  setStoredRecentLogs: vi.fn(async () => undefined),
 }));
 
 vi.mock("~/lib/support/shared/metrics", () => ({
@@ -320,7 +319,7 @@ describe("translation router", () => {
     expect(decision?.providerId).toBe("native-site-switch");
   });
 
-  it("checks only the selected provider in strict mode", async () => {
+  it("checks only the selected provider", async () => {
     routeTestState.statuses.set(
       "ollama",
       createStatus({
@@ -453,7 +452,7 @@ describe("translation router", () => {
     expect(inspection.attempts).toHaveLength(1);
     expect(inspection.attempts[0]?.providerId).toBe("webllm");
     expect(inspection.decision?.providerId).toBe("webllm");
-    expect(inspection.decision?.reason).toContain("scoped directly to this provider");
+    expect(inspection.decision?.reason).toContain("scoped directly to this fallback provider");
   });
 
   it("selects ready WebLLM fallback without blocking it in lite runtime mode", async () => {
@@ -577,7 +576,7 @@ describe("translation router", () => {
     expect(inspection.decision).toBeUndefined();
   });
 
-  it("includes the selected provider pair support reason when strict routing cannot use it", async () => {
+  it("includes the selected provider pair support reason when routing cannot use it", async () => {
     routeTestState.statuses.set(
       "tartu-nlp",
       createStatus({
@@ -632,22 +631,12 @@ describe("translation router", () => {
     const statuses = await getFallbackProviderStatuses({
       sourceLanguage: "en",
       targetLanguage: "fr",
-      settings: createSettings({
-        fallbackMode: "auto-fallback",
-      }),
+      settings: createSettings(),
     });
 
     expect(statuses).toEqual([
       {
         providerId: "ollama",
-        available: true,
-      },
-      {
-        providerId: "wasm-nmt",
-        available: false,
-      },
-      {
-        providerId: "webllm",
         available: true,
       },
     ]);

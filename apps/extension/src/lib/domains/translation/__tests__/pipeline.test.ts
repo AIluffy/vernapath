@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const mocks = vi.hoisted(() => ({
   planTranslationRoute: vi.fn(),
   executeTranslationTexts: vi.fn(),
-  executeAutoFallbackTranslationTexts: vi.fn(),
   applyDomTranslations: vi.fn(),
   assembleTranslationResult: vi.fn(),
 }));
@@ -14,7 +13,6 @@ vi.mock("../plan-translation-route", () => ({
 
 vi.mock("../execute-translation-texts", () => ({
   executeTranslationTexts: mocks.executeTranslationTexts,
-  executeAutoFallbackTranslationTexts: mocks.executeAutoFallbackTranslationTexts,
 }));
 
 vi.mock("../apply-dom-translations", () => ({
@@ -44,7 +42,7 @@ describe("runTranslationPipeline", () => {
     vi.unstubAllGlobals();
   });
 
-  it("runs the strict selected-provider pipeline with a single primary candidate", async () => {
+  it("runs the selected-provider pipeline with a single primary candidate", async () => {
     const onProgress = vi.fn();
     const routePlan = {
       request: {
@@ -68,9 +66,7 @@ describe("runTranslationPipeline", () => {
         attempts: [],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
     const executionResult = {
       selectedCandidate: routePlan.primary,
@@ -132,7 +128,6 @@ describe("runTranslationPipeline", () => {
       enabled: true,
       maxEntries: 25,
     });
-    expect(mocks.executeAutoFallbackTranslationTexts).not.toHaveBeenCalled();
     expect(mocks.applyDomTranslations).toHaveBeenCalledWith(
       { tagName: "BODY" },
       expect.any(Function),
@@ -174,9 +169,7 @@ describe("runTranslationPipeline", () => {
         ],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
     const firstExecutionResult = {
       selectedCandidate: routePlan.primary,
@@ -331,9 +324,7 @@ describe("runTranslationPipeline", () => {
         ],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
 
     mocks.planTranslationRoute.mockResolvedValue(routePlan);

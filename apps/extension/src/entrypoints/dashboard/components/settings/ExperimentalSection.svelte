@@ -14,7 +14,6 @@
     mockTranslationEnabled?: boolean;
     onNativeFirstToggle?: (value: boolean) => void | Promise<void>;
     onOpenCurrentPageLauncherHint?: () => void | Promise<void>;
-    onApplyLitePreset?: () => void | Promise<void>;
     onTestOllamaConnection?: () => void | Promise<void>;
     onRefreshOllamaModels?: () => void | Promise<void>;
     onOpenWebLlmSettings?: () => void | Promise<void>;
@@ -60,7 +59,6 @@
     mockTranslationEnabled = false,
     onNativeFirstToggle,
     onOpenCurrentPageLauncherHint,
-    onApplyLitePreset,
     onTestOllamaConnection,
     onRefreshOllamaModels,
     onOpenWebLlmSettings,
@@ -106,7 +104,6 @@
     {mockTranslationEnabled}
     {onNativeFirstToggle}
     {onOpenCurrentPageLauncherHint}
-    {onApplyLitePreset}
     {onTestOllamaConnection}
     {onRefreshOllamaModels}
     {onOpenWebLlmSettings}

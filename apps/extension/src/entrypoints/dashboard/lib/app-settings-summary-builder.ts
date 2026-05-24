@@ -305,7 +305,6 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
     settings,
     runtime,
     providers,
-    fallbackTranslationMode: policy.translation.fallbackMode,
     fallbackProviderDefinition,
     fallbackProviderConfigFields,
     ai: buildAiSummary({

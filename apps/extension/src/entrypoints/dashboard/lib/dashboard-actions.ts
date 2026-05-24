@@ -3,22 +3,15 @@ import { invalidateRecipe } from "~/lib/domains/language/recipe-cache";
 import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
 import { sendTabMessage } from "~/lib/platform/messaging/rpc";
 import { switchLanguageForTab } from "~/lib/platform/messaging/tab-language-runtime";
-import { clearRuntimeModeOverride } from "~/lib/platform/runtime/mode-manager";
 import { getLiveDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
 import { updateTabSessionState } from "~/lib/platform/runtime/session-state";
-import {
-  dismissDashboardNotice as persistDismissedDashboardNotice,
-  setLightweightMode,
-} from "~/lib/platform/storage/state";
+import { dismissDashboardNotice as persistDismissedDashboardNotice } from "~/lib/platform/storage/state";
 import {
   createRecipeSiteHost,
   disableRecipeForHost,
   enableRecipeForHost,
-  setDefaultMode,
-  setStartupMode,
 } from "~/lib/domains/settings/store";
 import { clearTranslationCacheScope } from "~/lib/domains/translation/cache";
-import { setSelectedFallbackProvider } from "~/lib/domains/translation/settings-store";
 import {
   buildNoticeScope,
   getDashboardSummary,
@@ -137,17 +130,5 @@ export async function dismissDashboardNotice(noticeId: string): Promise<Dashboar
   if (scope) {
     await persistDismissedDashboardNotice(noticeId, scope);
   }
-  return getDashboardSummary();
-}
-
-export async function switchToLiteMode(): Promise<DashboardSummary> {
-  await Promise.all([
-    setLightweightMode(true),
-    setDefaultMode("lite"),
-    setStartupMode("lite"),
-    setSelectedFallbackProvider("wasm-nmt"),
-  ]);
-  await clearRuntimeModeOverride();
-
   return getDashboardSummary();
 }

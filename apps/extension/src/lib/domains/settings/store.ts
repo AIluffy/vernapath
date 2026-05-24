@@ -1,5 +1,4 @@
 export type {
-  DefaultMode,
   DefaultPageBehavior,
   DetectionStrictness,
   LocaleNormalizationStrategy,

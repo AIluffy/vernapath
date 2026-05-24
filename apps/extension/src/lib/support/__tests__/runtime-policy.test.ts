@@ -32,8 +32,8 @@ describe("runtime policy", () => {
     const policy = resolveRuntimePolicy(settings);
 
     expect(policy.user.defaultTargetLanguage).toBe("zh-CN");
-    expect(policy.nativeLanguage.nativeFirst).toBe(false);
-    expect(policy.translation.fallbackMode).toBe("strict-selected-provider");
+    expect(policy.nativeLanguage.nativeFirst).toBe(true);
+    expect(policy.translation.selectedProviderId).toBe("wasm-nmt");
     expect(policy.providerRuntime.ollama.baseUrl).toBe(DEFAULT_TRANSLATION_SETTINGS.ollamaBaseUrl);
     expect(policy.diagnostics.cacheEnabled).toBe(true);
   });

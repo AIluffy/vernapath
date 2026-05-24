@@ -36,7 +36,6 @@ export function createSettingsActionHandlers(
   actionOverrides: Partial<SettingsActionDependencies> = {},
 ) {
   const {
-    applyModePreset,
     clearAiProviderApiKeyAction,
     clearWasmNmtCachesAction,
     initializeWasmNmtProvider,
@@ -109,7 +108,6 @@ export function createSettingsActionHandlers(
         "Default language updated.",
       ),
       onThemeChange: bindAction("Theme", saveThemePreferenceValue, "Theme preference updated."),
-      onDefaultModeChange: bindAction("Default mode", applyModePreset, "Mode preset updated."),
       onStartupModeChange: bindAction(
         "App start behavior",
         saveAppStartBehavior,
@@ -131,11 +129,6 @@ export function createSettingsActionHandlers(
         "Native First",
         saveNativeFirstEnabled,
         "Native First toggled.",
-      ),
-      onApplyLitePreset: bindAction(
-        "Lite preset",
-        () => applyModePreset("lite"),
-        "Lite preset applied.",
       ),
       onTestOllamaConnection: bindAction(
         "Ollama connection",

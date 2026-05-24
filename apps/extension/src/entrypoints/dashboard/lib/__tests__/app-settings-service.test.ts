@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   getTranslationSettings: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
   setFallbackProviderConfigField: vi.fn(),
-  setFallbackTranslationMode: vi.fn(),
   setExclusiveFallbackProvider: vi.fn(),
   getRuntimeSummary: vi.fn(),
   inferTranslationProviderDefinition: vi.fn(),
@@ -103,7 +102,6 @@ vi.mock("~/lib/domains/settings/store", () => ({
   setAutoVerify: vi.fn(),
   setCacheEnabled: vi.fn(),
   setDebug: vi.fn(),
-  setDefaultMode: vi.fn(),
   setDefaultPageBehavior: vi.fn(),
   setDefaultTargetLanguage: vi.fn(),
   setDetectionStrictness: vi.fn(),
@@ -150,7 +148,6 @@ vi.mock("~/lib/domains/translation/settings-store", () => ({
   getTranslationSettings: mocks.getTranslationSettings,
   setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
   setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
-  setFallbackTranslationMode: mocks.setFallbackTranslationMode,
   setOllamaAutoDetect: vi.fn(),
   setOllamaBaseUrl: vi.fn(),
   setPreferredOllamaModel: vi.fn(),
@@ -168,9 +165,6 @@ vi.mock("~/lib/domains/translation/settings-store", () => ({
 
 vi.mock("~/lib/support/runtime-policy", () => ({
   resolveRuntimePolicy: vi.fn(() => ({
-    translation: {
-      fallbackMode: "strict-selected-provider",
-    },
     providerRuntime: {
       ollama: {
         autoDetect: false,
@@ -201,9 +195,8 @@ vi.mock("~/lib/domains/translation/providers/base", () => ({
 
 vi.mock("~/lib/domains/translation/selection", () => ({
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
-    mode: "strict-selected-provider",
     selection: {
-      selectedProviderId: "ollama",
+      selectedProviderId: "wasm-nmt",
     },
     providerConfigs: {},
   },
@@ -221,7 +214,6 @@ vi.mock("~/lib/domains/language/common-language-options", () => ({
 }));
 
 import {
-  applyModePreset,
   getAppSettingsSummary,
   saveSelectedFallbackProviderConfigFieldValue,
   saveSelectedFallbackProviderValue,
@@ -238,6 +230,7 @@ describe("app settings module boundaries", () => {
     expect("saveDefaultLanguage" in summaryModule).toBe(false);
     expect("saveDefaultLanguage" in actionsModule).toBe(true);
     expect("getAppSettingsSummary" in actionsModule).toBe(false);
+    expect("applyModePreset" in actionsModule).toBe(false);
   });
 });
 
@@ -254,7 +247,6 @@ function createSettings() {
       catalogMaxAgeHours: 24,
     },
     fallbackTranslation: {
-      mode: "strict-selected-provider",
       selection: {
         selectedProviderId: "microsoft-translator",
       },
@@ -262,7 +254,6 @@ function createSettings() {
     },
     defaultTargetLanguage: "en",
     themePreference: "system",
-    defaultMode: "balanced",
     startupMode: "auto",
     nativeFirst: true,
     autoSwitchToDefaultLanguage: true,
@@ -341,7 +332,6 @@ describe("getAppSettingsSummary", () => {
     const settings = {
       ...createSettings(),
       fallbackTranslation: {
-        mode: "strict-selected-provider",
         selection: {
           selectedProviderId: "lmstudio",
         },
@@ -447,25 +437,5 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
     await saveSelectedFallbackProviderValue("webllm");
 
     expect(mocks.setExclusiveFallbackProvider).toHaveBeenCalledWith("webllm");
-  });
-});
-
-describe("applyModePreset", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    const settings = createSettings();
-    mocks.getSettings.mockResolvedValue(settings);
-    mocks.getAiSettings.mockResolvedValue(settings.ai);
-    mocks.getTranslationSettings.mockResolvedValue(settings);
-    mocks.updateSettings.mockResolvedValue(settings);
-  });
-
-  it("preserves the user's selected fallback provider when applying global mode presets", async () => {
-    await applyModePreset("balanced");
-
-    expect(mocks.updateSettings).toHaveBeenCalledWith({
-      startupMode: "auto",
-    });
-    expect(mocks.setFallbackTranslationMode).toHaveBeenCalledWith("auto-fallback");
   });
 });

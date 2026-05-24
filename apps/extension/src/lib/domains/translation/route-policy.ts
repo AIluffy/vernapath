@@ -1,7 +1,6 @@
 import { matchLocaleLoose } from "~/lib/domains/language/normalization/locale-matcher";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { SettingsState } from "~/lib/domains/settings";
-import { getFallbackProviderPriority } from "~/lib/domains/translation/selection";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { resolveAnylangTransportPolicy } from "~/lib/domains/translation/providers/anylang/transport-policy";
 import {
@@ -97,20 +96,6 @@ export function resolveSelectedFallbackProvider(
   }
 
   return null;
-}
-
-export function resolveAutoFallbackProviderIds(
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
-  context?: {
-    excludedProviderIds?: TranslationProviderId[];
-    allowedProviderIds?: TranslationProviderId[];
-  },
-): TranslationProviderId[] {
-  return getFallbackProviderPriority(settings.fallbackTranslation).filter(
-    (providerId) =>
-      !context?.excludedProviderIds?.includes(providerId) &&
-      (!context?.allowedProviderIds || context.allowedProviderIds.includes(providerId)),
-  );
 }
 
 export async function getPairSupport(
@@ -224,7 +209,6 @@ export function isProviderReadyForRoute(evaluation: ProviderCandidateEvaluation)
 
 export function getSelectedProviderAttemptReason(
   evaluation: ProviderCandidateEvaluation,
-  routeMode: "strict-selected-provider" | "auto-fallback",
   setupRequiredReason?: string,
 ): string {
   if (!evaluation.enabled) {
@@ -240,9 +224,7 @@ export function getSelectedProviderAttemptReason(
   }
 
   if (canRouteWithOnDemandLoad(evaluation)) {
-    return routeMode === "strict-selected-provider"
-      ? `${evaluation.status.label} is the selected fallback provider and can download the supported language pair on demand.`
-      : `${evaluation.status.label} can download the supported language pair on demand in explicit auto-fallback routing.`;
+    return `${evaluation.status.label} is the selected fallback provider and can download the supported language pair on demand.`;
   }
 
   if (!evaluation.status.available) {
@@ -253,12 +235,10 @@ export function getSelectedProviderAttemptReason(
     return evaluation.pairSupport.reason;
   }
 
-  return routeMode === "strict-selected-provider"
-    ? `${evaluation.status.label} is the selected fallback provider and is ready for this request.`
-    : `${evaluation.status.label} is ready for explicit auto-fallback routing.`;
+  return `${evaluation.status.label} is the selected fallback provider and is ready for this request.`;
 }
 
-export function getStrictSelectionReason(
+export function getSelectedProviderSelectionReason(
   providerId: TranslationProviderId,
   settings: Pick<TranslationSettings, "fallbackTranslation">,
 ): string {
@@ -266,13 +246,8 @@ export function getStrictSelectionReason(
   const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
 
   return selectedProviderId === providerId
-    ? `Selected ${label} because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.`
-    : `Selected ${label} because strict selected-provider routing was scoped directly to this provider.`;
-}
-
-export function getAutoFallbackSelectionReason(providerId: TranslationProviderId): string {
-  const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
-  return `Selected ${label} because it is the first ready provider in explicit auto-fallback mode.`;
+    ? `Selected ${label} because it is the configured fallback provider. No other fallback provider is inspected.`
+    : `Selected ${label} because routing was scoped directly to this fallback provider.`;
 }
 
 export function evaluateProviderPolicy(

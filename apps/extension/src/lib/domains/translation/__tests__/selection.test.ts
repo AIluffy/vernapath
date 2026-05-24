@@ -6,10 +6,11 @@ import {
 } from "../selection";
 
 describe("fallback translation selection", () => {
-  it("keeps new public free providers disabled by default while retaining Ollama as the default", () => {
+  it("uses WASM NMT as the default selected fallback provider", () => {
     const defaults = createDefaultFallbackTranslationSettings();
 
-    expect(defaults.selection.selectedProviderId).toBe("ollama");
+    expect(defaults.selection.selectedProviderId).toBe("wasm-nmt");
+    expect(defaults.providerConfigs["wasm-nmt"]?.enabled).toBe(true);
     expect(defaults.providerConfigs["google-translate-free"]?.enabled).toBe(false);
     expect(defaults.providerConfigs["microsoft-edge-free"]?.enabled).toBe(false);
     expect(defaults.providerConfigs["tartu-nlp"]?.enabled).toBe(false);
@@ -17,7 +18,6 @@ describe("fallback translation selection", () => {
 
   it("keeps only the selected provider enabled for exclusive routing", () => {
     const current = normalizeFallbackTranslationSettings({
-      mode: "auto-fallback",
       selection: {
         selectedProviderId: "ollama",
       },
@@ -43,7 +43,6 @@ describe("fallback translation selection", () => {
 
     const next = createExclusiveFallbackTranslationSettings(current, "deepl");
 
-    expect(next.mode).toBe("strict-selected-provider");
     expect(next.selection.selectedProviderId).toBe("deepl");
     expect(next.providerConfigs.deepl?.enabled).toBe(true);
     expect(next.providerConfigs.deepl?.apiKeyRef).toBe("deepl-key");
@@ -56,7 +55,6 @@ describe("fallback translation selection", () => {
     const current = createDefaultFallbackTranslationSettings();
     const next = createExclusiveFallbackTranslationSettings(current, "google-translate-free");
 
-    expect(next.mode).toBe("strict-selected-provider");
     expect(next.selection.selectedProviderId).toBe("google-translate-free");
     expect(next.providerConfigs["google-translate-free"]?.enabled).toBe(true);
     expect(next.providerConfigs.ollama?.enabled).toBe(false);

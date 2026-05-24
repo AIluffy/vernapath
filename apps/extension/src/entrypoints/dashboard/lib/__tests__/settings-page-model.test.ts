@@ -5,29 +5,6 @@ vi.mock("../app-settings-summary", () => ({
     { code: "en", label: "English" },
     { code: "zh-CN", label: "Chinese (Simplified)" },
   ],
-  MODE_PRESETS: {
-    lite: {
-      id: "lite",
-      title: "Lite",
-      description: "Lite",
-      useCase: "Fast",
-      strategy: "Fast",
-    },
-    balanced: {
-      id: "balanced",
-      title: "Balanced",
-      description: "Balanced",
-      useCase: "Daily",
-      strategy: "Balanced",
-    },
-    quality: {
-      id: "quality",
-      title: "Quality",
-      description: "Quality",
-      useCase: "Quality",
-      strategy: "Quality",
-    },
-  },
   START_BEHAVIOR_OPTIONS: [
     { value: "lite", label: "Minimal" },
     { value: "auto", label: "Adaptive" },
@@ -47,7 +24,6 @@ describe("settings page model", () => {
     settings: {
       defaultTargetLanguage: "en",
       themePreference: "system",
-      defaultMode: "balanced",
       startupMode: "auto",
       nativeFirst: true,
       autoSwitchToDefaultLanguage: true,
@@ -88,7 +64,6 @@ describe("settings page model", () => {
         },
       },
     },
-    fallbackTranslationMode: "auto-fallback",
     fallbackProviderDefinition: {
       id: "ollama",
       name: "Ollama",
@@ -205,6 +180,8 @@ describe("settings page model", () => {
     });
 
     expect(model.general.defaultTargetLanguage).toBe("en");
+    expect(model.general).not.toHaveProperty("defaultMode");
+    expect(model.general).not.toHaveProperty("modePresetOptions");
     expect(model.readinessLabel).toBe("1 environment issue need attention");
     expect(model.language.sourceLanguage).toBe("auto");
     expect(model.fallback.fallbackProviderDefinition?.id).toBe("ollama");
@@ -515,7 +492,6 @@ describe("settings page model", () => {
       {
         defaultTargetLanguage: "en",
         themePreference: "system",
-        defaultMode: "balanced",
         startupMode: "auto",
         nativeFirst: true,
         autoSwitchToDefaultLanguage: true,

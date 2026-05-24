@@ -90,7 +90,6 @@ describe("reset manager", () => {
       defaultTargetLanguage: "ja",
       nativeFirst: true,
       fallbackTranslation: {
-        mode: "auto-fallback",
         selection: {
           selectedProviderId: "webllm",
         },

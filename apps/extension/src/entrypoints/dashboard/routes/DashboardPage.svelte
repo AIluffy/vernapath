@@ -10,7 +10,6 @@
     getDashboardSummary,
     refreshCurrentPageAnalysis,
     rerunNativeSwitchTest,
-    switchToLiteMode,
     type DashboardNotice,
     type DashboardSummary,
   } from "../lib/dashboard-summary";
@@ -266,8 +265,6 @@
     switch (action) {
       case "retry-switch":
         return "Retry switch";
-      case "switch-lite":
-        return "Use lite mode";
       case "open-settings":
         return "Open settings";
       case "dismiss":
@@ -305,11 +302,6 @@
   async function handleNoticeAction(notice: DashboardNotice, action: NoticeAction) {
     if (action === "retry-switch") {
       await runAction("Retry", () => rerunNativeSwitchTest(), "Latest switch path retried.");
-      return;
-    }
-
-    if (action === "switch-lite") {
-      await runAction("Lite mode", () => switchToLiteMode(), "Lite mode enabled.");
       return;
     }
 

@@ -1,5 +1,4 @@
 export {
-  applyModePreset,
   clearAiProviderApiKeyAction,
   clearWasmNmtCachesAction,
   initializeWasmNmtProvider,
@@ -35,7 +34,6 @@ export {
   saveDefaultPageBehaviorValue,
   saveDetectionStrictnessValue,
   saveDiagnosticsEnabledValue,
-  saveFallbackTranslationModeValue,
   saveLlmRecipeAssistValue,
   saveLocaleNormalizationStrategyValue,
   saveMaxCacheEntriesValue,

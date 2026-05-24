@@ -1,6 +1,5 @@
 import {
   COMMON_LANGUAGE_OPTIONS,
-  MODE_PRESETS,
   START_BEHAVIOR_OPTIONS,
   THEME_OPTIONS,
   type AppSettingsSummary,
@@ -15,7 +14,6 @@ import {
   type WebLlmRuntimeLoadModel,
 } from "~/lib/support/observability/runtime-load-models";
 import type {
-  DefaultMode,
   DefaultPageBehavior,
   DetectionStrictness,
   LocaleNormalizationStrategy,
@@ -39,12 +37,10 @@ export interface SettingsPageModel {
 export interface GeneralSettingsModel {
   defaultTargetLanguage: string;
   themePreference: ThemePreference;
-  defaultMode: DefaultMode;
   startupMode: StartupMode;
   nativeFirst: boolean;
   autoSwitchToDefaultLanguage: boolean;
   themeOptions: SearchableSelectOption[];
-  modePresetOptions: SearchableSelectOption[];
   startupBehaviorOptions: SearchableSelectOption[];
   languageOptions: Array<{ code: string; label: string }>;
 }
@@ -147,7 +143,6 @@ const SECTION_FIELD_ALLOWLIST = {
   general: [
     "defaultTargetLanguage",
     "themePreference",
-    "defaultMode",
     "startupMode",
     "nativeFirst",
     "autoSwitchToDefaultLanguage",
@@ -379,12 +374,6 @@ export function buildSettingsPageModel(
       option.value === "system" ? ["auto", "os", "appearance"] : [option.value, "appearance"],
   }));
 
-  const modePresetOptions: SearchableSelectOption[] = Object.values(MODE_PRESETS).map((preset) => ({
-    value: preset.id,
-    label: preset.title,
-    keywords: [preset.useCase, preset.strategy, preset.description],
-  }));
-
   const startupBehaviorOptions: SearchableSelectOption[] = START_BEHAVIOR_OPTIONS.map((option) => ({
     value: option.value,
     label: option.label,
@@ -461,12 +450,10 @@ export function buildSettingsPageModel(
     general: {
       defaultTargetLanguage: summary.settings.defaultTargetLanguage,
       themePreference: summary.settings.themePreference,
-      defaultMode: summary.settings.defaultMode,
       startupMode: summary.settings.startupMode,
       nativeFirst: summary.settings.nativeFirst,
       autoSwitchToDefaultLanguage: summary.settings.autoSwitchToDefaultLanguage,
       themeOptions,
-      modePresetOptions,
       startupBehaviorOptions,
       languageOptions: COMMON_LANGUAGE_OPTIONS,
     },

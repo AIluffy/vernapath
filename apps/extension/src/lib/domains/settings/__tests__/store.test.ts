@@ -33,7 +33,7 @@ describe("settings store", () => {
     mocks.storageLocalSet.mockResolvedValue(undefined);
   });
 
-  it("falls back to the app target language with native-first disabled", async () => {
+  it("falls back to the app target language with native-first enabled", async () => {
     vi.stubGlobal("navigator", {
       languages: ["it-IT"],
       language: "it-IT",
@@ -42,7 +42,7 @@ describe("settings store", () => {
     const settings = await getSettings();
 
     expect(settings.defaultTargetLanguage).toBe("zh-CN");
-    expect(settings.nativeFirst).toBe(false);
+    expect(settings.nativeFirst).toBe(true);
   });
 
   it("uses the browser language as the new-install target when it matches common options", async () => {
@@ -72,12 +72,16 @@ describe("settings store", () => {
     expect(settings.defaultTargetLanguage).toBe("ja");
   });
 
-  it("updates only settings-owned fields", async () => {
+  it("updates settings-owned fields and scrubs legacy mode fields", async () => {
     mocks.storageLocalGet.mockResolvedValue({
       settings: {
         defaultTargetLanguage: "ja",
+        defaultMode: "balanced",
         fallbackTranslation: {
           mode: "auto-fallback",
+          selection: {
+            selectedProviderId: "webllm",
+          },
         },
       },
     });
@@ -86,14 +90,19 @@ describe("settings store", () => {
       nativeFirst: true,
     });
 
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      settings: expect.objectContaining({
+    const storedSettings = mocks.storageLocalSet.mock.calls[0]?.[0]?.settings;
+    expect(storedSettings).toEqual(
+      expect.objectContaining({
         defaultTargetLanguage: "ja",
         nativeFirst: true,
         fallbackTranslation: {
-          mode: "auto-fallback",
+          selection: {
+            selectedProviderId: "webllm",
+          },
         },
       }),
-    });
+    );
+    expect(storedSettings).not.toHaveProperty("defaultMode");
+    expect(storedSettings.fallbackTranslation).not.toHaveProperty("mode");
   });
 });

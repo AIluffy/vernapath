@@ -132,7 +132,6 @@ describe("launcher helpers", () => {
   it("renders config fields only for the selected floating fallback provider", () => {
     const model = createFloatingProviderSettingsModel({
       fallbackTranslation: {
-        mode: "strict-selected-provider",
         selection: {
           selectedProviderId: "deepl",
         },
@@ -176,7 +175,6 @@ describe("launcher helpers", () => {
   it("shows public free anylang providers without unnecessary configuration fields", () => {
     const model = createFloatingProviderSettingsModel({
       fallbackTranslation: {
-        mode: "strict-selected-provider",
         selection: {
           selectedProviderId: "google-translate-free",
         },
@@ -232,7 +230,6 @@ describe("launcher helpers", () => {
     const model = createFloatingProviderSettingsModel(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "tartu-nlp",
           },
@@ -262,7 +259,6 @@ describe("launcher helpers", () => {
     const model = createFloatingProviderSettingsModel(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "tartu-nlp",
           },
@@ -290,7 +286,6 @@ describe("launcher helpers", () => {
     const model = createFloatingProviderSettingsModel(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "lmstudio",
           },
@@ -348,7 +343,6 @@ describe("launcher helpers", () => {
     const model = createFloatingWebLlmModelLoad(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "webllm",
           },
@@ -394,7 +388,6 @@ describe("launcher helpers", () => {
     const model = createFloatingWebLlmModelLoad(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "webllm",
           },
@@ -437,7 +430,6 @@ describe("launcher helpers", () => {
     const model = createFloatingWasmNmtModelLoad(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "wasm-nmt",
           },
@@ -484,7 +476,6 @@ describe("launcher helpers", () => {
     const model = createFloatingWasmNmtModelLoad(
       {
         fallbackTranslation: {
-          mode: "strict-selected-provider",
           selection: {
             selectedProviderId: "wasm-nmt",
           },

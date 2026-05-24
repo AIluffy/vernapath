@@ -151,7 +151,6 @@ export function buildProviderSummary(
   providers: ProviderSummary[],
   capabilitySnapshot: DashboardCapabilitySnapshot,
   nativeFirst: boolean,
-  fallbackTranslationMode: DashboardSummary["settings"]["fallbackTranslationMode"],
   selectedFallbackProviderId: string,
 ): DashboardSummary["providerSummary"] {
   const activeProvider =
@@ -160,8 +159,7 @@ export function buildProviderSummary(
   const nativeProvider = providers.find((provider) => provider.id === "native-site-switch");
 
   return {
-    routingMode:
-      fallbackTranslationMode === "auto-fallback" ? "Automatic recovery" : "Selected provider only",
+    routingMode: "Selected provider only",
     selectedFallbackProvider: formatProviderId(selectedFallbackProviderId),
     nativeSwitchAvailability:
       nativeProvider?.state === "ready" ? "Available on this page" : "Unavailable on this page",
@@ -241,7 +239,7 @@ export function buildNotices(args: {
       title: "Provider offline",
       detail: ollamaProvider.detail,
       tone: "accent",
-      actions: ["retry-switch", "switch-lite", "open-settings", "dismiss"],
+      actions: ["retry-switch", "open-settings", "dismiss"],
       dismissalScope,
     });
   }
@@ -263,7 +261,7 @@ export function buildNotices(args: {
       title: "WebLLM unsupported",
       detail: args.browserTarget.webllmConstraintNote,
       tone: "neutral",
-      actions: ["switch-lite", "open-settings", "dismiss"],
+      actions: ["open-settings", "dismiss"],
       dismissalScope,
     });
   }
@@ -276,7 +274,7 @@ export function buildNotices(args: {
         args.session.lastError?.message ??
         "The latest native or fallback switch path did not verify successfully.",
       tone: "accent",
-      actions: ["retry-switch", "switch-lite", "dismiss"],
+      actions: ["retry-switch", "dismiss"],
       dismissalScope,
     });
   }

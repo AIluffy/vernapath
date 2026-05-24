@@ -97,9 +97,7 @@ describe("executeTranslationTexts", () => {
         ],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World"], {
@@ -185,13 +183,11 @@ describe("executeTranslationTexts", () => {
             transport: "local-runtime",
           },
           providerVariant: "local-runtime",
-          selectionReason: "Explicit auto-fallback queued WASM NMT.",
+          selectionReason: "WASM NMT is not part of the selected-provider route.",
           attempts: [],
         },
       ],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello"], {
@@ -261,9 +257,7 @@ describe("executeTranslationTexts", () => {
         ],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World"], {
@@ -375,9 +369,7 @@ describe("executeTranslationTexts", () => {
         ],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World", "Again"], {
@@ -425,7 +417,7 @@ describe("executeTranslationTexts", () => {
     ]);
   });
 
-  it("returns a failed strict result when the selected provider becomes unreachable during execution", async () => {
+  it("returns a failed result when the selected provider becomes unreachable during execution", async () => {
     mocks.dispatchExecutionTranslate.mockRejectedValue(
       new Error("No reachable LM Studio server detected at http://localhost:1234/v1."),
     );
@@ -464,9 +456,7 @@ describe("executeTranslationTexts", () => {
         ],
       },
       fallbacks: [],
-      fallbackPolicy: {
-        mode: "strict-selected-provider" as const,
-      },
+      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Apply"], {

@@ -11,9 +11,7 @@ import {
 } from "~/lib/domains/translation/route-evaluation";
 import {
   createRouteFailureMessage,
-  getAutoFallbackSelectionReason,
-  getStrictSelectionReason,
-  resolveAutoFallbackProviderIds,
+  getSelectedProviderSelectionReason,
   resolveSelectedFallbackProvider,
 } from "~/lib/domains/translation/route-policy";
 import type {
@@ -49,8 +47,7 @@ export async function inspectTranslationProviderCandidate(
     input,
     settings,
     providerContext,
-    "strict-selected-provider",
-    getStrictSelectionReason(providerId, settings),
+    getSelectedProviderSelectionReason(providerId, settings),
   );
 }
 
@@ -71,43 +68,8 @@ export async function inspectTranslationProviderRoute(
     input,
     settings,
     providerContext,
-    "strict-selected-provider",
-    getStrictSelectionReason(selectedProviderId, settings),
+    getSelectedProviderSelectionReason(selectedProviderId, settings),
   );
-}
-
-export async function inspectAutoFallbackTranslationProviderRoute(
-  input: TranslationRequest,
-  context?: TranslationRouterContext,
-): Promise<TranslationRouteInspection> {
-  const { settings, providerContext } = await buildResolvedProviderContext(input, context);
-  const providerIds = resolveAutoFallbackProviderIds(settings, context);
-  const attempts: ProviderAttemptTrace[] = [];
-
-  for (const providerId of providerIds) {
-    const inspection = await inspectProviderRouteById(
-      providerId,
-      input,
-      settings,
-      providerContext,
-      "auto-fallback",
-      getAutoFallbackSelectionReason(providerId),
-    );
-    attempts.push(...inspection.attempts);
-    if (inspection.decision) {
-      return {
-        attempts,
-        decision: {
-          ...inspection.decision,
-          attempts,
-        },
-      };
-    }
-  }
-
-  return {
-    attempts,
-  };
 }
 
 export async function resolveTranslationProviderRoute(
@@ -127,23 +89,6 @@ export async function resolveTranslationProviderRoute(
   );
 }
 
-export async function resolveAutoFallbackTranslationProviderRoute(
-  input: TranslationRequest,
-  context?: TranslationRouterContext,
-): Promise<TranslationRouteDecision> {
-  const inspection = await inspectAutoFallbackTranslationProviderRoute(input, context);
-  if (inspection.decision) {
-    return inspection.decision;
-  }
-
-  throw new Error(
-    createRouteFailureMessage(
-      "No provider in the explicit auto-fallback route is ready or compatible with the requested language pair.",
-      inspection,
-    ),
-  );
-}
-
 export async function getFallbackProvider(
   context?: TranslationRouterContext,
 ): Promise<TranslationProviderId> {
@@ -152,13 +97,9 @@ export async function getFallbackProvider(
     targetLanguage: context?.targetLanguage ?? "en",
   };
   const { settings } = await buildResolvedProviderContext(routeInput, context);
-  const resolver =
-    settings.fallbackTranslation.mode === "auto-fallback"
-      ? resolveAutoFallbackTranslationProviderRoute
-      : resolveTranslationProviderRoute;
 
   return (
-    await resolver(routeInput, {
+    await resolveTranslationProviderRoute(routeInput, {
       ...context,
       settings,
     })
@@ -179,12 +120,8 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
     routeInput,
     context,
   );
-  const providerIds =
-    settings.fallbackTranslation.mode === "auto-fallback"
-      ? resolveAutoFallbackProviderIds(settings, context)
-      : resolveSelectedFallbackProvider(settings, context)
-        ? [resolveSelectedFallbackProvider(settings, context)!]
-        : [];
+  const selectedProviderId = resolveSelectedFallbackProvider(settings, context);
+  const providerIds = selectedProviderId ? [selectedProviderId] : [];
 
   const statusResults = await Promise.allSettled(
     providerIds.map(async (providerId) => {

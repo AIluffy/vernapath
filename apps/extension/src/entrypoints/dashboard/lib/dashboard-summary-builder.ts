@@ -88,7 +88,6 @@ export async function getDashboardSummary(
     providers,
     capabilitySnapshot,
     settings.nativeFirst,
-    settings.fallbackTranslation.mode,
     getSelectedFallbackProviderId(settings),
   );
   const noticeCandidates = buildNotices({
@@ -124,7 +123,6 @@ export async function getDashboardSummary(
       defaultTargetLanguage: settings.defaultTargetLanguage,
       sourceLanguage: settings.sourceLanguage,
       nativeFirst: settings.nativeFirst,
-      fallbackTranslationMode: settings.fallbackTranslation.mode,
       autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
       showFloatingSwitcher: settings.showFloatingSwitcher,
       selectedFallbackProviderId: getSelectedFallbackProviderId(settings),

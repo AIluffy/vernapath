@@ -146,7 +146,6 @@ export async function inspectProviderRouteById(
   input: TranslationRequest,
   settings: TranslationRouterSettings,
   providerContext: TranslationProviderContext,
-  routeMode: "strict-selected-provider" | "auto-fallback",
   selectionReason: string,
 ): Promise<TranslationRouteInspection> {
   const evaluation = await evaluateProviderCandidate(providerId, input, settings, providerContext);
@@ -170,7 +169,7 @@ export async function inspectProviderRouteById(
     pairSupported: evaluation.pairSupport.supported,
     reasonCode,
     stage: "route",
-    reason: getSelectedProviderAttemptReason(evaluation, routeMode, setupRequiredReason),
+    reason: getSelectedProviderAttemptReason(evaluation, setupRequiredReason),
   };
 
   if (

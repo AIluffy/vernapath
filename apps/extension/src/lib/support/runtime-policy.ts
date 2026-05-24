@@ -9,7 +9,6 @@ import {
   DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
   getFallbackProviderConfig,
   getFallbackProviderPriority,
-  type FallbackTranslationMode,
 } from "~/lib/domains/translation/selection";
 import type {
   TranslationProviderId,
@@ -33,7 +32,6 @@ export interface ResolvedRuntimePolicy {
     localeNormalizationStrategy: SystemTuning["localeNormalizationStrategy"];
   };
   translation: {
-    fallbackMode: FallbackTranslationMode;
     selectedProviderId: TranslationProviderId;
     selectedModel?: string;
     providerPriority: TranslationProviderId[];
@@ -82,7 +80,6 @@ export interface ResolvedRuntimePolicy {
   };
   user: {
     themePreference: UserSettings["themePreference"];
-    defaultMode: UserSettings["defaultMode"];
     sourceLanguage: string;
     defaultTargetLanguage: string;
   };
@@ -105,7 +102,6 @@ export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedR
       localeNormalizationStrategy: settings.localeNormalizationStrategy,
     },
     translation: {
-      fallbackMode: settings.fallbackTranslation.mode,
       selectedProviderId: settings.fallbackTranslation.selection.selectedProviderId,
       selectedModel: settings.fallbackTranslation.selection.selectedModel,
       providerPriority: getFallbackProviderPriority(settings.fallbackTranslation),
@@ -154,7 +150,6 @@ export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedR
     },
     user: {
       themePreference: settings.themePreference,
-      defaultMode: settings.defaultMode,
       sourceLanguage: settings.sourceLanguage,
       defaultTargetLanguage: settings.defaultTargetLanguage,
     },

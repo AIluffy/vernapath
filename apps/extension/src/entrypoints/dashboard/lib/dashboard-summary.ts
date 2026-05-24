@@ -13,5 +13,4 @@ export {
   refreshCurrentPageAnalysis,
   rerunNativeSwitchTest,
   runQuickLanguageAction,
-  switchToLiteMode,
 } from "./dashboard-actions";

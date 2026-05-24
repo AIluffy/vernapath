@@ -5,7 +5,7 @@ import type { DashboardTargetTabState } from "~/lib/platform/storage/state";
 import type { getTabSessionState } from "~/lib/platform/runtime/session-state";
 
 export type SiteClassification = "locale-driven" | "mixed" | "server-region-driven" | "unknown";
-export type NoticeAction = "retry-switch" | "switch-lite" | "open-settings" | "dismiss";
+export type NoticeAction = "retry-switch" | "open-settings" | "dismiss";
 export type TimelineType =
   | "capability-resolved"
   | "recipe-hit"
@@ -59,7 +59,6 @@ export interface DashboardSummary {
     defaultTargetLanguage: string;
     sourceLanguage: string;
     nativeFirst: boolean;
-    fallbackTranslationMode: "strict-selected-provider" | "auto-fallback";
     autoSwitchToDefaultLanguage: boolean;
     showFloatingSwitcher: boolean;
     selectedFallbackProviderId: string;

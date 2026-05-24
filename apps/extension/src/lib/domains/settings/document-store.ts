@@ -9,12 +9,31 @@ interface SettingsDocumentUpdate<TResult> {
 
 let documentUpdateQueue: Promise<void> = Promise.resolve();
 
+function scrubLegacySettingsDocument(settings: SettingsDocument): SettingsDocument {
+  const { defaultMode: _defaultMode, ...nextSettings } = settings;
+  const fallbackTranslation = nextSettings.fallbackTranslation;
+
+  if (
+    fallbackTranslation &&
+    typeof fallbackTranslation === "object" &&
+    !Array.isArray(fallbackTranslation)
+  ) {
+    const { mode: _mode, ...nextFallbackTranslation } = fallbackTranslation as SettingsDocument;
+    return {
+      ...nextSettings,
+      fallbackTranslation: nextFallbackTranslation,
+    };
+  }
+
+  return nextSettings;
+}
+
 export async function getSettingsDocument(): Promise<SettingsDocument> {
   return (await getStoredSettings<SettingsDocument>()) ?? {};
 }
 
 export async function setSettingsDocument(settings: SettingsDocument): Promise<void> {
-  await setStoredSettings(settings);
+  await setStoredSettings(scrubLegacySettingsDocument(settings));
 }
 
 export async function updateSettingsDocument<TResult>(
@@ -25,7 +44,7 @@ export async function updateSettingsDocument<TResult>(
   const operation = documentUpdateQueue.then(async () => {
     const currentDocument = { ...(await getSettingsDocument()) };
     const next = await updater(currentDocument);
-    await setStoredSettings(next.settings);
+    await setStoredSettings(scrubLegacySettingsDocument(next.settings));
     return next.result;
   });
 

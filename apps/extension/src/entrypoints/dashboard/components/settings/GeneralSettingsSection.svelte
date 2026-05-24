@@ -5,13 +5,12 @@
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { GeneralSettingsModel } from "../../lib/settings-page-model";
-  import type { DefaultMode, StartupMode, ThemePreference } from "~/lib/domains/settings/store";
+  import type { StartupMode, ThemePreference } from "~/lib/domains/settings/store";
 
   interface Props {
     value: GeneralSettingsModel;
     onDefaultLanguageChange: (value: string) => void | Promise<void>;
     onThemeChange: (value: ThemePreference) => void | Promise<void>;
-    onDefaultModeChange: (value: DefaultMode) => void | Promise<void>;
     onStartupModeChange: (value: StartupMode) => void | Promise<void>;
     onNativeFirstChange: (value: boolean) => void | Promise<void>;
     onAutoSwitchChange: (value: boolean) => void | Promise<void>;
@@ -21,7 +20,6 @@
     value,
     onDefaultLanguageChange,
     onThemeChange,
-    onDefaultModeChange,
     onStartupModeChange,
     onNativeFirstChange,
     onAutoSwitchChange,
@@ -59,20 +57,6 @@
         searchPlaceholder="Search themes"
         triggerClass="w-full"
         onSelect={(nextValue) => onThemeChange(nextValue as ThemePreference)}
-      />
-    </SettingRow>
-
-    <SettingRow
-      label="Default mode"
-      hint="Applies a recommended preset for runtime quality, provider behavior, and automation defaults."
-    >
-      <SearchableSelect
-        value={value.defaultMode}
-        options={value.modePresetOptions}
-        placeholder="Choose a mode preset"
-        searchPlaceholder="Search presets"
-        triggerClass="w-full"
-        onSelect={(nextValue) => onDefaultModeChange(nextValue as DefaultMode)}
       />
     </SettingRow>
 

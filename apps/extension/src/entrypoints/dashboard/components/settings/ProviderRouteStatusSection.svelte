@@ -8,14 +8,12 @@
     value: ProvidersExperimentalModel;
     onNativeFirstToggle?: (value: boolean) => void | Promise<void>;
     onOpenCurrentPageLauncherHint?: () => void | Promise<void>;
-    onApplyLitePreset?: () => void | Promise<void>;
   }
 
   let {
     value,
     onNativeFirstToggle,
     onOpenCurrentPageLauncherHint,
-    onApplyLitePreset,
   }: Props = $props();
 </script>
 
@@ -68,10 +66,6 @@
               onclick={() => onOpenCurrentPageLauncherHint?.()}
             >
               Open launcher hint
-            </button>
-          {:else if provider.id === "browser-built-in-translation"}
-            <button class="settings-action-button" type="button" onclick={() => onApplyLitePreset?.()}>
-              Apply Lite preset
             </button>
           {/if}
         </div>

@@ -1,9 +1,6 @@
 import { applyDomTranslations } from "./apply-dom-translations";
 import { assembleTranslationResult } from "./assemble-translation-result";
-import {
-  executeAutoFallbackTranslationTexts,
-  executeTranslationTexts,
-} from "./execute-translation-texts";
+import { executeTranslationTexts } from "./execute-translation-texts";
 import type { TranslationExecutionTextsResult } from "./execute-translation-texts";
 import { planTranslationRoute } from "./plan-translation-route";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
@@ -63,7 +60,6 @@ export async function runTranslationPipeline(
     primaryProvider: routePlan.primary.providerId,
     primaryTransport: routePlan.primary.providerContext.transport,
     primaryModel: routePlan.primary.providerContext.model || "(none)",
-    fallbackMode: routePlan.fallbackPolicy.mode,
     fallbackCount: routePlan.fallbacks.length,
     targetLanguage: input.targetLanguage,
     sourceLanguage: input.sourceLanguage,
@@ -110,15 +106,11 @@ export async function runTranslationPipeline(
   const domTranslationResult = await applyDomTranslations(
     rootElement,
     async (texts) => {
-      const executeTexts =
-        routePlan.fallbackPolicy.mode === "auto-fallback"
-          ? executeAutoFallbackTranslationTexts
-          : executeTranslationTexts;
       logger.info("Translating extracted texts", {
         textCount: texts.length,
         texts: texts.map((t) => t.slice(0, 80)),
       });
-      const batchExecutionResult = await executeTexts(routePlan, texts, {
+      const batchExecutionResult = await executeTranslationTexts(routePlan, texts, {
         url: window.location.href,
         enabled: routePlan.settings.cacheEnabled && routePlan.settings.translationCacheEnabled,
         maxEntries: routePlan.settings.maxCacheEntries,

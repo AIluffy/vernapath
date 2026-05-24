@@ -20,7 +20,6 @@ import {
   DEFAULT_TRANSLATION_SETTINGS,
   getTranslationSettings,
   setFallbackProviderConfig,
-  setFallbackTranslationMode,
   setSelectedFallbackModel,
   setSelectedFallbackProvider,
 } from "../settings-store";
@@ -36,6 +35,8 @@ describe("translation settings store", () => {
     const settings = await getTranslationSettings();
 
     expect(settings.fallbackTranslation).toEqual(DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation);
+    expect(settings.fallbackTranslation.selection.selectedProviderId).toBe("wasm-nmt");
+    expect(settings.fallbackTranslation).not.toHaveProperty("mode");
   });
 
   it("sets selectedProviderId", async () => {
@@ -66,18 +67,6 @@ describe("translation settings store", () => {
     });
   });
 
-  it("sets mode", async () => {
-    await setFallbackTranslationMode("strict-selected-provider");
-
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      settings: expect.objectContaining({
-        fallbackTranslation: expect.objectContaining({
-          mode: "strict-selected-provider",
-        }),
-      }),
-    });
-  });
-
   it("sets provider config", async () => {
     await setFallbackProviderConfig("gateway", {
       enabled: true,
@@ -90,7 +79,6 @@ describe("translation settings store", () => {
         fallbackTranslation: expect.objectContaining({
           providerConfigs: expect.objectContaining({
             gateway: expect.objectContaining({
-              enabled: true,
               baseUrl: "https://gateway.example.com/v1",
               model: "gpt-4.1-mini",
             }),

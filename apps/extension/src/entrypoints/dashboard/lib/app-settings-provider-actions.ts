@@ -2,7 +2,6 @@ import type { TranslationProviderId } from "~/lib/domains/translation/providers/
 import {
   setExclusiveFallbackProvider,
   setFallbackProviderConfigField,
-  setFallbackTranslationMode,
   setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
@@ -13,14 +12,6 @@ import type { RuntimeSummary } from "~/lib/support/observability/runtime-summary
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";
 import { getAppSettingsSummary } from "./app-settings-summary-builder";
-
-export async function saveFallbackTranslationModeValue(
-  mode: "strict-selected-provider" | "auto-fallback",
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setFallbackTranslationMode(mode);
-  });
-}
 
 export async function saveSelectedFallbackProviderValue(
   providerId: TranslationProviderId,

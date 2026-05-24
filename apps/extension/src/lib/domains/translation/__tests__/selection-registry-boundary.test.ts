@@ -16,13 +16,14 @@ describe("fallback selection registry boundary", () => {
   it("builds default fallback settings without initializing execution providers", () => {
     const settings = createDefaultFallbackTranslationSettings();
 
-    expect(settings.selection.selectedProviderId).toBe("ollama");
-    expect(settings.providerConfigs.ollama).toEqual(
+    expect(settings.selection.selectedProviderId).toBe("wasm-nmt");
+    expect(settings.providerConfigs["wasm-nmt"]).toEqual(
       expect.objectContaining({
         enabled: true,
-        transport: "http-api",
+        transport: "local-runtime",
       }),
     );
+    expect(settings.providerConfigs.ollama?.enabled).toBe(false);
     expect(mocks.getRegisteredExecutionProviders).not.toHaveBeenCalled();
   });
 });

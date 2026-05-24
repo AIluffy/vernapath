@@ -3,10 +3,9 @@ import type { getMaskedAiCredentialState } from "~/lib/domains/ai/credentials";
 import type { DashboardDiagnosticsSummary } from "~/lib/support/diagnostics/diagnostics-contract";
 import type { ProviderSummary, RuntimeSummary } from "~/lib/support/observability/runtime-summary";
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
-import type { DefaultMode, StartupMode, ThemePreference } from "~/lib/domains/settings/store";
+import type { StartupMode, ThemePreference } from "~/lib/domains/settings/store";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
-import type { FallbackTranslationMode } from "~/lib/domains/translation/selection";
 
 export interface LanguageOption {
   code: string;
@@ -16,14 +15,6 @@ export interface LanguageOption {
 export interface ThemeOption {
   value: ThemePreference;
   label: string;
-}
-
-export interface ModePresetSummary {
-  id: DefaultMode;
-  title: string;
-  description: string;
-  useCase: string;
-  strategy: string;
 }
 
 export interface WebLlmModelPreset {
@@ -37,7 +28,6 @@ export interface AppSettingsSummary {
   settings: AppSettingsSnapshot;
   runtime: RuntimeSummary;
   providers: ProviderSummary[];
-  fallbackTranslationMode: FallbackTranslationMode;
   fallbackProviderDefinition: AppSettingsFallbackProviderDefinition | null;
   fallbackProviderConfigFields: AppSettingsFallbackProviderConfigField[];
   ai: AppSettingsAiSummary;
@@ -124,31 +114,6 @@ export interface AppSettingsAiSummary {
   modelOptions: AppSettingsAiModelOption[];
   providers: AppSettingsAiProviderSummary[];
 }
-
-export const MODE_PRESETS: Record<DefaultMode, ModePresetSummary> = {
-  lite: {
-    id: "lite",
-    title: "Lite",
-    description: "Fastest path to a usable setup with native switching first and minimal fallback.",
-    useCase: "Best for quick setup and browser-first use.",
-    strategy: "Native site switch, WASM NMT first, browser/runtime support paths when available.",
-  },
-  balanced: {
-    id: "balanced",
-    title: "Balanced",
-    description:
-      "Recommended default that favors local AI quality without adding too much setup friction.",
-    useCase: "Best for daily browsing with Ollama preferred and browser/runtime backup.",
-    strategy: "Native site switch, Ollama first, then browser built-in and WebLLM support paths.",
-  },
-  quality: {
-    id: "quality",
-    title: "Quality",
-    description: "Highest-quality path for users willing to spend more time on local models.",
-    useCase: "Best when you prefer richer local inference and can wait for warmup.",
-    strategy: "Native site switch, Ollama and WebLLM preferred, browser built-in as backup.",
-  },
-};
 
 export const WEBLLM_MODEL_PRESETS: WebLlmModelPreset[] = [
   {

@@ -13,8 +13,6 @@ export const setSourceLanguage = createDirectSettingSetter("sourceLanguage");
 
 export const setThemePreference = createDirectSettingSetter("themePreference");
 
-export const setDefaultMode = createDirectSettingSetter("defaultMode");
-
 export const setNativeFirst = createDirectSettingSetter("nativeFirst");
 
 export const setAutoSwitchToDefaultLanguage = createDirectSettingSetter(
