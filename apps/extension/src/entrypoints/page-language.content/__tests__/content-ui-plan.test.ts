@@ -6,6 +6,7 @@ describe("content UI plan", () => {
     expect(
       resolveContentUiPlan({
         debug: false,
+        defaultPageBehavior: "ask-first",
         showFloatingSwitcher: false,
       }),
     ).toEqual({
@@ -19,6 +20,7 @@ describe("content UI plan", () => {
     expect(
       resolveContentUiPlan({
         debug: false,
+        defaultPageBehavior: "ask-first",
         showFloatingSwitcher: true,
       }),
     ).toEqual({
@@ -32,12 +34,41 @@ describe("content UI plan", () => {
     expect(
       resolveContentUiPlan({
         debug: true,
+        defaultPageBehavior: "ask-first",
         showFloatingSwitcher: true,
       }),
     ).toEqual({
       showDebugLauncher: true,
       showContentUi: true,
       showProductionLauncher: true,
+    });
+  });
+
+  it("hides the production switch offer in manual-only mode", () => {
+    expect(
+      resolveContentUiPlan({
+        debug: false,
+        defaultPageBehavior: "manual-only",
+        showFloatingSwitcher: true,
+      }),
+    ).toEqual({
+      showDebugLauncher: false,
+      showContentUi: false,
+      showProductionLauncher: false,
+    });
+  });
+
+  it("keeps troubleshooting UI available in manual-only debug mode", () => {
+    expect(
+      resolveContentUiPlan({
+        debug: true,
+        defaultPageBehavior: "manual-only",
+        showFloatingSwitcher: true,
+      }),
+    ).toEqual({
+      showDebugLauncher: true,
+      showContentUi: true,
+      showProductionLauncher: false,
     });
   });
 });

@@ -63,6 +63,7 @@ export function createSettingsActionHandlers(
     saveAiSmallModelValue,
     saveAiTimeoutValue,
     saveAppStartBehavior,
+    saveAutoFallbackValue,
     saveAutoSwitchToDefaultLanguage,
     saveCacheEnabledValue,
     saveDebugValue,
@@ -101,6 +102,43 @@ export function createSettingsActionHandlers(
   const bindAction = createActionBinder(runAction);
 
   return {
+    basic: {
+      onDefaultLanguageChange: bindAction(
+        "Default language",
+        saveDefaultLanguage,
+        "Default language updated.",
+      ),
+      onSourceLanguageChange: bindAction(
+        "Source language",
+        saveSourceLanguageValue,
+        "Source language updated.",
+      ),
+      onShowPageLanguageButtonChange: bindAction(
+        "Page language button",
+        saveShowFloatingSwitcherValue,
+        "Page language button preference updated.",
+      ),
+      onDefaultPageBehaviorChange: bindAction(
+        "Page language offer",
+        saveDefaultPageBehaviorValue,
+        "Page language offer updated.",
+      ),
+      onUseSiteLanguageWhenAvailableChange: bindAction(
+        "Site language",
+        saveNativeFirstEnabled,
+        "Site language preference updated.",
+      ),
+      onTranslationEngineChange: bindAction(
+        "Translation engine",
+        saveSelectedFallbackProviderValue,
+        "Translation engine updated.",
+      ),
+      onAskBeforeRemoteProvidersChange: bindAction(
+        "Remote confirmation",
+        saveAutoFallbackValue,
+        "Remote confirmation preference updated.",
+      ),
+    },
     general: {
       onDefaultLanguageChange: bindAction(
         "Default language",
@@ -333,6 +371,11 @@ export function createSettingsActionHandlers(
       ),
     },
     cache: {
+      onStartupModeChange: bindAction(
+        "Startup behavior",
+        saveAppStartBehavior,
+        "Startup behavior updated.",
+      ),
       onCacheEnabledChange: bindAction(
         "Capability cache",
         saveCacheEnabledValue,

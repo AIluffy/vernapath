@@ -27,6 +27,7 @@ export {
   saveAiSmallModelValue,
   saveAiTimeoutValue,
   saveAppStartBehavior,
+  saveAutoFallbackValue,
   saveAutoSwitchToDefaultLanguage,
   saveCacheEnabledValue,
   saveDebugValue,

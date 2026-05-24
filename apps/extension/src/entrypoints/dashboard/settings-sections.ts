@@ -1,20 +1,45 @@
-export const SETTINGS_SECTIONS = [
+export const SETTINGS_MODES = [
   {
-    id: "general",
-    label: "General",
-    shortLabel: "General",
-    eyebrow: "Defaults",
-    title: "General Settings",
-    description: "Language goals, startup mode, and native-first defaults for everyday browsing.",
-    sidebarBadge: undefined,
+    id: "basic",
+    label: "Basic",
+    title: "Basic Settings",
+    description: "Everyday language preferences for reading pages in the language you want.",
   },
   {
-    id: "providers",
-    label: "Providers",
-    shortLabel: "Providers",
-    eyebrow: "Runtime",
-    title: "Provider Settings",
-    description: "Inspect native, browser, Ollama, WebLLM, and WASM provider readiness.",
+    id: "advanced",
+    label: "Advanced",
+    title: "Advanced Console",
+    description: "Engine, cache, and troubleshooting controls for deeper setup work.",
+  },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  label: string;
+  title: string;
+  description: string;
+}>;
+
+export const DEFAULT_SETTINGS_MODE = "basic" satisfies SettingsModeId;
+
+export const BASIC_SETTINGS_SECTION = {
+  id: "basic",
+  label: "Basic",
+  shortLabel: "Basic",
+  eyebrow: "Everyday",
+  title: "Basic Settings",
+  description:
+    "Choose the page language experience, on-page behavior, and local-first privacy posture.",
+  sidebarBadge: undefined,
+} as const satisfies SettingsSectionMetaShape;
+
+export const ADVANCED_SETTINGS_SECTIONS = [
+  {
+    id: "translation-engines",
+    label: "Translation Engines",
+    shortLabel: "Engines",
+    eyebrow: "Routing",
+    title: "Translation Engines",
+    description:
+      "Select and configure the engine route used when a page cannot switch languages itself.",
     sidebarBadge: undefined,
   },
   {
@@ -28,25 +53,7 @@ export const SETTINGS_SECTIONS = [
     sidebarBadge: "Beta",
   },
   {
-    id: "language",
-    label: "Language & Switching",
-    shortLabel: "Language",
-    eyebrow: "Resolver",
-    title: "Language & Switching",
-    description: "Tune source detection, page behavior, and switching assistance for real sites.",
-    sidebarBadge: undefined,
-  },
-  {
-    id: "fallback",
-    label: "Translation & Fallback",
-    shortLabel: "Fallback",
-    eyebrow: "Routing",
-    title: "Fallback Settings",
-    description: "Choose provider priority, quality tradeoffs, and automatic fallback behavior.",
-    sidebarBadge: undefined,
-  },
-  {
-    id: "cache",
+    id: "cache-runtime",
     label: "Cache & Runtime",
     shortLabel: "Cache",
     eyebrow: "Storage",
@@ -63,7 +70,13 @@ export const SETTINGS_SECTIONS = [
     description: "Keep troubleshooting controls and runtime summaries in one dedicated place.",
     sidebarBadge: undefined,
   },
-] as const satisfies ReadonlyArray<{
+] as const satisfies ReadonlyArray<SettingsSectionMetaShape>;
+
+export const SETTINGS_SECTIONS = ADVANCED_SETTINGS_SECTIONS;
+export const DEFAULT_ADVANCED_SETTINGS_SECTION_ID = ADVANCED_SETTINGS_SECTIONS[0]
+  .id satisfies SettingsSectionId;
+
+interface SettingsSectionMetaShape {
   id: string;
   label: string;
   shortLabel: string;
@@ -71,7 +84,8 @@ export const SETTINGS_SECTIONS = [
   title: string;
   description: string;
   sidebarBadge?: "Beta";
-}>;
+}
 
-export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
-export type SettingsSectionMeta = (typeof SETTINGS_SECTIONS)[number];
+export type SettingsModeId = (typeof SETTINGS_MODES)[number]["id"];
+export type SettingsSectionId = (typeof ADVANCED_SETTINGS_SECTIONS)[number]["id"];
+export type SettingsSectionMeta = (typeof ADVANCED_SETTINGS_SECTIONS)[number];

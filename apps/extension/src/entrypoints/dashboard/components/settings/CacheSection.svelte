@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { CacheExperimentalModel } from "../../lib/settings-page-model";
+  import type { StartupMode } from "~/lib/domains/settings/store";
   import ExperimentalSection from "./ExperimentalSection.svelte";
 
   interface Props {
     value: CacheExperimentalModel;
+    onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onTranslationCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -21,6 +23,7 @@
 
   let {
     value,
+    onStartupModeChange,
     onCacheEnabledChange,
     onRecipeCacheEnabledChange,
     onTranslationCacheEnabledChange,
@@ -40,6 +43,7 @@
 <ExperimentalSection
   variant="cache"
   cacheValue={value}
+  {onStartupModeChange}
   {onCacheEnabledChange}
   {onRecipeCacheEnabledChange}
   {onTranslationCacheEnabledChange}

@@ -4,6 +4,7 @@
     CacheExperimentalModel,
     ProvidersExperimentalModel,
   } from "../../lib/settings-page-model";
+  import type { StartupMode } from "~/lib/domains/settings/store";
   import CacheExperimentalSection from "./CacheExperimentalSection.svelte";
   import ProvidersExperimentalSection from "./ProvidersExperimentalSection.svelte";
 
@@ -37,6 +38,7 @@
     onClearAiProviderApiKey?: (providerId: string) => void | Promise<void>;
     onRemoveAiCustomProvider?: (providerId: string) => void | Promise<void>;
     onOllamaAutoDetectChange?: (value: boolean) => void | Promise<void>;
+    onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onTranslationCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -82,6 +84,7 @@
     onClearAiProviderApiKey,
     onRemoveAiCustomProvider,
     onOllamaAutoDetectChange,
+    onStartupModeChange,
     onCacheEnabledChange,
     onRecipeCacheEnabledChange,
     onTranslationCacheEnabledChange,
@@ -131,6 +134,7 @@
 {:else if variant === "cache" && cacheValue}
   <CacheExperimentalSection
     value={cacheValue}
+    {onStartupModeChange}
     {onCacheEnabledChange}
     {onRecipeCacheEnabledChange}
     {onTranslationCacheEnabledChange}

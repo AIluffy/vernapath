@@ -54,4 +54,33 @@ describe("createSettingsActionHandlers", () => {
     expect(capturedAction?.successMessage).toBe("custom saved.");
     await expect(capturedAction?.action()).resolves.toEqual(savedSummary);
   });
+
+  it("exposes startup behavior from Cache & Runtime actions", async () => {
+    const savedSummary = {
+      settings: {
+        startupMode: "lite",
+      },
+    } as unknown as AppSettingsSummary;
+    let capturedAction:
+      | {
+          label: string;
+          action: () => Promise<AppSettingsSummary>;
+          successMessage?: string;
+        }
+      | undefined;
+    const runAction: RunSettingsAction = (label, action, successMessage) => {
+      capturedAction = { label, action, successMessage };
+    };
+    const saveAppStartBehavior = vi.fn(async () => savedSummary);
+    const handlers = createSettingsActionHandlers(runAction, {
+      saveAppStartBehavior,
+    });
+
+    handlers.cache.onStartupModeChange("lite");
+
+    expect(capturedAction?.label).toBe("Startup behavior");
+    expect(capturedAction?.successMessage).toBe("Startup behavior updated.");
+    await expect(capturedAction?.action()).resolves.toEqual(savedSummary);
+    expect(saveAppStartBehavior).toHaveBeenCalledWith("lite");
+  });
 });

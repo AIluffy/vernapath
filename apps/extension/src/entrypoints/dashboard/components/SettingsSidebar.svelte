@@ -17,9 +17,9 @@
 
 <aside class="settings-sidebar">
   <div class="settings-sidebar-header">
-    <p class="eyebrow">Preferences</p>
-    <h1 class="settings-sidebar-title">Settings</h1>
-    <p class="settings-sidebar-description">Compact editor for extension behavior, routing, runtime, and diagnostics.</p>
+    <p class="eyebrow">Advanced</p>
+    <h1 class="settings-sidebar-title">Console</h1>
+    <p class="settings-sidebar-description">Dense controls for engine routing, local models, cache policy, and troubleshooting.</p>
   </div>
 
   <nav class="settings-nav" aria-label="Settings categories">

@@ -59,6 +59,16 @@ const providerState = vi.hoisted(() => ({
           "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
       })),
     },
+    deepl: {
+      id: "deepl",
+      kind: "remote-service",
+      meta: {
+        label: "DeepL",
+        description: "DeepL remote endpoint.",
+        transport: "http-api",
+        capabilities: {},
+      },
+    },
   },
 }));
 
@@ -80,6 +90,7 @@ const routeTestState = vi.hoisted(() => {
 
 function createSettings(
   overrides: Partial<{
+    autoFallback: boolean;
     nativeFirst: boolean;
     selectedProviderId: string;
     providerConfigs: Record<string, Record<string, unknown>>;
@@ -93,6 +104,7 @@ function createSettings(
   };
 
   return {
+    autoFallback: overrides.autoFallback ?? true,
     nativeFirst: overrides.nativeFirst ?? true,
     startupMode: "enhanced",
     fallbackTranslation: {
@@ -243,6 +255,7 @@ vi.mock("~/lib/domains/translation/provider-status", () => ({
       enabled: overrides.enabled,
       eagerLifecycle: false,
       translationTask: "page-fallback",
+      autoFallback: overrides.autoFallback,
       allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
       sourceLanguage: overrides.sourceLanguage,
       targetLanguage: overrides.targetLanguage,
@@ -264,6 +277,7 @@ vi.mock("~/lib/domains/translation/provider-status", () => ({
         overrides.enabled ?? settings.fallbackTranslation.providerConfigs[providerId]?.enabled,
       eagerLifecycle: false,
       translationTask: "page-fallback",
+      autoFallback: overrides.autoFallback,
       allowBrowserRuntimeTranslation: overrides.allowBrowserRuntimeTranslation ?? true,
       sourceLanguage: overrides.sourceLanguage,
       targetLanguage: overrides.targetLanguage,
@@ -489,6 +503,125 @@ describe("translation router", () => {
       }),
     );
     expect(inspection.decision?.providerId).toBe("webllm");
+  });
+
+  it("blocks automatic remote provider routing when remote confirmation is required", async () => {
+    routeTestState.statuses.set(
+      "deepl",
+      createStatus({
+        id: "deepl",
+        kind: "remote-service",
+        label: "DeepL",
+        transport: "http-api",
+      }),
+    );
+
+    await expect(
+      resolveTranslationProviderRoute(
+        {
+          sourceLanguage: "en",
+          targetLanguage: "fr",
+        },
+        {
+          settings: createSettings({
+            autoFallback: false,
+            selectedProviderId: "deepl",
+            providerConfigs: {
+              deepl: {
+                enabled: true,
+                transport: "http-api",
+              },
+            },
+          }),
+        },
+      ),
+    ).rejects.toThrow(
+      "The selected fallback provider is not ready or compatible with the requested language pair.",
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          autoFallback: false,
+          selectedProviderId: "deepl",
+          providerConfigs: {
+            deepl: {
+              enabled: true,
+              transport: "http-api",
+            },
+          },
+        }),
+      },
+    );
+
+    expect(inspection.attempts).toEqual([
+      expect.objectContaining({
+        providerId: "deepl",
+        reasonCode: "blocked-by-policy",
+        reason: "DeepL is waiting for confirmation before remote translation starts.",
+      }),
+    ]);
+    expect(inspection.decision).toBeUndefined();
+    expect(routeTestState.getManagedTranslationProviderStatus).not.toHaveBeenCalled();
+  });
+
+  it("does not reuse a remote provider route after remote confirmation changes", async () => {
+    routeTestState.statuses.set(
+      "deepl",
+      createStatus({
+        id: "deepl",
+        kind: "remote-service",
+        label: "DeepL",
+        transport: "http-api",
+      }),
+    );
+    const providerConfig = {
+      deepl: {
+        enabled: true,
+        transport: "http-api",
+      },
+    };
+
+    const allowedInspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          autoFallback: true,
+          selectedProviderId: "deepl",
+          providerConfigs: providerConfig,
+        }),
+      },
+    );
+    const blockedInspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        settings: createSettings({
+          autoFallback: false,
+          selectedProviderId: "deepl",
+          providerConfigs: providerConfig,
+        }),
+      },
+    );
+
+    expect(allowedInspection.decision?.providerId).toBe("deepl");
+    expect(blockedInspection.attempts[0]).toEqual(
+      expect.objectContaining({
+        providerId: "deepl",
+        reasonCode: "blocked-by-policy",
+      }),
+    );
+    expect(blockedInspection.decision).toBeUndefined();
+    expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(1);
   });
 
   it("routes to WASM NMT when the selected pair needs an on-demand model download", async () => {

@@ -21,8 +21,7 @@
       fieldKey: string,
       value: string | boolean,
     ) => void | Promise<void>;
-    onInitializeWebLlm?: () => void | Promise<void>;
-    onRetryWebLlm?: () => void | Promise<void>;
+    onOpenWebLlmSettings?: () => void | Promise<void>;
     onInitializeWasmNmt?: () => void | Promise<void>;
     onRetryWasmNmt?: () => void | Promise<void>;
   }
@@ -33,8 +32,7 @@
     onNativeFirstChange,
     onSelectedProviderChange,
     onProviderConfigFieldChange,
-    onInitializeWebLlm,
-    onRetryWebLlm,
+    onOpenWebLlmSettings,
     onInitializeWasmNmt,
     onRetryWasmNmt,
   }: Props = $props();
@@ -47,16 +45,6 @@
     }
 
     return status === "unsupported" || status === "error" ? "neutral" : "accent";
-  }
-
-  function handleWebLlmLoadAction() {
-    if (value.webllmModelLoad?.action === "retry") {
-      return onRetryWebLlm?.();
-    }
-
-    if (value.webllmModelLoad?.action === "initialize") {
-      return onInitializeWebLlm?.();
-    }
   }
 
   function wasmNmtTone(
@@ -83,13 +71,13 @@
 <div class="settings-group">
   <SettingsSectionHeader
     title="Routing"
-    description="Fallback translation is now expressed as a native-first route plus one selected provider with schema-driven configuration."
+    description="Choose whether site language controls should run first, then pick one translation engine for pages that still need help."
   />
 
   <div class="settings-list">
     <SettingRow
-      label="Native First"
-      hint="Resolve native site language controls before invoking fallback translation."
+      label="Use site language when available"
+      hint="Resolve site language controls before using a translation engine."
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch checked={value.nativeFirst} onToggle={onNativeFirstChange} />
@@ -100,20 +88,20 @@
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Fallback Provider"
-    description="Choose the single provider that represents fallback translation in the dashboard."
+    title="Translation Engine"
+    description="Choose the engine used when page language switching is not available."
   />
 
   <div class="settings-list">
     <SettingRow
-      label="Selected fallback provider"
-      hint="Provider choices come from the shared provider definitions, not a hard-coded dashboard list."
+      label="Selected translation engine"
+      hint="Engine choices come from the shared runtime definitions."
     >
       <SearchableSelect
         value={value.selectedProviderId}
         options={value.fallbackProviderOptions}
-        placeholder="Choose a fallback provider"
-        searchPlaceholder="Search providers"
+        placeholder="Choose a translation engine"
+        searchPlaceholder="Search engines"
         triggerClass="w-full"
         onSelect={(nextValue) => onSelectedProviderChange(nextValue as TranslationProviderId)}
       />
@@ -143,16 +131,16 @@
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Provider Config"
-    description="Fields below are rendered directly from the selected provider's config schema."
+    title="Engine Configuration"
+    description="Fields below are rendered from the selected engine's configuration schema."
   />
 
   {#if !value.fallbackProviderDefinition}
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">No provider definition found</p>
+      <p class="settings-summary-title">No engine definition found</p>
       <div class="settings-summary-lines">
         <p class="settings-summary-line">
-          The selected provider does not expose a dashboard definition yet.
+          The selected engine does not expose a dashboard definition yet.
         </p>
       </div>
     </div>
@@ -227,7 +215,7 @@
       <div class="settings-status-header">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <p class="settings-status-title">WebLLM model</p>
+            <p class="settings-status-title">Browser local model</p>
             {#if value.webllmModelLoad.cached && !value.webllmModelLoad.ready}
               <span class="settings-status-role">Cached</span>
             {/if}
@@ -243,7 +231,7 @@
 
       <div class="settings-status-kv">
         <div class="settings-status-kv-row">
-          <span>Runtime model</span>
+          <span>Loaded model</span>
           <strong>{value.webllmModelLoad.runtimeModel}</strong>
         </div>
         <div class="settings-status-kv-row">
@@ -272,15 +260,14 @@
         <p class="settings-status-detail">{value.webllmModelLoad.detail}</p>
       {/if}
 
-      {#if value.webllmModelLoad.action}
+      {#if onOpenWebLlmSettings}
         <div class="settings-status-actions">
           <button
             class="settings-action-button"
             type="button"
-            disabled={busy}
-            onclick={handleWebLlmLoadAction}
+            onclick={onOpenWebLlmSettings}
           >
-            {value.webllmModelLoad.actionLabel}
+            Open WebLLM settings
           </button>
         </div>
       {/if}

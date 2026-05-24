@@ -25,6 +25,7 @@ import type { TranslationProviderId } from "~/lib/domains/translation/providers/
 
 export interface SettingsPageModel {
   readinessLabel?: string;
+  basic: BasicSettingsModel;
   general: GeneralSettingsModel;
   language: LanguageBehaviorModel;
   fallback: FallbackSettingsModel;
@@ -32,6 +33,33 @@ export interface SettingsPageModel {
   diagnostics: DiagnosticsSettingsModel;
   providersExperimental: ProvidersExperimentalModel;
   cacheExperimental: CacheExperimentalModel;
+}
+
+export interface BasicSettingsModel {
+  language: BasicLanguageSettingsModel;
+  behavior: BasicBehaviorSettingsModel;
+  privacy: BasicPrivacySettingsModel;
+}
+
+export interface BasicLanguageSettingsModel {
+  defaultTargetLanguage: string;
+  sourceLanguage: string;
+  targetLanguageOptions: Array<{ code: string; label: string }>;
+  sourceLanguageOptions: Array<{ code: string; label: string }>;
+}
+
+export interface BasicBehaviorSettingsModel {
+  showPageLanguageButton: boolean;
+  offerSwitchWhenSiteSupportsTargetLanguage: boolean;
+  useSiteLanguageWhenAvailable: boolean;
+}
+
+export interface BasicPrivacySettingsModel {
+  preferLocalTranslation: boolean;
+  askBeforeUsingRemoteProviders: boolean;
+  selectedTranslationEngineLabel: string;
+  localTranslationEngineId: TranslationProviderId | null;
+  remoteTranslationEngineId: TranslationProviderId | null;
 }
 
 export interface GeneralSettingsModel {
@@ -115,6 +143,8 @@ export interface ProvidersExperimentalModel {
 }
 
 export interface CacheExperimentalModel {
+  startupMode: StartupMode;
+  startupBehaviorOptions: SearchableSelectOption[];
   cacheEnabled: boolean;
   recipeCacheEnabled: boolean;
   translationCacheEnabled: boolean;
@@ -126,6 +156,7 @@ export interface CacheExperimentalModel {
 }
 
 export type SettingsLogicalSection =
+  | "basic"
   | "general"
   | "language"
   | "fallback"
@@ -140,6 +171,15 @@ export interface BuildSettingsPageModelOptions {
 type ProviderConfigField = AppSettingsSummary["fallbackProviderConfigFields"][number];
 
 const SECTION_FIELD_ALLOWLIST = {
+  basic: [
+    "defaultTargetLanguage",
+    "sourceLanguage",
+    "nativeFirst",
+    "defaultPageBehavior",
+    "showFloatingSwitcher",
+    "autoFallback",
+    "fallbackTranslation",
+  ],
   general: [
     "defaultTargetLanguage",
     "themePreference",
@@ -160,6 +200,7 @@ const SECTION_FIELD_ALLOWLIST = {
   webllm: ["webllmEnabled", "webllmAutoWarmup", "preferredWebllmModel", "fallbackTranslation"],
   diagnostics: ["debug", "diagnosticsEnabled", "performanceTracingEnabled", "maxRecentLogs"],
   experimental: [
+    "startupMode",
     "cacheEnabled",
     "recipeCacheEnabled",
     "translationCacheEnabled",
@@ -363,6 +404,58 @@ function createWebLlmSettingsModel(
   };
 }
 
+function isLocalTranslationEngine(provider: AppSettingsSummary["providers"][number]): boolean {
+  return provider.kind === "provider" && provider.isRemote !== true;
+}
+
+function isRemoteTranslationEngine(provider: AppSettingsSummary["providers"][number]): boolean {
+  return provider.kind === "provider" && provider.isRemote === true;
+}
+
+function createBasicSettingsModel(
+  summary: AppSettingsSummary,
+  sourceLanguageOptions: Array<{ code: string; label: string }>,
+): BasicSettingsModel {
+  const selectedProviderId = summary.settings.fallbackTranslation.selection.selectedProviderId;
+  const managedProviders = summary.providers.filter((provider) => provider.kind === "provider");
+  const selectedProvider =
+    managedProviders.find((provider) => provider.id === selectedProviderId) ?? null;
+  const selectedProviderIsRemote = selectedProvider?.isRemote === true;
+  const localTranslationEngine =
+    managedProviders.find(
+      (provider) => provider.id === selectedProviderId && isLocalTranslationEngine(provider),
+    ) ?? managedProviders.find(isLocalTranslationEngine);
+  const remoteTranslationEngine =
+    managedProviders.find(
+      (provider) => provider.id === selectedProviderId && isRemoteTranslationEngine(provider),
+    ) ?? managedProviders.find(isRemoteTranslationEngine);
+
+  return {
+    language: {
+      defaultTargetLanguage: summary.settings.defaultTargetLanguage,
+      sourceLanguage: summary.settings.sourceLanguage,
+      targetLanguageOptions: COMMON_LANGUAGE_OPTIONS,
+      sourceLanguageOptions,
+    },
+    behavior: {
+      showPageLanguageButton: summary.settings.showFloatingSwitcher,
+      offerSwitchWhenSiteSupportsTargetLanguage:
+        summary.settings.defaultPageBehavior !== "manual-only",
+      useSiteLanguageWhenAvailable: summary.settings.nativeFirst,
+    },
+    privacy: {
+      preferLocalTranslation: !selectedProviderIsRemote,
+      askBeforeUsingRemoteProviders: !summary.settings.autoFallback,
+      selectedTranslationEngineLabel:
+        selectedProvider?.name ?? summary.fallbackProviderDefinition?.name ?? "Not selected",
+      localTranslationEngineId:
+        (localTranslationEngine?.id as TranslationProviderId | undefined) ?? null,
+      remoteTranslationEngineId:
+        (remoteTranslationEngine?.id as TranslationProviderId | undefined) ?? null,
+    },
+  };
+}
+
 export function buildSettingsPageModel(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions = {},
@@ -447,6 +540,7 @@ export function buildSettingsPageModel(
 
   return {
     readinessLabel: getReadinessLabel(summary),
+    basic: createBasicSettingsModel(summary, sourceLanguageOptions),
     general: {
       defaultTargetLanguage: summary.settings.defaultTargetLanguage,
       themePreference: summary.settings.themePreference,
@@ -503,6 +597,8 @@ export function buildSettingsPageModel(
       customProviders: summary.settings.ai.customProviders,
     },
     cacheExperimental: {
+      startupMode: summary.settings.startupMode,
+      startupBehaviorOptions,
       cacheEnabled: summary.settings.cacheEnabled,
       recipeCacheEnabled: summary.settings.recipeCacheEnabled,
       translationCacheEnabled: summary.settings.translationCacheEnabled,

@@ -7,7 +7,7 @@ export interface ContentUiPlan {
 }
 
 export function resolveContentUiPlan(
-  settings: Pick<SettingsState, "debug" | "showFloatingSwitcher">,
+  settings: Pick<SettingsState, "debug" | "defaultPageBehavior" | "showFloatingSwitcher">,
 ): ContentUiPlan {
   if (!settings.showFloatingSwitcher) {
     return {
@@ -17,9 +17,12 @@ export function resolveContentUiPlan(
     };
   }
 
+  const showProductionLauncher = settings.defaultPageBehavior !== "manual-only";
+  const showDebugLauncher = settings.debug;
+
   return {
-    showDebugLauncher: settings.debug,
-    showContentUi: true,
-    showProductionLauncher: true,
+    showDebugLauncher,
+    showContentUi: showProductionLauncher || showDebugLauncher,
+    showProductionLauncher,
   };
 }

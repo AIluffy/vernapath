@@ -1,11 +1,14 @@
 <script lang="ts">
+  import SearchableSelect from "../controls/SearchableSelect.svelte";
   import SettingRow from "../SettingRow.svelte";
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { CacheExperimentalModel } from "../../lib/settings-page-model";
+  import type { StartupMode } from "~/lib/domains/settings/store";
 
   interface Props {
     value: CacheExperimentalModel;
+    onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onTranslationCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -23,6 +26,7 @@
 
   let {
     value,
+    onStartupModeChange,
     onCacheEnabledChange,
     onRecipeCacheEnabledChange,
     onTranslationCacheEnabledChange,
@@ -38,6 +42,29 @@
     onResetAllSettings,
   }: Props = $props();
 </script>
+
+<div class="settings-group">
+  <SettingsSectionHeader
+    title="Runtime Warmup"
+    description="Control how eagerly the extension prepares runtime work before translation is requested."
+  />
+
+  <div class="settings-list">
+    <SettingRow
+      label="Startup behavior"
+      hint="Choose whether runtime work stays minimal, adapts as needed, or warms up eagerly."
+    >
+      <SearchableSelect
+        value={value.startupMode}
+        options={value.startupBehaviorOptions}
+        placeholder="Choose startup behavior"
+        searchPlaceholder="Search startup behaviors"
+        triggerClass="w-full"
+        onSelect={(nextValue) => onStartupModeChange?.(nextValue as StartupMode)}
+      />
+    </SettingRow>
+  </div>
+</div>
 
 <div class="settings-group">
   <SettingsSectionHeader

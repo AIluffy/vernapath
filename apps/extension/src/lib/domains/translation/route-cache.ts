@@ -38,6 +38,7 @@ function createProviderInspectionCacheKey(
     String(context.enabled),
     context.currentMode ?? "",
     context.translationTask ?? "",
+    String(context.autoFallback),
     String(context.allowBrowserRuntimeTranslation),
   ].join("::");
 }

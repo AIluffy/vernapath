@@ -278,6 +278,15 @@ export function evaluateProviderPolicy(
     };
   }
 
+  if (provider.kind === "remote-service" && context.autoFallback === false) {
+    return {
+      allowed: false,
+      transport: context.transport ?? provider.meta.transport,
+      reasonCode: "blocked-by-policy",
+      reason: `${provider.meta.label} is waiting for confirmation before remote translation starts.`,
+    };
+  }
+
   const transportPolicy = resolveAnylangTransportPolicy({
     meta: provider.meta,
     context,

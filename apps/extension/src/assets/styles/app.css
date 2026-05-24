@@ -209,6 +209,28 @@
     @apply grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)];
   }
 
+  .settings-shell[data-mode="basic"] {
+    @apply xl:grid-cols-1;
+  }
+
+  .settings-mode-bar {
+    @apply mb-4 flex items-center justify-start;
+  }
+
+  .settings-mode-segmented {
+    background-color: hsl(var(--panel));
+    @apply inline-grid grid-cols-2 rounded-lg border border-border p-1;
+  }
+
+  .settings-mode-button {
+    @apply min-w-28 rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground;
+  }
+
+  .settings-mode-button[data-active="true"] {
+    background-color: hsl(var(--accent) / 0.72);
+    @apply text-foreground shadow-sm;
+  }
+
   .settings-sidebar {
     background-color: hsl(var(--panel));
     @apply rounded-xl border border-border xl:sticky xl:top-4 xl:self-start;
@@ -316,6 +338,18 @@
 
   .settings-group {
     @apply grid gap-3;
+  }
+
+  .basic-settings-section {
+    @apply grid gap-5;
+  }
+
+  .basic-settings-action-panel {
+    @apply flex flex-col gap-3 md:flex-row md:items-center md:justify-between;
+  }
+
+  .basic-settings-link {
+    @apply gap-2;
   }
 
   .settings-list {

@@ -34,6 +34,7 @@ describe("settings page model", () => {
       minConfidenceForSkippingLlm: 0.74,
       showFloatingSwitcher: true,
       llmRecipeAssistEnabled: true,
+      autoFallback: true,
       fallbackTranslation: {
         selection: {
           selectedProviderId: "ollama",
@@ -182,12 +183,28 @@ describe("settings page model", () => {
     expect(model.general.defaultTargetLanguage).toBe("en");
     expect(model.general).not.toHaveProperty("defaultMode");
     expect(model.general).not.toHaveProperty("modePresetOptions");
+    expect(model.basic.language.defaultTargetLanguage).toBe("en");
+    expect(model.basic.language.sourceLanguage).toBe("auto");
+    expect(model.basic.behavior.showPageLanguageButton).toBe(true);
+    expect(model.basic.behavior.offerSwitchWhenSiteSupportsTargetLanguage).toBe(true);
+    expect(model.basic.behavior.useSiteLanguageWhenAvailable).toBe(true);
+    expect(model.basic.privacy.preferLocalTranslation).toBe(true);
+    expect(model.basic.privacy.askBeforeUsingRemoteProviders).toBe(false);
+    expect(model.basic.privacy.selectedTranslationEngineLabel).toBe("Ollama");
+    expect(model.basic.privacy).not.toHaveProperty("nativeFirst");
+    expect(model.basic.privacy).not.toHaveProperty("fallbackProvider");
     expect(model.readinessLabel).toBe("1 environment issue need attention");
     expect(model.language.sourceLanguage).toBe("auto");
     expect(model.fallback.fallbackProviderDefinition?.id).toBe("ollama");
     expect(model.providersExperimental.customProviders.mygateway.baseUrl).toBe(
       "https://example.com/v1",
     );
+    expect(model.cacheExperimental.startupMode).toBe("auto");
+    expect(model.cacheExperimental.startupBehaviorOptions).toEqual([
+      expect.objectContaining({ value: "lite", label: "Minimal" }),
+      expect.objectContaining({ value: "auto", label: "Adaptive" }),
+      expect.objectContaining({ value: "enhanced", label: "Eager" }),
+    ]);
     expect(model.cacheExperimental.recipeCacheTtlHours).toBe(168);
     expect(model.webllm.modelOptions[0].lowResource).toBe(true);
     expect(model.webllm.state.state).toBe("download-required");
@@ -201,6 +218,66 @@ describe("settings page model", () => {
     expect(model.providersExperimental.systemProviders).toHaveLength(1);
     expect(model.providersExperimental.managedProviders).toHaveLength(1);
     expect(model.cacheExperimental.wasmNmtEnabled).toBe(true);
+  });
+
+  it("derives Basic privacy controls from the selected translation engine posture", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        autoFallback: false,
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "deepl",
+          },
+        },
+      },
+      fallbackProviderDefinition: {
+        id: "deepl",
+        name: "DeepL",
+        role: "Curated remote fallback",
+        description: "Remote translation service",
+        providerClass: "Remote Service",
+        badges: ["remote"],
+      },
+      providers: [
+        ...summary.providers,
+        {
+          id: "wasm-nmt",
+          kind: "provider",
+          name: "Offline translation",
+          role: "Offline baseline",
+          description: "Local runtime",
+          providerClass: "Offline Engine",
+          state: "ready",
+          supported: true,
+          isRemote: false,
+          badges: ["offline"],
+          transport: "local-runtime",
+          detail: "Ready",
+        },
+        {
+          id: "deepl",
+          kind: "provider",
+          name: "DeepL",
+          role: "Curated remote fallback",
+          description: "Remote translation service",
+          providerClass: "Remote Service",
+          state: "ready",
+          supported: true,
+          isRemote: true,
+          badges: ["remote"],
+          transport: "http-api",
+          detail: "Ready",
+        },
+      ],
+    });
+
+    expect(model.basic.privacy.preferLocalTranslation).toBe(false);
+    expect(model.basic.privacy.askBeforeUsingRemoteProviders).toBe(true);
+    expect(model.basic.privacy.localTranslationEngineId).toBe("ollama");
+    expect(model.basic.privacy.remoteTranslationEngineId).toBe("deepl");
+    expect(model.basic.privacy.selectedTranslationEngineLabel).toBe("DeepL");
   });
 
   it("uses the preferred WebLLM model while catalog options are still loading", () => {

@@ -9,9 +9,11 @@ import {
   getTranslationProviderEnabled,
 } from "~/lib/domains/translation/provider-status";
 import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
+import { getTranslationProviderById } from "~/lib/domains/translation/providers/base";
 import type {
   TranslationProviderContext,
   TranslationProviderId,
+  TranslationProviderStatus,
 } from "~/lib/domains/translation/providers/base";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 import {
@@ -35,6 +37,61 @@ import type {
 } from "~/lib/domains/translation/router-types";
 
 const logger = createLogger("translation-router");
+
+function createPolicyBlockedProviderEvaluation(
+  providerId: TranslationProviderId,
+  enabled: boolean,
+  context: TranslationProviderContext,
+  policy: {
+    allowed: boolean;
+    transport: TranslationProviderStatus["transport"];
+    reasonCode?: ProviderCandidateEvaluation["policyReasonCode"];
+    reason?: string;
+  },
+): ProviderCandidateEvaluation | null {
+  if (policy.allowed) {
+    return null;
+  }
+
+  const provider = getTranslationProviderById(providerId);
+  if (!provider) {
+    return null;
+  }
+
+  const reason =
+    policy.reason ?? `${provider.meta.label} is blocked by the current translation policy.`;
+
+  return {
+    providerId,
+    enabled,
+    context: {
+      ...context,
+      transport: policy.transport,
+    },
+    status: {
+      id: provider.id,
+      kind: provider.kind,
+      label: provider.meta.label,
+      description: provider.meta.description,
+      transport: policy.transport,
+      state: "disabled",
+      available: false,
+      detail: reason,
+      checkedAt: new Date().toISOString(),
+      supportedLanguagePairs: provider.meta.supportedLanguagePairs,
+      setupRequirements: provider.meta.setupRequirements,
+      capabilities: provider.meta.capabilities,
+    },
+    pairSupport: {
+      supported: false,
+      reason,
+    },
+    resolvedTransport: policy.transport,
+    policyAllowed: false,
+    policyReasonCode: policy.reasonCode,
+    policyReason: reason,
+  };
+}
 
 export async function resolveCurrentMode(
   settings: Pick<TranslationRouterSettings, "startupMode">,
@@ -69,6 +126,7 @@ export async function buildResolvedProviderContext(
     currentMode,
     eagerLifecycle: false,
     translationTask: context?.translationTask ?? "page-fallback",
+    autoFallback: settings.autoFallback,
     allowBrowserRuntimeTranslation: context?.allowBrowserRuntimeTranslation ?? true,
   });
 
@@ -104,11 +162,31 @@ async function evaluateProviderCandidate(
     baseUrl: evaluationContext.baseUrl,
   });
 
+  const policy = evaluateProviderPolicy(providerId, evaluationContext);
+  const policyBlockedEvaluation = createPolicyBlockedProviderEvaluation(
+    providerId,
+    enabled,
+    evaluationContext,
+    policy,
+  );
+  if (policyBlockedEvaluation) {
+    logger.info("Provider candidate blocked before status check", {
+      providerId,
+      policyReason: policyBlockedEvaluation.policyReason,
+    });
+    writeProviderCandidateEvaluationCache(
+      providerId,
+      input,
+      evaluationContext,
+      policyBlockedEvaluation,
+    );
+    return policyBlockedEvaluation;
+  }
+
   const [status, pairSupport] = await Promise.all([
     getManagedTranslationProviderStatus(providerId, settings, evaluationContext),
     getPairSupport(providerId, input.sourceLanguage, input.targetLanguage, evaluationContext),
   ]);
-  const policy = evaluateProviderPolicy(providerId, evaluationContext);
   const resolvedContext = {
     ...evaluationContext,
     transport: policy.transport,

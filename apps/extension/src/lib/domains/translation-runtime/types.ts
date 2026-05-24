@@ -65,6 +65,7 @@ export interface TranslationProviderContext {
   eagerLifecycle?: boolean;
   loadPolicy?: "manual" | "on-select" | "eager";
   translationTask?: TranslationTaskKind;
+  autoFallback?: boolean;
   allowBrowserRuntimeTranslation?: boolean;
   sourceLanguage?: string;
   targetLanguage?: string;
