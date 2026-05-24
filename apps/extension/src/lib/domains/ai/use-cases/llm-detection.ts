@@ -10,7 +10,7 @@ import { normalizeLlmDetectorOutput } from "~/lib/support/shared/llm-detector-sc
 import { clamp, uniqueBy } from "~/utils";
 import type { AiProviderId, AiSettings } from "~/lib/domains/ai/types";
 import type { SettingsState } from "~/lib/domains/settings/store";
-import { reportSuppressedError } from "~/lib/support/shared/errors";
+import { reportSuppressedErrorOnce } from "~/lib/support/shared/errors";
 import {
   generateWithResolvedAiProvider,
   inspectAiGatewayCandidates,
@@ -203,11 +203,14 @@ export async function inferLanguageCapabilityWithAiUseCase(options: {
       };
     }
   } catch (error: unknown) {
-    reportSuppressedError(
+    reportSuppressedErrorOnce(
       "llm-detection",
       "Structured LLM detection failed; falling back to heuristic output.",
       error,
-      { providerId: provider.providerId },
+      {
+        modelId: provider.modelId,
+        providerId: provider.providerId,
+      },
     );
   }
 

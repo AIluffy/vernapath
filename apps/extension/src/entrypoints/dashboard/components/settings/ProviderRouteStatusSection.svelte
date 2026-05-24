@@ -58,7 +58,7 @@
               type="button"
               onclick={() => onNativeFirstToggle?.(!value.nativeFirst)}
             >
-              {value.nativeFirst ? "Disable Native First" : "Enable Native First"}
+              {value.nativeFirst ? "Turn off site language first" : "Use site language first"}
             </button>
             <button
               class="settings-action-button"

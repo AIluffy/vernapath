@@ -196,7 +196,7 @@ function createNativeReadyModel(targetLanguageLabel: string): ProductionLanguage
     state: "native-switch-ready",
     title: `Read this page in ${targetLanguageLabel}`,
     description: `This site supports ${targetLanguageLabel}. We'll use its own language switcher.`,
-    primaryLabel: `Switch to ${targetLanguageLabel}`,
+    primaryLabel: `Read in ${targetLanguageLabel}`,
     badgeLabel: "Site",
     targetLanguageLabel,
     canRunPrimaryAction: true,
@@ -209,11 +209,11 @@ function createTranslationReadyModel(
 ): ProductionLanguageActionModel {
   return {
     state: "local-translation-ready",
-    title: `Translate this page to ${targetLanguageLabel}`,
+    title: `Read this page in ${targetLanguageLabel}`,
     description: localFallbackTranslation
       ? `No ${targetLanguageLabel} version was found. We'll use private local translation.`
       : `No ${targetLanguageLabel} version was found. We'll translate this page using your saved setup.`,
-    primaryLabel: `Translate to ${targetLanguageLabel}`,
+    primaryLabel: `Read in ${targetLanguageLabel}`,
     badgeLabel: localFallbackTranslation ? "Local" : "Translate",
     targetLanguageLabel,
     canRunPrimaryAction: true,

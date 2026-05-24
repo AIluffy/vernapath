@@ -84,8 +84,8 @@
 
   <div class="settings-list">
     <SettingRow
-      label="Native First"
-      hint="Prefer site-native language controls before any translation fallback path."
+      label="Use site language first"
+      hint="Use site language when available, before translating the page."
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch checked={value.nativeFirst} onToggle={onNativeFirstChange} />

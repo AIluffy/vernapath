@@ -13,10 +13,14 @@ const debugFloatingLauncherPath = fileURLToPath(
 const pageTranslationProgressPath = fileURLToPath(
   new URL("../PageTranslationProgress.svelte", import.meta.url),
 );
+const languageProgressToastPath = fileURLToPath(
+  new URL("../LanguageProgressToast.svelte", import.meta.url),
+);
 const contentScriptPath = fileURLToPath(new URL("../../index.ts", import.meta.url));
 
 const floatingLauncherSource = readFileSync(floatingLauncherPath, "utf8");
 const pageLanguageLauncherSource = readFileSync(pageLanguageLauncherPath, "utf8");
+const languageProgressToastSource = readFileSync(languageProgressToastPath, "utf8");
 const contentScriptSource = readFileSync(contentScriptPath, "utf8");
 
 function getCssRule(source: string, selector: string): string {
@@ -107,5 +111,12 @@ describe("floating launcher overlay layers", () => {
         944,
       ),
     ).toBe(0);
+  });
+
+  it("keeps toast timeout handles outside reactive state", () => {
+    expect(languageProgressToastSource).not.toContain(
+      "clearTimer = $state<ReturnType<typeof setTimeout> | null>(null)",
+    );
+    expect(languageProgressToastSource).toContain("return clearToastTimer;");
   });
 });

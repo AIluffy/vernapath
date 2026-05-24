@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="VernaPath icon">
+  <defs>
+    <linearGradient id="page" x1="34" y1="22" x2="99" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset="0.68" stop-color="#f4f7f6"/>
+      <stop offset="1" stop-color="#e7edf0"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="80" y1="27" x2="110" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dce4e8"/>
+    </linearGradient>
+    <linearGradient id="path" x1="33" y1="91" x2="93" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#13b8d2"/>
+      <stop offset="1" stop-color="#2ccf72"/>
+    </linearGradient>
+    <filter id="softShadow" x="10" y="8" width="112" height="116" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#05070a" flood-opacity="0.26"/>
+    </filter>
+    <filter id="pathGlow" x="20" y="24" width="88" height="84" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0bbfc0" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="#151a20"/>
+  <path
+    d="M31 18h48l25 25v62a9 9 0 0 1-9 9H31a9 9 0 0 1-9-9V27a9 9 0 0 1 9-9Z"
+    fill="url(#page)"
+    filter="url(#softShadow)"
+  />
+  <path d="M79 18v22a9 9 0 0 0 9 9h16L79 18Z" fill="url(#fold)"/>
+  <path d="M33 43h30" stroke="#cfd6db" stroke-width="6" stroke-linecap="round"/>
+  <path d="M33 58h42" stroke="#d9dfe3" stroke-width="6" stroke-linecap="round"/>
+  <path d="M56 88h36" stroke="#d3dbe0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M64 103h25" stroke="#dce2e5" stroke-width="6" stroke-linecap="round"/>
+  <path
+    d="M34 88c16 0 27-4 34-17 7-12 18-13 23-30"
+    fill="none"
+    stroke="url(#path)"
+    stroke-width="8"
+    stroke-linecap="round"
+    filter="url(#pathGlow)"
+  />
+  <circle cx="34" cy="88" r="10" fill="#f9fbfb" stroke="#13b8d2" stroke-width="7"/>
+  <circle cx="68" cy="70" r="7" fill="#f9fbfb" stroke="#19c39f" stroke-width="6"/>
+  <circle cx="92" cy="40" r="8" fill="#f9fbfb" stroke="#2ccf72" stroke-width="7"/>
+</svg>

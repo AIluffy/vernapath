@@ -2,7 +2,6 @@
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import { onDestroy } from "svelte";
   import type { ProductionLanguageToastModel } from "./production-language-action-model";
 
   interface Props {
@@ -13,7 +12,7 @@
 
   let { toastModel }: Props = $props();
   let visible = $state(false);
-  let clearTimer = $state<ReturnType<typeof setTimeout> | null>(null);
+  let clearTimer: ReturnType<typeof setTimeout> | null = null;
 
   const progressStyle = $derived(
     typeof toastModel?.progressPercent === "number"
@@ -46,9 +45,9 @@
         clearTimer = null;
       }, TOAST_CLEAR_DELAY_MS);
     }
-  });
 
-  onDestroy(clearToastTimer);
+    return clearToastTimer;
+  });
 </script>
 
 {#if visible && toastModel}
@@ -161,12 +160,12 @@
   @keyframes production-language-toast-in {
     from {
       opacity: 0;
-      transform: translateY(-0.2rem);
+      transform: translateX(0.3rem);
     }
 
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateX(0);
     }
   }
 

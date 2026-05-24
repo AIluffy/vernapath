@@ -152,9 +152,9 @@ export function createSettingsActionHandlers(
         "Startup behavior updated.",
       ),
       onNativeFirstChange: bindAction(
-        "Native First",
+        "Site language first",
         saveNativeFirstEnabled,
-        "Native First updated.",
+        "Site language preference updated.",
       ),
       onAutoSwitchChange: bindAction(
         "Auto switch",
@@ -164,9 +164,9 @@ export function createSettingsActionHandlers(
     },
     providers: {
       onNativeFirstToggle: bindAction(
-        "Native First",
+        "Site language first",
         saveNativeFirstEnabled,
-        "Native First toggled.",
+        "Site language preference updated.",
       ),
       onTestOllamaConnection: bindAction(
         "Ollama connection",
@@ -337,9 +337,9 @@ export function createSettingsActionHandlers(
     },
     fallback: {
       onNativeFirstChange: bindAction(
-        "Native First",
+        "Site language first",
         saveNativeFirstEnabled,
-        "Native First updated.",
+        "Site language preference updated.",
       ),
       onSelectedProviderChange: bindAction(
         "Selected fallback provider",

@@ -94,14 +94,14 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
   return [
     {
       id: "native-first-routing",
-      title: "Native-first routing remains trustworthy",
+      title: "Site language routing remains trustworthy",
       description:
         "Confirm native switching still wins when the site exposes a reliable native path and fallback only takes over when native switching is unavailable or fails.",
       severity: "blocking",
       status: nativeFallbackNeedsReview ? "needs-review" : "ready",
       detail: nativeFallbackNeedsReview
         ? "A native-capable page is not currently showing a native-success route trace; manually confirm whether fallback was expected."
-        : "Current routing data does not show a native-first regression.",
+        : "Current routing data does not show a site-language regression.",
     },
     {
       id: "route-trace-visible",

@@ -32,7 +32,7 @@
         class="floating-launcher-panel-heading floating-launcher-drag-handle"
         onpointerdown={controller.startDrag}
       >
-        <p class="floating-launcher-eyebrow">Page switcher</p>
+        <p class="floating-launcher-eyebrow">VernaPath</p>
         <div class="floating-launcher-panel-title-row">
           <CardTitle class="min-w-0 truncate text-[1.05rem] font-semibold leading-tight">
             {controller.activeLanguage}
@@ -56,7 +56,7 @@
     </div>
 
     <CardDescription class="text-[0.76rem] leading-[1.45] text-muted-foreground">
-      Choose any common target language, or open the dashboard for full diagnostics.
+      Use site language when available. Translate locally only when needed.
     </CardDescription>
   </CardHeader>
 

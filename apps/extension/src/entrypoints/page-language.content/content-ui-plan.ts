@@ -17,7 +17,8 @@ export function resolveContentUiPlan(
     };
   }
 
-  const showProductionLauncher = settings.defaultPageBehavior !== "manual-only";
+  // Manual-only disables proactive behavior; the user-controlled launcher stays available.
+  const showProductionLauncher = true;
   const showDebugLauncher = settings.debug;
 
   return {

@@ -175,14 +175,14 @@
 
   function getHeroCopy(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "Open a page with language controls and the dashboard will switch from idle status to live site monitoring.";
+      return "Open a page with language controls and VernaPath will look for the site's own language path.";
     }
 
     if (nextSummary.settings.nativeFirst) {
-      return `Native-first switching is enabled. Selected fallback provider: ${nextSummary.providerSummary.selectedFallbackProvider}.`;
+      return "Use site language when available. Translate locally only when needed.";
     }
 
-    return `Native-first switching is disabled. Selected fallback provider: ${nextSummary.providerSummary.selectedFallbackProvider}.`;
+    return "Site language lookup is off. VernaPath will use your saved translation setup when needed.";
   }
 
   function getSwitcherLabel(nextSummary: DashboardSummary): string {
@@ -191,8 +191,8 @@
     }
 
     return nextSummary.pageSummary.supportedLanguages.some((language) => language.available)
-      ? "Switcher Active"
-      : "Switcher Unavailable";
+      ? "Site language path found"
+      : "No site language path";
   }
 
   function getAttentionCard(nextSummary: DashboardSummary): OverviewCard {
@@ -228,15 +228,15 @@
 
     return [
       {
-        title: "Plugin Status",
+        title: "Reading Status",
         primary: nextSummary.emptyState ? "Idle" : nextSummary.notices.length > 0 ? "Attention" : "Ready",
         secondary: nextSummary.settings.autoSwitchToDefaultLanguage ? "Enabled" : "Manual only",
         tone: getReadyTone(nextSummary),
       },
       {
-        title: "Engines",
-        primary: `Ollama ${getProviderStateLabel(ollamaProvider)}`,
-        secondary: browserProvider?.state === "ready" ? "Browser OK" : "Browser Limited",
+        title: "Translation Backup",
+        primary: `Local ${getProviderStateLabel(ollamaProvider)}`,
+        secondary: browserProvider?.state === "ready" ? "Browser assist available" : "Browser assist limited",
         tone: ollamaProvider?.state === "ready" ? "success" : "neutral",
       },
       {
@@ -246,9 +246,9 @@
         tone: "neutral",
       },
       {
-        title: "Routing Strategy",
-        primary: nextSummary.settings.nativeFirst ? "native-first enabled" : "native-first disabled",
-        secondary: `selected fallback provider = ${nextSummary.providerSummary.selectedFallbackProvider}`,
+        title: "Language Path",
+        primary: nextSummary.settings.nativeFirst ? "Site language first" : "Translation first",
+        secondary: `Translation backup: ${nextSummary.providerSummary.selectedFallbackProvider}`,
         tone: nextSummary.settings.nativeFirst ? "success" : "accent",
       },
       {
@@ -343,7 +343,7 @@
       <div class="space-y-3">
         <h2 class="text-3xl font-semibold tracking-tight text-foreground">Preparing dashboard status</h2>
         <p class="max-w-3xl text-sm leading-7 text-muted-foreground">
-          Reading the selected page, routing state, local providers, and language defaults.
+          Reading the selected page, site language options, local translation readiness, and language defaults.
         </p>
       </div>
     </div>
@@ -380,9 +380,9 @@
             </strong>
           </div>
           <div class="flex items-center gap-2">
-            <span class="uppercase tracking-[0.18em] text-muted-foreground">Routing</span>
+            <span class="uppercase tracking-[0.18em] text-muted-foreground">Path</span>
             <strong class="text-foreground">
-              {summary.settings.nativeFirst ? "native-first enabled" : "native-first disabled"} · selected fallback provider = {summary.providerSummary.selectedFallbackProvider}
+              {summary.settings.nativeFirst ? "Site language first" : "Translation first"} · translate with {summary.providerSummary.selectedFallbackProvider} only when needed
             </strong>
           </div>
         </div>
@@ -456,10 +456,10 @@
                 runAction(
                   "Retry",
                   () => rerunNativeSwitchTest(),
-                  "Native switch test re-ran for the current page.",
+                  "Site language path retried for the current page.",
                 )}
             >
-              Retry switch
+              Retry site path
             </button>
           </div>
         </div>

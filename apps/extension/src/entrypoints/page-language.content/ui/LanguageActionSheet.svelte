@@ -314,12 +314,12 @@
   @keyframes production-language-sheet-in {
     from {
       opacity: 0;
-      transform: translateY(-0.25rem);
+      transform: translateX(0.3rem);
     }
 
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateX(0);
     }
   }
 </style>

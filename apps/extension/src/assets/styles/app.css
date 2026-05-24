@@ -123,8 +123,12 @@
   }
 
   .workspace-brand-mark {
-    background-color: hsl(var(--panel-elevated));
-    @apply flex size-7 shrink-0 items-center justify-center rounded-md border border-border text-[10px] font-semibold tracking-[0.18em] text-foreground shadow-sm;
+    background-color: hsl(220 18% 12%);
+    @apply flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border shadow-sm;
+  }
+
+  .workspace-brand-icon {
+    @apply size-7;
   }
 
   .workspace-title {

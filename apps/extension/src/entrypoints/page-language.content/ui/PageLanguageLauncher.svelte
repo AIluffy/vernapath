@@ -52,33 +52,63 @@
         onToggle={productionController.handleEntryToggle}
       />
 
-      <LanguageActionSheet
-        isBusy={productionController.isBusy}
-        isOpen={productionController.isSheetOpen}
-        model={productionController.model}
-        onClose={productionController.handleSheetClose}
-        onPrimaryAction={productionController.handlePrimaryAction}
-        onSecondaryAction={productionController.handleSecondaryAction}
-      />
+      <div class="page-language-production-panel-stack">
+        <LanguageActionSheet
+          isBusy={productionController.isBusy}
+          isOpen={productionController.isSheetOpen}
+          model={productionController.model}
+          onClose={productionController.handleSheetClose}
+          onPrimaryAction={productionController.handlePrimaryAction}
+          onSecondaryAction={productionController.handleSecondaryAction}
+        />
 
-      <LanguageProgressToast toastModel={productionController.toastModel} />
+        <LanguageProgressToast toastModel={productionController.toastModel} />
+      </div>
     </div>
   {/if}
 </div>
 
 <style>
   .page-language-launcher-surface,
-  .page-language-production-slot {
+  .page-language-production-slot,
+  .page-language-production-panel-stack {
     pointer-events: none;
   }
 
   .page-language-production-slot {
     position: fixed;
-    top: 0.75rem;
-    right: 0.75rem;
+    top: 50%;
+    right: max(0.75rem, env(safe-area-inset-right));
     z-index: 2147483647;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 0.625rem;
+    max-width: calc(100vw - 1.5rem);
+    transform: translateY(-50%);
+  }
+
+  .page-language-production-panel-stack {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: end;
+    width: min(21rem, calc(100vw - 5rem));
+  }
+
+  .page-language-production-panel-stack :global(.production-language-sheet),
+  .page-language-production-panel-stack :global(.production-language-toast) {
+    margin-top: 0;
+  }
+
+  @media (max-width: 420px) {
+    .page-language-production-slot {
+      right: max(0.5rem, env(safe-area-inset-right));
+      gap: 0.5rem;
+      max-width: calc(100vw - 1rem);
+    }
+
+    .page-language-production-panel-stack {
+      width: min(21rem, calc(100vw - 4.5rem));
+    }
   }
 </style>

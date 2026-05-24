@@ -29,13 +29,13 @@
   const workspaceShellMap = {
     dashboard: {
       title: appConfig.pageTitles.dashboard,
-      copy: "Live status for the selected site, with routing health and runtime actions kept in one operational workspace.",
+      copy: "Site language status, local translation readiness, and current page actions in one workspace.",
       routeLabel: "Operational view",
       routeTone: "accent" as const,
     },
     settings: {
       title: appConfig.pageTitles.settings,
-      copy: "Persistent controls for providers, language policy, fallback routing, cache behavior, and diagnostics.",
+      copy: "Reading language, local translation, cache, and diagnostics controls.",
       routeLabel: "Persistent settings",
       routeTone: "success" as const,
     },

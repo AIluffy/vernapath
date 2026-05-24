@@ -14,18 +14,17 @@ export interface ExtensionAppConfig {
 }
 
 const appConfig: ExtensionAppConfig = {
-  name: "Page Language Switcher",
-  shortName: "Lang Switch",
-  description:
-    "Prefer a website's native language switcher and only fall back to translation when needed.",
+  name: "VernaPath",
+  shortName: "VernaPath",
+  description: "Use a site's own language when available, and translate locally only when needed.",
   version: "0.1.0",
   defaultSourceLanguage: "auto",
   defaultTargetLanguage: "zh-CN",
   pageTitles: {
-    app: "Language Switcher App",
-    dashboard: "Language Dashboard",
-    settings: "Language Settings",
-    offscreen: "Language Switcher Offscreen",
+    app: "VernaPath App",
+    dashboard: "VernaPath Dashboard",
+    settings: "VernaPath Settings",
+    offscreen: "VernaPath Offscreen",
   },
 };
 

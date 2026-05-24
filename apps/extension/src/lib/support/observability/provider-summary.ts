@@ -121,7 +121,7 @@ function getProviderReadinessSentence(
     return snapshot.nativeSupported
       ? settings.nativeFirst
         ? "Native Site Switch is ready for this page."
-        : "Native Site Switch is available, but native-first is currently disabled."
+        : "Native Site Switch is available, but site language first is currently disabled."
       : "Native Site Switch is unsupported here because the page does not expose a reliable switch.";
   }
 
@@ -724,12 +724,12 @@ function createNativeSiteSummary(
     detail: snapshot.nativeSupported
       ? settings.nativeFirst
         ? "Current page exposes native language controls."
-        : "Native capability is detected, but native-first is currently disabled."
+        : "Native capability is detected, but site language first is currently disabled."
       : "Current page does not expose a reliable native language switch.",
     supportingDetail: snapshot.nativeSupported
       ? settings.nativeFirst
         ? "Current page exposes native language controls."
-        : "Native capability is detected, but native-first is currently disabled."
+        : "Native capability is detected, but site language first is currently disabled."
       : "Current page does not expose a reliable native language switch.",
     nextAction: getProviderNextAction(
       "native-site-switch",
@@ -745,7 +745,7 @@ function createNativeSiteSummary(
     level: 1,
     supportedTransports: [],
     setupRequirements: [],
-    badges: ["Native First"],
+    badges: ["Site language first"],
     safetyNotes: [],
     configuration: {
       canConfigureTransport: false,

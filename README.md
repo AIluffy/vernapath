@@ -1,13 +1,16 @@
-# Page Language Switcher
+# VernaPath
 
-`Page Language Switcher` 是一个基于 `WXT + TypeScript + Svelte + TailwindCSS` 的浏览器扩展。它优先识别网页自身已经提供的多语言能力，并尽量通过网页原生语言菜单完成切换；只有当站点本身不支持、切换失败，或需要补充增强时，才进入翻译 fallback。
+VernaPath helps you read websites in your language without forcing translation first.
+It looks for a site's own language switcher, uses that when available, and falls back to local translation only when needed.
 
-这不是一个传统“把整页文字强行替换掉”的翻译插件。它的核心设计是：
+Tagline: Read every site in your language, the native way.
 
-- `Native First`：先找站点原生语言能力，再尝试原生切换。
-- `Translation Fallback`：翻译永远是兜底路径，而不是主路径。
-- `Deterministic First`：优先规则、缓存、recipe 和可解释证据，再考虑 LLM 增强。
-- `LLM as Enhancer`：LLM 只用于复杂菜单识别增强与 recipe 推断，不是主检测器。
+这不是一个传统“把整页文字强行替换掉”的翻译插件。它的核心产品定位是：
+
+- Native site language first: 先找站点自己的语言能力，再尝试原生切换。
+- Local/private translation fallback: 只有站点语言路径不可用、切换失败，或用户明确需要时，才进入本地或已配置的翻译路径。
+- Deterministic first: 优先规则、缓存、recipe 和可解释证据，再考虑模型增强。
+- LLM as enhancer, not primary detector: LLM 只用于复杂菜单识别增强与 recipe 推断，不是主检测器。
 
 ## 核心能力
 
@@ -15,7 +18,7 @@
   - 基于 URL、`hreflang`、DOM 菜单、站点 recipe 和缓存综合判断页面是否支持原生语言切换。
 - 原生语言切换
   - 通过规则探针、DOM 菜单识别和 recipe hint 找到 trigger / item，再进行两阶段点击切换与验证。
-- 翻译 fallback
+- 本地/private 翻译 fallback
   - 当原生切换不可用或失败时，按 provider 路由选择 `ollama / wasm-nmt / webllm / mock` 进行文本翻译。
 - AI access layer
   - `ollama / webllm / mock` 通过统一 AI facade 和 provider registry 管理，`wasm-nmt` 保持独立的离线 fallback 角色。
@@ -107,7 +110,7 @@ vp run extension#smoke
 - `lite`
   - 最保守的可用模式。优先原生站点切换，fallback 走轻量路径，不主动拉起更重 runtime。
 - `standard`
-  - 默认工作模式。保持 Native First，同时允许常规本地 provider 参与 fallback。
+  - 默认工作模式。保持 site language first，同时允许常规本地 provider 参与 fallback。
 - `enhanced`
   - 更积极地使用本地或浏览器内增强能力，如 `Ollama / WASM NMT / WebLLM`。
 - `safe`
@@ -151,7 +154,7 @@ vp run extension#smoke
 
 ## 核心原则回顾
 
-- 原生语言切换永远优先于翻译替换。
-- 翻译 pipeline 永远是 fallback。
-- LLM 永远只是增强器，而不是 primary detector。
+- Native site language first: 原生语言切换永远优先于翻译替换。
+- Local/private translation fallback: 翻译 pipeline 永远是 fallback。
+- LLM as enhancer, not primary detector: LLM 永远只是增强器，而不是 primary detector。
 - UI 主要负责展示与触发，重逻辑尽量放在 `language / translation / runtime / background / offscreen` 层。

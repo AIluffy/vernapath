@@ -1,4 +1,5 @@
 import { getBrowserTargetCapabilities } from "~/lib/platform/browser/target";
+import appConfig from "~/app.config";
 import { getCapabilityCacheSnapshot } from "~/lib/domains/language/capability-cache";
 import { getRecipeCacheSnapshot } from "~/lib/domains/language/recipe-cache";
 import { resolveRuntimeMode } from "~/lib/platform/runtime/mode-manager";
@@ -111,7 +112,7 @@ export async function getDashboardSummary(
     targetTab: capabilitySnapshot.targetTab,
     emptyState: capabilitySnapshot.emptyState,
     topBar: {
-      appTitle: "Language Dashboard",
+      appTitle: appConfig.pageTitles.dashboard,
       currentMode,
       runtimeMode: runtimeModeState.currentMode,
       targetTitle:

@@ -44,7 +44,7 @@ describe("content UI plan", () => {
     });
   });
 
-  it("hides the production switch offer in manual-only mode", () => {
+  it("keeps the production launcher visible in manual-only mode", () => {
     expect(
       resolveContentUiPlan({
         debug: false,
@@ -53,12 +53,12 @@ describe("content UI plan", () => {
       }),
     ).toEqual({
       showDebugLauncher: false,
-      showContentUi: false,
-      showProductionLauncher: false,
+      showContentUi: true,
+      showProductionLauncher: true,
     });
   });
 
-  it("keeps troubleshooting UI available in manual-only debug mode", () => {
+  it("keeps production and troubleshooting UI available in manual-only debug mode", () => {
     expect(
       resolveContentUiPlan({
         debug: true,
@@ -68,7 +68,7 @@ describe("content UI plan", () => {
     ).toEqual({
       showDebugLauncher: true,
       showContentUi: true,
-      showProductionLauncher: false,
+      showProductionLauncher: true,
     });
   });
 });

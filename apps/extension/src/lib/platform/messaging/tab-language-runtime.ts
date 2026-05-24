@@ -309,14 +309,14 @@ export async function switchLanguageForTab(
   await restoreFallbackBeforePageOperation(target, restoredBeforeResolve);
 
   if (!settings.nativeFirst) {
-    logger.info("Native First disabled, starting translation fallback", {
+    logger.info("Site language first disabled, starting translation fallback", {
       tabId: target.tabId,
       targetLanguage,
     });
     await notifyStatus(target.tabId, {
       status: "fallback",
       targetLanguage,
-      detail: "Native First is disabled, using translation fallback.",
+      detail: "Site language first is disabled, using translation fallback.",
     });
 
     const fallbackResult = await fallbackInTab(

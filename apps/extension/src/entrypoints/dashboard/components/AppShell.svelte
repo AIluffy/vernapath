@@ -50,7 +50,9 @@
 <div class="workspace-shell">
   <div class="workspace-titlebar">
     <div class="workspace-titlebar-section">
-      <div class="workspace-brand-mark">LS</div>
+      <div class="workspace-brand-mark" aria-label={appConfig.name}>
+        <img class="workspace-brand-icon" src="/icon/32.png" alt="" />
+      </div>
       <div class="min-w-0 flex items-center gap-3 overflow-hidden">
         <span class="workspace-title">{appConfig.shortName}</span>
         <span class="text-xs text-muted-foreground/70">/</span>
