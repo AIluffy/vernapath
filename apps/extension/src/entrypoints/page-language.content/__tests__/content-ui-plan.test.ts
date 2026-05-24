@@ -5,33 +5,39 @@ describe("content UI plan", () => {
   it("hides both launchers when the floating switcher is disabled", () => {
     expect(
       resolveContentUiPlan({
+        debug: false,
         showFloatingSwitcher: false,
       }),
     ).toEqual({
+      showDebugLauncher: false,
       showContentUi: false,
-      showCompactLauncher: false,
+      showProductionLauncher: false,
     });
   });
 
-  it("keeps the compact launcher as the only page UI in normal mode", () => {
+  it("uses the production launcher as the only page UI in normal mode", () => {
     expect(
       resolveContentUiPlan({
+        debug: false,
         showFloatingSwitcher: true,
       }),
     ).toEqual({
+      showDebugLauncher: false,
       showContentUi: true,
-      showCompactLauncher: true,
+      showProductionLauncher: true,
     });
   });
 
-  it("does not replace the compact launcher with a debug panel in debug mode", () => {
+  it("keeps the debug launcher separate from the production launcher in debug mode", () => {
     expect(
       resolveContentUiPlan({
+        debug: true,
         showFloatingSwitcher: true,
       }),
     ).toEqual({
+      showDebugLauncher: true,
       showContentUi: true,
-      showCompactLauncher: true,
+      showProductionLauncher: true,
     });
   });
 });

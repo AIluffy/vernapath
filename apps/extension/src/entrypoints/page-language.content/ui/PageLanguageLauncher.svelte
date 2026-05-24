@@ -1,12 +1,19 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
-  import FloatingLauncher from "./FloatingLauncher.svelte";
+  import LanguageActionSheet from "./LanguageActionSheet.svelte";
+  import LanguageProgressToast from "./LanguageProgressToast.svelte";
+  import ProductionLanguageEntry from "./ProductionLanguageEntry.svelte";
+  import {
+    createProductionLanguageController,
+    type ProductionLanguageController,
+  } from "./production-language-controller.svelte";
 
   interface Props {
     capability?: SiteLanguageCapability;
     entries?: ResolvedLanguageEntry[];
     defaultTargetLanguage?: string;
-    showCompactLauncher?: boolean;
+    showProductionLauncher?: boolean;
   }
 
   function createEmptyCapability(): SiteLanguageCapability {
@@ -21,21 +28,57 @@
     capability = createEmptyCapability(),
     entries = [],
     defaultTargetLanguage,
-    showCompactLauncher = true,
+    showProductionLauncher = true,
   }: Props = $props();
+
+  const productionController: ProductionLanguageController = createProductionLanguageController(
+    () => ({
+      capability,
+      entries,
+      defaultTargetLanguage,
+    }),
+  );
+
+  onMount(productionController.mount);
 </script>
 
 <div class="page-language-launcher-surface">
-  {#if showCompactLauncher}
-    <div class="page-language-compact-slot">
-      <FloatingLauncher {capability} {entries} {defaultTargetLanguage} />
+  {#if showProductionLauncher}
+    <div class="page-language-production-slot">
+      <ProductionLanguageEntry
+        entryLabel={productionController.entryLabel}
+        isOpen={productionController.isSheetOpen}
+        model={productionController.model}
+        onToggle={productionController.handleEntryToggle}
+      />
+
+      <LanguageActionSheet
+        isBusy={productionController.isBusy}
+        isOpen={productionController.isSheetOpen}
+        model={productionController.model}
+        onClose={productionController.handleSheetClose}
+        onPrimaryAction={productionController.handlePrimaryAction}
+        onSecondaryAction={productionController.handleSecondaryAction}
+      />
+
+      <LanguageProgressToast toastModel={productionController.toastModel} />
     </div>
   {/if}
 </div>
 
 <style>
   .page-language-launcher-surface,
-  .page-language-compact-slot {
+  .page-language-production-slot {
     pointer-events: none;
+  }
+
+  .page-language-production-slot {
+    position: fixed;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 2147483647;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
   }
 </style>

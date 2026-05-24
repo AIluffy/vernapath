@@ -4,12 +4,19 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolvePageTranslationProgressTopOffset } from "../progress-overlay";
 
 const floatingLauncherPath = fileURLToPath(new URL("../FloatingLauncher.svelte", import.meta.url));
+const pageLanguageLauncherPath = fileURLToPath(
+  new URL("../PageLanguageLauncher.svelte", import.meta.url),
+);
+const debugFloatingLauncherPath = fileURLToPath(
+  new URL("../DebugFloatingLauncher.svelte", import.meta.url),
+);
 const pageTranslationProgressPath = fileURLToPath(
   new URL("../PageTranslationProgress.svelte", import.meta.url),
 );
 const contentScriptPath = fileURLToPath(new URL("../../index.ts", import.meta.url));
 
 const floatingLauncherSource = readFileSync(floatingLauncherPath, "utf8");
+const pageLanguageLauncherSource = readFileSync(pageLanguageLauncherPath, "utf8");
 const contentScriptSource = readFileSync(contentScriptPath, "utf8");
 
 function getCssRule(source: string, selector: string): string {
@@ -51,6 +58,15 @@ describe("floating launcher overlay layers", () => {
   it("does not keep translation progress rendering inside the floating launcher", () => {
     expect(floatingLauncherSource).not.toContain("page-translation-progress-ring");
     expect(floatingLauncherSource).not.toContain("translationProgress");
+  });
+
+  it("keeps the debug floating panel out of the production launcher source boundary", () => {
+    expect(pageLanguageLauncherSource).not.toContain("./FloatingLauncher.svelte");
+    expect(pageLanguageLauncherSource).not.toContain("<FloatingLauncher");
+    expect(existsSync(debugFloatingLauncherPath)).toBe(true);
+    expect(contentScriptSource).toContain('import("./ui/DebugFloatingLauncher.svelte")');
+    expect(contentScriptSource).toContain("showDebugLauncher");
+    expect(contentScriptSource).toContain("mountDebugUi");
   });
 
   it("offsets progress below a sticky top navbar near the right edge", () => {

@@ -23,7 +23,12 @@ type ContentUiComponent = Component<{
   capability?: SiteLanguageCapability;
   entries?: LanguageResolvePayload["entries"];
   defaultTargetLanguage?: string;
-  showCompactLauncher?: boolean;
+  showProductionLauncher?: boolean;
+}>;
+type DebugUiComponent = Component<{
+  capability?: SiteLanguageCapability;
+  entries?: LanguageResolvePayload["entries"];
+  defaultTargetLanguage?: string;
 }>;
 type ProgressUiComponent = Component<{
   initialProgress?: TranslationProgress | null;
@@ -66,9 +71,11 @@ export default defineContentScript({
     let currentUiPlan = resolveContentUiPlan(currentSettings);
     let compactState = createEmptyResolvePayload();
     let currentUiComponent: ContentUiComponent | null = null;
+    let currentDebugUiComponent: DebugUiComponent | null = null;
     let currentProgressComponent: ProgressUiComponent | null = null;
     let initialProgressForMount: TranslationProgress | null = null;
     let mounted = false;
+    let debugMounted = false;
     let progressMounted = false;
 
     async function warmCaches(settings: SettingsState): Promise<void> {
@@ -109,6 +116,13 @@ export default defineContentScript({
       );
     }
 
+    async function ensureDebugUiComponent(): Promise<void> {
+      currentDebugUiComponent = await loadLazyComponent(
+        currentDebugUiComponent,
+        () => import("./ui/DebugFloatingLauncher.svelte"),
+      );
+    }
+
     const ui = await createShadowRootUi(ctx, {
       name: "page-language-switcher-root",
       position: "modal",
@@ -126,13 +140,47 @@ export default defineContentScript({
             capability: compactState.capability,
             entries: compactState.entries,
             defaultTargetLanguage: currentSettings.defaultTargetLanguage,
-            showCompactLauncher: currentUiPlan.showCompactLauncher,
+            showProductionLauncher: currentUiPlan.showProductionLauncher,
           },
         });
 
         logger.info("Content UI mounted", {
           href: window.location.href,
-          showCompactLauncher: currentUiPlan.showCompactLauncher,
+          showProductionLauncher: currentUiPlan.showProductionLauncher,
+        });
+        return {
+          destroy() {
+            void unmount(app);
+          },
+        };
+      },
+      onRemove(mounted) {
+        mounted?.destroy();
+      },
+    });
+
+    const debugUi = await createShadowRootUi(ctx, {
+      name: "page-language-debug-switcher-root",
+      position: "modal",
+      anchor: "body",
+      zIndex: 2147483647,
+      isolateEvents: true,
+      onMount(container) {
+        if (!currentDebugUiComponent) {
+          throw new Error("Debug language UI component is not loaded.");
+        }
+
+        const app = mount(currentDebugUiComponent, {
+          target: container,
+          props: {
+            capability: compactState.capability,
+            entries: compactState.entries,
+            defaultTargetLanguage: currentSettings.defaultTargetLanguage,
+          },
+        });
+
+        logger.info("Debug content UI mounted", {
+          href: window.location.href,
         });
         return {
           destroy() {
@@ -187,21 +235,7 @@ export default defineContentScript({
       progressMounted = true;
     }
 
-    async function syncUi(forceFresh = false): Promise<void> {
-      currentUiPlan = resolveContentUiPlan(currentSettings);
-
-      if (!currentUiPlan.showContentUi) {
-        if (mounted) {
-          ui.remove();
-          mounted = false;
-        }
-        return;
-      }
-
-      if (currentUiPlan.showCompactLauncher) {
-        await prepareCompactState(forceFresh);
-      }
-
+    async function mountProductionUi(): Promise<void> {
       await ensureUiComponent();
 
       if (mounted) {
@@ -210,6 +244,51 @@ export default defineContentScript({
 
       ui.mount();
       mounted = true;
+    }
+
+    async function mountDebugUi(): Promise<void> {
+      await ensureDebugUiComponent();
+
+      if (debugMounted) {
+        debugUi.remove();
+      }
+
+      debugUi.mount();
+      debugMounted = true;
+    }
+
+    async function syncUi(forceFresh = false): Promise<void> {
+      currentUiPlan = resolveContentUiPlan(currentSettings);
+
+      if (!currentUiPlan.showContentUi) {
+        if (mounted) {
+          ui.remove();
+          mounted = false;
+        }
+        if (debugMounted) {
+          debugUi.remove();
+          debugMounted = false;
+        }
+        return;
+      }
+
+      if (currentUiPlan.showProductionLauncher || currentUiPlan.showDebugLauncher) {
+        await prepareCompactState(forceFresh);
+      }
+
+      if (currentUiPlan.showProductionLauncher) {
+        await mountProductionUi();
+      } else if (mounted) {
+        ui.remove();
+        mounted = false;
+      }
+
+      if (currentUiPlan.showDebugLauncher) {
+        await mountDebugUi();
+      } else if (debugMounted) {
+        debugUi.remove();
+        debugMounted = false;
+      }
     }
 
     const unsubscribeProgressLazyMount = subscribeLanguageStatus((payload) => {
@@ -238,15 +317,16 @@ export default defineContentScript({
         const nextUiPlan = resolveContentUiPlan(nextSettings);
         const uiPlanChanged =
           nextUiPlan.showContentUi !== currentUiPlan.showContentUi ||
-          nextUiPlan.showCompactLauncher !== currentUiPlan.showCompactLauncher;
-        const compactTargetChanged =
-          nextUiPlan.showCompactLauncher &&
+          nextUiPlan.showDebugLauncher !== currentUiPlan.showDebugLauncher ||
+          nextUiPlan.showProductionLauncher !== currentUiPlan.showProductionLauncher;
+        const launcherTargetChanged =
+          (nextUiPlan.showProductionLauncher || nextUiPlan.showDebugLauncher) &&
           nextSettings.defaultTargetLanguage !== currentSettings.defaultTargetLanguage;
 
         currentSettings = nextSettings;
         currentUiPlan = nextUiPlan;
 
-        if (uiPlanChanged || compactTargetChanged) {
+        if (uiPlanChanged || launcherTargetChanged) {
           void syncUi();
         }
       });
@@ -258,6 +338,9 @@ export default defineContentScript({
       unsubscribeProgressLazyMount();
       if (mounted) {
         ui.remove();
+      }
+      if (debugMounted) {
+        debugUi.remove();
       }
       if (progressMounted) {
         progressUi.remove();
