@@ -10,6 +10,7 @@ import {
   getInitialLanguageStatus,
   createNativeChoiceCountLabel,
   createFloatingProviderModelLoadPlan,
+  shouldAutoLoadFloatingWasmNmtModel,
 } from "../launcher-helpers";
 
 describe("launcher helpers", () => {
@@ -512,5 +513,197 @@ describe("launcher helpers", () => {
         status: "download-required",
       }),
     );
+  });
+
+  it("asks the floating panel to attach cached WASM NMT assets when the worker has not loaded them", () => {
+    const model = createFloatingWasmNmtModelLoad(
+      {
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            "wasm-nmt": {
+              enabled: true,
+              transport: "local-runtime",
+              loadPolicy: "on-select",
+            },
+          },
+        },
+      },
+      {
+        state: "download-required",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        loadedLanguagePairs: [],
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: "initialize",
+        actionLabel: "Load pair",
+        busy: false,
+        cached: true,
+        pairLabel: "en -> zh-CN",
+        ready: false,
+        status: "download-required",
+      }),
+    );
+  });
+
+  it("marks the floating WASM NMT pair ready only after the worker has loaded it", () => {
+    const model = createFloatingWasmNmtModelLoad(
+      {
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            "wasm-nmt": {
+              enabled: true,
+              transport: "local-runtime",
+              loadPolicy: "on-select",
+            },
+          },
+        },
+      },
+      {
+        state: "ready",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        loadedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        activePair: { source: "en", target: "zh-CN" },
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: false,
+        cached: true,
+        pairLabel: "en -> zh-CN",
+        ready: true,
+        status: "ready",
+      }),
+    );
+  });
+
+  it("shows WASM NMT errors only for the requested pair that failed", () => {
+    const model = createFloatingWasmNmtModelLoad(
+      {
+        fallbackTranslation: {
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            "wasm-nmt": {
+              enabled: true,
+              transport: "local-runtime",
+              loadPolicy: "on-select",
+            },
+          },
+        },
+      },
+      {
+        state: "ready",
+        supportedLanguagePairs: [
+          { source: "en", target: "de" },
+          { source: "en", target: "zh-CN" },
+        ],
+        cachedLanguagePairs: [{ source: "en", target: "de" }],
+        loadedLanguagePairs: [{ source: "en", target: "de" }],
+        pairErrors: {
+          "en->zh-CN": "Checksum failed for en -> zh-CN.",
+        },
+        activePair: { source: "en", target: "de" },
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: "retry",
+        cached: false,
+        detail: "Checksum failed for en -> zh-CN.",
+        pairLabel: "en -> zh-CN",
+        ready: false,
+        status: "error",
+      }),
+    );
+  });
+
+  it("auto-loads WASM NMT only for on-select pairs that still need initialization", () => {
+    const settings = {
+      fallbackTranslation: {
+        selection: {
+          selectedProviderId: "wasm-nmt",
+        },
+        providerConfigs: {
+          "wasm-nmt": {
+            enabled: true,
+            transport: "local-runtime",
+            loadPolicy: "on-select",
+          },
+        },
+      },
+    } as const;
+    const modelLoad = createFloatingWasmNmtModelLoad(
+      settings,
+      {
+        state: "download-required",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [],
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+    );
+
+    expect(shouldAutoLoadFloatingWasmNmtModel(settings, modelLoad)).toBe(true);
+    expect(
+      shouldAutoLoadFloatingWasmNmtModel(
+        {
+          fallbackTranslation: {
+            ...settings.fallbackTranslation,
+            providerConfigs: {
+              "wasm-nmt": {
+                enabled: true,
+                transport: "local-runtime",
+                loadPolicy: "manual",
+              },
+            },
+          },
+        } as const,
+        modelLoad,
+      ),
+    ).toBe(false);
+    expect(
+      shouldAutoLoadFloatingWasmNmtModel(settings, {
+        ...modelLoad!,
+        action: null,
+        ready: true,
+      }),
+    ).toBe(false);
   });
 });

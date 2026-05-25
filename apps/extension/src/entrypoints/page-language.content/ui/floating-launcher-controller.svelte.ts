@@ -92,6 +92,10 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
     await persistPanelSetting("target-language", () =>
       setDefaultTargetLanguage(languageController.selectedLanguage),
     );
+
+    if (selectedFallbackProvider === "wasm-nmt") {
+      void runtimeController.maybeAutoLoadWasmNmtModel();
+    }
   }
 
   async function handleNativeFirstToggle(nextValue: boolean): Promise<void> {
@@ -108,7 +112,7 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
     }
 
     if (providerId === "wasm-nmt") {
-      void runtimeController.loadWasmNmtState();
+      void runtimeController.maybeAutoLoadWasmNmtModel();
     }
   }
 
@@ -128,6 +132,10 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
 
     if (providerId === "lmstudio" && fieldKey === "baseUrl") {
       void runtimeController.loadLmStudioModels();
+    }
+
+    if (providerId === "wasm-nmt" && (fieldKey === "loadPolicy" || fieldKey === "registryUrl")) {
+      void runtimeController.maybeAutoLoadWasmNmtModel();
     }
   }
 

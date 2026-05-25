@@ -25,6 +25,7 @@ function resolveRuntimeOptions(context?: TranslationProviderContext): BergamotRu
   return {
     registryUrl: normalizeRegistryUrl(context?.registryUrl),
     workerUrl: resolveWorkerUrl(),
+    workerCallTimeoutMs: context?.timeoutMs,
   };
 }
 
@@ -67,7 +68,7 @@ async function getTranslationWorker(
   return translationWorkerTask;
 }
 
-async function ensureWorkerTranslationModel(
+export async function ensureWorkerTranslationModel(
   pair: { from: string; to: string },
   context?: TranslationProviderContext,
 ): Promise<void> {

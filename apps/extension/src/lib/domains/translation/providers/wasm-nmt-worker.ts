@@ -1,5 +1,5 @@
 import { TranslatorBacking } from "@browsermt/bergamot-translator/translator.js";
-import { readCachedBuffer, writeCachedBuffer } from "./wasm-nmt-model-cache";
+import { deleteCachedBuffer, readCachedBuffer, writeCachedBuffer } from "./wasm-nmt-model-cache";
 import {
   dedupePairs,
   dedupeRegistryEntries,
@@ -24,8 +24,10 @@ import type {
 
 const backingRegistryUrls = new WeakMap<object, string>();
 const backingWorkerUrls = new WeakMap<object, string>();
+const backingWorkerCallTimeouts = new WeakMap<object, number>();
 const backingRegistryTasks = new WeakMap<object, Promise<BergamotRegistryEntry[]>>();
 const backingProgressHandlers = new WeakMap<object, BergamotProgressHandler>();
+const DEFAULT_WORKER_CALL_TIMEOUT_MS = 30_000;
 
 function getBackingRegistryUrl(backing: TranslatorBacking): string {
   return backingRegistryUrls.get(backing) ?? backing.registryUrl ?? backing.options.registryUrl;
@@ -60,6 +62,10 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
 
     backingRegistryUrls.set(this, options.registryUrl);
     backingWorkerUrls.set(this, options.workerUrl);
+    backingWorkerCallTimeouts.set(
+      this,
+      options.workerCallTimeoutMs ?? DEFAULT_WORKER_CALL_TIMEOUT_MS,
+    );
     if (onProgress) {
       backingProgressHandlers.set(this, onProgress);
     }
@@ -67,6 +73,8 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
 
   async loadWorker(): Promise<BergamotLoadedWorker> {
     const worker = new Worker(backingWorkerUrls.get(this) ?? resolveWorkerUrl());
+    const workerCallTimeoutMs =
+      backingWorkerCallTimeouts.get(this) ?? DEFAULT_WORKER_CALL_TIMEOUT_MS;
 
     let serial = 0;
     const pending = new Map<number, BergamotPendingCall>();
@@ -74,6 +82,17 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
     const call = (name: string, ...args: unknown[]) =>
       new Promise<unknown>((accept, reject) => {
         const id = ++serial;
+        const timeoutId =
+          workerCallTimeoutMs > 0
+            ? setTimeout(() => {
+                pending.delete(id);
+                reject(
+                  new Error(
+                    `Bergamot worker call ${name} timed out after ${workerCallTimeoutMs}ms.`,
+                  ),
+                );
+              }, workerCallTimeoutMs)
+            : undefined;
         pending.set(id, {
           accept,
           reject,
@@ -81,9 +100,20 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
             message: `${name}(${args.map((arg) => String(arg)).join(", ")})`,
             stack: new Error().stack,
           },
+          timeoutId,
         });
         worker.postMessage({ id, name, args });
       });
+
+    const settlePending = (error: Error) => {
+      for (const request of pending.values()) {
+        if (request.timeoutId) {
+          clearTimeout(request.timeoutId);
+        }
+        request.reject(error);
+      }
+      pending.clear();
+    };
 
     worker.addEventListener("message", ({ data }) => {
       const payload = data as BergamotWorkerMessage;
@@ -95,6 +125,9 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
 
       const request = pending.get(payload.id)!;
       pending.delete(payload.id);
+      if (request.timeoutId) {
+        clearTimeout(request.timeoutId);
+      }
 
       if (payload.error) {
         request.reject(
@@ -114,7 +147,9 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
     });
 
     worker.addEventListener("error", (event) => {
-      this.onerror(event.error instanceof Error ? event.error : new Error(String(event.message)));
+      const error = event.error instanceof Error ? event.error : new Error(String(event.message));
+      settlePending(error);
+      this.onerror(error);
     });
 
     await call("initialize", this.options);
@@ -201,17 +236,22 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
       progressLabel: `Downloading Bergamot model for ${toDisplayLocale(pair.from)} -> ${toDisplayLocale(pair.to)}.`,
     });
 
-    for (const [part, file] of parts) {
-      const resolvedUrl = new URL(file.name, getBackingRegistryUrl(this)).toString();
-      buffers[part] = await this.fetch(resolvedUrl, file.expectedSha256Hash, options);
-      completedParts += 1;
-      await backingProgressHandlers.get(this)?.({
-        state: "downloading",
-        activePair: normalizeSupportedPair({ source: pair.from, target: pair.to }),
-        progress: completedParts / parts.length,
-        progressLabel: `Downloaded ${completedParts}/${parts.length} Bergamot model assets.`,
-      });
-    }
+    await Promise.all(
+      parts.map(async ([part, file]) => {
+        const resolvedUrl = new URL(file.name, getBackingRegistryUrl(this)).toString();
+        buffers[part] = await this.fetch(resolvedUrl, file.expectedSha256Hash, {
+          ...options,
+          expectedSize: file.size,
+        });
+        completedParts += 1;
+        await backingProgressHandlers.get(this)?.({
+          state: "downloading",
+          activePair: normalizeSupportedPair({ source: pair.from, target: pair.to }),
+          progress: completedParts / parts.length,
+          progressLabel: `Downloaded ${completedParts}/${parts.length} Bergamot model assets.`,
+        });
+      }),
+    );
 
     const vocabs: ArrayBuffer[] =
       buffers.vocab != null
@@ -246,12 +286,20 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
 
   async fetch(
     url: string,
-    _checksum?: string,
-    extra?: { signal?: AbortSignal },
+    checksum?: string,
+    extra?: { signal?: AbortSignal; expectedSize?: number },
   ): Promise<ArrayBuffer> {
     const cached = await readCachedBuffer(url);
     if (cached) {
-      return cached;
+      try {
+        await validateBergamotAsset(url, cached, {
+          checksum,
+          expectedSize: extra?.expectedSize,
+        });
+        return cached;
+      } catch {
+        await deleteCachedBuffer(url);
+      }
     }
 
     const response = await fetch(url, {
@@ -263,7 +311,39 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
     }
 
     const buffer = await response.arrayBuffer();
+    await validateBergamotAsset(url, buffer, {
+      checksum,
+      expectedSize: extra?.expectedSize,
+    });
     await writeCachedBuffer(url, buffer);
     return buffer;
+  }
+}
+
+async function validateBergamotAsset(
+  url: string,
+  buffer: ArrayBuffer,
+  options: { checksum?: string; expectedSize?: number },
+): Promise<void> {
+  if (options.expectedSize && buffer.byteLength !== options.expectedSize) {
+    throw new Error(
+      `Bergamot asset ${url} has size ${buffer.byteLength}, expected ${options.expectedSize}.`,
+    );
+  }
+
+  const expectedChecksum = options.checksum?.trim().toLowerCase();
+  const digest = globalThis.crypto?.subtle?.digest;
+  if (!expectedChecksum || !digest) {
+    return;
+  }
+
+  const hash = await digest.call(globalThis.crypto.subtle, "SHA-256", buffer.slice(0));
+  const actualChecksum = Array.from(new Uint8Array(hash))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  if (actualChecksum !== expectedChecksum) {
+    throw new Error(
+      `Bergamot asset ${url} failed checksum verification: expected ${expectedChecksum}, received ${actualChecksum}.`,
+    );
   }
 }

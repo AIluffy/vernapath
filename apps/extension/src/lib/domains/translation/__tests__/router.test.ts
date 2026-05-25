@@ -10,6 +10,7 @@ interface TestTranslationProviderStatus {
   available: boolean;
   detail: string;
   checkedAt: string;
+  supportedLanguagePairs?: Array<{ source: string; target: string }>;
 }
 
 const providerState = vi.hoisted(() => ({
@@ -134,6 +135,9 @@ function createStatus(
 }
 
 vi.mock("~/lib/domains/language/normalization/locale-matcher", () => ({
+  areLocalesEquivalent: vi.fn(
+    (left: string, right: string) => left.toLowerCase() === right.toLowerCase(),
+  ),
   getLocaleLabel: vi.fn((locale: string) => locale),
   matchLocaleLoose: vi.fn((targetLanguage: string, candidates: string[]) => {
     const normalizedTarget = targetLanguage.toLowerCase();
@@ -657,6 +661,50 @@ describe("translation router", () => {
         available: false,
         reasonCode: "selected",
         state: "download-required",
+      }),
+    );
+    expect(inspection.decision?.providerId).toBe("wasm-nmt");
+  });
+
+  it("derives WASM NMT pair support from the offscreen status result", async () => {
+    const supportsPair = vi.fn(() => {
+      throw new Error("WASM NMT supportsPair should not run in the content route check.");
+    });
+    providerState.providers["wasm-nmt"] = {
+      ...providerState.providers["wasm-nmt"],
+      supportsPair,
+    } as (typeof providerState.providers)["wasm-nmt"] & { supportsPair: typeof supportsPair };
+    routeTestState.statuses.set(
+      "wasm-nmt",
+      createStatus({
+        id: "wasm-nmt",
+        kind: "wasm-runtime",
+        label: "WASM NMT",
+        transport: "local-runtime",
+        state: "download-required",
+        available: false,
+        detail: "WASM NMT language pair assets need to be downloaded.",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+      }),
+    );
+
+    const inspection = await inspectTranslationProviderRoute(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
+      {
+        settings: createSettings({
+          selectedProviderId: "wasm-nmt",
+        }),
+      },
+    );
+
+    expect(supportsPair).not.toHaveBeenCalled();
+    expect(inspection.attempts[0]).toEqual(
+      expect.objectContaining({
+        pairSupported: true,
+        reasonCode: "selected",
       }),
     );
     expect(inspection.decision?.providerId).toBe("wasm-nmt");

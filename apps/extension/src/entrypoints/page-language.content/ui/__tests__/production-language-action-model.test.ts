@@ -80,7 +80,7 @@ describe("production language action model", () => {
         badgeLabel: "Site",
         canRunPrimaryAction: true,
         description: "This site supports Chinese. We'll use its own language switcher.",
-        primaryLabel: "Switch to Chinese",
+        primaryLabel: "Read in Chinese",
         state: "native-switch-ready",
         targetLanguageLabel: "Chinese",
         title: "Read this page in Chinese",
@@ -102,10 +102,10 @@ describe("production language action model", () => {
         badgeLabel: "Local",
         canRunPrimaryAction: true,
         description: "No Chinese version was found. We'll use private local translation.",
-        primaryLabel: "Translate to Chinese",
+        primaryLabel: "Read in Chinese",
         state: "local-translation-ready",
         targetLanguageLabel: "Chinese",
-        title: "Translate this page to Chinese",
+        title: "Read this page in Chinese",
       }),
     );
   });
@@ -135,10 +135,10 @@ describe("production language action model", () => {
         canRunPrimaryAction: true,
         description:
           "No Chinese version was found. We'll translate this page using your saved setup.",
-        primaryLabel: "Translate to Chinese",
+        primaryLabel: "Read in Chinese",
         state: "local-translation-ready",
         targetLanguageLabel: "Chinese",
-        title: "Translate this page to Chinese",
+        title: "Read this page in Chinese",
       }),
     );
   });

@@ -453,6 +453,26 @@ export function createFloatingWasmNmtModelLoad(
   });
 }
 
+export function shouldAutoLoadFloatingWasmNmtModel(
+  settings:
+    | Pick<AppSettingsSnapshot, "fallbackTranslation">
+    | {
+        fallbackTranslation: FallbackTranslationSettings;
+      },
+  modelLoad: FloatingWasmNmtModelLoad | null,
+): boolean {
+  const fallbackTranslation = getFallbackTranslationSettings(settings);
+  const providerConfig = getFallbackProviderConfig(fallbackTranslation, "wasm-nmt");
+
+  return (
+    fallbackTranslation.selection.selectedProviderId === "wasm-nmt" &&
+    providerConfig.loadPolicy === "on-select" &&
+    modelLoad?.action === "initialize" &&
+    !modelLoad.busy &&
+    !modelLoad.ready
+  );
+}
+
 export function createEmptyCapability(): SiteLanguageCapability {
   return {
     supportedLanguages: [],

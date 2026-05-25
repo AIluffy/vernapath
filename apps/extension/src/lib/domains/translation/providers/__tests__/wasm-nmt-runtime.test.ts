@@ -11,6 +11,7 @@ const storageMock = vi.hoisted(() => ({
 
 const workerMock = vi.hoisted(() => ({
   constructorOptions: [] as unknown[],
+  messages: [] as string[],
 }));
 
 vi.mock("@browsermt/bergamot-translator/translator.js", () => ({
@@ -58,7 +59,7 @@ function installBrowserRuntime(): void {
   });
 }
 
-function installRegistryFetch(): void {
+function installRegistryFetch(options: { modelHash?: string } = {}): void {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string | URL) => {
@@ -68,7 +69,10 @@ function installRegistryFetch(): void {
           ok: true,
           json: async () => ({
             ende: {
-              model: { name: "https://example.com/ende/model.bin" },
+              model: {
+                name: "https://example.com/ende/model.bin",
+                expectedSha256Hash: options.modelHash,
+              },
               vocab: { name: "https://example.com/ende/vocab.spm" },
               lex: { name: "https://example.com/ende/lex.bin" },
             },
@@ -120,12 +124,39 @@ function installWorkerRuntime(): void {
     }
 
     postMessage(message: { id: number; name: string; args: unknown[] }) {
+      workerMock.messages.push(message.name);
       this.listeners.get("message")?.({
         data: {
           id: message.id,
           result: createWorkerResult(message.name, message.args),
         },
       });
+    }
+  }
+
+  vi.stubGlobal("Worker", FakeWorker);
+}
+
+function installHangingWorkerRuntime(): void {
+  class FakeWorker {
+    listeners = new Map<
+      string,
+      (event: { data?: unknown; error?: unknown; message?: string }) => void
+    >();
+
+    constructor(_url: string, options?: unknown) {
+      workerMock.constructorOptions.push(options);
+    }
+
+    addEventListener(
+      eventName: string,
+      listener: (event: { data?: unknown; error?: unknown; message?: string }) => void,
+    ) {
+      this.listeners.set(eventName, listener);
+    }
+
+    postMessage(message: { id: number; name: string }) {
+      workerMock.messages.push(message.name);
     }
   }
 
@@ -151,6 +182,7 @@ function installFailingWorkerRuntime(): void {
     }
 
     postMessage(message: { id: number }) {
+      workerMock.messages.push("failing-call");
       this.listeners.get("message")?.({
         data: {
           id: message.id,
@@ -184,6 +216,8 @@ describe("wasm nmt runtime", () => {
     vi.unstubAllGlobals();
     storageMock.state = null;
     workerMock.constructorOptions = [];
+    workerMock.messages = [];
+    vi.stubGlobal("crypto", undefined);
     installBrowserRuntime();
     installRegistryFetch();
   });
@@ -207,11 +241,62 @@ describe("wasm nmt runtime", () => {
     await expect(
       translateText("hello", {
         sourceLanguage: "en",
-        targetLanguage: "zh-CN",
+        targetLanguage: "de",
       }),
     ).resolves.toBe("translated:hello");
 
     expect(workerMock.constructorOptions).toEqual([undefined]);
+  });
+
+  it("preloads the selected pair into the Bergamot worker before reporting it ready", async () => {
+    installWorkerRuntime();
+    const { getRuntimeState, preloadLanguagePair } = await import("../wasm-nmt-runtime");
+
+    await expect(
+      preloadLanguagePair({
+        sourceLanguage: "en",
+        targetLanguage: "de",
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        state: "ready",
+        cachedLanguagePairs: expect.arrayContaining([{ source: "en", target: "de" }]),
+        loadedLanguagePairs: expect.arrayContaining([{ source: "en", target: "de" }]),
+      }),
+    );
+
+    expect(workerMock.messages).toEqual(
+      expect.arrayContaining(["initialize", "hasTranslationModel", "loadTranslationModel"]),
+    );
+    await expect(getRuntimeState()).resolves.toEqual(
+      expect.objectContaining({
+        loadedLanguagePairs: expect.arrayContaining([{ source: "en", target: "de" }]),
+      }),
+    );
+  });
+
+  it("does not reuse cached or loaded pairs from a different registry", async () => {
+    storageMock.state = {
+      state: "ready",
+      supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+      cachedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+      loadedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+      registryUrl: "https://old.example.test/index.json",
+      updatedAt: "2026-05-20T00:00:00.000Z",
+    };
+    const { getRuntimeState } = await import("../wasm-nmt-runtime");
+
+    await expect(
+      getRuntimeState({
+        registryUrl: "https://new.example.test/index.json",
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        registryUrl: "https://new.example.test/index.json",
+        cachedLanguagePairs: [],
+        loadedLanguagePairs: [],
+      }),
+    );
   });
 
   it("translates batches through the Bergamot worker and settles worker failures", async () => {
@@ -222,7 +307,7 @@ describe("wasm nmt runtime", () => {
       expectSettles(
         translateBatch(["hello", "world"], {
           sourceLanguage: "en",
-          targetLanguage: "zh-CN",
+          targetLanguage: "de",
         }),
       ),
     ).resolves.toEqual(["translated:hello", "translated:world"]);
@@ -231,6 +316,7 @@ describe("wasm nmt runtime", () => {
     vi.clearAllMocks();
     storageMock.state = null;
     workerMock.constructorOptions = [];
+    workerMock.messages = [];
     installBrowserRuntime();
     installRegistryFetch();
     installFailingWorkerRuntime();
@@ -240,9 +326,48 @@ describe("wasm nmt runtime", () => {
       expectSettles(
         translateFailingBatch(["hello"], {
           sourceLanguage: "en",
-          targetLanguage: "zh-CN",
+          targetLanguage: "de",
         }),
       ),
     ).rejects.toThrow("Worker initialization failed");
+  });
+
+  it("rejects worker calls that never return a response", async () => {
+    installHangingWorkerRuntime();
+    const { translateBatch } = await import("../wasm-nmt-runtime");
+
+    await expect(
+      expectSettles(
+        translateBatch(
+          ["hello"],
+          {
+            sourceLanguage: "en",
+            targetLanguage: "de",
+          },
+          {
+            timeoutMs: 10,
+          },
+        ),
+        50,
+      ),
+    ).rejects.toThrow("Bergamot worker call initialize timed out");
+  });
+
+  it("rejects Bergamot model assets when the registry checksum does not match", async () => {
+    installRegistryFetch({ modelHash: "00" });
+    vi.stubGlobal("crypto", {
+      subtle: {
+        digest: vi.fn(async () => new Uint8Array([0xab]).buffer),
+      },
+    });
+    installWorkerRuntime();
+    const { preloadLanguagePair } = await import("../wasm-nmt-runtime");
+
+    await expect(
+      preloadLanguagePair({
+        sourceLanguage: "en",
+        targetLanguage: "de",
+      }),
+    ).rejects.toThrow("checksum");
   });
 });

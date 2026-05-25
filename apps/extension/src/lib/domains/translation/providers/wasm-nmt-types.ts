@@ -9,6 +9,8 @@ export interface StoredWasmNmtRuntimeState {
   lastError?: string;
   supportedLanguagePairs: TranslationLanguagePair[];
   cachedLanguagePairs: TranslationLanguagePair[];
+  loadedLanguagePairs?: TranslationLanguagePair[];
+  pairErrors?: Record<string, string>;
   activePair?: TranslationLanguagePair;
   registryUrl: string;
   progress?: number;
@@ -42,6 +44,7 @@ export interface BergamotRegistryEntry {
 export interface BergamotRuntimeOptions {
   registryUrl: string;
   workerUrl: string;
+  workerCallTimeoutMs?: number;
 }
 
 export type BergamotProgressHandler = (patch: Partial<StoredWasmNmtRuntimeState>) => Promise<void>;
@@ -55,6 +58,7 @@ export interface BergamotPendingCall {
   accept: (value: unknown) => void;
   reject: (error: Error) => void;
   callsite: BergamotWorkerCallsite;
+  timeoutId?: ReturnType<typeof setTimeout>;
 }
 
 export interface BergamotWorkerMessage {

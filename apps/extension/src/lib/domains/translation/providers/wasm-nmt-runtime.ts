@@ -14,6 +14,7 @@ import {
 import {
   getRuntimeStateValue,
   isPairCached,
+  isPairLoaded,
   loadStoredRuntimeState,
   markPairReady,
   persistRuntimeError,
@@ -22,6 +23,7 @@ import {
 } from "./wasm-nmt-runtime-state";
 import {
   clearWasmNmtWorkerCaches,
+  ensureWorkerTranslationModel,
   getBacking,
   translateWithWorker,
 } from "./wasm-nmt-runtime-worker";
@@ -47,7 +49,7 @@ async function ensureRegistryLoaded(
   const runtimeState = getRuntimeStateValue();
   return persistRuntimeState({
     state:
-      runtimeState.cachedLanguagePairs.length > 0
+      (runtimeState.loadedLanguagePairs ?? []).length > 0
         ? "ready"
         : entries.length > 0
           ? "download-required"
@@ -126,10 +128,11 @@ async function preparePairForTranslation(
   pair: TranslationLanguagePair,
   progressLabel: string,
 ): Promise<void> {
+  const cached = isPairCached(pair);
   await persistRuntimeState({
-    state: isPairCached(pair) ? "initializing" : "downloading",
+    state: cached ? "initializing" : "downloading",
     activePair: pair,
-    progress: isPairCached(pair) ? undefined : 0,
+    progress: cached ? undefined : 0,
     progressLabel,
   });
 }
@@ -160,7 +163,8 @@ export async function ensureInitialized(
 
   await getBacking(context);
   return persistRuntimeState({
-    state: getRuntimeStateValue().cachedLanguagePairs.length > 0 ? "ready" : "download-required",
+    state:
+      (getRuntimeStateValue().loadedLanguagePairs ?? []).length > 0 ? "ready" : "download-required",
     progress: undefined,
     progressLabel: undefined,
   });
@@ -187,10 +191,7 @@ export async function preloadLanguagePair(
       `Loading Bergamot model assets for ${pair.source} -> ${pair.target}.`,
     );
 
-    if (!isPairCached(pair)) {
-      const backing = await getBacking(context);
-      await backing.loadTranslationModel(toBergamotPair(pair));
-    }
+    await ensureWorkerTranslationModel(toBergamotPair(pair), context);
 
     return markPairReady(pair);
   } catch (error: unknown) {
@@ -204,6 +205,7 @@ export async function clearRuntimeCaches(): Promise<StoredWasmNmtRuntimeState> {
   return persistRuntimeState({
     state: supportsWasmRuntime() ? "download-required" : "unsupported",
     cachedLanguagePairs: [],
+    loadedLanguagePairs: [],
     activePair: undefined,
     progress: undefined,
     progressLabel: undefined,
@@ -218,6 +220,11 @@ export async function translateText(
   let pair: TranslationLanguagePair | undefined;
   try {
     pair = await resolveRuntimePair(options, context);
+    if (isPairLoaded(pair)) {
+      const [translatedText] = await translateWithWorker([text], pair, context);
+      await markPairReady(pair);
+      return translatedText ?? text;
+    }
     await preparePairForTranslation(
       pair,
       `Loading Bergamot translation model for ${pair.source} -> ${pair.target}.`,
@@ -241,6 +248,11 @@ export async function translateBatch(
   let pair: TranslationLanguagePair | undefined;
   try {
     pair = await resolveRuntimePair(options, context);
+    if (isPairLoaded(pair)) {
+      const translatedTexts = await translateWithWorker(texts, pair, context);
+      await markPairReady(pair);
+      return translatedTexts;
+    }
     await preparePairForTranslation(
       pair,
       `Loading Bergamot batch translation model for ${pair.source} -> ${pair.target}.`,

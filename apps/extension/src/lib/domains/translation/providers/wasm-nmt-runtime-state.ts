@@ -20,6 +20,8 @@ function createDefaultRuntimeState(registryUrl: string): StoredWasmNmtRuntimeSta
     state: supportsWasmRuntime() ? "download-required" : "unsupported",
     supportedLanguagePairs: [],
     cachedLanguagePairs: [],
+    loadedLanguagePairs: [],
+    pairErrors: {},
     registryUrl,
     updatedAt: new Date().toISOString(),
   };
@@ -50,6 +52,18 @@ export function isPairCached(pair: TranslationLanguagePair): boolean {
   );
 }
 
+export function isPairLoaded(pair: TranslationLanguagePair): boolean {
+  return (runtimeState.loadedLanguagePairs ?? []).some(
+    (candidate) =>
+      areLocalesEquivalent(candidate.source, pair.source) &&
+      areLocalesEquivalent(candidate.target, pair.target),
+  );
+}
+
+function getPairStateKey(pair: TranslationLanguagePair): string {
+  return `${pair.source}->${pair.target}`;
+}
+
 export async function persistRuntimeState(
   patch: Partial<StoredWasmNmtRuntimeState> = {},
 ): Promise<StoredWasmNmtRuntimeState> {
@@ -66,18 +80,27 @@ export async function persistRuntimeState(
 export async function loadStoredRuntimeState(
   registryUrl = DEFAULT_WASM_NMT_REGISTRY_URL,
 ): Promise<void> {
+  const normalizedRegistryUrl = normalizeRegistryUrl(registryUrl);
   const storedState = await getStoredWasmNmtRuntimeState();
   if (!storedState) {
-    runtimeState = createDefaultRuntimeState(registryUrl);
+    runtimeState = createDefaultRuntimeState(normalizedRegistryUrl);
+    return;
+  }
+
+  const storedRegistryUrl = normalizeRegistryUrl(storedState.registryUrl || normalizedRegistryUrl);
+  if (storedRegistryUrl !== normalizedRegistryUrl) {
+    runtimeState = createDefaultRuntimeState(normalizedRegistryUrl);
     return;
   }
 
   runtimeState = {
     ...storedState,
     state: supportsWasmRuntime() ? storedState.state : "unsupported",
-    registryUrl: normalizeRegistryUrl(storedState.registryUrl || registryUrl),
+    registryUrl: storedRegistryUrl,
     supportedLanguagePairs: dedupePairs(storedState.supportedLanguagePairs ?? []),
     cachedLanguagePairs: dedupePairs(storedState.cachedLanguagePairs ?? []),
+    loadedLanguagePairs: dedupePairs(storedState.loadedLanguagePairs ?? []),
+    pairErrors: storedState.pairErrors ?? {},
     updatedAt: storedState.updatedAt ?? new Date().toISOString(),
   };
 }
@@ -86,10 +109,16 @@ export async function persistRuntimeError(
   error: unknown,
   activePair?: TranslationLanguagePair,
 ): Promise<StoredWasmNmtRuntimeState> {
+  const pairErrors = { ...runtimeState.pairErrors };
+  if (activePair) {
+    pairErrors[getPairStateKey(activePair)] = getErrorMessage(error);
+  }
+
   return persistRuntimeState({
-    state: "error",
+    state: (runtimeState.loadedLanguagePairs ?? []).length > 0 ? "ready" : "error",
     activePair,
     lastError: getErrorMessage(error),
+    pairErrors,
     progress: undefined,
     progressLabel: undefined,
   });
@@ -98,13 +127,18 @@ export async function persistRuntimeError(
 export async function markPairReady(
   pair: TranslationLanguagePair,
 ): Promise<StoredWasmNmtRuntimeState> {
+  const pairErrors = { ...runtimeState.pairErrors };
+  delete pairErrors[getPairStateKey(pair)];
+
   return persistRuntimeState({
     state: "ready",
     initializedAt: runtimeState.initializedAt ?? new Date().toISOString(),
     cachedLanguagePairs: dedupePairs([...runtimeState.cachedLanguagePairs, pair]),
+    loadedLanguagePairs: dedupePairs([...(runtimeState.loadedLanguagePairs ?? []), pair]),
     activePair: pair,
     progress: undefined,
     progressLabel: undefined,
     lastError: undefined,
+    pairErrors,
   });
 }

@@ -1,4 +1,5 @@
 import { getSettings } from "~/lib/domains/settings/store";
+import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
 import { getExtensionState } from "~/lib/platform/storage/state";
 import { recordProviderSelection } from "~/lib/support/shared/metrics";
 import { createLogger } from "~/lib/support/shared/logger";
@@ -11,6 +12,7 @@ import {
 import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
 import { getTranslationProviderById } from "~/lib/domains/translation/providers/base";
 import type {
+  ProviderPairSupportResult,
   TranslationProviderContext,
   TranslationProviderId,
   TranslationProviderStatus,
@@ -37,6 +39,29 @@ import type {
 } from "~/lib/domains/translation/router-types";
 
 const logger = createLogger("translation-router");
+
+function getPairSupportFromStatus(
+  status: TranslationProviderStatus,
+  input: TranslationRequest,
+): ProviderPairSupportResult | null {
+  if (status.kind !== "wasm-runtime" || !status.supportedLanguagePairs) {
+    return null;
+  }
+
+  const sourceLanguage = input.sourceLanguage?.trim() || "auto";
+  const supported = status.supportedLanguagePairs.some(
+    (pair) =>
+      areLocalesEquivalent(pair.target, input.targetLanguage) &&
+      (sourceLanguage === "auto" || areLocalesEquivalent(pair.source, sourceLanguage)),
+  );
+
+  return {
+    supported,
+    reason: supported
+      ? `${status.label} supports this language pair according to its offscreen runtime status.`
+      : `${status.label} does not list ${sourceLanguage} -> ${input.targetLanguage} in its offscreen runtime status.`,
+  };
+}
 
 function createPolicyBlockedProviderEvaluation(
   providerId: TranslationProviderId,
@@ -183,10 +208,15 @@ async function evaluateProviderCandidate(
     return policyBlockedEvaluation;
   }
 
-  const [status, pairSupport] = await Promise.all([
-    getManagedTranslationProviderStatus(providerId, settings, evaluationContext),
-    getPairSupport(providerId, input.sourceLanguage, input.targetLanguage, evaluationContext),
-  ]);
+  const status = await getManagedTranslationProviderStatus(providerId, settings, evaluationContext);
+  const pairSupport =
+    getPairSupportFromStatus(status, input) ??
+    (await getPairSupport(
+      providerId,
+      input.sourceLanguage,
+      input.targetLanguage,
+      evaluationContext,
+    ));
   const resolvedContext = {
     ...evaluationContext,
     transport: policy.transport,

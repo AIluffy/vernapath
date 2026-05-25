@@ -259,6 +259,25 @@ function formatWasmNmtPairLabel(pair: TranslationLanguagePair): string {
   return `${pair.source} -> ${pair.target}`;
 }
 
+function getWasmNmtPairError(
+  state: StoredWasmNmtRuntimeState,
+  requestedPair: TranslationLanguagePair,
+): string | undefined {
+  for (const [pairKey, error] of Object.entries(state.pairErrors ?? {})) {
+    const [source, target] = pairKey.split("->");
+    if (
+      source &&
+      target &&
+      areLanguagePairsEquivalent({ source, target }, requestedPair) &&
+      error
+    ) {
+      return error;
+    }
+  }
+
+  return undefined;
+}
+
 function getWasmNmtStatusForPair(
   state: StoredWasmNmtRuntimeState,
   requestedPair: TranslationLanguagePair,
@@ -266,6 +285,13 @@ function getWasmNmtStatusForPair(
 ): StoredWasmNmtRuntimeState["state"] {
   if (state.state === "unsupported" || state.state === "error") {
     return state.state;
+  }
+
+  const loaded = (state.loadedLanguagePairs ?? []).some((pair) =>
+    areLanguagePairsEquivalent(pair, requestedPair),
+  );
+  if (!loaded && getWasmNmtPairError(state, requestedPair)) {
+    return "error";
   }
 
   const busy =
@@ -276,12 +302,12 @@ function getWasmNmtStatusForPair(
   if (busy) {
     return areLanguagePairsEquivalent(state.activePair, requestedPair)
       ? state.state
-      : cached
+      : loaded
         ? "ready"
         : "download-required";
   }
 
-  return cached ? "ready" : "download-required";
+  return loaded ? "ready" : "download-required";
 }
 
 function getWasmNmtStatusLabel(
@@ -339,6 +365,7 @@ function getWasmNmtAction(
 function getWasmNmtDetail(input: {
   cached: boolean;
   pairLabel: string;
+  pairError?: string;
   runtimePairLabel?: string;
   state: StoredWasmNmtRuntimeState;
   status: StoredWasmNmtRuntimeState["state"];
@@ -349,7 +376,7 @@ function getWasmNmtDetail(input: {
       : "";
 
   if (input.status === "ready") {
-    return `Language pair ${input.pairLabel} is cached for offline translation.`;
+    return `Language pair ${input.pairLabel} is loaded for offline translation.`;
   }
 
   if (
@@ -366,7 +393,9 @@ function getWasmNmtDetail(input: {
   }
 
   if (input.status === "error") {
-    return input.state.lastError ?? `WASM NMT could not load ${input.pairLabel}.`;
+    return (
+      input.pairError ?? input.state.lastError ?? `WASM NMT could not load ${input.pairLabel}.`
+    );
   }
 
   if (input.cached) {
@@ -396,6 +425,7 @@ export function createWasmNmtRuntimeLoadModel(
     status === "initializing" ||
     status === "warming-up";
   const pairLabel = formatWasmNmtPairLabel(requestedPair);
+  const pairError = getWasmNmtPairError(state, requestedPair);
   const runtimePairLabel = state.activePair ? formatWasmNmtPairLabel(state.activePair) : undefined;
   const action = getWasmNmtAction(
     status,
@@ -419,6 +449,7 @@ export function createWasmNmtRuntimeLoadModel(
     detail: getWasmNmtDetail({
       cached,
       pairLabel,
+      pairError,
       runtimePairLabel,
       state,
       status,

@@ -31,6 +31,15 @@ export async function writeCachedBuffer(url: string, buffer: ArrayBuffer): Promi
   inMemoryModelCache.set(url, buffer);
 }
 
+export async function deleteCachedBuffer(url: string): Promise<void> {
+  const cache = await getCacheStorage();
+  if (cache) {
+    await cache.delete(url);
+  }
+
+  inMemoryModelCache.delete(url);
+}
+
 export async function clearCachedBuffers(): Promise<void> {
   const cache = await getCacheStorage();
   if (cache) {
