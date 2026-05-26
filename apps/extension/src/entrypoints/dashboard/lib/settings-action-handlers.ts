@@ -81,6 +81,7 @@ export function createSettingsActionHandlers(
     saveOllamaHealthCheckIntervalValue,
     savePerformanceTracingEnabledValue,
     savePreferredWebllmModelValue,
+    saveProviderModel,
     saveRecipeCacheEnabledValue,
     saveRecipeCacheTtlValue,
     saveSelectedFallbackProviderConfigFieldValue,
@@ -100,6 +101,25 @@ export function createSettingsActionHandlers(
     ...actionOverrides,
   };
   const bindAction = createActionBinder(runAction);
+  const saveFallbackApiKeyValue = (
+    providerId: Parameters<typeof saveSelectedFallbackProviderConfigFieldValue>[0],
+    apiKeyRef: string,
+  ) => saveSelectedFallbackProviderConfigFieldValue(providerId, "apiKeyRef", apiKeyRef);
+  const clearFallbackApiKeyValue = (
+    providerId: Parameters<typeof saveSelectedFallbackProviderConfigFieldValue>[0],
+  ) => saveSelectedFallbackProviderConfigFieldValue(providerId, "apiKeyRef", "");
+  const saveProviderWorkspaceConfigFieldValue = (
+    providerId: Parameters<typeof saveSelectedFallbackProviderConfigFieldValue>[0],
+    fieldKey: string,
+    value: string | boolean,
+    isSelectedFallback = false,
+  ) => {
+    if (fieldKey === "model" && !isSelectedFallback) {
+      return saveProviderModel(providerId, String(value));
+    }
+
+    return saveSelectedFallbackProviderConfigFieldValue(providerId, fieldKey, value);
+  };
 
   return {
     basic: {
@@ -178,6 +198,12 @@ export function createSettingsActionHandlers(
         refreshOllamaModels,
         "Ollama model list refreshed.",
       ),
+      onInitializeWebLlm: bindAction(
+        "WebLLM download",
+        initializeWebLlmProvider,
+        "WebLLM model download triggered.",
+      ),
+      onRetryWebLlm: bindAction("WebLLM retry", retryWebLlmProvider, "WebLLM retry triggered."),
       onInitializeWasm: bindAction(
         "WASM initialize",
         initializeWasmNmtProvider,
@@ -257,6 +283,131 @@ export function createSettingsActionHandlers(
         (providerId) => `${providerId} API key`,
         clearAiProviderApiKeyAction,
         (providerId) => `${providerId} API key cleared.`,
+      ),
+      onRemoveAiCustomProvider: bindAction<Parameters<typeof removeAiCustomProviderAction>>(
+        (providerId) => `${providerId} remove`,
+        removeAiCustomProviderAction,
+        (providerId) => `${providerId} removed.`,
+      ),
+      onOllamaAutoDetectChange: bindAction(
+        "Ollama auto detect",
+        saveOllamaAutoDetectValue,
+        "Ollama auto detect updated.",
+      ),
+    },
+    providerWorkspace: {
+      onSelectedProviderChange: bindAction(
+        "Selected fallback provider",
+        saveSelectedFallbackProviderValue,
+        "Selected fallback provider updated.",
+      ),
+      onProviderConfigFieldChange: bindAction<
+        Parameters<typeof saveProviderWorkspaceConfigFieldValue>
+      >(
+        (providerId, fieldKey) => `${providerId} ${fieldKey}`,
+        saveProviderWorkspaceConfigFieldValue,
+        (_providerId, fieldKey) => `${fieldKey} updated.`,
+      ),
+      onConnectFallbackApiKey: bindAction(
+        (providerId) => `${providerId} API key`,
+        saveFallbackApiKeyValue,
+        (providerId) => `${providerId} API key saved.`,
+      ),
+      onDisconnectFallbackApiKey: bindAction(
+        (providerId) => `${providerId} API key`,
+        clearFallbackApiKeyValue,
+        (providerId) => `${providerId} API key cleared.`,
+      ),
+      onConnectAiProviderApiKey: bindAction<Parameters<typeof saveAiProviderApiKeyValue>>(
+        (providerId) => `${providerId} API key`,
+        saveAiProviderApiKeyValue,
+        (providerId) => `${providerId} API key saved.`,
+      ),
+      onDisconnectAiProvider: bindAction<Parameters<typeof clearAiProviderApiKeyAction>>(
+        (providerId) => `${providerId} disconnect`,
+        clearAiProviderApiKeyAction,
+        (providerId) => `${providerId} disconnected.`,
+      ),
+      onInitializeWebLlm: bindAction(
+        "WebLLM download",
+        initializeWebLlmProvider,
+        "WebLLM model download triggered.",
+      ),
+      onRetryWebLlm: bindAction("WebLLM retry", retryWebLlmProvider, "WebLLM retry triggered."),
+      onInitializeWasm: bindAction(
+        "WASM initialize",
+        initializeWasmNmtProvider,
+        "WASM NMT initialization triggered.",
+      ),
+      onRetryWasm: bindAction("WASM retry", retryWasmNmtProvider, "WASM NMT retry triggered."),
+      onClearWasmCaches: bindAction(
+        "WASM cache clear",
+        clearWasmNmtCachesAction,
+        "WASM NMT cached language pairs cleared.",
+      ),
+      onTestOllamaConnection: bindAction(
+        "Ollama connection",
+        testOllamaConnection,
+        "Ollama connection status refreshed.",
+      ),
+      onRefreshOllamaModels: bindAction(
+        "Ollama models",
+        refreshOllamaModels,
+        "Ollama model list refreshed.",
+      ),
+      onRefreshAiCatalog: bindAction("AI catalog", refreshAiCatalogAction, "AI catalog refreshed."),
+      onAiSmallModelChange: bindAction(
+        "AI small model",
+        saveAiSmallModelValue,
+        "AI small model updated.",
+      ),
+      onAiEnabledProvidersChange: bindAction(
+        "AI enabled providers",
+        saveAiEnabledProvidersValue,
+        "AI enabled providers updated.",
+      ),
+      onAiDisabledProvidersChange: bindAction(
+        "AI disabled providers",
+        saveAiDisabledProvidersValue,
+        "AI disabled providers updated.",
+      ),
+      onAiRetryCountChange: bindAction(
+        "AI retry count",
+        saveAiRetryCountValue,
+        "AI retry count updated.",
+      ),
+      onAiTimeoutChange: bindAction("AI timeout", saveAiTimeoutValue, "AI timeout updated."),
+      onAiCatalogMaxAgeChange: bindAction(
+        "AI catalog age",
+        saveAiCatalogMaxAgeHoursValue,
+        "AI catalog cache policy updated.",
+      ),
+      onAiProviderEnabledChange: bindAction<Parameters<typeof saveAiProviderEnabledValue>>(
+        (providerId) => `${providerId} availability`,
+        saveAiProviderEnabledValue,
+        (providerId) => `${providerId} gateway availability updated.`,
+      ),
+      onAiCustomProviderChange: bindAction<Parameters<typeof saveAiCustomProviderValue>>(
+        (config) => `Custom provider ${config.providerId}`,
+        saveAiCustomProviderValue,
+        (config) => `${config.providerId} saved.`,
+      ),
+      onAiProviderBaseUrlChange: bindAction<Parameters<typeof saveAiProviderBaseUrlValue>>(
+        (providerId) => `${providerId} base URL`,
+        saveAiProviderBaseUrlValue,
+        (providerId) => `${providerId} base URL updated.`,
+      ),
+      onAiProviderDefaultModelChange: bindAction<
+        Parameters<typeof saveAiProviderDefaultModelValue>
+      >(
+        (providerId) => `${providerId} default model`,
+        saveAiProviderDefaultModelValue,
+        (providerId) => `${providerId} default model updated.`,
+      ),
+      onRefreshAiProviderHealth: bindAction<Parameters<typeof refreshAiProviderHealthAction>>(
+        (providerId) => `${providerId} health`,
+        refreshAiProviderHealthAction,
+        (providerId) => `${providerId} health refreshed.`,
       ),
       onRemoveAiCustomProvider: bindAction<Parameters<typeof removeAiCustomProviderAction>>(
         (providerId) => `${providerId} remove`,

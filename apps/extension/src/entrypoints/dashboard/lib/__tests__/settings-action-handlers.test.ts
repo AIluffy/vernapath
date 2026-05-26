@@ -76,11 +76,114 @@ describe("createSettingsActionHandlers", () => {
       saveAppStartBehavior,
     });
 
-    handlers.cache.onStartupModeChange("lite");
+    void handlers.cache.onStartupModeChange("lite");
 
     expect(capturedAction?.label).toBe("Startup behavior");
     expect(capturedAction?.successMessage).toBe("Startup behavior updated.");
     await expect(capturedAction?.action()).resolves.toEqual(savedSummary);
     expect(saveAppStartBehavior).toHaveBeenCalledWith("lite");
+  });
+
+  it("exposes WebLLM load actions from provider status actions", async () => {
+    const initializedSummary = {
+      settings: { webllm: "initialized" },
+    } as unknown as AppSettingsSummary;
+    const retriedSummary = { settings: { webllm: "retried" } } as unknown as AppSettingsSummary;
+    const capturedActions: Array<{
+      label: string;
+      action: () => Promise<AppSettingsSummary>;
+      successMessage?: string;
+    }> = [];
+    const runAction: RunSettingsAction = (label, action, successMessage) => {
+      capturedActions.push({ label, action, successMessage });
+    };
+    const initializeWebLlmProvider = vi.fn(async () => initializedSummary);
+    const retryWebLlmProvider = vi.fn(async () => retriedSummary);
+    const handlers = createSettingsActionHandlers(runAction, {
+      initializeWebLlmProvider,
+      retryWebLlmProvider,
+    });
+
+    void handlers.providers.onInitializeWebLlm();
+    void handlers.providers.onRetryWebLlm();
+
+    expect(capturedActions.map((action) => action.label)).toEqual([
+      "WebLLM download",
+      "WebLLM retry",
+    ]);
+    expect(capturedActions.map((action) => action.successMessage)).toEqual([
+      "WebLLM model download triggered.",
+      "WebLLM retry triggered.",
+    ]);
+    await expect(capturedActions[0]?.action()).resolves.toEqual(initializedSummary);
+    await expect(capturedActions[1]?.action()).resolves.toEqual(retriedSummary);
+    expect(initializeWebLlmProvider).toHaveBeenCalledOnce();
+    expect(retryWebLlmProvider).toHaveBeenCalledOnce();
+  });
+
+  it("exposes provider workspace connect and disconnect actions", async () => {
+    const savedSummary = {
+      settings: {
+        providerWorkspace: "saved",
+      },
+    } as unknown as AppSettingsSummary;
+    const capturedActions: Array<{
+      label: string;
+      action: () => Promise<AppSettingsSummary>;
+      successMessage?: string;
+    }> = [];
+    const runAction: RunSettingsAction = (label, action, successMessage) => {
+      capturedActions.push({ label, action, successMessage });
+    };
+    const saveSelectedFallbackProviderConfigFieldValue = vi.fn(async () => savedSummary);
+    const saveProviderModel = vi.fn(async () => savedSummary);
+    const saveAiProviderApiKeyValue = vi.fn(async () => savedSummary);
+    const clearAiProviderApiKeyAction = vi.fn(async () => savedSummary);
+    const handlers = createSettingsActionHandlers(runAction, {
+      saveSelectedFallbackProviderConfigFieldValue,
+      saveProviderModel,
+      saveAiProviderApiKeyValue,
+      clearAiProviderApiKeyAction,
+    });
+
+    void handlers.providerWorkspace.onConnectFallbackApiKey("deepl", "deepl-key");
+    void handlers.providerWorkspace.onConnectAiProviderApiKey("openai", "sk-openai");
+    void handlers.providerWorkspace.onDisconnectAiProvider("openai");
+    void handlers.providerWorkspace.onProviderConfigFieldChange(
+      "lmstudio",
+      "model",
+      "qwen2.5",
+      false,
+    );
+    void handlers.providerWorkspace.onProviderConfigFieldChange(
+      "ollama",
+      "model",
+      "llama3.2",
+      true,
+    );
+
+    expect(capturedActions.map((action) => action.label)).toEqual([
+      "deepl API key",
+      "openai API key",
+      "openai disconnect",
+      "lmstudio model",
+      "ollama model",
+    ]);
+    for (const action of capturedActions) {
+      await expect(action.action()).resolves.toEqual(savedSummary);
+    }
+    expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
+      "deepl",
+      "apiKeyRef",
+      "deepl-key",
+    );
+    expect(saveAiProviderApiKeyValue).toHaveBeenCalledWith("openai", "sk-openai");
+    expect(clearAiProviderApiKeyAction).toHaveBeenCalledWith("openai");
+    expect(saveProviderModel).toHaveBeenCalledWith("lmstudio", "qwen2.5");
+    expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
+      "ollama",
+      "model",
+      "llama3.2",
+    );
   });
 });

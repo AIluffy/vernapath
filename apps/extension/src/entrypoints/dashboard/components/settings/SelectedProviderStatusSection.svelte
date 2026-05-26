@@ -9,7 +9,8 @@
     mockTranslationEnabled?: boolean;
     onTestOllamaConnection?: () => void | Promise<void>;
     onRefreshOllamaModels?: () => void | Promise<void>;
-    onOpenWebLlmSettings?: () => void | Promise<void>;
+    onInitializeWebLlm?: () => void | Promise<void>;
+    onRetryWebLlm?: () => void | Promise<void>;
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
@@ -21,7 +22,8 @@
     mockTranslationEnabled = false,
     onTestOllamaConnection,
     onRefreshOllamaModels,
-    onOpenWebLlmSettings,
+    onInitializeWebLlm,
+    onRetryWebLlm,
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
@@ -85,8 +87,11 @@
             Refresh models
           </button>
         {:else if selectedProvider.id === "webllm"}
-          <button class="settings-action-button" type="button" onclick={() => onOpenWebLlmSettings?.()}>
-            Open WebLLM settings
+          <button class="settings-action-button" type="button" onclick={() => onInitializeWebLlm?.()}>
+            Load model
+          </button>
+          <button class="settings-action-button" type="button" onclick={() => onRetryWebLlm?.()}>
+            Retry
           </button>
         {:else if selectedProvider.id === "wasm-nmt"}
           <button class="settings-action-button" type="button" onclick={() => onInitializeWasm?.()}>

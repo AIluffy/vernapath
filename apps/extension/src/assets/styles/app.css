@@ -539,6 +539,281 @@
     @apply rounded-md border border-border px-3 py-3;
   }
 
+  .provider-workspace-section {
+    @apply grid max-w-[1180px] gap-4;
+  }
+
+  .provider-workspace-grid {
+    @apply grid gap-5 lg:grid-cols-[minmax(260px,304px)_minmax(0,1fr)];
+  }
+
+  .provider-workspace-toolbar {
+    @apply -mt-1 mb-3 flex justify-end;
+  }
+
+  .provider-workspace-pane {
+    @apply min-w-0;
+  }
+
+  .provider-workspace-pane-header {
+    @apply mb-2 flex items-center justify-between gap-3 px-1 text-xs font-semibold uppercase text-muted-foreground;
+  }
+
+  .provider-workspace-pane-header p,
+  .provider-workspace-pane-header span {
+    @apply truncate;
+  }
+
+  .provider-virtual-list,
+  .provider-config-virtual-list {
+    background-color: hsl(var(--panel));
+    scrollbar-gutter: stable;
+    @apply relative overflow-auto rounded-lg border border-border/80 shadow-sm;
+  }
+
+  .provider-virtual-list {
+    @apply h-[420px] p-2 lg:h-[min(640px,calc(100vh-250px))] lg:min-h-[520px];
+  }
+
+  .provider-config-virtual-list {
+    @apply h-[620px] p-3 lg:h-[min(720px,calc(100vh-250px))] lg:min-h-[560px];
+  }
+
+  .provider-virtual-spacer {
+    @apply relative w-full;
+  }
+
+  .provider-virtual-row,
+  .provider-config-virtual-row {
+    @apply absolute left-0 top-0 w-full;
+  }
+
+  .provider-card {
+    background-color: hsl(var(--panel-muted));
+    @apply grid min-h-[96px] grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg border border-transparent p-3 transition-colors hover:border-border hover:bg-accent/55;
+  }
+
+  .provider-card[data-active="true"] {
+    border-color: hsl(var(--primary) / 0.45);
+    background-color: hsl(var(--secondary) / 0.68);
+    box-shadow: inset 3px 0 0 hsl(var(--primary));
+  }
+
+  .provider-card-select {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    @apply grid min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-md p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
+  .provider-card-radio {
+    @apply mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground/45 bg-background;
+  }
+
+  .provider-card-radio span {
+    background-color: hsl(var(--primary));
+    @apply size-2 rounded-full;
+  }
+
+  .provider-card-main {
+    @apply min-w-0;
+  }
+
+  .provider-card-title-row {
+    @apply flex min-w-0 items-center gap-2;
+  }
+
+  .provider-card-title {
+    @apply min-w-0 truncate text-sm font-semibold text-foreground;
+  }
+
+  .provider-card-copy {
+    @apply mt-1 block line-clamp-1 text-sm leading-5 text-muted-foreground;
+  }
+
+  .provider-card-meta {
+    @apply mt-2 flex flex-wrap items-center gap-1.5;
+  }
+
+  .provider-card-meta > span:not([class]) {
+    @apply rounded-md border border-border/80 bg-background/60 px-1.5 py-0.5 text-xs font-medium leading-4 text-muted-foreground;
+  }
+
+  .provider-status-pill {
+    @apply rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-4 tracking-[0.12em];
+  }
+
+  .provider-status-pill-neutral {
+    @apply border border-border/80 bg-background/70 text-muted-foreground;
+  }
+
+  .provider-status-pill-accent {
+    background-color: hsl(var(--secondary));
+    @apply text-secondary-foreground;
+  }
+
+  .provider-status-pill-success {
+    background-color: hsl(var(--primary) / 0.12);
+    @apply text-primary;
+  }
+
+  .provider-card-connect {
+    @apply h-8 self-start whitespace-nowrap bg-background/70 px-2.5;
+  }
+
+  .provider-card-connect svg,
+  .settings-action-button svg {
+    @apply mr-1 size-3.5;
+  }
+
+  .provider-config-card {
+    background-color: hsl(var(--panel));
+    @apply grid gap-5 rounded-lg border border-border/80 p-4 shadow-sm;
+  }
+
+  .provider-config-card[data-active="true"] {
+    border-color: hsl(var(--primary) / 0.35);
+    box-shadow: inset 3px 0 0 hsl(var(--primary) / 0.9);
+  }
+
+  .provider-config-header {
+    @apply flex flex-col gap-3 rounded-md border border-border/70 bg-background/35 p-3 md:flex-row md:items-start md:justify-between;
+  }
+
+  .provider-config-title-row {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+  }
+
+  .provider-config-title-row h3 {
+    @apply text-base font-semibold text-foreground;
+  }
+
+  .provider-config-logo {
+    background-color: hsl(var(--background));
+    @apply size-8 rounded-md border border-border p-1 object-contain;
+  }
+
+  .provider-config-header-actions {
+    @apply flex shrink-0 flex-wrap items-center gap-2;
+  }
+
+  .provider-config-subsection {
+    border-top: 1px solid hsl(var(--border));
+    @apply grid gap-3 pt-4;
+  }
+
+  .provider-config-subtitle-row {
+    @apply flex flex-wrap items-center justify-between gap-3;
+  }
+
+  .provider-config-subtitle-row h4 {
+    @apply text-sm font-semibold text-foreground;
+  }
+
+  .provider-config-kv {
+    @apply rounded-md border border-border/70 bg-background/40 p-3;
+  }
+
+  .provider-config-list {
+    @apply mt-1;
+  }
+
+  .provider-config-list .setting-row {
+    @apply gap-3 px-4 py-3 md:items-center;
+  }
+
+  .provider-config-list .setting-row-hint {
+    @apply text-[13px] leading-5;
+  }
+
+  .provider-config-list .setting-row-control {
+    @apply md:min-w-[260px] md:max-w-[320px];
+  }
+
+  .provider-runtime-panel,
+  .provider-model-inventory {
+    @apply rounded-md border border-border/70 bg-background/40 p-3;
+  }
+
+  .provider-custom-provider-dialog {
+    @apply max-w-xl;
+  }
+
+  .provider-custom-provider-dialog .settings-summary-panel {
+    background-color: hsl(var(--panel));
+    @apply border-0 p-0 shadow-none;
+  }
+
+  .provider-custom-provider-dialog .settings-control-stack {
+    @apply grid grid-cols-1 gap-2 md:grid-cols-2;
+  }
+
+  .provider-custom-provider-dialog .settings-control-stack .settings-input,
+  .provider-custom-provider-dialog .settings-control-stack .settings-action-button {
+    @apply w-full;
+  }
+
+  .provider-custom-provider-dialog .settings-control-stack .settings-action-button {
+    @apply md:col-start-2;
+  }
+
+  .provider-connect-overlay {
+    background-color: hsl(220 16% 8% / 0.72);
+    @apply fixed inset-0 z-50 flex items-start justify-center p-4 backdrop-blur-sm;
+  }
+
+  .provider-connect-dialog {
+    background-color: hsl(var(--panel));
+    @apply mt-6 grid max-h-[calc(100vh-3rem)] w-full max-w-2xl gap-5 overflow-auto rounded-lg border border-border p-5 shadow-xl;
+  }
+
+  .provider-connect-toolbar {
+    @apply flex items-center justify-between;
+  }
+
+  .provider-connect-title-row {
+    @apply flex items-center gap-3;
+  }
+
+  .provider-connect-mark {
+    background-color: hsl(var(--panel-muted));
+    @apply flex size-9 items-center justify-center rounded-md border border-border;
+  }
+
+  .provider-connect-mark svg {
+    @apply size-4;
+  }
+
+  .provider-connect-title {
+    @apply text-base font-semibold text-foreground;
+  }
+
+  .provider-connect-provider {
+    @apply mt-1 text-sm text-muted-foreground;
+  }
+
+  .provider-connect-copy,
+  .provider-connect-note,
+  .provider-connect-runtime {
+    @apply text-sm leading-6 text-muted-foreground;
+  }
+
+  .provider-connect-field {
+    @apply grid gap-2 text-sm font-medium text-foreground;
+  }
+
+  .provider-connect-actions {
+    @apply flex justify-end gap-2;
+  }
+
+  .provider-dialog-close-button {
+    @apply size-8 justify-center p-0;
+  }
+
+  .provider-dialog-close-button svg {
+    @apply mr-0;
+  }
+
   .dashboard-chip {
     background-color: hsl(var(--panel-muted));
     @apply inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-foreground;

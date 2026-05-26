@@ -433,6 +433,16 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
     );
   });
 
+  it("persists selected provider model through provider config fields", async () => {
+    await saveSelectedFallbackProviderConfigFieldValue("ollama", "model", "llama3.2");
+
+    expect(mocks.setFallbackProviderConfigField).toHaveBeenCalledWith(
+      "ollama",
+      "model",
+      "llama3.2",
+    );
+  });
+
   it("applies provider selection as an exclusive fallback route", async () => {
     await saveSelectedFallbackProviderValue("webllm");
 

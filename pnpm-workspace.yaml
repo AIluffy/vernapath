@@ -10,6 +10,7 @@ catalog:
   "@lucide/svelte": ^1.7.0
   "@mlc-ai/web-llm": ^0.2.82
   "@tailwindcss/vite": ^4.2.2
+  "@tanstack/svelte-virtual": ^3.13.25
   "@tanstack/table-core": ^8.21.3
   "@types/node": ^24
   ai: ^6.0.158

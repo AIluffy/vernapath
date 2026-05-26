@@ -43,16 +43,6 @@ export const ADVANCED_SETTINGS_SECTIONS = [
     sidebarBadge: undefined,
   },
   {
-    id: "webllm",
-    label: "WebLLM",
-    shortLabel: "WebLLM",
-    eyebrow: "Local model",
-    title: "WebLLM Settings",
-    description:
-      "Choose the browser model, download it locally, and make WebLLM available for fallback translation.",
-    sidebarBadge: "Beta",
-  },
-  {
     id: "cache-runtime",
     label: "Cache & Runtime",
     shortLabel: "Cache",

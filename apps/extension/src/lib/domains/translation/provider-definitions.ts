@@ -23,6 +23,19 @@ import {
 
 export type TranslationProviderFamily = string;
 export type TranslationProviderExecutionHost = "background" | "offscreen";
+export type TranslationProviderGroupId =
+  | "local-llm"
+  | "offline"
+  | "remote-api"
+  | "remote-llm"
+  | "developer";
+
+export interface TranslationProviderPresentation {
+  groupId: TranslationProviderGroupId;
+  groupLabel: string;
+  groupDescription: string;
+  sortOrder: number;
+}
 
 export interface TranslationProviderDefinitionDefaultConfig {
   enabled?: boolean;
@@ -46,6 +59,7 @@ export interface TranslationProviderDefinition {
     providerClass?: string;
     level?: 1 | 2 | 3;
   };
+  presentation?: TranslationProviderPresentation;
   capabilities?: {
     requiresConfiguredBaseUrl?: boolean;
     requiresConfiguredModel?: boolean;
@@ -59,6 +73,53 @@ export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
 export const DEFAULT_WEBLLM_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
+
+export const TRANSLATION_PROVIDER_GROUPS: Record<
+  TranslationProviderGroupId,
+  Omit<TranslationProviderPresentation, "sortOrder"> & { sortOrder: number }
+> = {
+  "local-llm": {
+    groupId: "local-llm",
+    groupLabel: "Local LLM",
+    groupDescription: "Local model providers that keep translation work on this device.",
+    sortOrder: 10,
+  },
+  offline: {
+    groupId: "offline",
+    groupLabel: "Offline",
+    groupDescription: "Offline translation engines with no hosted model dependency.",
+    sortOrder: 20,
+  },
+  "remote-api": {
+    groupId: "remote-api",
+    groupLabel: "Remote APIs",
+    groupDescription: "Hosted translation APIs and curated translation services.",
+    sortOrder: 30,
+  },
+  "remote-llm": {
+    groupId: "remote-llm",
+    groupLabel: "Remote LLM",
+    groupDescription: "Hosted LLM gateway providers configured by endpoint and model.",
+    sortOrder: 40,
+  },
+  developer: {
+    groupId: "developer",
+    groupLabel: "Developer",
+    groupDescription: "Developer and test providers for validating fallback behavior.",
+    sortOrder: 50,
+  },
+};
+
+function createProviderPresentation(
+  groupId: TranslationProviderGroupId,
+  sortOffset = 0,
+): TranslationProviderPresentation {
+  const group = TRANSLATION_PROVIDER_GROUPS[groupId];
+  return {
+    ...group,
+    sortOrder: group.sortOrder + sortOffset,
+  };
+}
 
 const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProviderDefinition> = {
   ollama: {
@@ -85,6 +146,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       providerClass: "Local Server",
       level: 2,
     },
+    presentation: createProviderPresentation("local-llm", 10),
     capabilities: {
       requiresConfiguredBaseUrl: true,
     },
@@ -107,6 +169,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       providerClass: "Browser Runtime",
       level: 3,
     },
+    presentation: createProviderPresentation("local-llm", 20),
     capabilities: {
       requiresConfiguredModel: true,
       supportsInitialization: true,
@@ -132,6 +195,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       providerClass: "Offline Engine",
       level: 2,
     },
+    presentation: createProviderPresentation("offline", 10),
     capabilities: {
       supportsInitialization: true,
       supportsRetry: true,
@@ -155,6 +219,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       providerClass: "Gateway",
       level: 3,
     },
+    presentation: createProviderPresentation("remote-llm", 10),
     capabilities: {
       requiresConfiguredBaseUrl: true,
       requiresConfiguredModel: true,
@@ -178,6 +243,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       providerClass: "OpenAI-compatible",
       level: 2,
     },
+    presentation: createProviderPresentation("local-llm", 30),
     capabilities: {
       requiresConfiguredBaseUrl: true,
       requiresConfiguredModel: true,
@@ -199,6 +265,7 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       providerClass: "Provider",
       level: 1,
     },
+    presentation: createProviderPresentation("developer", 10),
   },
 };
 
@@ -291,6 +358,34 @@ export function getTranslationProviderDefinition(
 
 export function listBuiltinTranslationProviderDefinitions(): TranslationProviderDefinition[] {
   return Object.values(BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS);
+}
+
+function inferProviderGroupId(
+  definition: TranslationProviderDefinition,
+): TranslationProviderGroupId {
+  if (definition.kind === "mock" || definition.family === "test") {
+    return "developer";
+  }
+
+  if (definition.kind === "wasm-runtime" || definition.family === "nmt") {
+    return "offline";
+  }
+
+  if (definition.kind === "local-server" || definition.kind === "browser-runtime") {
+    return "local-llm";
+  }
+
+  return "remote-api";
+}
+
+export function getTranslationProviderPresentation(
+  definition: TranslationProviderDefinition | undefined,
+): TranslationProviderPresentation | undefined {
+  if (!definition) {
+    return undefined;
+  }
+
+  return definition.presentation ?? createProviderPresentation(inferProviderGroupId(definition));
 }
 
 export function inferTranslationProviderDefinition(input: {

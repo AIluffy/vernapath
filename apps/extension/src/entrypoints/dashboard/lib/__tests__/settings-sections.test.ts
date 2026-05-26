@@ -17,10 +17,10 @@ describe("settings section metadata", () => {
   it("keeps Advanced grouped around the expert console capabilities", () => {
     expect(ADVANCED_SETTINGS_SECTIONS.map((section) => section.label)).toEqual([
       "Translation Engines",
-      "WebLLM",
       "Cache & Runtime",
       "Diagnostics",
     ]);
+    expect(ADVANCED_SETTINGS_SECTIONS.map((section) => section.id)).not.toContain("webllm");
   });
 
   it("keeps Basic metadata free of implementation terminology", () => {

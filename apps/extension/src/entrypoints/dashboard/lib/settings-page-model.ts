@@ -22,6 +22,13 @@ import type {
 } from "~/lib/domains/settings/store";
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
+import {
+  getTranslationProviderDefinition,
+  getTranslationProviderPresentation,
+  TRANSLATION_PROVIDER_GROUPS,
+  type TranslationProviderGroupId,
+} from "~/lib/domains/translation/provider-definitions";
 
 export interface SettingsPageModel {
   readinessLabel?: string;
@@ -31,6 +38,7 @@ export interface SettingsPageModel {
   fallback: FallbackSettingsModel;
   webllm: WebLlmSettingsModel;
   diagnostics: DiagnosticsSettingsModel;
+  providerWorkspace: ProviderWorkspaceModel;
   providersExperimental: ProvidersExperimentalModel;
   cacheExperimental: CacheExperimentalModel;
 }
@@ -90,18 +98,119 @@ export interface LanguageBehaviorModel {
 export interface FallbackSettingsModel {
   nativeFirst: boolean;
   selectedProviderId: TranslationProviderId;
+  selectedProviderName: string;
   fallbackProviderOptions: SearchableSelectOption[];
+  providerGroups: FallbackProviderGroupModel[];
   fallbackProviderDefinition: AppSettingsSummary["fallbackProviderDefinition"];
-  fallbackProviderConfigFields: Array<
-    AppSettingsSummary["fallbackProviderConfigFields"][number] & {
-      control: "input" | "select" | "switch";
-      hint: string;
-      placeholder: string;
-      selectOptions?: readonly { value: string; label: string }[];
-    }
-  >;
+  fallbackProviderConfigFields: FallbackProviderConfigFieldModel[];
   webllmModelLoad: WebLlmFallbackModelLoad | null;
   wasmNmtModelLoad: WasmNmtFallbackModelLoad | null;
+}
+
+export type FallbackProviderConfigFieldModel =
+  AppSettingsSummary["fallbackProviderConfigFields"][number] & {
+    control: "input" | "select" | "switch";
+    hint: string;
+    placeholder: string;
+    selectOptions?: readonly { value: string; label: string }[];
+  };
+
+export interface FallbackProviderCardModel {
+  id: TranslationProviderId;
+  groupId: TranslationProviderGroupId;
+  name: string;
+  role: string;
+  description: string;
+  providerClass: string;
+  state: AppSettingsSummary["providers"][number]["state"];
+  detail: string;
+  actionLabel: string;
+  badges: string[];
+  isSelected: boolean;
+  isRemote: boolean;
+  isEnabled: boolean;
+  transport?: AppSettingsSummary["providers"][number]["transport"];
+  baseUrl?: string;
+  model?: string;
+  loadPolicy?: AppSettingsSummary["providers"][number]["configuration"]["loadPolicy"];
+  configFields: FallbackProviderConfigFieldModel[];
+  webllmModelLoad: WebLlmFallbackModelLoad | null;
+  wasmNmtModelLoad: WasmNmtFallbackModelLoad | null;
+}
+
+export interface FallbackProviderGroupModel {
+  id: TranslationProviderGroupId;
+  label: string;
+  description: string;
+  providers: FallbackProviderCardModel[];
+}
+
+export type ProviderWorkspaceTone = "neutral" | "accent" | "success";
+
+export type ProviderWorkspaceConnectKind =
+  | "ai-api-key"
+  | "fallback-api-key"
+  | "endpoint"
+  | "runtime"
+  | "none";
+
+export interface ProviderWorkspaceConnectModel {
+  kind: ProviderWorkspaceConnectKind;
+  title: string;
+  description: string;
+  primaryLabel: string;
+  hasCredential: boolean;
+  credentialMasked?: string;
+  fallbackApiKeyValue?: string;
+}
+
+export interface ProviderWorkspaceAiGatewayModel {
+  catalogSource: AppSettingsSummary["ai"]["catalog"]["source"];
+  catalogUpdatedAt: string;
+  providerCount: number;
+  modelCount: number;
+  smallModel?: string;
+  enabledProviders: string[];
+  disabledProviders: string[];
+  retryCount: number;
+  timeoutMs: number | false;
+  catalogMaxAgeHours: number;
+  modelOptions: AppSettingsSummary["ai"]["modelOptions"];
+}
+
+export interface ProviderWorkspaceCardModel {
+  providerId: string;
+  label: string;
+  description: string;
+  badges: string[];
+  statusLabel: string;
+  statusTone: ProviderWorkspaceTone;
+  connectLabel: string;
+  disconnectLabel: string;
+  connectKind: ProviderWorkspaceConnectKind;
+  connected: boolean;
+  isSelectedFallback: boolean;
+  hasFallbackConfig: boolean;
+  hasAiConfig: boolean;
+}
+
+export interface ProviderWorkspaceConfigItemModel {
+  providerId: string;
+  label: string;
+  description: string;
+  badges: string[];
+  statusLabel: string;
+  statusTone: ProviderWorkspaceTone;
+  fallbackProvider: FallbackProviderCardModel | null;
+  aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
+  aiGateway: ProviderWorkspaceAiGatewayModel | null;
+  connect: ProviderWorkspaceConnectModel;
+}
+
+export interface ProviderWorkspaceModel {
+  selectedProviderId: string;
+  cards: ProviderWorkspaceCardModel[];
+  configItems: ProviderWorkspaceConfigItemModel[];
 }
 
 export interface DiagnosticsSettingsModel {
@@ -343,6 +452,7 @@ function createStringSelectOptions(
 
 function getProviderConfigFieldSelectOptions(
   field: ProviderConfigField,
+  providerId: TranslationProviderId,
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
 ): readonly { value: string; label: string }[] | undefined {
@@ -354,11 +464,15 @@ function getProviderConfigFieldSelectOptions(
     return undefined;
   }
 
-  if (summary.fallbackProviderDefinition?.id === "webllm") {
+  if (providerId === "webllm") {
     return resolveWebLlmModelOptions(String(field.value ?? ""), options).map((option) => ({
       value: option.value,
       label: option.label,
     }));
+  }
+
+  if (providerId === "ollama") {
+    return createStringSelectOptions(summary.ollama.modelOptions);
   }
 
   return createStringSelectOptions(field.suggestions);
@@ -373,6 +487,92 @@ function getProviderConfigFieldControl(
   }
 
   return selectOptions?.length ? "select" : "input";
+}
+
+function getConfiguredProviderValue(
+  summary: AppSettingsSummary,
+  providerId: TranslationProviderId,
+  fieldKey: TranslationProviderConfigField["key"],
+): string | boolean {
+  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.[providerId];
+
+  switch (fieldKey) {
+    case "enabled":
+      return providerConfig?.enabled ?? false;
+    case "transport":
+      return providerConfig?.transport ?? "";
+    case "baseUrl":
+      return providerConfig?.baseUrl ?? "";
+    case "model":
+      return providerConfig?.model ?? "";
+    case "loadPolicy":
+      return providerConfig?.loadPolicy ?? "";
+    case "registryUrl":
+      return providerConfig?.registryUrl ?? "";
+    case "apiKeyRef":
+      return providerConfig?.apiKeyRef ?? "";
+    case "region":
+      return providerConfig?.region ?? "";
+    default:
+      return "";
+  }
+}
+
+function createProviderConfigFieldModel(
+  field: TranslationProviderConfigField,
+  providerId: TranslationProviderId,
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+  selectedField?: ProviderConfigField,
+): FallbackProviderConfigFieldModel {
+  const value = selectedField?.value ?? getConfiguredProviderValue(summary, providerId, field.key);
+  const fieldWithValue = {
+    ...field,
+    value,
+    suggestions: selectedField?.suggestions,
+  };
+  const selectOptions = getProviderConfigFieldSelectOptions(
+    fieldWithValue,
+    providerId,
+    summary,
+    options,
+  );
+
+  return {
+    ...fieldWithValue,
+    control: getProviderConfigFieldControl(fieldWithValue, selectOptions),
+    hint: getProviderConfigFieldHint(fieldWithValue),
+    placeholder: getProviderConfigFieldPlaceholder(fieldWithValue),
+    selectOptions,
+  };
+}
+
+function createProviderConfigFieldModels(
+  providerId: TranslationProviderId,
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+): FallbackProviderConfigFieldModel[] {
+  const definition = getTranslationProviderDefinition(providerId);
+  const configSchema =
+    definition?.configSchema ??
+    (summary.fallbackProviderDefinition?.id === providerId
+      ? summary.fallbackProviderDefinition.configSchema
+      : []);
+  const selectedFieldsByKey = new Map(
+    summary.fallbackProviderDefinition?.id === providerId
+      ? summary.fallbackProviderConfigFields.map((field) => [field.key, field])
+      : [],
+  );
+
+  return configSchema.map((field) =>
+    createProviderConfigFieldModel(
+      field,
+      providerId,
+      summary,
+      options,
+      selectedFieldsByKey.get(field.key),
+    ),
+  );
 }
 
 function createWebLlmSettingsRuntimeStateFallback(model: string): StoredWebLlmRuntimeState {
@@ -456,6 +656,363 @@ function createBasicSettingsModel(
   };
 }
 
+function createProviderWebLlmModelLoad(
+  providerId: TranslationProviderId,
+  summary: AppSettingsSummary,
+): WebLlmFallbackModelLoad | null {
+  if (providerId !== "webllm") {
+    return null;
+  }
+
+  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.webllm;
+  return createWebLlmRuntimeLoadModel({
+    selectedProviderId: "webllm",
+    model: providerConfig?.model || summary.settings.preferredWebllmModel,
+    runtimeState: summary.runtime.webllmRuntimeState,
+    cachedModels: summary.webllmCachedModels,
+    fallbackState: "checking",
+  });
+}
+
+function createProviderWasmNmtModelLoad(
+  providerId: TranslationProviderId,
+  summary: AppSettingsSummary,
+): WasmNmtFallbackModelLoad | null {
+  if (providerId !== "wasm-nmt") {
+    return null;
+  }
+
+  return createWasmNmtRuntimeLoadModel({
+    selectedProviderId: "wasm-nmt",
+    runtimeState: summary.runtime.wasmNmtRuntimeState,
+    sourceLanguage:
+      summary.runtime.currentLanguagePair?.source || summary.settings.sourceLanguage || "auto",
+    targetLanguage:
+      summary.runtime.currentLanguagePair?.target || summary.settings.defaultTargetLanguage,
+    registryUrl: summary.settings.fallbackTranslation.providerConfigs?.["wasm-nmt"]?.registryUrl,
+  });
+}
+
+function createFallbackProviderCardModel(
+  provider: AppSettingsSummary["providers"][number],
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+): FallbackProviderCardModel | null {
+  if (provider.kind !== "provider") {
+    return null;
+  }
+
+  const providerId = provider.id as TranslationProviderId;
+  const definition = getTranslationProviderDefinition(providerId);
+  const presentation = getTranslationProviderPresentation(definition);
+  if (!presentation) {
+    return null;
+  }
+
+  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.[providerId];
+  return {
+    id: providerId,
+    groupId: presentation.groupId,
+    name: provider.name,
+    role: provider.role,
+    description: provider.description,
+    providerClass: provider.providerClass,
+    state: provider.state,
+    detail: provider.detail,
+    actionLabel: provider.actionLabel,
+    badges: provider.badges,
+    isSelected: summary.settings.fallbackTranslation.selection.selectedProviderId === providerId,
+    isRemote: provider.isRemote === true,
+    isEnabled: provider.isEnabled ?? providerConfig?.enabled !== false,
+    transport: providerConfig?.transport ?? provider.transport,
+    baseUrl: providerConfig?.baseUrl,
+    model: providerConfig?.model,
+    loadPolicy: providerConfig?.loadPolicy,
+    configFields: createProviderConfigFieldModels(providerId, summary, options),
+    webllmModelLoad: createProviderWebLlmModelLoad(providerId, summary),
+    wasmNmtModelLoad: createProviderWasmNmtModelLoad(providerId, summary),
+  };
+}
+
+function createFallbackProviderGroups(
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+): FallbackProviderGroupModel[] {
+  const providers = summary.providers
+    .map((provider) => createFallbackProviderCardModel(provider, summary, options))
+    .filter((provider): provider is FallbackProviderCardModel => Boolean(provider))
+    .sort((left, right) => {
+      const leftPresentation = getTranslationProviderPresentation(
+        getTranslationProviderDefinition(left.id),
+      );
+      const rightPresentation = getTranslationProviderPresentation(
+        getTranslationProviderDefinition(right.id),
+      );
+      return (
+        (leftPresentation?.sortOrder ?? 0) - (rightPresentation?.sortOrder ?? 0) ||
+        left.name.localeCompare(right.name)
+      );
+    });
+  const groupsById = new Map<TranslationProviderGroupId, FallbackProviderCardModel[]>();
+
+  for (const provider of providers) {
+    groupsById.set(provider.groupId, [...(groupsById.get(provider.groupId) ?? []), provider]);
+  }
+
+  return Object.values(TRANSLATION_PROVIDER_GROUPS)
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((group) => ({
+      id: group.groupId,
+      label: group.groupLabel,
+      description: group.groupDescription,
+      providers: groupsById.get(group.groupId) ?? [],
+    }))
+    .filter((group) => group.providers.length > 0);
+}
+
+function getProviderWorkspaceTone(
+  fallbackProvider: FallbackProviderCardModel | null,
+  aiProvider: AppSettingsSummary["ai"]["providers"][number] | null,
+): ProviderWorkspaceTone {
+  if (fallbackProvider?.state === "ready" || aiProvider?.healthStatus === "ready") {
+    return "success";
+  }
+
+  if (
+    fallbackProvider?.state === "checking" ||
+    fallbackProvider?.state === "initializing" ||
+    fallbackProvider?.state === "download-required" ||
+    aiProvider?.healthStatus === "checking"
+  ) {
+    return "accent";
+  }
+
+  return "neutral";
+}
+
+function getProviderWorkspaceStatusLabel(
+  fallbackProvider: FallbackProviderCardModel | null,
+  aiProvider: AppSettingsSummary["ai"]["providers"][number] | null,
+): string {
+  if (fallbackProvider) {
+    return fallbackProvider.state.replace(/-/g, " ");
+  }
+
+  if (aiProvider) {
+    return aiProvider.healthStatus.replace(/-/g, " ");
+  }
+
+  return "unknown";
+}
+
+function getFallbackApiKeyField(
+  fallbackProvider: FallbackProviderCardModel | null,
+): FallbackProviderConfigFieldModel | undefined {
+  return fallbackProvider?.configFields.find((field) => field.key === "apiKeyRef");
+}
+
+function hasConfiguredFallbackApiKey(fallbackProvider: FallbackProviderCardModel | null): boolean {
+  return Boolean(String(getFallbackApiKeyField(fallbackProvider)?.value ?? "").trim());
+}
+
+function hasConfigurableEndpoint(fallbackProvider: FallbackProviderCardModel | null): boolean {
+  return Boolean(
+    fallbackProvider?.configFields.some(
+      (field) => field.key === "baseUrl" || field.key === "model",
+    ),
+  );
+}
+
+function createProviderWorkspaceConnectModel(input: {
+  providerId: string;
+  label: string;
+  fallbackProvider: FallbackProviderCardModel | null;
+  aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
+}): ProviderWorkspaceConnectModel {
+  const fallbackApiKeyField = getFallbackApiKeyField(input.fallbackProvider);
+  const fallbackApiKeyValue = String(fallbackApiKeyField?.value ?? "");
+
+  if (input.aiProvider?.transport === "http-api") {
+    return {
+      kind: "ai-api-key",
+      title: `Connect ${input.label}`,
+      description: `${input.label} uses a provider-specific API key for model gateway requests.`,
+      primaryLabel: "Continue",
+      hasCredential: input.aiProvider.credential.hasApiKey,
+      credentialMasked: input.aiProvider.credential.apiKeyMasked,
+    };
+  }
+
+  if (fallbackApiKeyField) {
+    return {
+      kind: "fallback-api-key",
+      title: `Connect ${input.label}`,
+      description: `${input.label} requires an API key before it can run as a translation provider.`,
+      primaryLabel: "Continue",
+      hasCredential: Boolean(fallbackApiKeyValue.trim()),
+      fallbackApiKeyValue,
+    };
+  }
+
+  if (input.fallbackProvider?.webllmModelLoad || input.fallbackProvider?.wasmNmtModelLoad) {
+    const loadModel =
+      input.fallbackProvider.webllmModelLoad ?? input.fallbackProvider.wasmNmtModelLoad;
+
+    return {
+      kind: "runtime",
+      title: `Connect ${input.label}`,
+      description: loadModel?.detail ?? `${input.label} uses a local runtime load action.`,
+      primaryLabel: loadModel?.actionLabel ?? "Continue",
+      hasCredential: loadModel?.ready ?? false,
+    };
+  }
+
+  if (hasConfigurableEndpoint(input.fallbackProvider)) {
+    return {
+      kind: "endpoint",
+      title: `Connect ${input.label}`,
+      description: `${input.label} connects through endpoint and model settings in the provider configuration.`,
+      primaryLabel: "Continue",
+      hasCredential: input.fallbackProvider?.state === "ready",
+    };
+  }
+
+  return {
+    kind: "none",
+    title: input.label,
+    description: `${input.label} does not require a separate connection flow.`,
+    primaryLabel: "Continue",
+    hasCredential: true,
+  };
+}
+
+function isProviderConnected(input: {
+  fallbackProvider: FallbackProviderCardModel | null;
+  aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
+  connect: ProviderWorkspaceConnectModel;
+}): boolean {
+  if (input.connect.kind === "none") {
+    return true;
+  }
+
+  if (input.connect.kind === "ai-api-key") {
+    return input.aiProvider?.credential.hasApiKey ?? false;
+  }
+
+  if (input.connect.kind === "fallback-api-key") {
+    return hasConfiguredFallbackApiKey(input.fallbackProvider);
+  }
+
+  if (input.connect.kind === "runtime") {
+    return Boolean(
+      input.fallbackProvider?.webllmModelLoad?.ready ||
+      input.fallbackProvider?.wasmNmtModelLoad?.ready,
+    );
+  }
+
+  return input.fallbackProvider?.state === "ready" || input.aiProvider?.healthStatus === "ready";
+}
+
+function createProviderWorkspaceAiGateway(
+  summary: AppSettingsSummary,
+): ProviderWorkspaceAiGatewayModel {
+  return {
+    catalogSource: summary.ai.catalog.source,
+    catalogUpdatedAt: summary.ai.catalog.updatedAt,
+    providerCount: summary.ai.catalog.providerCount,
+    modelCount: summary.ai.catalog.modelCount,
+    smallModel: summary.ai.smallModel,
+    enabledProviders: summary.ai.enabledProviders,
+    disabledProviders: summary.ai.disabledProviders,
+    retryCount: summary.ai.retryCount,
+    timeoutMs: summary.ai.timeoutMs,
+    catalogMaxAgeHours: summary.ai.catalogMaxAgeHours,
+    modelOptions: summary.ai.modelOptions,
+  };
+}
+
+function createProviderWorkspace(
+  summary: AppSettingsSummary,
+  fallbackProviderGroups: FallbackProviderGroupModel[],
+): ProviderWorkspaceModel {
+  const fallbackProviders = fallbackProviderGroups.flatMap((group) => group.providers);
+  const fallbackById = new Map(fallbackProviders.map((provider) => [provider.id, provider]));
+  const aiById = new Map(summary.ai.providers.map((provider) => [provider.id, provider]));
+  const providerIds = [
+    ...fallbackProviders.map((provider) => provider.id),
+    ...summary.ai.providers
+      .map((provider) => provider.id)
+      .filter((providerId) => !fallbackById.has(providerId as TranslationProviderId)),
+  ];
+  const aiGateway = createProviderWorkspaceAiGateway(summary);
+
+  const configItems = providerIds.map((providerId) => {
+    const fallbackProvider = fallbackById.get(providerId as TranslationProviderId) ?? null;
+    const aiProvider = aiById.get(providerId) ?? null;
+    const label = fallbackProvider?.name ?? aiProvider?.label ?? providerId;
+    const description =
+      fallbackProvider?.description ??
+      (aiProvider ? `Catalog-backed provider ${aiProvider.label}.` : providerId);
+    const badges = [
+      ...(fallbackProvider?.badges ?? []),
+      aiProvider?.catalogSource,
+      aiProvider?.transport,
+    ].filter((badge, index, collection): badge is string =>
+      Boolean(badge && collection.indexOf(badge) === index),
+    );
+    const connect = createProviderWorkspaceConnectModel({
+      providerId,
+      label,
+      fallbackProvider,
+      aiProvider,
+    });
+
+    return {
+      providerId,
+      label,
+      description,
+      badges,
+      statusLabel: getProviderWorkspaceStatusLabel(fallbackProvider, aiProvider),
+      statusTone: getProviderWorkspaceTone(fallbackProvider, aiProvider),
+      fallbackProvider,
+      aiProvider,
+      aiGateway: providerId === "gateway" ? aiGateway : null,
+      connect,
+    } satisfies ProviderWorkspaceConfigItemModel;
+  });
+
+  const cards = configItems.map((item) => {
+    const connected = isProviderConnected({
+      fallbackProvider: item.fallbackProvider,
+      aiProvider: item.aiProvider,
+      connect: item.connect,
+    });
+
+    return {
+      providerId: item.providerId,
+      label: item.label,
+      description: item.description,
+      badges: item.badges,
+      statusLabel: item.statusLabel,
+      statusTone: item.statusTone,
+      connectLabel: connected ? "Connected" : "Connect",
+      disconnectLabel: "Disconnect",
+      connectKind: item.connect.kind,
+      connected,
+      isSelectedFallback: item.fallbackProvider?.isSelected ?? false,
+      hasFallbackConfig: Boolean(item.fallbackProvider),
+      hasAiConfig: Boolean(item.aiProvider),
+    } satisfies ProviderWorkspaceCardModel;
+  });
+
+  return {
+    selectedProviderId:
+      cards.find((card) => card.isSelectedFallback)?.providerId ?? cards[0]?.providerId ?? "",
+    cards,
+    configItems,
+  };
+}
+
 export function buildSettingsPageModel(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions = {},
@@ -506,10 +1063,7 @@ export function buildSettingsPageModel(
     ...COMMON_LANGUAGE_OPTIONS,
   ];
   const systemProviders = summary.providers.filter((provider) => provider.kind === "system");
-  const managedProviders = summary.providers.filter(
-    (provider) =>
-      provider.kind === "provider" && provider.id !== "gateway" && provider.id !== "lmstudio",
-  );
+  const managedProviders = summary.providers.filter((provider) => provider.kind === "provider");
   const selectedFallbackProvider =
     managedProviders.find(
       (provider) =>
@@ -520,6 +1074,8 @@ export function buildSettingsPageModel(
     label: provider.name,
     keywords: [provider.role, provider.providerClass, ...provider.badges],
   }));
+  const providerGroups = createFallbackProviderGroups(summary, options);
+  const providerWorkspace = createProviderWorkspace(summary, providerGroups);
   const blockingChecklistItems = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "blocked",
   );
@@ -527,7 +1083,12 @@ export function buildSettingsPageModel(
     (item) => item.status === "needs-review",
   );
   const fallbackProviderConfigFields = summary.fallbackProviderConfigFields.map((field) => {
-    const selectOptions = getProviderConfigFieldSelectOptions(field, summary, options);
+    const selectOptions = getProviderConfigFieldSelectOptions(
+      field,
+      summary.settings.fallbackTranslation.selection.selectedProviderId,
+      summary,
+      options,
+    );
 
     return {
       ...field,
@@ -567,7 +1128,12 @@ export function buildSettingsPageModel(
     fallback: {
       nativeFirst: summary.settings.nativeFirst,
       selectedProviderId: summary.settings.fallbackTranslation.selection.selectedProviderId,
+      selectedProviderName:
+        selectedFallbackProvider?.name ??
+        summary.fallbackProviderDefinition?.name ??
+        "Not selected",
       fallbackProviderOptions,
+      providerGroups,
       fallbackProviderDefinition: summary.fallbackProviderDefinition,
       fallbackProviderConfigFields,
       webllmModelLoad: createWebLlmFallbackModelLoad(summary),
@@ -586,6 +1152,7 @@ export function buildSettingsPageModel(
       blockingChecklistItems,
       reviewChecklistItems,
     },
+    providerWorkspace,
     providersExperimental: {
       nativeFirst: summary.settings.nativeFirst,
       systemProviders,

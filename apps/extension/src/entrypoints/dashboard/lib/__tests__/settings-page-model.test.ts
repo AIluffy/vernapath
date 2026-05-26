@@ -39,6 +39,39 @@ describe("settings page model", () => {
         selection: {
           selectedProviderId: "ollama",
         },
+        providerConfigs: {
+          ollama: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://127.0.0.1:11434",
+            model: "llama3.2",
+            loadPolicy: "on-select",
+          },
+          webllm: {
+            enabled: false,
+            transport: "browser-direct",
+            model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+            loadPolicy: "manual",
+          },
+          lmstudio: {
+            enabled: false,
+            transport: "http-api",
+            baseUrl: "http://localhost:1234/v1",
+            model: "qwen2.5",
+          },
+          gateway: {
+            enabled: false,
+            transport: "http-api",
+            baseUrl: "https://gateway.example.com/v1",
+            model: "gpt-4.1-mini",
+          },
+          "wasm-nmt": {
+            enabled: false,
+            transport: "local-runtime",
+            loadPolicy: "on-select",
+            registryUrl: "https://example.com/index.json",
+          },
+        },
       },
       debug: false,
       diagnosticsEnabled: true,
@@ -108,6 +141,62 @@ describe("settings page model", () => {
         badges: ["local"],
         transport: "http-api",
         detail: "Ready",
+      },
+      {
+        id: "webllm",
+        kind: "provider",
+        name: "WebLLM",
+        role: "Browser runtime fallback",
+        description: "Browser model",
+        providerClass: "Browser Runtime",
+        state: "checking",
+        supported: true,
+        isRemote: false,
+        badges: ["local", "browser"],
+        transport: "browser-direct",
+        detail: "Model needs loading",
+      },
+      {
+        id: "lmstudio",
+        kind: "provider",
+        name: "LM Studio",
+        role: "Local OpenAI-compatible fallback",
+        description: "Local OpenAI-compatible server",
+        providerClass: "OpenAI-compatible",
+        state: "checking",
+        supported: true,
+        isRemote: false,
+        badges: ["local"],
+        transport: "http-api",
+        detail: "Configured endpoint",
+      },
+      {
+        id: "gateway",
+        kind: "provider",
+        name: "AI Gateway",
+        role: "Remote gateway fallback",
+        description: "Remote model gateway",
+        providerClass: "Gateway",
+        state: "checking",
+        supported: true,
+        isRemote: true,
+        badges: ["remote"],
+        transport: "http-api",
+        detail: "Configured gateway",
+      },
+      {
+        id: "wasm-nmt",
+        kind: "provider",
+        name: "WASM NMT",
+        role: "Offline baseline fallback",
+        description: "Offline translation",
+        providerClass: "Offline Engine",
+        state: "checking",
+        supported: true,
+        isRemote: false,
+        badges: ["offline"],
+        transport: "local-runtime",
+        detail: "Ready to load a pair",
       },
     ],
     ai: {
@@ -216,8 +305,146 @@ describe("settings page model", () => {
     const model = buildSettingsPageModel(summary);
 
     expect(model.providersExperimental.systemProviders).toHaveLength(1);
-    expect(model.providersExperimental.managedProviders).toHaveLength(1);
+    expect(model.providersExperimental.managedProviders.map((provider) => provider.id)).toContain(
+      "lmstudio",
+    );
     expect(model.cacheExperimental.wasmNmtEnabled).toBe(true);
+  });
+
+  it("groups fallback providers and exposes non-selected provider configuration", () => {
+    const model = buildSettingsPageModel(summary, {
+      webllmModelOptions: [
+        {
+          value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          label: "SmolLM2 360M Instruct q4f16_1",
+          vram: 376.06,
+          contextWindow: 4096,
+          lowResource: true,
+          family: "SmolLM2",
+        },
+      ],
+    });
+
+    const localLlm = model.fallback.providerGroups.find((group) => group.id === "local-llm");
+    const remoteLlm = model.fallback.providerGroups.find((group) => group.id === "remote-llm");
+    const offline = model.fallback.providerGroups.find((group) => group.id === "offline");
+
+    expect(localLlm?.providers.map((provider) => provider.id)).toEqual([
+      "ollama",
+      "webllm",
+      "lmstudio",
+    ]);
+    expect(remoteLlm?.providers.map((provider) => provider.id)).toEqual(["gateway"]);
+    expect(offline?.providers.map((provider) => provider.id)).toEqual(["wasm-nmt"]);
+
+    const lmstudio = localLlm?.providers.find((provider) => provider.id === "lmstudio");
+    expect(lmstudio).toEqual(
+      expect.objectContaining({
+        isSelected: false,
+        groupId: "local-llm",
+      }),
+    );
+    expect(lmstudio?.configFields.map((field) => field.key)).toEqual([
+      "transport",
+      "baseUrl",
+      "model",
+    ]);
+    expect(lmstudio?.configFields.find((field) => field.key === "model")).toEqual(
+      expect.objectContaining({
+        control: "input",
+        value: "qwen2.5",
+      }),
+    );
+
+    const webllm = localLlm?.providers.find((provider) => provider.id === "webllm");
+    expect(webllm?.configFields.find((field) => field.key === "model")).toEqual(
+      expect.objectContaining({
+        control: "select",
+        selectOptions: [
+          {
+            value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+            label: "SmolLM2 360M Instruct q4f16_1",
+          },
+        ],
+      }),
+    );
+    expect(webllm?.webllmModelLoad).toEqual(expect.objectContaining({ model: webllm?.model }));
+  });
+
+  it("builds a provider-centric workspace that merges fallback and AI catalog data", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      ai: {
+        ...summary.ai,
+        providers: [
+          {
+            id: "gateway",
+            label: "AI Gateway",
+            transport: "http-api",
+            catalogSource: "local-overlay",
+            baseUrl: "https://gateway.example.com/v1",
+            defaultModel: "gateway/gpt-4.1-mini",
+            enabled: false,
+            explicitlyDisabled: true,
+            selectedAsSmall: false,
+            isCustom: false,
+            availableModels: ["gpt-4.1-mini"],
+            models: [],
+            credential: { hasApiKey: false, headerCount: 0 },
+            healthStatus: "checking",
+          },
+          {
+            id: "openai",
+            label: "OpenAI",
+            transport: "http-api",
+            catalogSource: "models.dev",
+            baseUrl: "https://api.openai.com/v1",
+            defaultModel: "openai/gpt-4.1-mini",
+            enabled: true,
+            explicitlyDisabled: false,
+            selectedAsSmall: true,
+            isCustom: false,
+            availableModels: ["gpt-4.1-mini"],
+            models: [],
+            credential: { hasApiKey: true, apiKeyMasked: "sk***42", headerCount: 0 },
+            healthStatus: "ready",
+          },
+        ],
+      },
+    });
+
+    expect(model.providerWorkspace.cards.map((card) => card.providerId)).toEqual(
+      expect.arrayContaining(["ollama", "gateway", "openai"]),
+    );
+    expect(
+      model.providerWorkspace.cards.filter((card) => card.providerId === "gateway"),
+    ).toHaveLength(1);
+    expect(model.providerWorkspace.configItems.map((item) => item.providerId)).toEqual(
+      model.providerWorkspace.cards.map((card) => card.providerId),
+    );
+
+    const gatewayConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "gateway",
+    );
+    expect(gatewayConfig).toEqual(
+      expect.objectContaining({
+        providerId: "gateway",
+        fallbackProvider: expect.objectContaining({ id: "gateway" }),
+        aiProvider: expect.objectContaining({ id: "gateway" }),
+        aiGateway: expect.objectContaining({ catalogSource: "cache" }),
+      }),
+    );
+
+    const openAiConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "openai",
+    );
+    expect(openAiConfig).toEqual(
+      expect.objectContaining({
+        providerId: "openai",
+        fallbackProvider: null,
+        aiProvider: expect.objectContaining({ id: "openai" }),
+      }),
+    );
   });
 
   it("derives Basic privacy controls from the selected translation engine posture", () => {

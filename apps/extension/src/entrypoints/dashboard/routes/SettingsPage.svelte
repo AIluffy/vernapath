@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Activity from "@lucide/svelte/icons/activity";
-  import Cpu from "@lucide/svelte/icons/cpu";
   import Database from "@lucide/svelte/icons/database";
   import Route from "@lucide/svelte/icons/route";
   import AdvancedSettingsShell from "../components/settings/AdvancedSettingsShell.svelte";
@@ -11,14 +10,12 @@
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
-  import { openCurrentPageLauncherHint } from "../lib/app-settings-actions";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import {
     buildSettingsPageModel,
     type SettingsPageModel,
   } from "../lib/settings-page-model";
   import { createSettingsActionHandlers } from "../lib/settings-action-handlers";
-  import { MOCK_TRANSLATION_ENABLED } from "~/lib/platform/runtime/feature-flags";
   import {
     ADVANCED_SETTINGS_SECTIONS,
     BASIC_SETTINGS_SECTION,
@@ -34,7 +31,6 @@
 
   const sectionIcons = {
     "translation-engines": Route,
-    webllm: Cpu,
     "cache-runtime": Database,
     diagnostics: Activity,
   } satisfies Record<SettingsSectionId, typeof Route>;
@@ -100,14 +96,11 @@
   function setActiveSection(sectionId: SettingsSectionId) {
     activeMode = "advanced";
     activeSection = sectionId;
-    if (sectionId === "webllm") {
-      void loadWebLlmModelOptions();
-    }
   }
 
   function setActiveMode(mode: SettingsModeId) {
     activeMode = mode;
-    if (mode === "advanced" && activeSection === "webllm") {
+    if (mode === "advanced") {
       void loadWebLlmModelOptions();
     }
   }
@@ -182,21 +175,6 @@
   }
 
   const settingsActions = createSettingsActionHandlers(runAction);
-
-  async function handleOpenCurrentPageLauncherHint() {
-    busyAction = "Launcher hint";
-    notice = "";
-
-    try {
-      const result = await openCurrentPageLauncherHint();
-      summary = result.summary;
-      notice = result.message;
-    } catch (error) {
-      notice = error instanceof Error ? error.message : "Unable to open page launcher hint.";
-    } finally {
-      busyAction = "";
-    }
-  }
 
   function providerBadgeTone(providerId: string): "neutral" | "accent" | "success" {
     const provider = summary?.providers.find((item) => item.id === providerId);
@@ -299,12 +277,9 @@
         {activeSection}
         value={pageModel}
         {busyAction}
-        mockTranslationEnabled={MOCK_TRANSLATION_ENABLED}
         {settingsActions}
         {providerBadgeTone}
         {diagnosticsStatusTone}
-        onOpenCurrentPageLauncherHint={handleOpenCurrentPageLauncherHint}
-        onOpenWebLlmSettings={() => setActiveSection("webllm")}
       />
     {/if}
   </SettingsContent>

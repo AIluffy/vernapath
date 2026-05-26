@@ -23,6 +23,7 @@
     "@internationalized/date": "catalog:",
     "@lucide/svelte": "catalog:",
     "@mlc-ai/web-llm": "catalog:",
+    "@tanstack/svelte-virtual": "catalog:",
     "@tanstack/table-core": "catalog:",
     "ai": "catalog:",
     "anylang": "catalog:",

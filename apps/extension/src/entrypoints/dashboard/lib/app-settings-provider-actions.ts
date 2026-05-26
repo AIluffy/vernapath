@@ -83,7 +83,9 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
     case "baseUrl":
       return saveProviderBaseUrl(providerId, String(value));
     case "model":
-      return saveSelectedFallbackModelValue(String(value));
+      return refreshAfter(async () => {
+        await setFallbackProviderConfigField(providerId, fieldKey, value);
+      });
     case "loadPolicy":
     case "registryUrl":
     case "apiKeyRef":

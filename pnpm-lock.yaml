@@ -27,6 +27,9 @@ catalogs:
     '@tailwindcss/vite':
       specifier: ^4.2.2
       version: 4.2.2
+    '@tanstack/svelte-virtual':
+      specifier: ^3.13.25
+      version: 3.13.25
     '@tanstack/table-core':
       specifier: ^8.21.3
       version: 8.21.3
@@ -117,6 +120,9 @@ importers:
       '@mlc-ai/web-llm':
         specifier: 'catalog:'
         version: 0.2.82
+      '@tanstack/svelte-virtual':
+        specifier: 'catalog:'
+        version: 3.13.25(svelte@5.55.0)
       '@tanstack/table-core':
         specifier: 'catalog:'
         version: 8.21.3
@@ -1435,9 +1441,17 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
+  '@tanstack/svelte-virtual@3.13.25':
+    resolution: {integrity: sha512-Y8CPJGfClVfpK2Hr9+4jehMPKr73e06F5Msuux/wFUn2TiP6DVQlpCJcT1m2iea5U1esgrFMi0phNIE36ekeAg==}
+    peerDependencies:
+      svelte: ^3.48.0 || ^4.0.0 || ^5.0.0
+
   '@tanstack/table-core@8.21.3':
     resolution: {integrity: sha512-ldZXEhOBb8Is7xLs01fR3YEc3DERiz5silj8tnGkFZytt1abEvl/GhUmCE0PMLaMPTa3Jk4HbKmRlHmu+gCftg==}
     engines: {node: '>=12'}
+
+  '@tanstack/virtual-core@3.15.0':
+    resolution: {integrity: sha512-0AwPGx0I8QxPYjAxShT/+z+ZOe9u8mW5rsXvivCTjRfRmz9a43+3mRyi4wwlyoUqOC56q/jatKa0Bh9M99BEHQ==}
 
   '@tsconfig/svelte@5.0.8':
     resolution: {integrity: sha512-UkNnw1/oFEfecR8ypyHIQuWYdkPvHiwcQ78sh+ymIiYoF+uc5H1UBetbjyqT+vgGJ3qQN6nhucJviX6HesWtKQ==}
@@ -5101,7 +5115,14 @@ snapshots:
       tailwindcss: 4.2.2
       vite: 8.0.2(@emnapi/core@1.9.1)(@emnapi/runtime@1.9.1)(@types/node@25.5.0)(esbuild@0.27.4)(jiti@1.21.7)(yaml@2.8.3)
 
+  '@tanstack/svelte-virtual@3.13.25(svelte@5.55.0)':
+    dependencies:
+      '@tanstack/virtual-core': 3.15.0
+      svelte: 5.55.0
+
   '@tanstack/table-core@8.21.3': {}
+
+  '@tanstack/virtual-core@3.15.0': {}
 
   '@tsconfig/svelte@5.0.8': {}
 

@@ -10,7 +10,8 @@
     onOpenCurrentPageLauncherHint?: () => void | Promise<void>;
     onTestOllamaConnection?: () => void | Promise<void>;
     onRefreshOllamaModels?: () => void | Promise<void>;
-    onOpenWebLlmSettings?: () => void | Promise<void>;
+    onInitializeWebLlm?: () => void | Promise<void>;
+    onRetryWebLlm?: () => void | Promise<void>;
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
@@ -40,7 +41,8 @@
     onOpenCurrentPageLauncherHint,
     onTestOllamaConnection,
     onRefreshOllamaModels,
-    onOpenWebLlmSettings,
+    onInitializeWebLlm,
+    onRetryWebLlm,
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
@@ -72,7 +74,8 @@
   {onOpenCurrentPageLauncherHint}
   {onTestOllamaConnection}
   {onRefreshOllamaModels}
-  {onOpenWebLlmSettings}
+  {onInitializeWebLlm}
+  {onRetryWebLlm}
   {onInitializeWasm}
   {onRetryWasm}
   {onClearWasmCaches}
