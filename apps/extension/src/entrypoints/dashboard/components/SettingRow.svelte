@@ -2,20 +2,25 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    label: string;
+    title?: string;
+    description?: string;
+    label?: string;
     hint?: string;
     inset?: boolean;
     children?: Snippet;
   }
 
-  let { label, hint, inset = false, children }: Props = $props();
+  let { title, description, label, hint, inset = false, children }: Props = $props();
+
+  const rowTitle = $derived(title ?? label ?? "");
+  const rowDescription = $derived(description ?? hint);
 </script>
 
 <div class="setting-row" data-inset={inset}>
   <div class="setting-row-copy">
-    <p class="setting-row-label">{label}</p>
-    {#if hint}
-      <p class="setting-row-hint">{hint}</p>
+    <p class="setting-row-label">{rowTitle}</p>
+    {#if rowDescription}
+      <p class="setting-row-hint">{rowDescription}</p>
     {/if}
   </div>
 

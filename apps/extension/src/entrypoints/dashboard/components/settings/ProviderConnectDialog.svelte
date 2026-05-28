@@ -7,6 +7,7 @@
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type { ProviderWorkspaceConfigItemModel } from "../../lib/settings-page-model";
+  import StatusBadge from "../StatusBadge.svelte";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
 
@@ -18,9 +19,10 @@
 
   let { item, actions, onClose }: Props = $props();
 
-  let apiKeyValue = $state("");
-  let baseUrlValue = $state("");
-  let modelValue = $state("");
+  let apiKeyDraft = $state<string | null>(null);
+  let baseUrlDraft = $state<string | null>(null);
+  let modelDraft = $state<string | null>(null);
+  let submitting = $state(false);
 
   const baseUrlField = $derived(
     item.fallbackProvider?.configFields.find((field) => field.key === "baseUrl"),
@@ -28,73 +30,121 @@
   const modelField = $derived(
     item.fallbackProvider?.configFields.find((field) => field.key === "model"),
   );
+  const runtimeLoad = $derived(
+    item.fallbackProvider?.webllmModelLoad ?? item.fallbackProvider?.wasmNmtModelLoad ?? null,
+  );
+  const apiKeyValue = $derived(apiKeyDraft ?? getInitialApiKeyValue(item));
+  const baseUrlValue = $derived(baseUrlDraft ?? getInitialConfigFieldValue(item, "baseUrl"));
+  const modelValue = $derived(modelDraft ?? getInitialConfigFieldValue(item, "model"));
+  const runtimeTitle = $derived(
+    item.providerId === "wasm-nmt" ? "WASM NMT language pair" : "Browser local model",
+  );
+  const runtimeSubject = $derived(
+    item.fallbackProvider?.wasmNmtModelLoad?.pairLabel ??
+      item.fallbackProvider?.webllmModelLoad?.model ??
+      item.label,
+  );
+  const runtimeTone = $derived<"neutral" | "accent" | "success">(
+    runtimeLoad?.ready ? "success" : runtimeLoad?.busy ? "accent" : "neutral",
+  );
+  const runtimeBusy = $derived(Boolean(item.connect.kind === "runtime" && runtimeLoad?.busy));
+  const submitDisabled = $derived(submitting || runtimeBusy);
+  const primaryLabel = $derived(
+    runtimeBusy && runtimeLoad ? runtimeLoad.statusLabel : item.connect.primaryLabel,
+  );
 
-  $effect(() => {
-    apiKeyValue = item.connect.kind === "fallback-api-key"
-      ? item.connect.fallbackApiKeyValue ?? ""
+  function getInitialApiKeyValue(nextItem: ProviderWorkspaceConfigItemModel): string {
+    return nextItem.connect.kind === "fallback-api-key"
+      ? nextItem.connect.fallbackApiKeyValue ?? ""
       : "";
-    baseUrlValue = String(baseUrlField?.value ?? "");
-    modelValue = String(modelField?.value ?? "");
-  });
+  }
+
+  function getInitialConfigFieldValue(
+    nextItem: ProviderWorkspaceConfigItemModel,
+    fieldKey: string,
+  ): string {
+    return String(
+      nextItem.fallbackProvider?.configFields.find((field) => field.key === fieldKey)?.value ?? "",
+    );
+  }
 
   function providerId(): TranslationProviderId {
     return item.providerId as TranslationProviderId;
   }
 
-  async function runRuntimeAction() {
-    const webllmAction = item.fallbackProvider?.webllmModelLoad?.action;
-    const wasmAction = item.fallbackProvider?.wasmNmtModelLoad?.action;
+  function didActionSucceed(result: unknown): boolean {
+    return result !== false;
+  }
 
+  async function runRuntimeAction(): Promise<boolean> {
     if (item.providerId === "webllm") {
-      if (webllmAction === "retry") {
-        await actions.onRetryWebLlm();
-      } else {
-        await actions.onInitializeWebLlm();
-      }
-      return;
+      return didActionSucceed(await actions.onConnectWebLlmRuntime());
     }
 
     if (item.providerId === "wasm-nmt") {
-      if (wasmAction === "retry") {
-        await actions.onRetryWasm();
-      } else {
-        await actions.onInitializeWasm();
-      }
+      return didActionSucceed(await actions.onConnectWasmNmtRuntime());
     }
+
+    return true;
   }
 
-  async function saveEndpointFields() {
+  async function saveEndpointFields(): Promise<boolean> {
     if (baseUrlField && baseUrlValue !== String(baseUrlField.value ?? "")) {
-      await actions.onProviderConfigFieldChange(providerId(), "baseUrl", baseUrlValue);
+      const result = await actions.onProviderConfigFieldChange(providerId(), "baseUrl", baseUrlValue);
+      if (!didActionSucceed(result)) {
+        return false;
+      }
     }
 
     if (modelField && modelValue !== String(modelField.value ?? "")) {
-      await actions.onProviderConfigFieldChange(
+      const result = await actions.onProviderConfigFieldChange(
         providerId(),
         "model",
         modelValue,
         Boolean(item.fallbackProvider?.isSelected),
       );
-    }
-  }
-
-  async function handleSubmit() {
-    if (item.connect.kind === "ai-api-key") {
-      await actions.onConnectAiProviderApiKey(item.providerId, apiKeyValue);
-    } else if (item.connect.kind === "fallback-api-key") {
-      await actions.onConnectFallbackApiKey(providerId(), apiKeyValue);
-    } else if (item.connect.kind === "runtime") {
-      await runRuntimeAction();
-    } else if (item.connect.kind === "endpoint") {
-      await saveEndpointFields();
-      if (item.providerId === "ollama") {
-        await actions.onTestOllamaConnection();
-      } else if (item.aiProvider) {
-        await actions.onRefreshAiProviderHealth(item.providerId);
+      if (!didActionSucceed(result)) {
+        return false;
       }
     }
 
-    onClose();
+    return true;
+  }
+
+  async function handleSubmit() {
+    if (submitDisabled) {
+      return;
+    }
+
+    submitting = true;
+    try {
+      let succeeded = true;
+
+      if (item.connect.kind === "ai-api-key") {
+        succeeded = didActionSucceed(
+          await actions.onConnectAiProviderApiKey(item.providerId, apiKeyValue),
+        );
+      } else if (item.connect.kind === "fallback-api-key") {
+        succeeded = didActionSucceed(
+          await actions.onConnectFallbackApiKey(providerId(), apiKeyValue),
+        );
+      } else if (item.connect.kind === "runtime") {
+        succeeded = await runRuntimeAction();
+      } else if (item.connect.kind === "endpoint") {
+        succeeded = await saveEndpointFields();
+        if (succeeded && item.providerId === "ollama") {
+          succeeded = didActionSucceed(await actions.onTestOllamaConnection());
+        } else if (item.aiProvider) {
+          succeeded = didActionSucceed(await actions.onRefreshAiProviderHealth(item.providerId));
+        }
+      }
+
+      if (succeeded) {
+        onClose();
+      }
+    } finally {
+      submitting = false;
+    }
   }
 </script>
 
@@ -139,32 +189,68 @@
         <span>{item.label} API key</span>
         <Input
           type="password"
-          bind:value={apiKeyValue}
+          value={apiKeyValue}
           placeholder={item.connect.hasCredential ? "Enter a new key to replace it" : "API key"}
+          oninput={(event) => (apiKeyDraft = (event.currentTarget as HTMLInputElement).value)}
         />
       </label>
     {:else if item.connect.kind === "endpoint"}
       {#if baseUrlField}
         <label class="provider-connect-field">
           <span>{baseUrlField.label}</span>
-          <Input type="url" bind:value={baseUrlValue} placeholder={baseUrlField.placeholder} />
+          <Input
+            type="url"
+            value={baseUrlValue}
+            placeholder={baseUrlField.placeholder}
+            oninput={(event) => (baseUrlDraft = (event.currentTarget as HTMLInputElement).value)}
+          />
         </label>
       {/if}
       {#if modelField}
         <label class="provider-connect-field">
           <span>{modelField.label}</span>
-          <Input bind:value={modelValue} placeholder={modelField.placeholder} />
+          <Input
+            value={modelValue}
+            placeholder={modelField.placeholder}
+            oninput={(event) => (modelDraft = (event.currentTarget as HTMLInputElement).value)}
+          />
         </label>
       {/if}
     {:else if item.connect.kind === "runtime"}
       <div class="provider-connect-runtime">
-        <p>{item.fallbackProvider?.webllmModelLoad?.detail ?? item.fallbackProvider?.wasmNmtModelLoad?.detail}</p>
+        {#if runtimeLoad}
+          <div class="settings-status-header">
+            <div class="min-w-0">
+              <p class="settings-status-title">{runtimeTitle}</p>
+              <p class="settings-status-copy">{runtimeSubject}</p>
+            </div>
+            <StatusBadge label={runtimeLoad.statusLabel} tone={runtimeTone} />
+          </div>
+          {#if runtimeLoad.busy}
+            <div class="settings-progress">
+              <div class="settings-progress-header">
+                <span>{runtimeLoad.progressLabel ?? runtimeLoad.detail}</span>
+                <strong>{runtimeLoad.progressPercent}%</strong>
+              </div>
+              <div class="settings-progress-track" aria-hidden="true">
+                <div
+                  class="settings-progress-bar"
+                  style={`width: ${runtimeLoad.progressPercent}%`}
+                ></div>
+              </div>
+            </div>
+          {:else}
+            <p>{runtimeLoad.detail}</p>
+          {/if}
+        {:else}
+          <p>{item.connect.description}</p>
+        {/if}
       </div>
     {/if}
 
     <div class="provider-connect-actions">
       <Button variant="outline" type="button" onclick={onClose}>Cancel</Button>
-      <Button type="button" onclick={handleSubmit}>{item.connect.primaryLabel}</Button>
+      <Button type="button" disabled={submitDisabled} onclick={handleSubmit}>{primaryLabel}</Button>
     </div>
   </div>
 </div>

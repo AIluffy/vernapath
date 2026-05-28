@@ -2,12 +2,16 @@
   import { onMount } from "svelte";
   import Activity from "@lucide/svelte/icons/activity";
   import Database from "@lucide/svelte/icons/database";
+  import Globe2 from "@lucide/svelte/icons/globe-2";
+  import Plug from "@lucide/svelte/icons/plug";
   import Route from "@lucide/svelte/icons/route";
-  import AdvancedSettingsShell from "../components/settings/AdvancedSettingsShell.svelte";
   import BasicSettingsSection from "../components/settings/BasicSettingsSection.svelte";
   import SettingsContent from "../components/SettingsContent.svelte";
-  import SettingsModeSegmentedControl from "../components/SettingsModeSegmentedControl.svelte";
   import SettingsSidebar from "../components/SettingsSidebar.svelte";
+  import TranslationStrategySection from "../components/settings/TranslationStrategySection.svelte";
+  import CacheSection from "../components/settings/CacheSection.svelte";
+  import DiagnosticsSection from "../components/settings/DiagnosticsSection.svelte";
+  import ProviderWorkspaceSection from "../components/settings/ProviderWorkspaceSection.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
@@ -17,12 +21,8 @@
   } from "../lib/settings-page-model";
   import { createSettingsActionHandlers } from "../lib/settings-action-handlers";
   import {
-    ADVANCED_SETTINGS_SECTIONS,
-    BASIC_SETTINGS_SECTION,
-    DEFAULT_ADVANCED_SETTINGS_SECTION_ID,
-    DEFAULT_SETTINGS_MODE,
-    SETTINGS_MODES,
-    type SettingsModeId,
+    DEFAULT_SETTINGS_SECTION_ID,
+    SETTINGS_SECTIONS,
     type SettingsSectionId,
   } from "../settings-sections";
 
@@ -30,7 +30,9 @@
   type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
 
   const sectionIcons = {
-    "translation-engines": Route,
+    general: Globe2,
+    "translation-strategy": Route,
+    engines: Plug,
     "cache-runtime": Database,
     diagnostics: Activity,
   } satisfies Record<SettingsSectionId, typeof Route>;
@@ -38,35 +40,24 @@
   let summary = $state<AppSettingsSummary | null>(null);
   let busyAction = $state("");
   let notice = $state("");
-  let activeMode = $state<SettingsModeId>(DEFAULT_SETTINGS_MODE);
-  let activeSection = $state<SettingsSectionId>(DEFAULT_ADVANCED_SETTINGS_SECTION_ID);
+  let activeSection = $state<SettingsSectionId>(DEFAULT_SETTINGS_SECTION_ID);
   let summaryRefreshTimer: number | undefined;
   let webllmModelOptions = $state<WebLlmModelOption[]>([]);
   let webllmModelCatalogStatus = $state<WebLlmModelCatalogStatus>("idle");
 
   const sectionItems = $derived(
-    ADVANCED_SETTINGS_SECTIONS.map((section) => ({
+    SETTINGS_SECTIONS.map((section) => ({
       ...section,
       icon: sectionIcons[section.id],
     })),
   );
   const activeSectionMeta = $derived(
-    activeMode === "basic"
-      ? BASIC_SETTINGS_SECTION
-      : (ADVANCED_SETTINGS_SECTIONS.find((section) => section.id === activeSection) ??
-        ADVANCED_SETTINGS_SECTIONS[0]),
+    SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0],
   );
   const activeSectionNumber = $derived(
-    activeMode === "basic"
-      ? 1
-      : Math.max(
-          1,
-          ADVANCED_SETTINGS_SECTIONS.findIndex((section) => section.id === activeSection) + 1,
-        ),
+    Math.max(1, SETTINGS_SECTIONS.findIndex((section) => section.id === activeSection) + 1),
   );
-  const activeSectionCount = $derived(
-    activeMode === "basic" ? SETTINGS_MODES.length : ADVANCED_SETTINGS_SECTIONS.length,
-  );
+  const activeSectionCount = $derived(SETTINGS_SECTIONS.length);
   const pageModel = $derived<SettingsPageModel | null>(
     summary ? buildSettingsPageModel(summary, { webllmModelOptions }) : null,
   );
@@ -94,13 +85,8 @@
   }
 
   function setActiveSection(sectionId: SettingsSectionId) {
-    activeMode = "advanced";
     activeSection = sectionId;
-  }
-
-  function setActiveMode(mode: SettingsModeId) {
-    activeMode = mode;
-    if (mode === "advanced") {
+    if (sectionId === "engines") {
       void loadWebLlmModelOptions();
     }
   }
@@ -116,7 +102,7 @@
     }, 100);
   }
 
-  function getWebLlmStateFingerprint(value: unknown): string {
+  function getRuntimeStateFingerprint(value: unknown): string {
     if (!value || typeof value !== "object") {
       return "";
     }
@@ -146,8 +132,8 @@
 
     const stateChange = changes[STORAGE_KEYS.state];
     return (
-      getWebLlmStateFingerprint(stateChange?.oldValue) !==
-      getWebLlmStateFingerprint(stateChange?.newValue)
+      getRuntimeStateFingerprint(stateChange?.oldValue) !==
+      getRuntimeStateFingerprint(stateChange?.newValue)
     );
   }
 
@@ -162,13 +148,15 @@
     try {
       summary = await action();
       notice = successMessage ?? `${label} updated.`;
+      return true;
     } catch (error) {
       notice =
-        activeMode === "advanced" && activeSection === "translation-engines"
+        activeSection === "engines"
           ? "Provider settings could not be saved. Check the base URL, model, and transport, then try again. Leave the provider disabled until setup is complete."
           : error instanceof Error
             ? error.message
             : "Something went wrong.";
+      return false;
     } finally {
       busyAction = "";
     }
@@ -232,20 +220,12 @@
 
 </script>
 
-<SettingsModeSegmentedControl
-  modes={SETTINGS_MODES}
-  {activeMode}
-  onSelect={setActiveMode}
-/>
-
-<div class="settings-shell" data-mode={activeMode}>
-  {#if activeMode === "advanced"}
-    <SettingsSidebar
-      items={sectionItems}
-      activeId={activeSection}
-      onSelect={setActiveSection}
-    />
-  {/if}
+<div class="settings-shell" data-section={activeSection}>
+  <SettingsSidebar
+    items={sectionItems}
+    activeId={activeSection}
+    onSelect={setActiveSection}
+  />
 
   <SettingsContent
     eyebrow={activeSectionMeta.eyebrow}
@@ -255,7 +235,8 @@
     sectionCount={activeSectionCount}
     {notice}
     {busyAction}
-    readinessLabel={activeMode === "advanced" ? pageModel?.readinessLabel : undefined}
+    readinessLabel={pageModel?.readinessLabel}
+    wide={activeSection === "engines"}
   >
     {#if !summary || !pageModel}
       <div class="settings-summary-panel">
@@ -266,20 +247,43 @@
           </p>
         </div>
       </div>
-    {:else if activeMode === "basic"}
+    {:else if activeSection === "general"}
       <BasicSettingsSection
         value={pageModel.basic}
         {...settingsActions.basic}
-        onOpenAdvancedEngineSettings={() => setActiveSection("translation-engines")}
+        onOpenAdvancedEngineSettings={() => setActiveSection("engines")}
       />
-    {:else}
-      <AdvancedSettingsShell
-        {activeSection}
-        value={pageModel}
-        {busyAction}
-        {settingsActions}
+    {:else if activeSection === "translation-strategy"}
+      <TranslationStrategySection
+        fallback={pageModel.fallback}
+        language={pageModel.language}
+        onNativeFirstChange={settingsActions.fallback.onNativeFirstChange}
+        onDefaultPageBehaviorChange={settingsActions.language.onDefaultPageBehaviorChange}
+        onDetectionStrictnessChange={settingsActions.language.onDetectionStrictnessChange}
+        onLocaleNormalizationChange={settingsActions.language.onLocaleNormalizationChange}
+        onMinConfidenceChange={settingsActions.language.onMinConfidenceChange}
+        onLlmAssistChange={settingsActions.language.onLlmAssistChange}
+        onOpenEngines={() => setActiveSection("engines")}
+      />
+    {:else if activeSection === "engines"}
+      <ProviderWorkspaceSection
+        value={pageModel.providerWorkspace}
+        providerSettings={pageModel.providersExperimental}
+        customProviders={pageModel.providersExperimental.customProviders}
+        actions={settingsActions.providerWorkspace}
+        busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}
+      />
+    {:else if activeSection === "cache-runtime"}
+      <CacheSection
+        value={pageModel.cacheExperimental}
+        {...settingsActions.cache}
+      />
+    {:else if activeSection === "diagnostics"}
+      <DiagnosticsSection
+        value={pageModel.diagnostics}
         {providerBadgeTone}
         {diagnosticsStatusTone}
+        {...settingsActions.diagnostics}
       />
     {/if}
   </SettingsContent>

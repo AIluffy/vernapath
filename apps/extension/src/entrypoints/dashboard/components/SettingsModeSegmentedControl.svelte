@@ -1,16 +1,14 @@
 <script lang="ts">
-  import type { SettingsModeId } from "../settings-sections";
-
   interface ModeItem {
-    id: SettingsModeId;
+    id: string;
     label: string;
     description: string;
   }
 
   interface Props {
     modes: readonly ModeItem[];
-    activeMode: SettingsModeId;
-    onSelect: (mode: SettingsModeId) => void;
+    activeMode: string;
+    onSelect: (mode: string) => void;
   }
 
   let { modes, activeMode, onSelect }: Props = $props();

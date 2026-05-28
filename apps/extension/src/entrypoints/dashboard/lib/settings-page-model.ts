@@ -164,20 +164,6 @@ export interface ProviderWorkspaceConnectModel {
   fallbackApiKeyValue?: string;
 }
 
-export interface ProviderWorkspaceAiGatewayModel {
-  catalogSource: AppSettingsSummary["ai"]["catalog"]["source"];
-  catalogUpdatedAt: string;
-  providerCount: number;
-  modelCount: number;
-  smallModel?: string;
-  enabledProviders: string[];
-  disabledProviders: string[];
-  retryCount: number;
-  timeoutMs: number | false;
-  catalogMaxAgeHours: number;
-  modelOptions: AppSettingsSummary["ai"]["modelOptions"];
-}
-
 export interface ProviderWorkspaceCardModel {
   providerId: string;
   label: string;
@@ -203,7 +189,6 @@ export interface ProviderWorkspaceConfigItemModel {
   statusTone: ProviderWorkspaceTone;
   fallbackProvider: FallbackProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
-  aiGateway: ProviderWorkspaceAiGatewayModel | null;
   connect: ProviderWorkspaceConnectModel;
 }
 
@@ -855,15 +840,15 @@ function createProviderWorkspaceConnectModel(input: {
   }
 
   if (input.fallbackProvider?.webllmModelLoad || input.fallbackProvider?.wasmNmtModelLoad) {
-    const loadModel =
-      input.fallbackProvider.webllmModelLoad ?? input.fallbackProvider.wasmNmtModelLoad;
+    const runtimeConnected =
+      input.fallbackProvider.isEnabled === true && input.fallbackProvider.state !== "disabled";
 
     return {
       kind: "runtime",
       title: `Connect ${input.label}`,
-      description: loadModel?.detail ?? `${input.label} uses a local runtime load action.`,
-      primaryLabel: loadModel?.actionLabel ?? "Continue",
-      hasCredential: loadModel?.ready ?? false,
+      description: `${input.label} loads its local runtime script when you connect it. Model download is available after the provider is connected.`,
+      primaryLabel: "Connect",
+      hasCredential: runtimeConnected,
     };
   }
 
@@ -904,32 +889,16 @@ function isProviderConnected(input: {
   }
 
   if (input.connect.kind === "runtime") {
-    return Boolean(
-      input.fallbackProvider?.webllmModelLoad?.ready ||
-      input.fallbackProvider?.wasmNmtModelLoad?.ready,
+    return (
+      input.fallbackProvider?.isEnabled === true && input.fallbackProvider.state !== "disabled"
     );
   }
 
   return input.fallbackProvider?.state === "ready" || input.aiProvider?.healthStatus === "ready";
 }
 
-function createProviderWorkspaceAiGateway(
-  summary: AppSettingsSummary,
-): ProviderWorkspaceAiGatewayModel {
-  return {
-    catalogSource: summary.ai.catalog.source,
-    catalogUpdatedAt: summary.ai.catalog.updatedAt,
-    providerCount: summary.ai.catalog.providerCount,
-    modelCount: summary.ai.catalog.modelCount,
-    smallModel: summary.ai.smallModel,
-    enabledProviders: summary.ai.enabledProviders,
-    disabledProviders: summary.ai.disabledProviders,
-    retryCount: summary.ai.retryCount,
-    timeoutMs: summary.ai.timeoutMs,
-    catalogMaxAgeHours: summary.ai.catalogMaxAgeHours,
-    modelOptions: summary.ai.modelOptions,
-  };
-}
+const HIDDEN_PROVIDER_WORKSPACE_PROVIDER_IDS = new Set<string>(["gateway"]);
+const FIRST_PROVIDER_WORKSPACE_PROVIDER_ID = "wasm-nmt";
 
 function createProviderWorkspace(
   summary: AppSettingsSummary,
@@ -938,13 +907,20 @@ function createProviderWorkspace(
   const fallbackProviders = fallbackProviderGroups.flatMap((group) => group.providers);
   const fallbackById = new Map(fallbackProviders.map((provider) => [provider.id, provider]));
   const aiById = new Map(summary.ai.providers.map((provider) => [provider.id, provider]));
-  const providerIds = [
+  const visibleProviderIds = [
     ...fallbackProviders.map((provider) => provider.id),
     ...summary.ai.providers
       .map((provider) => provider.id)
       .filter((providerId) => !fallbackById.has(providerId as TranslationProviderId)),
+  ].filter((providerId) => !HIDDEN_PROVIDER_WORKSPACE_PROVIDER_IDS.has(providerId));
+  const providerIds = [
+    ...visibleProviderIds.filter(
+      (providerId) => providerId === FIRST_PROVIDER_WORKSPACE_PROVIDER_ID,
+    ),
+    ...visibleProviderIds.filter(
+      (providerId) => providerId !== FIRST_PROVIDER_WORKSPACE_PROVIDER_ID,
+    ),
   ];
-  const aiGateway = createProviderWorkspaceAiGateway(summary);
 
   const configItems = providerIds.map((providerId) => {
     const fallbackProvider = fallbackById.get(providerId as TranslationProviderId) ?? null;
@@ -976,7 +952,6 @@ function createProviderWorkspace(
       statusTone: getProviderWorkspaceTone(fallbackProvider, aiProvider),
       fallbackProvider,
       aiProvider,
-      aiGateway: providerId === "gateway" ? aiGateway : null,
       connect,
     } satisfies ProviderWorkspaceConfigItemModel;
   });

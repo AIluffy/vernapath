@@ -371,7 +371,7 @@ describe("settings page model", () => {
     expect(webllm?.webllmModelLoad).toEqual(expect.objectContaining({ model: webllm?.model }));
   });
 
-  it("builds a provider-centric workspace that merges fallback and AI catalog data", () => {
+  it("builds a provider-centric workspace without showing AI Gateway as a provider row", () => {
     const model = buildSettingsPageModel({
       ...summary,
       ai: {
@@ -413,26 +413,20 @@ describe("settings page model", () => {
       },
     });
 
+    expect(model.providerWorkspace.cards[0]?.providerId).toBe("wasm-nmt");
+    expect(model.providerWorkspace.selectedProviderId).toBe("ollama");
     expect(model.providerWorkspace.cards.map((card) => card.providerId)).toEqual(
-      expect.arrayContaining(["ollama", "gateway", "openai"]),
+      expect.arrayContaining(["wasm-nmt", "ollama", "openai"]),
     );
     expect(
       model.providerWorkspace.cards.filter((card) => card.providerId === "gateway"),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     expect(model.providerWorkspace.configItems.map((item) => item.providerId)).toEqual(
       model.providerWorkspace.cards.map((card) => card.providerId),
     );
-
-    const gatewayConfig = model.providerWorkspace.configItems.find(
-      (item) => item.providerId === "gateway",
-    );
-    expect(gatewayConfig).toEqual(
-      expect.objectContaining({
-        providerId: "gateway",
-        fallbackProvider: expect.objectContaining({ id: "gateway" }),
-        aiProvider: expect.objectContaining({ id: "gateway" }),
-        aiGateway: expect.objectContaining({ catalogSource: "cache" }),
-      }),
+    expect(model.providerWorkspace.configItems[0]?.providerId).toBe("wasm-nmt");
+    expect(model.providerWorkspace.configItems.some((item) => item.providerId === "gateway")).toBe(
+      false,
     );
 
     const openAiConfig = model.providerWorkspace.configItems.find(

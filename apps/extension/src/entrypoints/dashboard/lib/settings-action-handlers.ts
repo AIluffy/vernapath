@@ -1,18 +1,40 @@
 import * as defaultSettingsActions from "./app-settings-actions";
 import type { AppSettingsSummary } from "./app-settings-summary";
 
+export type SettingsActionResult = boolean | void;
+
 export type RunSettingsAction = (
   label: string,
   action: () => Promise<AppSettingsSummary>,
   successMessage?: string,
-) => void | Promise<void>;
+) => SettingsActionResult | Promise<SettingsActionResult>;
 
 type ActionText<TArgs extends unknown[]> = string | ((...args: TArgs) => string);
 type SummaryAction<TArgs extends unknown[]> = (...args: TArgs) => Promise<AppSettingsSummary>;
 export type SettingsActionDependencies = typeof defaultSettingsActions;
+type SettingsActionHandler<TArgs extends unknown[]> = (...args: TArgs) => void | Promise<void>;
+type ResultSettingsActionHandler<TArgs extends unknown[]> = (
+  ...args: TArgs
+) => SettingsActionResult | Promise<SettingsActionResult>;
 
 function resolveActionText<TArgs extends unknown[]>(text: ActionText<TArgs>, args: TArgs): string {
   return typeof text === "function" ? text(...args) : text;
+}
+
+function isPromiseLike<T>(value: unknown): value is Promise<T> {
+  return (
+    Boolean(value) &&
+    (typeof value === "object" || typeof value === "function") &&
+    "then" in (value as Record<string, unknown>)
+  );
+}
+
+function toVoidActionResult(
+  result: SettingsActionResult | Promise<SettingsActionResult>,
+): void | Promise<void> {
+  if (isPromiseLike<SettingsActionResult>(result)) {
+    return result.then(() => undefined);
+  }
 }
 
 function createActionBinder(runAction: RunSettingsAction) {
@@ -20,7 +42,24 @@ function createActionBinder(runAction: RunSettingsAction) {
     label: ActionText<TArgs>,
     action: SummaryAction<TArgs>,
     successMessage?: ActionText<TArgs>,
-  ): (...args: TArgs) => void | Promise<void> {
+  ): SettingsActionHandler<TArgs> {
+    return (...args) => {
+      const result = runAction(
+        resolveActionText(label, args),
+        () => action(...args),
+        successMessage ? resolveActionText(successMessage, args) : undefined,
+      );
+      return toVoidActionResult(result);
+    };
+  };
+}
+
+function createResultActionBinder(runAction: RunSettingsAction) {
+  return function bindResultAction<TArgs extends unknown[]>(
+    label: ActionText<TArgs>,
+    action: SummaryAction<TArgs>,
+    successMessage?: ActionText<TArgs>,
+  ): ResultSettingsActionHandler<TArgs> {
     return (...args) => {
       return runAction(
         resolveActionText(label, args),
@@ -38,6 +77,8 @@ export function createSettingsActionHandlers(
   const {
     clearAiProviderApiKeyAction,
     clearWasmNmtCachesAction,
+    connectWasmNmtProvider,
+    connectWebLlmProvider,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
     refreshAiCatalogAction,
@@ -101,6 +142,7 @@ export function createSettingsActionHandlers(
     ...actionOverrides,
   };
   const bindAction = createActionBinder(runAction);
+  const bindResultAction = createResultActionBinder(runAction);
   const saveFallbackApiKeyValue = (
     providerId: Parameters<typeof saveSelectedFallbackProviderConfigFieldValue>[0],
     apiKeyRef: string,
@@ -296,125 +338,147 @@ export function createSettingsActionHandlers(
       ),
     },
     providerWorkspace: {
-      onSelectedProviderChange: bindAction(
+      onSelectedProviderChange: bindResultAction(
         "Selected fallback provider",
         saveSelectedFallbackProviderValue,
         "Selected fallback provider updated.",
       ),
-      onProviderConfigFieldChange: bindAction<
+      onProviderConfigFieldChange: bindResultAction<
         Parameters<typeof saveProviderWorkspaceConfigFieldValue>
       >(
         (providerId, fieldKey) => `${providerId} ${fieldKey}`,
         saveProviderWorkspaceConfigFieldValue,
         (_providerId, fieldKey) => `${fieldKey} updated.`,
       ),
-      onConnectFallbackApiKey: bindAction(
+      onConnectFallbackApiKey: bindResultAction(
         (providerId) => `${providerId} API key`,
         saveFallbackApiKeyValue,
         (providerId) => `${providerId} API key saved.`,
       ),
-      onDisconnectFallbackApiKey: bindAction(
+      onDisconnectFallbackApiKey: bindResultAction(
         (providerId) => `${providerId} API key`,
         clearFallbackApiKeyValue,
         (providerId) => `${providerId} API key cleared.`,
       ),
-      onConnectAiProviderApiKey: bindAction<Parameters<typeof saveAiProviderApiKeyValue>>(
+      onConnectAiProviderApiKey: bindResultAction<Parameters<typeof saveAiProviderApiKeyValue>>(
         (providerId) => `${providerId} API key`,
         saveAiProviderApiKeyValue,
         (providerId) => `${providerId} API key saved.`,
       ),
-      onDisconnectAiProvider: bindAction<Parameters<typeof clearAiProviderApiKeyAction>>(
+      onDisconnectAiProvider: bindResultAction<Parameters<typeof clearAiProviderApiKeyAction>>(
         (providerId) => `${providerId} disconnect`,
         clearAiProviderApiKeyAction,
         (providerId) => `${providerId} disconnected.`,
       ),
-      onInitializeWebLlm: bindAction(
+      onConnectWebLlmRuntime: bindResultAction(
+        "WebLLM connect",
+        connectWebLlmProvider,
+        "WebLLM provider connected.",
+      ),
+      onConnectWasmNmtRuntime: bindResultAction(
+        "WASM NMT connect",
+        connectWasmNmtProvider,
+        "WASM NMT provider connected.",
+      ),
+      onInitializeWebLlm: bindResultAction(
         "WebLLM download",
         initializeWebLlmProvider,
         "WebLLM model download triggered.",
       ),
-      onRetryWebLlm: bindAction("WebLLM retry", retryWebLlmProvider, "WebLLM retry triggered."),
-      onInitializeWasm: bindAction(
+      onRetryWebLlm: bindResultAction(
+        "WebLLM retry",
+        retryWebLlmProvider,
+        "WebLLM retry triggered.",
+      ),
+      onInitializeWasm: bindResultAction(
         "WASM initialize",
         initializeWasmNmtProvider,
         "WASM NMT initialization triggered.",
       ),
-      onRetryWasm: bindAction("WASM retry", retryWasmNmtProvider, "WASM NMT retry triggered."),
-      onClearWasmCaches: bindAction(
+      onRetryWasm: bindResultAction(
+        "WASM retry",
+        retryWasmNmtProvider,
+        "WASM NMT retry triggered.",
+      ),
+      onClearWasmCaches: bindResultAction(
         "WASM cache clear",
         clearWasmNmtCachesAction,
         "WASM NMT cached language pairs cleared.",
       ),
-      onTestOllamaConnection: bindAction(
+      onTestOllamaConnection: bindResultAction(
         "Ollama connection",
         testOllamaConnection,
         "Ollama connection status refreshed.",
       ),
-      onRefreshOllamaModels: bindAction(
+      onRefreshOllamaModels: bindResultAction(
         "Ollama models",
         refreshOllamaModels,
         "Ollama model list refreshed.",
       ),
-      onRefreshAiCatalog: bindAction("AI catalog", refreshAiCatalogAction, "AI catalog refreshed."),
-      onAiSmallModelChange: bindAction(
+      onRefreshAiCatalog: bindResultAction(
+        "AI catalog",
+        refreshAiCatalogAction,
+        "AI catalog refreshed.",
+      ),
+      onAiSmallModelChange: bindResultAction(
         "AI small model",
         saveAiSmallModelValue,
         "AI small model updated.",
       ),
-      onAiEnabledProvidersChange: bindAction(
+      onAiEnabledProvidersChange: bindResultAction(
         "AI enabled providers",
         saveAiEnabledProvidersValue,
         "AI enabled providers updated.",
       ),
-      onAiDisabledProvidersChange: bindAction(
+      onAiDisabledProvidersChange: bindResultAction(
         "AI disabled providers",
         saveAiDisabledProvidersValue,
         "AI disabled providers updated.",
       ),
-      onAiRetryCountChange: bindAction(
+      onAiRetryCountChange: bindResultAction(
         "AI retry count",
         saveAiRetryCountValue,
         "AI retry count updated.",
       ),
-      onAiTimeoutChange: bindAction("AI timeout", saveAiTimeoutValue, "AI timeout updated."),
-      onAiCatalogMaxAgeChange: bindAction(
+      onAiTimeoutChange: bindResultAction("AI timeout", saveAiTimeoutValue, "AI timeout updated."),
+      onAiCatalogMaxAgeChange: bindResultAction(
         "AI catalog age",
         saveAiCatalogMaxAgeHoursValue,
         "AI catalog cache policy updated.",
       ),
-      onAiProviderEnabledChange: bindAction<Parameters<typeof saveAiProviderEnabledValue>>(
+      onAiProviderEnabledChange: bindResultAction<Parameters<typeof saveAiProviderEnabledValue>>(
         (providerId) => `${providerId} availability`,
         saveAiProviderEnabledValue,
         (providerId) => `${providerId} gateway availability updated.`,
       ),
-      onAiCustomProviderChange: bindAction<Parameters<typeof saveAiCustomProviderValue>>(
+      onAiCustomProviderChange: bindResultAction<Parameters<typeof saveAiCustomProviderValue>>(
         (config) => `Custom provider ${config.providerId}`,
         saveAiCustomProviderValue,
         (config) => `${config.providerId} saved.`,
       ),
-      onAiProviderBaseUrlChange: bindAction<Parameters<typeof saveAiProviderBaseUrlValue>>(
+      onAiProviderBaseUrlChange: bindResultAction<Parameters<typeof saveAiProviderBaseUrlValue>>(
         (providerId) => `${providerId} base URL`,
         saveAiProviderBaseUrlValue,
         (providerId) => `${providerId} base URL updated.`,
       ),
-      onAiProviderDefaultModelChange: bindAction<
+      onAiProviderDefaultModelChange: bindResultAction<
         Parameters<typeof saveAiProviderDefaultModelValue>
       >(
         (providerId) => `${providerId} default model`,
         saveAiProviderDefaultModelValue,
         (providerId) => `${providerId} default model updated.`,
       ),
-      onRefreshAiProviderHealth: bindAction<Parameters<typeof refreshAiProviderHealthAction>>(
+      onRefreshAiProviderHealth: bindResultAction<Parameters<typeof refreshAiProviderHealthAction>>(
         (providerId) => `${providerId} health`,
         refreshAiProviderHealthAction,
         (providerId) => `${providerId} health refreshed.`,
       ),
-      onRemoveAiCustomProvider: bindAction<Parameters<typeof removeAiCustomProviderAction>>(
+      onRemoveAiCustomProvider: bindResultAction<Parameters<typeof removeAiCustomProviderAction>>(
         (providerId) => `${providerId} remove`,
         removeAiCustomProviderAction,
         (providerId) => `${providerId} removed.`,
       ),
-      onOllamaAutoDetectChange: bindAction(
+      onOllamaAutoDetectChange: bindResultAction(
         "Ollama auto detect",
         saveOllamaAutoDetectValue,
         "Ollama auto detect updated.",

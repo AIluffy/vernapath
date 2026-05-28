@@ -1,45 +1,31 @@
-export const SETTINGS_MODES = [
+export const SETTINGS_SECTIONS = [
   {
-    id: "basic",
-    label: "Basic",
-    title: "Basic Settings",
-    description: "Everyday language preferences for reading pages in the language you want.",
+    id: "general",
+    label: "General",
+    shortLabel: "General",
+    eyebrow: "Basics",
+    title: "General",
+    description: "Language defaults, page behavior, and privacy controls for everyday reading.",
+    sidebarBadge: undefined,
   },
   {
-    id: "advanced",
-    label: "Advanced",
-    title: "Advanced Console",
-    description: "Engine, cache, and troubleshooting controls for deeper setup work.",
-  },
-] as const satisfies ReadonlyArray<{
-  id: string;
-  label: string;
-  title: string;
-  description: string;
-}>;
-
-export const DEFAULT_SETTINGS_MODE = "basic" satisfies SettingsModeId;
-
-export const BASIC_SETTINGS_SECTION = {
-  id: "basic",
-  label: "Basic",
-  shortLabel: "Basic",
-  eyebrow: "Everyday",
-  title: "Basic Settings",
-  description:
-    "Choose the page language experience, on-page behavior, and local-first privacy posture.",
-  sidebarBadge: undefined,
-} as const satisfies SettingsSectionMetaShape;
-
-export const ADVANCED_SETTINGS_SECTIONS = [
-  {
-    id: "translation-engines",
-    label: "Translation Engines",
-    shortLabel: "Engines",
+    id: "translation-strategy",
+    label: "Translation Strategy",
+    shortLabel: "Strategy",
     eyebrow: "Routing",
-    title: "Translation Engines",
+    title: "Translation Strategy",
     description:
-      "Select and configure the engine route used when a page cannot switch languages itself.",
+      "Decide how VernaPath reads a page, prefers site language support, and falls back to translation.",
+    sidebarBadge: undefined,
+  },
+  {
+    id: "engines",
+    label: "Engines",
+    shortLabel: "Engines",
+    eyebrow: "Providers",
+    title: "Engines",
+    description:
+      "Manage local and cloud providers used when site language switching is not enough.",
     sidebarBadge: undefined,
   },
   {
@@ -62,9 +48,7 @@ export const ADVANCED_SETTINGS_SECTIONS = [
   },
 ] as const satisfies ReadonlyArray<SettingsSectionMetaShape>;
 
-export const SETTINGS_SECTIONS = ADVANCED_SETTINGS_SECTIONS;
-export const DEFAULT_ADVANCED_SETTINGS_SECTION_ID = ADVANCED_SETTINGS_SECTIONS[0]
-  .id satisfies SettingsSectionId;
+export const DEFAULT_SETTINGS_SECTION_ID = SETTINGS_SECTIONS[0].id satisfies SettingsSectionId;
 
 interface SettingsSectionMetaShape {
   id: string;
@@ -76,6 +60,5 @@ interface SettingsSectionMetaShape {
   sidebarBadge?: "Beta";
 }
 
-export type SettingsModeId = (typeof SETTINGS_MODES)[number]["id"];
-export type SettingsSectionId = (typeof ADVANCED_SETTINGS_SECTIONS)[number]["id"];
-export type SettingsSectionMeta = (typeof ADVANCED_SETTINGS_SECTIONS)[number];
+export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+export type SettingsSectionMeta = (typeof SETTINGS_SECTIONS)[number];

@@ -6,17 +6,11 @@
   import SunMedium from "@lucide/svelte/icons/sun-medium";
   import type { Snippet } from "svelte";
   import appConfig from "~/app.config";
-  import { ScrollArea } from "~/components/ui/scroll-area/index.js";
   import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import type { ThemePreference } from "~/lib/domains/settings/store";
-  import StatusBadge from "./StatusBadge.svelte";
 
   interface Props {
     activeRoute: Extract<DashboardPageRoute, "dashboard" | "settings">;
-    title: string;
-    copy: string;
-    routeLabel: string;
-    routeTone?: "neutral" | "accent" | "success";
     themePreference: ThemePreference;
     onNavigate: (route: DashboardPageRoute) => void;
     onThemePreferenceChange: (themePreference: ThemePreference) => void | Promise<void>;
@@ -36,10 +30,6 @@
 
   let {
     activeRoute,
-    title,
-    copy,
-    routeLabel,
-    routeTone = "neutral",
     themePreference,
     onNavigate,
     onThemePreferenceChange,
@@ -47,7 +37,7 @@
   }: Props = $props();
 </script>
 
-<div class="workspace-shell">
+<div class="workspace-shell" data-route={activeRoute}>
   <div class="workspace-titlebar">
     <div class="workspace-titlebar-section">
       <div class="workspace-brand-mark" aria-label={appConfig.name}>
@@ -55,10 +45,6 @@
       </div>
       <div class="min-w-0 flex items-center gap-3 overflow-hidden">
         <span class="workspace-title">{appConfig.shortName}</span>
-        <span class="text-xs text-muted-foreground/70">/</span>
-        <span class="workspace-title truncate">{title}</span>
-        <StatusBadge label={routeLabel} tone={routeTone} />
-        <span class="workspace-copy">{copy}</span>
       </div>
     </div>
 
@@ -94,9 +80,9 @@
     </div>
   </div>
 
-  <ScrollArea class="workspace-main">
+  <main class="workspace-main">
     <div class="workspace-content">
       {@render children?.()}
     </div>
-  </ScrollArea>
+  </main>
 </div>

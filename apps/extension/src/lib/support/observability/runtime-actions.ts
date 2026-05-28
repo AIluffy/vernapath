@@ -1,8 +1,4 @@
 import { getActiveTab } from "~/lib/platform/browser/tabs";
-import {
-  ensureWebLlmInitialized,
-  unloadWebLlmRuntime,
-} from "~/lib/domains/ai/runtime/webllm-runtime";
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
 import {
   clearRuntimeModeOverride,
@@ -52,6 +48,12 @@ import type { TranslationProviderContext } from "~/lib/domains/translation-runti
 import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-actions";
 import { getRuntimeSummary, type RuntimeSummary } from "./runtime-summary";
 
+type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
+
+async function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
+  return import("~/lib/domains/ai/runtime/webllm-runtime");
+}
+
 async function clearWasmNmtRuntimeCaches(): Promise<void> {
   const { clearRuntimeCaches } =
     await import("~/lib/domains/translation/providers/wasm-nmt-runtime");
@@ -64,7 +66,7 @@ async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<
 }
 
 async function refreshRuntimeSummaryAfterProviderTask(
-  task: "provider.initialize" | "provider.warmup",
+  task: "provider.get-status" | "provider.initialize" | "provider.warmup",
   providerId: TranslationProviderId,
   providerContext?: Partial<TranslationProviderContext>,
 ): Promise<RuntimeSummary> {
@@ -86,6 +88,36 @@ async function getCurrentLanguagePairProviderContext(): Promise<
     sourceLanguage: summary.currentLanguagePair.source,
     targetLanguage: summary.currentLanguagePair.target,
   };
+}
+
+export async function connectWebLlm(): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    await setSelectedFallbackProvider("webllm");
+    await requestOffscreenTask({
+      task: "execution.provider-task",
+      providerId: "webllm",
+      providerTask: "provider.get-status",
+      providerContext: {
+        enabled: true,
+      },
+    });
+  });
+}
+
+export async function connectWasmNmt(): Promise<RuntimeSummary> {
+  const providerContext = await getCurrentLanguagePairProviderContext();
+  return refreshRuntimeSummaryAfter(async () => {
+    await setSelectedFallbackProvider("wasm-nmt");
+    await requestOffscreenTask({
+      task: "execution.provider-task",
+      providerId: "wasm-nmt",
+      providerTask: "provider.get-status",
+      providerContext: {
+        enabled: true,
+        ...providerContext,
+      },
+    });
+  });
 }
 
 export async function saveDefaultTargetLanguage(code: string): Promise<RuntimeSummary> {
@@ -203,6 +235,7 @@ export async function switchPreferredWebllmModel(
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     const settings = await getTranslationSettings();
+    const { ensureWebLlmInitialized, unloadWebLlmRuntime } = await loadWebLlmRuntime();
     await unloadWebLlmRuntime(settings.preferredWebllmModel);
     await setPreferredWebllmModel(preferredWebllmModel);
 

@@ -10,7 +10,7 @@ import {
 import type { AppSettingsSummary } from "../app-settings-summary";
 
 describe("createSettingsActionHandlers", () => {
-  it("returns the runAction promise and exposes a save action that resolves the updated summary", async () => {
+  it("binds a save action that resolves the updated summary", async () => {
     type CustomProviderConfig = Parameters<
       SettingsActionDependencies["saveAiCustomProviderValue"]
     >[0];
@@ -25,7 +25,7 @@ describe("createSettingsActionHandlers", () => {
         savedCustomProvider: input,
       },
     } as unknown as AppSettingsSummary;
-    const runActionPromise = Promise.resolve();
+    const runActionPromise = Promise.resolve(true);
     let capturedAction:
       | {
           label: string;
@@ -48,11 +48,19 @@ describe("createSettingsActionHandlers", () => {
 
     const result = handlers.providers.onAiCustomProviderChange(input);
 
-    expect(result).toBe(runActionPromise);
     await expect(result).resolves.toBeUndefined();
     expect(capturedAction?.label).toBe("Custom provider custom");
     expect(capturedAction?.successMessage).toBe("custom saved.");
     await expect(capturedAction?.action()).resolves.toEqual(savedSummary);
+  });
+
+  it("passes through runAction failure signals", () => {
+    const runAction: RunSettingsAction = () => false;
+    const handlers = createSettingsActionHandlers(runAction);
+
+    const result = handlers.providerWorkspace.onInitializeWasm();
+
+    expect(result).toBe(false);
   });
 
   it("exposes startup behavior from Cache & Runtime actions", async () => {
@@ -139,16 +147,26 @@ describe("createSettingsActionHandlers", () => {
     const saveProviderModel = vi.fn(async () => savedSummary);
     const saveAiProviderApiKeyValue = vi.fn(async () => savedSummary);
     const clearAiProviderApiKeyAction = vi.fn(async () => savedSummary);
+    const connectWebLlmProvider = vi.fn(async () => savedSummary);
+    const connectWasmNmtProvider = vi.fn(async () => savedSummary);
+    const initializeWebLlmProvider = vi.fn(async () => savedSummary);
+    const initializeWasmNmtProvider = vi.fn(async () => savedSummary);
     const handlers = createSettingsActionHandlers(runAction, {
       saveSelectedFallbackProviderConfigFieldValue,
       saveProviderModel,
       saveAiProviderApiKeyValue,
       clearAiProviderApiKeyAction,
+      connectWebLlmProvider,
+      connectWasmNmtProvider,
+      initializeWebLlmProvider,
+      initializeWasmNmtProvider,
     });
 
     void handlers.providerWorkspace.onConnectFallbackApiKey("deepl", "deepl-key");
     void handlers.providerWorkspace.onConnectAiProviderApiKey("openai", "sk-openai");
     void handlers.providerWorkspace.onDisconnectAiProvider("openai");
+    void handlers.providerWorkspace.onConnectWebLlmRuntime();
+    void handlers.providerWorkspace.onConnectWasmNmtRuntime();
     void handlers.providerWorkspace.onProviderConfigFieldChange(
       "lmstudio",
       "model",
@@ -166,6 +184,8 @@ describe("createSettingsActionHandlers", () => {
       "deepl API key",
       "openai API key",
       "openai disconnect",
+      "WebLLM connect",
+      "WASM NMT connect",
       "lmstudio model",
       "ollama model",
     ]);
@@ -179,6 +199,10 @@ describe("createSettingsActionHandlers", () => {
     );
     expect(saveAiProviderApiKeyValue).toHaveBeenCalledWith("openai", "sk-openai");
     expect(clearAiProviderApiKeyAction).toHaveBeenCalledWith("openai");
+    expect(connectWebLlmProvider).toHaveBeenCalledOnce();
+    expect(connectWasmNmtProvider).toHaveBeenCalledOnce();
+    expect(initializeWebLlmProvider).not.toHaveBeenCalled();
+    expect(initializeWasmNmtProvider).not.toHaveBeenCalled();
     expect(saveProviderModel).toHaveBeenCalledWith("lmstudio", "qwen2.5");
     expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
       "ollama",

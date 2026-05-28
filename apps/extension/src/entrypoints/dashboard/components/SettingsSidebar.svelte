@@ -17,9 +17,9 @@
 
 <aside class="settings-sidebar">
   <div class="settings-sidebar-header">
-    <p class="eyebrow">Advanced</p>
-    <h1 class="settings-sidebar-title">Console</h1>
-    <p class="settings-sidebar-description">Dense controls for engine routing, local models, cache policy, and troubleshooting.</p>
+    <p class="eyebrow">Settings</p>
+    <h1 class="settings-sidebar-title">Preferences</h1>
+    <p class="settings-sidebar-description">Language behavior, translation engines, cache, and diagnostics.</p>
   </div>
 
   <nav class="settings-nav" aria-label="Settings categories">

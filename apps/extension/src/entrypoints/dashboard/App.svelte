@@ -26,23 +26,8 @@
   let route = $state<DashboardPageRoute>(DEFAULT_DASHBOARD_PAGE_ROUTE);
   let themePreference = $state<ThemePreference>("system");
   let prefersDark = $state(false);
-  const workspaceShellMap = {
-    dashboard: {
-      title: appConfig.pageTitles.dashboard,
-      copy: "Site language status, local translation readiness, and current page actions in one workspace.",
-      routeLabel: "Operational view",
-      routeTone: "accent" as const,
-    },
-    settings: {
-      title: appConfig.pageTitles.settings,
-      copy: "Reading language, local translation, cache, and diagnostics controls.",
-      routeLabel: "Persistent settings",
-      routeTone: "success" as const,
-    },
-  };
 
   const pageTitle = $derived(`${routeTitleMap[route]} | ${appConfig.shortName}`);
-  const shellProps = $derived(workspaceShellMap[route]);
 
   function syncTheme(nextPreference: ThemePreference, nextPrefersDark = prefersDark) {
     themePreference = nextPreference;
@@ -131,10 +116,6 @@
 
 <AppShell
   activeRoute={route}
-  title={shellProps.title}
-  copy={shellProps.copy}
-  routeLabel={shellProps.routeLabel}
-  routeTone={shellProps.routeTone}
   onNavigate={navigate}
   {themePreference}
   onThemePreferenceChange={handleThemePreferenceChange}

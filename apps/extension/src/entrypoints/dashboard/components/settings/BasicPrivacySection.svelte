@@ -1,7 +1,7 @@
 <script lang="ts">
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import SettingRow from "../SettingRow.svelte";
-  import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
+  import SettingSection from "../SettingSection.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { BasicPrivacySettingsModel } from "../../lib/settings-page-model";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
@@ -39,16 +39,14 @@
   }
 </script>
 
-<div class="settings-group">
-  <SettingsSectionHeader
-    title="Privacy & Local"
-    description="Choose when page text can leave the browser and where engine details should be managed."
-  />
-
+<SettingSection
+  title="Privacy & Local"
+  description="Choose when page text can leave the browser and where engine details should be managed."
+>
   <div class="settings-list">
     <SettingRow
-      label="Prefer local translation"
-      hint={`Current translation engine: ${value.selectedTranslationEngineLabel}`}
+      title="Prefer local translation"
+      description={`Current translation engine: ${value.selectedTranslationEngineLabel}`}
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch
@@ -60,8 +58,8 @@
     </SettingRow>
 
     <SettingRow
-      label="Ask before using remote providers"
-      hint="Keep remote translation opt-in when local or site language options are not enough."
+      title="Ask before using remote providers"
+      description="Keep remote translation opt-in when local or site language options are not enough."
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch
@@ -74,7 +72,7 @@
 
   <div class="settings-summary-panel basic-settings-action-panel">
     <p class="settings-summary-line">
-      Engine details, model downloads, and troubleshooting controls live in Advanced.
+      Engine details, model downloads, and troubleshooting controls live in Engines.
     </p>
     <button
       class="settings-action-button basic-settings-link"
@@ -82,7 +80,7 @@
       onclick={onOpenAdvancedEngineSettings}
     >
       <SlidersHorizontal class="size-4" />
-      <span>Open advanced engine settings</span>
+      <span>Open Engines</span>
     </button>
   </div>
-</div>
+</SettingSection>

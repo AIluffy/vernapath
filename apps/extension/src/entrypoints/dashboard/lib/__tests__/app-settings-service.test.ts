@@ -77,6 +77,8 @@ vi.mock("~/lib/support/observability/runtime-summary", () => ({
 
 vi.mock("~/lib/support/observability/runtime-actions", () => ({
   clearWasmNmtCaches: vi.fn(),
+  connectWasmNmt: vi.fn(),
+  connectWebLlm: vi.fn(),
   initializeWasmNmt: vi.fn(),
   initializeWebLlm: vi.fn(),
   openCurrentPageLanguageSwitcherHint: vi.fn(),

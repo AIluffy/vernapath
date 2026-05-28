@@ -1,6 +1,8 @@
 export {
   clearAiProviderApiKeyAction,
   clearWasmNmtCachesAction,
+  connectWasmNmtProvider,
+  connectWebLlmProvider,
   initializeWasmNmtProvider,
   initializeWebLlmProvider,
   openCurrentPageLauncherHint,

@@ -10,9 +10,12 @@
     getDashboardSummary,
     refreshCurrentPageAnalysis,
     rerunNativeSwitchTest,
+    runQuickLanguageAction,
     type DashboardNotice,
+    type DashboardQuickAction,
     type DashboardSummary,
   } from "../lib/dashboard-summary";
+  import PageHeader from "../components/PageHeader.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
 
   interface Props {
@@ -23,7 +26,7 @@
     title: string;
     primary: string;
     secondary: string;
-    tone: "neutral" | "accent" | "success";
+    tone: "neutral" | "accent" | "success" | "warning";
   }
 
   type DashboardProvider = DashboardSummary["providerSummary"]["providers"][number];
@@ -153,29 +156,29 @@
     }
   }
 
-  function getReadyTone(nextSummary: DashboardSummary): "neutral" | "accent" | "success" {
+  function getReadyTone(nextSummary: DashboardSummary): "neutral" | "accent" | "success" | "warning" {
     if (!nextSummary.emptyState && nextSummary.notices.length === 0) {
       return "success";
     }
 
-    return "accent";
+    return nextSummary.emptyState ? "neutral" : "warning";
   }
 
   function getHeroTitle(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return `${appConfig.shortName} is waiting`;
+      return "Open a page to begin";
     }
 
     if (nextSummary.notices.length > 0) {
-      return `${appConfig.shortName} needs attention`;
+      return "Setup needs attention";
     }
 
-    return `${appConfig.shortName} is ready`;
+    return "Ready to read this page";
   }
 
   function getHeroCopy(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "Open a page with language controls and VernaPath will look for the site's own language path.";
+      return "Open a page with language controls and VernaPath will check whether it can switch language directly.";
     }
 
     if (nextSummary.settings.nativeFirst) {
@@ -183,6 +186,87 @@
     }
 
     return "Site language lookup is off. VernaPath will use your saved translation setup when needed.";
+  }
+
+  function getDashboardStatusLabel(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return "Idle";
+    }
+
+    if (nextSummary.notices.length > 0) {
+      return "Needs setup";
+    }
+
+    return "Ready";
+  }
+
+  function getRecommendedAction(nextSummary: DashboardSummary): DashboardQuickAction | undefined {
+    return nextSummary.quickActions.recommended[0] ?? nextSummary.quickActions.all.find((entry) => !entry.active);
+  }
+
+  function getRouteSummary(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return "No active page";
+    }
+
+    const routePrefix = nextSummary.settings.nativeFirst
+      ? "Site language"
+      : nextSummary.providerSummary.selectedFallbackProvider;
+    const routeTarget =
+      getRecommendedAction(nextSummary)?.mode === "translation"
+        ? "Local translation"
+        : "Local reading";
+
+    return `${routePrefix} -> ${routeTarget}`;
+  }
+
+  function getPrimaryActionLabel(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return "Set up engine";
+    }
+
+    if (nextSummary.notices.length > 0) {
+      return "Fix issue";
+    }
+
+    const action = getRecommendedAction(nextSummary);
+    if (action?.mode === "translation") {
+      return "Translate locally";
+    }
+
+    return `Switch to ${getLanguageLabel(nextSummary.settings.defaultTargetLanguage)}`;
+  }
+
+  async function runPrimaryAction(nextSummary: DashboardSummary) {
+    if (nextSummary.emptyState) {
+      navigate("settings");
+      return;
+    }
+
+    const notice = nextSummary.notices[0];
+    if (notice) {
+      const action = notice.actions.includes("open-settings")
+        ? "open-settings"
+        : notice.actions[0];
+      if (action) {
+        await handleNoticeAction(notice, action);
+      }
+      return;
+    }
+
+    const action = getRecommendedAction(nextSummary);
+    if (action?.code) {
+      await runAction(
+        action.mode === "translation" ? "Translate" : "Switch",
+        () => runQuickLanguageAction(action.code),
+        action.mode === "translation"
+          ? "Local translation route requested."
+          : "Site language switch requested.",
+      );
+      return;
+    }
+
+    await runAction("Refresh", () => refreshCurrentPageAnalysis(), "Current page analysis refreshed.");
   }
 
   function getSwitcherLabel(nextSummary: DashboardSummary): string {
@@ -195,70 +279,45 @@
       : "No site language path";
   }
 
-  function getAttentionCard(nextSummary: DashboardSummary): OverviewCard {
-    if (nextSummary.emptyState) {
-      return {
-        title: "Attention",
-        primary: nextSummary.emptyState.title,
-        secondary: nextSummary.emptyState.detail,
-        tone: "accent",
-      };
-    }
-
-    if (nextSummary.notices.length === 0) {
-      return {
-        title: "Attention",
-        primary: "No issues",
-        secondary: "Dashboard signals look clean.",
-        tone: "success",
-      };
-    }
-
-    return {
-      title: "Attention",
-      primary: nextSummary.notices[0].title,
-      secondary: nextSummary.notices[0].detail,
-      tone: "accent",
-    };
-  }
-
   function buildOverviewCards(nextSummary: DashboardSummary): OverviewCard[] {
     const ollamaProvider = getProvider(nextSummary, "ollama");
     const browserProvider = getProvider(nextSummary, "browser-built-in-translation");
 
     return [
       {
-        title: "Reading Status",
-        primary: nextSummary.emptyState ? "Idle" : nextSummary.notices.length > 0 ? "Attention" : "Ready",
-        secondary: nextSummary.settings.autoSwitchToDefaultLanguage ? "Enabled" : "Manual only",
+        title: "Current site",
+        primary: getCurrentSiteLabel(nextSummary.topBar.targetUrl),
+        secondary: nextSummary.emptyState ? "No active site" : getSwitcherLabel(nextSummary),
         tone: getReadyTone(nextSummary),
       },
       {
-        title: "Translation Backup",
-        primary: `Local ${getProviderStateLabel(ollamaProvider)}`,
-        secondary: browserProvider?.state === "ready" ? "Browser assist available" : "Browser assist limited",
-        tone: ollamaProvider?.state === "ready" ? "success" : "neutral",
-      },
-      {
-        title: "Language Defaults",
-        primary: `Target: ${getLanguageLabel(nextSummary.settings.defaultTargetLanguage)}`,
-        secondary: `Source: ${getLanguageLabel(nextSummary.settings.sourceLanguage)}`,
-        tone: "neutral",
-      },
-      {
-        title: "Language Path",
+        title: "Language route",
         primary: nextSummary.settings.nativeFirst ? "Site language first" : "Translation first",
         secondary: `Translation backup: ${nextSummary.providerSummary.selectedFallbackProvider}`,
         tone: nextSummary.settings.nativeFirst ? "success" : "accent",
       },
       {
-        title: "Current Site",
-        primary: getCurrentSiteLabel(nextSummary.topBar.targetUrl),
-        secondary: getSwitcherLabel(nextSummary),
-        tone: nextSummary.emptyState ? "neutral" : "success",
+        title: "Translation engine",
+        primary: `Local ${getProviderStateLabel(ollamaProvider)}`,
+        secondary: browserProvider?.state === "ready" ? "Browser assist available" : "Browser assist limited",
+        tone: ollamaProvider?.state === "ready" ? "success" : "neutral",
       },
-      getAttentionCard(nextSummary),
+      {
+        title: "Reading preferences",
+        primary: `Target: ${getLanguageLabel(nextSummary.settings.defaultTargetLanguage)}`,
+        secondary: nextSummary.settings.autoSwitchToDefaultLanguage ? "Auto switch enabled" : "Manual confirmation",
+        tone: "neutral",
+      },
     ];
+  }
+
+  function getDiagnosticsTitle(nextSummary: DashboardSummary): string {
+    const issueCount = nextSummary.notices.length;
+    if (issueCount === 0) {
+      return "No issues";
+    }
+
+    return issueCount === 1 ? "1 issue needs attention" : `${issueCount} issues need attention`;
   }
 
   function getNoticeActionLabel(action: NoticeAction): string {
@@ -333,137 +392,135 @@
   });
 </script>
 
+<PageHeader
+  title="Dashboard"
+  description="Current page language status and translation readiness."
+/>
+
 {#if !summary}
-  <section class="workspace-hero">
-    <div class="grid gap-6">
-      <div class="flex flex-wrap items-center gap-3">
-        <StatusBadge label="Loading" tone="accent" />
-        <p class="eyebrow">Runtime snapshot</p>
-      </div>
-      <div class="space-y-3">
-        <h2 class="text-3xl font-semibold tracking-tight text-foreground">Preparing dashboard status</h2>
-        <p class="max-w-3xl text-sm leading-7 text-muted-foreground">
-          Reading the selected page, site language options, local translation readiness, and language defaults.
-        </p>
-      </div>
+  <section class="current-page-hero">
+    <div class="current-page-hero-main">
+      <StatusBadge label="Loading" tone="accent" />
+      <h2>Preparing dashboard status</h2>
+      <p>
+        Reading the selected page, site language options, local translation readiness, and language defaults.
+      </p>
     </div>
   </section>
 {:else}
-  <section class="workspace-hero">
-    <div class="grid gap-6">
-      <div class="flex flex-wrap items-center gap-3">
-        <StatusBadge
-          label={summary.emptyState || summary.notices.length > 0 ? "Needs attention" : "Ready"}
-          tone={getReadyTone(summary)}
-        />
-        <p class="eyebrow">
-          {summary.emptyState ? "No active site" : getCurrentSiteLabel(summary.topBar.targetUrl)}
-        </p>
-        <span class="text-sm text-muted-foreground">
-          {summary.emptyState ? "Open a site to start live monitoring." : getSwitcherLabel(summary)}
-        </span>
+  <section class="current-page-hero">
+    <div class="current-page-hero-main">
+      <div class="current-page-hero-meta">
+        <StatusBadge label={getDashboardStatusLabel(summary)} tone={getReadyTone(summary)} />
+        <span>{summary.emptyState ? "No active site" : getCurrentSiteLabel(summary.topBar.targetUrl)}</span>
       </div>
 
-      <div class="grid gap-5">
-        <div class="space-y-3">
-          <h2 class="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-            {getHeroTitle(summary)}
-          </h2>
-          <p class="max-w-3xl text-sm leading-7 text-muted-foreground">{getHeroCopy(summary)}</p>
-        </div>
+      <div>
+        <h2>{getHeroTitle(summary)}</h2>
+        <p>{getHeroCopy(summary)}</p>
+      </div>
 
-        <div class="flex flex-wrap gap-x-8 gap-y-3 text-sm text-muted-foreground">
-          <div class="flex items-center gap-2">
-            <span class="uppercase tracking-[0.18em] text-muted-foreground">Default target</span>
-            <strong class="text-foreground">
-              {getLanguageLabel(summary.settings.defaultTargetLanguage)}
-            </strong>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="uppercase tracking-[0.18em] text-muted-foreground">Path</span>
-            <strong class="text-foreground">
-              {summary.settings.nativeFirst ? "Site language first" : "Translation first"} · translate with {summary.providerSummary.selectedFallbackProvider} only when needed
-            </strong>
-          </div>
-        </div>
-
-        {#if updateMessage}
-          <div class="workspace-banner workspace-banner-accent">
-            {updateMessage}
-          </div>
-        {/if}
-
-        {#if summary.notices[0]}
-          {@const activeNotice = summary.notices[0]}
-          <div class="workspace-subpanel p-4">
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p class="text-sm font-semibold text-foreground">{activeNotice.title}</p>
-                <p class="mt-1 text-sm leading-6 text-muted-foreground">{activeNotice.detail}</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                {#each activeNotice.actions as action (action)}
-                  <button
-                    class="secondary-button"
-                    type="button"
-                    disabled={Boolean(pendingAction)}
-                    onclick={() => handleNoticeAction(activeNotice, action)}
-                  >
-                    {getNoticeActionLabel(action)}
-                  </button>
-                {/each}
-              </div>
-            </div>
-          </div>
-        {/if}
-
-        <div class="dashboard-overview-grid">
-          {#each buildOverviewCards(summary) as card (card.title)}
-            <article class="dashboard-overview-card" data-tone={getCardClasses(card.tone)}>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{card.title}</p>
-              <p class="mt-4 text-lg font-semibold tracking-tight text-foreground">{card.primary}</p>
-              <p class="mt-2 text-sm leading-6 text-muted-foreground">{card.secondary}</p>
-            </article>
-          {/each}
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4 text-sm text-muted-foreground">
-          <p title={formatTime(summary.generatedAt)}>
-            Version {appConfig.version} · Last checked {formatRelativeTime(summary.generatedAt)}
-          </p>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              class="secondary-button"
-              type="button"
-              disabled={pendingAction === "Refresh"}
-              onclick={() =>
-                runAction(
-                  "Refresh",
-                  () => refreshCurrentPageAnalysis(),
-                  "Current page analysis refreshed.",
-                )}
-            >
-              <RefreshCw class={`size-4 ${pendingAction === "Refresh" ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
-
-            <button
-              class="secondary-button"
-              type="button"
-              disabled={pendingAction === "Retry" || Boolean(summary.emptyState)}
-              onclick={() =>
-                runAction(
-                  "Retry",
-                  () => rerunNativeSwitchTest(),
-                  "Site language path retried for the current page.",
-                )}
-            >
-              Retry site path
-            </button>
-          </div>
-        </div>
+      <div class="current-page-route">
+        <span>{getRouteSummary(summary)}</span>
+        <strong>
+          {summary.pageSummary.currentLanguage} -> {getLanguageLabel(summary.settings.defaultTargetLanguage)}
+        </strong>
       </div>
     </div>
+
+    <div class="current-page-hero-actions">
+      <button
+        class="primary-button"
+        type="button"
+        disabled={Boolean(pendingAction)}
+        onclick={() => summary && runPrimaryAction(summary)}
+      >
+        {getPrimaryActionLabel(summary)}
+      </button>
+
+      <button
+        class="secondary-button"
+        type="button"
+        disabled={pendingAction === "Retry" || Boolean(summary.emptyState)}
+        onclick={() =>
+          runAction(
+            "Retry",
+            () => rerunNativeSwitchTest(),
+            "Site language path retried for the current page.",
+          )}
+      >
+        Retry site language path
+      </button>
+
+      <button
+        class="secondary-button"
+        type="button"
+        disabled={pendingAction === "Refresh"}
+        onclick={() =>
+          runAction(
+            "Refresh",
+            () => refreshCurrentPageAnalysis(),
+            "Current page analysis refreshed.",
+          )}
+      >
+        <RefreshCw class={`size-4 ${pendingAction === "Refresh" ? "animate-spin" : ""}`} />
+        Refresh
+      </button>
+    </div>
+  </section>
+
+  {#if updateMessage}
+    <div class="workspace-banner workspace-banner-accent">
+      {updateMessage}
+    </div>
+  {/if}
+
+  <section class="dashboard-summary-grid" aria-label="Dashboard summary">
+    {#each buildOverviewCards(summary) as card (card.title)}
+      <article class="dashboard-summary-card" data-tone={getCardClasses(card.tone)}>
+        <p class="dashboard-summary-card-label">{card.title}</p>
+        <p class="dashboard-summary-card-primary">{card.primary}</p>
+        <p class="dashboard-summary-card-secondary">{card.secondary}</p>
+      </article>
+    {/each}
+  </section>
+
+  <section class="diagnostics-card">
+    <div>
+      <div class="diagnostics-card-title-row">
+        <h2>{getDiagnosticsTitle(summary)}</h2>
+        <StatusBadge
+          label={summary.notices.length === 0 ? "Clear" : "Attention"}
+          tone={summary.notices.length === 0 ? "success" : "warning"}
+        />
+      </div>
+      <p title={formatTime(summary.generatedAt)}>
+        Version {appConfig.version} · Last checked {formatRelativeTime(summary.generatedAt)}
+      </p>
+    </div>
+
+    {#if summary.notices[0]}
+      {@const activeNotice = summary.notices[0]}
+      <div class="diagnostics-card-issue">
+        <div>
+          <p>{activeNotice.title}</p>
+          <span>{activeNotice.detail}</span>
+        </div>
+        <div class="diagnostics-card-actions">
+          {#each activeNotice.actions as action (action)}
+            <button
+              class="secondary-button"
+              type="button"
+              disabled={Boolean(pendingAction)}
+              onclick={() => handleNoticeAction(activeNotice, action)}
+            >
+              {getNoticeActionLabel(action)}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {:else}
+      <p class="diagnostics-card-copy">Dashboard signals look clean. No setup issue is blocking this page.</p>
+    {/if}
   </section>
 {/if}

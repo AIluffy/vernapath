@@ -3,7 +3,6 @@ import {
   dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
-import { runWebLlmOffscreenTask, webLlmAiProvider } from "~/lib/domains/ai/providers/webllm";
 import { toExecutionProviderStatusFromAiState } from "~/lib/support/execution-providers/catalog";
 import type {
   ExtensionMessage,
@@ -18,11 +17,17 @@ const logger = createLogger("offscreen-handlers");
 const WEBLLM_PROVIDER_ID = "webllm";
 const WEBLLM_TRANSPORT = "browser-direct";
 
+type WebLlmProviderModule = typeof import("~/lib/domains/ai/providers/webllm");
+
 type ExecutionProviderTaskPayload = Extract<
   OffscreenTaskPayload,
   { task: "execution.provider-task" }
 >;
 type ExecutionTranslatePayload = Extract<OffscreenTaskPayload, { task: "execution.translate" }>;
+
+async function loadWebLlmProviderModule(): Promise<WebLlmProviderModule> {
+  return import("~/lib/domains/ai/providers/webllm");
+}
 
 async function runWebLlmTask(
   payload: Extract<
@@ -51,6 +56,7 @@ async function runWebLlmTask(
     }
   >
 > {
+  const { runWebLlmOffscreenTask } = await loadWebLlmProviderModule();
   return runWebLlmOffscreenTask(payload);
 }
 
@@ -66,6 +72,7 @@ function toOffscreenWebLlmContext(
 async function runWebLlmProviderTask(
   payload: ExecutionProviderTaskPayload,
 ): Promise<Extract<OffscreenTaskResult, { task: "execution.provider-task" }>> {
+  const { webLlmAiProvider } = await loadWebLlmProviderModule();
   if (!webLlmAiProvider.runTask) {
     throw new Error("WebLLM provider does not support lifecycle tasks.");
   }
@@ -85,6 +92,7 @@ async function runWebLlmProviderTask(
 async function runWebLlmTranslate(
   payload: ExecutionTranslatePayload,
 ): Promise<OffscreenTaskResult> {
+  const { webLlmAiProvider } = await loadWebLlmProviderModule();
   const context = toOffscreenWebLlmContext(payload.providerContext);
   const translated = await webLlmAiProvider.translate({
     sourceLang: payload.sourceLanguage,

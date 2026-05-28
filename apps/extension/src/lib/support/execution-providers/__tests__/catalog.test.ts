@@ -9,7 +9,14 @@ const mocks = vi.hoisted(() => ({
     modelId: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
     updatedAt: 1_776_705_600_000,
   })),
-  disallowedWebLlmProviderStatus: vi.fn(),
+  getWebLlmProviderStatus: vi.fn(async () => ({
+    id: "webllm",
+    status: "ready",
+    available: true,
+    message: "WebLLM is ready.",
+    modelId: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    updatedAt: 1_776_705_600_000,
+  })),
 }));
 
 vi.mock("~/lib/domains/translation/provider-definitions", () => ({
@@ -32,7 +39,7 @@ vi.mock("~/lib/domains/ai/runtime/webllm-runtime", () => ({
 
 vi.mock("~/lib/domains/ai/providers/webllm", () => ({
   webLlmAiProvider: {
-    getStatus: mocks.disallowedWebLlmProviderStatus,
+    getStatus: mocks.getWebLlmProviderStatus,
   },
 }));
 
@@ -64,15 +71,20 @@ describe("execution provider catalog", () => {
     expect(Reflect.get(provider, "translateBatch")).toEqual(expect.any(Function));
   });
 
-  it("uses the lightweight WebLLM runtime bridge for provider status", async () => {
+  it("lazy-loads the WebLLM provider bridge for provider status", async () => {
     const provider = getBuiltinProvider("webllm");
 
     const status = await provider.getStatus({
       model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
     });
 
-    expect(mocks.getWebLlmProviderState).toHaveBeenCalledWith("Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
-    expect(mocks.disallowedWebLlmProviderStatus).not.toHaveBeenCalled();
+    expect(mocks.getWebLlmProviderStatus).toHaveBeenCalledWith({
+      model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+      baseUrl: undefined,
+      transport: undefined,
+      currentHost: undefined,
+    });
+    expect(mocks.getWebLlmProviderState).not.toHaveBeenCalled();
     expect(status).toMatchObject({
       id: "webllm",
       kind: "browser-runtime",

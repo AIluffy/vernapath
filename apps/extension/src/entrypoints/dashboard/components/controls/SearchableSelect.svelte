@@ -95,17 +95,17 @@
     sideOffset={8}
     {usePortal}
     class={cn(
-      "w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[linear-gradient(180deg,rgba(36,37,50,0.98),rgba(28,28,38,0.98))] p-2 text-white shadow-[0_18px_50px_rgba(8,8,14,0.45)] backdrop-blur-xl",
+      "w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-lg",
       contentClass,
     )}
   >
-    <div class="rounded-xl border border-white/8 bg-white/4 px-3 py-2">
-      <div class="flex items-center gap-2 text-white/55">
+    <div class="rounded-xl border border-input bg-muted/40 px-3 py-2">
+      <div class="flex items-center gap-2 text-muted-foreground">
         <SearchIcon class="size-4 shrink-0" />
         <input
           bind:this={searchInput}
           bind:value={query}
-          class="w-full border-0 bg-transparent p-0 text-sm text-white outline-none placeholder:text-white/35"
+          class="w-full border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           type="text"
           autocomplete="off"
           spellcheck={false}
@@ -116,23 +116,23 @@
 
     <div class="mt-2 max-h-80 overflow-y-auto pr-1">
       {#if visibleOptions.length === 0}
-        <div class="px-3 py-6 text-center text-sm text-white/55">{emptyLabel}</div>
+        <div class="px-3 py-6 text-center text-sm text-muted-foreground">{emptyLabel}</div>
       {:else}
-        <div class="space-y-0.5">
+        <div class="flex flex-col gap-0.5">
           {#each visibleOptions as option (option.value)}
             <button
               type="button"
               class={cn(
                 "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[15px] leading-5 transition-colors",
                 option.value === value
-                  ? "bg-[#2561bf] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "text-white/88 hover:bg-white/7",
+                  ? "bg-primary text-primary-foreground"
+                  : "text-popover-foreground hover:bg-accent hover:text-accent-foreground",
               )}
               onclick={() => handleSelect(option.value)}
             >
               <span class="min-w-0 flex-1 truncate">{option.label}</span>
               {#if option.value === value}
-                <CheckIcon class="size-4 shrink-0 text-white/90" />
+                <CheckIcon class="size-4 shrink-0" />
               {/if}
             </button>
           {/each}

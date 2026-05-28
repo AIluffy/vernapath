@@ -1,5 +1,7 @@
 import {
   clearWasmNmtCaches,
+  connectWasmNmt,
+  connectWebLlm,
   initializeWasmNmt,
   initializeWebLlm,
   openCurrentPageLanguageSwitcherHint,
@@ -20,6 +22,11 @@ export async function initializeWebLlmProvider(): Promise<AppSettingsSummary> {
   return getAppSettingsSummary();
 }
 
+export async function connectWebLlmProvider(): Promise<AppSettingsSummary> {
+  await connectWebLlm();
+  return getAppSettingsSummary();
+}
+
 export async function warmupWebLlmProvider(): Promise<AppSettingsSummary> {
   await warmupWebLlm();
   return getAppSettingsSummary();
@@ -32,6 +39,11 @@ export async function retryWebLlmProvider(): Promise<AppSettingsSummary> {
 
 export async function initializeWasmNmtProvider(): Promise<AppSettingsSummary> {
   await initializeWasmNmt();
+  return getAppSettingsSummary();
+}
+
+export async function connectWasmNmtProvider(): Promise<AppSettingsSummary> {
+  await connectWasmNmt();
   return getAppSettingsSummary();
 }
 

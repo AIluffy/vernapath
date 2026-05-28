@@ -5,11 +5,12 @@
     eyebrow: string;
     title: string;
     description: string;
-    sectionIndex: number;
-    sectionCount: number;
+    sectionIndex?: number;
+    sectionCount?: number;
     readinessLabel?: string;
     notice?: string;
     busyAction?: string;
+    wide?: boolean;
     children?: Snippet;
   }
 
@@ -22,13 +23,14 @@
     readinessLabel,
     notice = "",
     busyAction = "",
+    wide = false,
     children,
   }: Props = $props();
 
   const noticeLabel = $derived(busyAction ? `${busyAction}: ${notice}` : notice);
 </script>
 
-<section class="settings-editor">
+<section class="settings-editor" data-wide={wide}>
   <header class="settings-editor-header">
     <div class="min-w-0 space-y-2">
       <p class="eyebrow">{eyebrow}</p>
@@ -39,9 +41,11 @@
     </div>
 
     <div class="settings-editor-meta">
-      <p class="settings-editor-meta-label">
-        Section {sectionIndex} / {sectionCount}
-      </p>
+      {#if sectionIndex && sectionCount}
+        <p class="settings-editor-meta-label">
+          Section {sectionIndex} / {sectionCount}
+        </p>
+      {/if}
       {#if readinessLabel}
         <p class="text-xs text-muted-foreground">{readinessLabel}</p>
       {/if}

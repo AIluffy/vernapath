@@ -31,6 +31,8 @@ import type { StoredWasmNmtRuntimeState, TranslateBatchOptions } from "./wasm-nm
 
 export type { StoredWasmNmtRuntimeState } from "./wasm-nmt-types";
 
+const RUNTIME_LOAD_STATE_STALE_MS = 10 * 60 * 1000;
+
 async function ensureRegistryLoaded(
   context?: TranslationProviderContext,
 ): Promise<StoredWasmNmtRuntimeState> {
@@ -44,21 +46,61 @@ async function ensureRegistryLoaded(
     });
   }
 
+  const runtimeStateBeforeRegistryLoad = getRuntimeStateValue();
   const backing = await getBacking(context);
   const entries = await backing.loadModelRegistery();
   const runtimeState = getRuntimeStateValue();
+  const nextState = resolveRegistryLoadedState(
+    runtimeState,
+    entries.length > 0,
+    runtimeStateBeforeRegistryLoad.updatedAt,
+  );
+  const recoveredStaleLoad =
+    isRuntimeLoadInFlight(runtimeState.state) && !isRuntimeLoadInFlight(nextState);
   return persistRuntimeState({
-    state:
-      (runtimeState.loadedLanguagePairs ?? []).length > 0
-        ? "ready"
-        : entries.length > 0
-          ? "download-required"
-          : "unsupported",
+    state: nextState,
     supportedLanguagePairs: dedupePairs(
       entries.map((entry) => normalizeSupportedPair({ source: entry.from, target: entry.to })),
     ),
     registryUrl: normalizeRegistryUrl(context?.registryUrl),
+    progress: recoveredStaleLoad ? undefined : runtimeState.progress,
+    progressLabel: recoveredStaleLoad ? undefined : runtimeState.progressLabel,
   });
+}
+
+function resolveRegistryLoadedState(
+  runtimeState: StoredWasmNmtRuntimeState,
+  hasRegistryEntries: boolean,
+  stateUpdatedAt = runtimeState.updatedAt,
+): StoredWasmNmtRuntimeState["state"] {
+  if (!hasRegistryEntries) {
+    return "unsupported";
+  }
+
+  if (isRuntimeLoadInFlight(runtimeState.state) && isRuntimeLoadStateFresh(stateUpdatedAt)) {
+    return runtimeState.state;
+  }
+
+  return (runtimeState.loadedLanguagePairs ?? []).length > 0 ? "ready" : "download-required";
+}
+
+function isRuntimeLoadInFlight(state: StoredWasmNmtRuntimeState["state"]): boolean {
+  return (
+    state === "checking" ||
+    state === "downloading" ||
+    state === "initializing" ||
+    state === "warming-up"
+  );
+}
+
+function isRuntimeLoadStateFresh(updatedAt: string): boolean {
+  const timestamp = Date.parse(updatedAt);
+  if (!Number.isFinite(timestamp)) {
+    return false;
+  }
+
+  const elapsedMs = Date.now() - timestamp;
+  return elapsedMs >= 0 && elapsedMs <= RUNTIME_LOAD_STATE_STALE_MS;
 }
 
 function resolveModelPair(

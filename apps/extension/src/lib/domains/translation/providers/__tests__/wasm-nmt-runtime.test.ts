@@ -299,6 +299,62 @@ describe("wasm nmt runtime", () => {
     );
   });
 
+  it("preserves in-flight language pair progress during status refreshes", async () => {
+    storageMock.state = {
+      state: "downloading",
+      supportedLanguagePairs: [{ source: "en", target: "de" }],
+      cachedLanguagePairs: [],
+      loadedLanguagePairs: [],
+      activePair: { source: "en", target: "de" },
+      registryUrl: "https://example.com/index.json",
+      progress: 0.5,
+      progressLabel: "Downloaded 2/4 Bergamot model assets.",
+      updatedAt: new Date().toISOString(),
+    };
+    const { getRuntimeState } = await import("../wasm-nmt-runtime");
+
+    await expect(
+      getRuntimeState({
+        registryUrl: "https://example.com/index.json",
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        state: "downloading",
+        activePair: { source: "en", target: "de" },
+        progress: 0.5,
+        progressLabel: "Downloaded 2/4 Bergamot model assets.",
+      }),
+    );
+  });
+
+  it("recovers stale in-flight language pair progress during status refreshes", async () => {
+    storageMock.state = {
+      state: "downloading",
+      supportedLanguagePairs: [{ source: "en", target: "de" }],
+      cachedLanguagePairs: [],
+      loadedLanguagePairs: [],
+      activePair: { source: "en", target: "de" },
+      registryUrl: "https://example.com/index.json",
+      progress: 0.5,
+      progressLabel: "Downloaded 2/4 Bergamot model assets.",
+      updatedAt: "1970-01-01T00:00:00.000Z",
+    };
+    const { getRuntimeState } = await import("../wasm-nmt-runtime");
+
+    const state = await getRuntimeState({
+      registryUrl: "https://example.com/index.json",
+    });
+
+    expect(state).toEqual(
+      expect.objectContaining({
+        state: "download-required",
+        activePair: { source: "en", target: "de" },
+      }),
+    );
+    expect(state.progress).toBeUndefined();
+    expect(state.progressLabel).toBeUndefined();
+  });
+
   it("translates batches through the Bergamot worker and settles worker failures", async () => {
     installWorkerRuntime();
     const { translateBatch } = await import("../wasm-nmt-runtime");

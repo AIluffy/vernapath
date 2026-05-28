@@ -13,6 +13,7 @@ import {
   type ExtensionTranslationProvider,
   type ProviderState,
   type TranslationLanguagePair,
+  type TranslationProviderContext,
   type TranslationProviderId,
   type TranslationProviderStatus,
   type TranslationTransport,
@@ -28,6 +29,7 @@ import {
   getTranslationProviderEnabled,
 } from "~/lib/domains/translation/provider-status";
 import type { TranslationProviderSetupRequirement } from "~/lib/domains/translation-runtime/index.js";
+import { reportSuppressedErrorOnce } from "~/lib/support/shared/errors";
 
 export type ProviderId = TranslationProviderId;
 
@@ -333,6 +335,36 @@ function createNativeStatus(nativeSupported: boolean): TranslationProviderStatus
   };
 }
 
+function getProviderStatusErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return String(error);
+}
+
+function createUnavailableProviderStatus(
+  provider: ExtensionTranslationProvider,
+  context: TranslationProviderContext,
+  error: unknown,
+): TranslationProviderStatus {
+  return {
+    id: provider.id,
+    kind: provider.kind,
+    label: provider.meta.label,
+    description: provider.meta.description,
+    transport: context.transport ?? provider.meta.recommendedTransport ?? provider.meta.transport,
+    state: "unavailable",
+    available: false,
+    detail: `${provider.meta.label} status check failed: ${getProviderStatusErrorMessage(error)}`,
+    checkedAt: new Date().toISOString(),
+    supportedLanguagePairs: provider.meta.supportedLanguagePairs,
+    setupRequirements: provider.meta.setupRequirements,
+    capabilities: provider.meta.capabilities,
+    registryUrl: context.registryUrl,
+  };
+}
+
 async function collectProviderStatusSnapshot(
   capability: SiteLanguageCapability | null,
   settings: AppSettingsSnapshot,
@@ -359,10 +391,18 @@ async function collectProviderStatusSnapshot(
         enabled: getTranslationProviderEnabled(provider.id, settings),
       });
 
-      return [
-        provider.id,
-        await getManagedTranslationProviderStatus(provider.id, settings, context),
-      ] as const;
+      try {
+        return [
+          provider.id,
+          await getManagedTranslationProviderStatus(provider.id, settings, context),
+        ] as const;
+      } catch (error: unknown) {
+        reportSuppressedErrorOnce("provider-summary", "Provider status request failed.", error, {
+          providerId: provider.id,
+        });
+
+        return [provider.id, createUnavailableProviderStatus(provider, context, error)] as const;
+      }
     }),
   );
 
