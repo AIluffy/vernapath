@@ -1214,12 +1214,24 @@
   }
 
   .provider-row-list {
-    @apply grid gap-3;
+    @apply grid gap-5;
+  }
+
+  .provider-list-section {
+    @apply grid gap-2;
+  }
+
+  .provider-list-heading {
+    @apply text-sm font-semibold text-foreground;
+  }
+
+  .provider-section-list {
+    @apply grid gap-2;
   }
 
   .provider-row {
     background-color: hsl(var(--panel-muted));
-    @apply grid gap-3 rounded-xl border border-transparent p-3 transition-colors hover:border-border;
+    @apply relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-transparent p-3 transition-colors hover:border-border;
   }
 
   .provider-row[data-active="true"] {
@@ -1227,29 +1239,40 @@
     background-color: hsl(var(--primary) / 0.06);
   }
 
-  .provider-row-select {
-    background: transparent;
-    @apply grid min-w-0 gap-1 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring;
-  }
-
-  .provider-row-title-line {
-    @apply flex min-w-0 items-center gap-2;
+  .provider-row-body {
+    @apply relative z-10 flex min-w-0 cursor-pointer items-center gap-2;
   }
 
   .provider-row-name {
     @apply truncate text-sm font-semibold text-foreground;
   }
 
-  .provider-row-type {
-    @apply text-sm leading-5 text-muted-foreground;
+  .provider-row-radio {
+    @apply size-4 shrink-0 rounded-full border border-border accent-primary;
   }
 
-  .provider-row-footer {
-    @apply mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground;
+  .provider-row-action {
+    @apply relative z-10 flex shrink-0 items-center justify-end;
   }
 
   .provider-row-connect {
-    @apply justify-self-start;
+    @apply relative z-10 gap-1.5 whitespace-nowrap;
+  }
+
+  .provider-more-heading {
+    @apply flex w-full items-center justify-between rounded-md px-1 py-1 text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
+  .provider-more-heading-copy {
+    @apply flex min-w-0 items-center gap-2;
+  }
+
+  .provider-more-count {
+    @apply text-xs font-medium text-muted-foreground;
+  }
+
+  .provider-more-heading svg {
+    @apply size-4 shrink-0 text-muted-foreground;
   }
 
   .provider-detail {

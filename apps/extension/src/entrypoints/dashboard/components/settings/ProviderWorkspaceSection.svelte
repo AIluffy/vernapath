@@ -60,8 +60,9 @@
     return value.configItems.find((item) => item.providerId === providerId) ?? null;
   }
 
-  function selectProvider(providerId: string) {
+  async function selectProvider(providerId: string) {
     selectedProviderOverride = providerId;
+    await actions.onSelectedProviderChange(toFallbackProviderId(providerId));
   }
 
   function canDisconnect(card: ProviderWorkspaceCardModel): boolean {
@@ -103,8 +104,6 @@
     if (!card) {
       return;
     }
-
-    selectProvider(card.providerId);
 
     if (canDisconnect(card)) {
       if (card.connectKind === "ai-api-key") {
@@ -219,10 +218,13 @@
     return {
       providerId: card.providerId,
       name: card.label,
+      description: card.description,
+      badges: card.badges,
       typeLabel: getProviderTypeLabel(card),
       statusLabel: card.statusLabel,
       statusTone: card.statusTone,
       modelSummary: getProviderModelSummary(card),
+      connected: card.connected,
       inUse: card.isSelectedFallback,
       connectLabel: connectButtonLabel(card),
       connectDisabled: shouldDisableConnectButton(card),

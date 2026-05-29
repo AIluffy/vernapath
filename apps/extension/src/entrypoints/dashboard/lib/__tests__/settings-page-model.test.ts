@@ -441,6 +441,190 @@ describe("settings page model", () => {
     );
   });
 
+  it("keeps runtime radio selection separate from connection state", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          selection: {
+            selectedProviderId: "webllm",
+          },
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            ollama: {
+              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              enabled: false,
+            },
+            webllm: {
+              ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+              enabled: true,
+            },
+          },
+        },
+      },
+      providers: summary.providers.map((provider: any) =>
+        provider.id === "webllm"
+          ? {
+              ...provider,
+              state: "download-required",
+              isEnabled: true,
+            }
+          : provider,
+      ),
+      runtime: {
+        ...summary.runtime,
+        webllmRuntimeState: {
+          state: "download-required",
+          model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          supported: true,
+          host: "none",
+          transport: "none",
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    const webllmCard = model.providerWorkspace.cards.find((card) => card.providerId === "webllm");
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: true,
+        connected: false,
+        connectLabel: "Connect",
+      }),
+    );
+    expect(webllmConfig?.connect).toEqual(
+      expect.objectContaining({
+        kind: "runtime",
+        hasCredential: false,
+      }),
+    );
+  });
+
+  it("keeps an already connected runtime provider connected when another provider is selected", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      runtime: {
+        ...summary.runtime,
+        webllmRuntimeState: {
+          state: "download-required",
+          model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          supported: true,
+          host: "offscreen",
+          hostSessionId: "test-host",
+          hostCheckedAt: "2026-05-29T00:00:00.000Z",
+          transport: "none",
+          updatedAt: "2026-05-29T00:00:00.000Z",
+        },
+      },
+    });
+
+    const webllmCard = model.providerWorkspace.cards.find((card) => card.providerId === "webllm");
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: false,
+        connected: true,
+        connectLabel: "Connected",
+      }),
+    );
+    expect(webllmConfig?.connect).toEqual(
+      expect.objectContaining({
+        kind: "runtime",
+        hasCredential: true,
+      }),
+    );
+  });
+
+  it("uses WASM runtime state, not fallback selection, for the WASM NMT connection state", () => {
+    const selectedWithoutRuntimeConnection = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            ollama: {
+              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              enabled: false,
+            },
+            "wasm-nmt": {
+              ...summary.settings.fallbackTranslation.providerConfigs["wasm-nmt"],
+              enabled: true,
+            },
+          },
+        },
+      },
+      providers: summary.providers.map((provider: any) =>
+        provider.id === "wasm-nmt"
+          ? {
+              ...provider,
+              state: "download-required",
+              isEnabled: true,
+            }
+          : provider,
+      ),
+      runtime: {
+        ...summary.runtime,
+        currentLanguagePair: {
+          source: "en",
+          target: "zh-CN",
+        },
+        wasmNmtRuntimeState: null,
+      },
+    });
+    const selectedWasmCard = selectedWithoutRuntimeConnection.providerWorkspace.cards.find(
+      (card) => card.providerId === "wasm-nmt",
+    );
+
+    const connectedWhileUnselected = buildSettingsPageModel({
+      ...summary,
+      runtime: {
+        ...summary.runtime,
+        currentLanguagePair: {
+          source: "en",
+          target: "zh-CN",
+        },
+        wasmNmtRuntimeState: {
+          state: "download-required",
+          supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+          cachedLanguagePairs: [],
+          loadedLanguagePairs: [],
+          registryUrl: "https://example.com/index.json",
+          updatedAt: "2026-05-29T00:00:00.000Z",
+        },
+      },
+    });
+    const connectedWasmCard = connectedWhileUnselected.providerWorkspace.cards.find(
+      (card) => card.providerId === "wasm-nmt",
+    );
+
+    expect(selectedWasmCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: true,
+        connected: false,
+      }),
+    );
+    expect(connectedWasmCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: false,
+        connected: true,
+      }),
+    );
+  });
+
   it("derives Basic privacy controls from the selected translation engine posture", () => {
     const model = buildSettingsPageModel({
       ...summary,

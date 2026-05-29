@@ -1,30 +1,33 @@
 <script lang="ts">
-  import Plug from "@lucide/svelte/icons/plug";
-  import StatusBadge from "../StatusBadge.svelte";
+  import Plus from "@lucide/svelte/icons/plus";
   import type { ProviderWorkspaceTone } from "../../lib/settings-page-model";
 
   interface Props {
     providerId: string;
     name: string;
+    description: string;
+    badges: string[];
     typeLabel: string;
     statusLabel: string;
     statusTone: ProviderWorkspaceTone;
     modelSummary: string;
+    connected: boolean;
     selected: boolean;
     inUse: boolean;
     connectLabel: string;
     connectDisabled?: boolean;
-    onSelect: (providerId: string) => void;
+    onSelect: (providerId: string) => void | Promise<void>;
     onConnect: (providerId: string, event: MouseEvent) => void | Promise<void>;
   }
 
   let {
     providerId,
     name,
+    description,
     typeLabel,
     statusLabel,
-    statusTone,
     modelSummary,
+    connected,
     selected,
     inUse,
     connectLabel,
@@ -32,37 +35,52 @@
     onSelect,
     onConnect,
   }: Props = $props();
+
+  const providerSelectLabel = $derived(
+    `Use ${name} provider. ${description}. ${typeLabel}. ${statusLabel}. ${modelSummary}${
+      inUse ? ". In use" : ""
+    }`,
+  );
+
+  function handleSelectChange() {
+    if (!selected) {
+      return onSelect(providerId);
+    }
+  }
+
+  function handleConnectClick(event: MouseEvent) {
+    event.stopPropagation();
+    return onConnect(providerId, event);
+  }
 </script>
 
 <article class="provider-row" data-active={selected}>
-  <button
-    class="provider-row-select"
-    type="button"
-    aria-pressed={selected}
-    onclick={() => onSelect(providerId)}
-  >
-    <span class="provider-row-title-line">
-      <span class="provider-row-name">{name}</span>
-      {#if inUse}
-        <span class="settings-status-role">In use</span>
-      {/if}
-    </span>
-    <span class="provider-row-type">{typeLabel}</span>
-    <span class="provider-row-footer">
-      <StatusBadge label={statusLabel} tone={statusTone} />
-      <span>{modelSummary}</span>
-    </span>
-  </button>
+  <label class="provider-row-body">
+    <input
+      class="provider-row-radio"
+      type="radio"
+      name="provider-row-selection"
+      checked={selected}
+      aria-label={providerSelectLabel}
+      onchange={handleSelectChange}
+    />
+    <span class="provider-row-name">{name}</span>
+  </label>
 
   {#if connectLabel}
-    <button
-      class="settings-action-button provider-row-connect"
-      type="button"
-      disabled={connectDisabled}
-      onclick={(event) => onConnect(providerId, event)}
-    >
-      <Plug />
-      {connectLabel}
-    </button>
+    <div class="provider-row-action">
+      <button
+        class="settings-action-button provider-row-connect"
+        type="button"
+        data-connected={connected}
+        disabled={connectDisabled}
+        onclick={handleConnectClick}
+      >
+        {#if !connected && connectLabel === "Connect"}
+          <Plus />
+        {/if}
+        {connectLabel}
+      </button>
+    </div>
   {/if}
 </article>

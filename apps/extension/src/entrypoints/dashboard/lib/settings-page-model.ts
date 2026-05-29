@@ -808,11 +808,54 @@ function hasConfigurableEndpoint(fallbackProvider: FallbackProviderCardModel | n
   );
 }
 
+function hasWebLlmRuntimeConnection(
+  runtimeState: AppSettingsSummary["runtime"]["webllmRuntimeState"],
+): boolean {
+  return Boolean(
+    runtimeState &&
+    runtimeState.state !== "unsupported" &&
+    runtimeState.host === "offscreen" &&
+    runtimeState.hostCheckedAt,
+  );
+}
+
+function hasWasmNmtRuntimeConnection(
+  runtimeState: AppSettingsSummary["runtime"]["wasmNmtRuntimeState"],
+): boolean {
+  if (!runtimeState || runtimeState.state === "unsupported") {
+    return false;
+  }
+
+  return (
+    runtimeState.supportedLanguagePairs.length > 0 ||
+    runtimeState.cachedLanguagePairs.length > 0 ||
+    (runtimeState.loadedLanguagePairs?.length ?? 0) > 0 ||
+    runtimeState.state === "checking" ||
+    runtimeState.state === "downloading" ||
+    runtimeState.state === "initializing" ||
+    runtimeState.state === "warming-up" ||
+    runtimeState.state === "ready"
+  );
+}
+
+function hasRuntimeConnection(providerId: string, summary: AppSettingsSummary): boolean {
+  if (providerId === "webllm") {
+    return hasWebLlmRuntimeConnection(summary.runtime.webllmRuntimeState);
+  }
+
+  if (providerId === "wasm-nmt") {
+    return hasWasmNmtRuntimeConnection(summary.runtime.wasmNmtRuntimeState);
+  }
+
+  return false;
+}
+
 function createProviderWorkspaceConnectModel(input: {
   providerId: string;
   label: string;
   fallbackProvider: FallbackProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
+  runtimeConnected: boolean;
 }): ProviderWorkspaceConnectModel {
   const fallbackApiKeyField = getFallbackApiKeyField(input.fallbackProvider);
   const fallbackApiKeyValue = String(fallbackApiKeyField?.value ?? "");
@@ -840,15 +883,12 @@ function createProviderWorkspaceConnectModel(input: {
   }
 
   if (input.fallbackProvider?.webllmModelLoad || input.fallbackProvider?.wasmNmtModelLoad) {
-    const runtimeConnected =
-      input.fallbackProvider.isEnabled === true && input.fallbackProvider.state !== "disabled";
-
     return {
       kind: "runtime",
       title: `Connect ${input.label}`,
       description: `${input.label} loads its local runtime script when you connect it. Model download is available after the provider is connected.`,
       primaryLabel: "Connect",
-      hasCredential: runtimeConnected,
+      hasCredential: input.runtimeConnected,
     };
   }
 
@@ -889,9 +929,7 @@ function isProviderConnected(input: {
   }
 
   if (input.connect.kind === "runtime") {
-    return (
-      input.fallbackProvider?.isEnabled === true && input.fallbackProvider.state !== "disabled"
-    );
+    return input.connect.hasCredential;
   }
 
   return input.fallbackProvider?.state === "ready" || input.aiProvider?.healthStatus === "ready";
@@ -941,6 +979,7 @@ function createProviderWorkspace(
       label,
       fallbackProvider,
       aiProvider,
+      runtimeConnected: hasRuntimeConnection(providerId, summary),
     });
 
     return {
