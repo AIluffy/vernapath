@@ -20,13 +20,12 @@
 
   interface Props {
     value: ProviderWorkspaceModel;
-    providerSettings: ProvidersExperimentalModel;
     customProviders: ProvidersExperimentalModel["customProviders"];
     actions: ProviderWorkspaceActions;
     busy?: boolean;
   }
 
-  let { value, providerSettings, customProviders, actions, busy = false }: Props = $props();
+  let { value, customProviders, actions, busy = false }: Props = $props();
 
   let selectedProviderOverride = $state("");
   let search = $state("");
@@ -254,11 +253,9 @@
 
       <ProviderDetail
         item={selectedItem}
-        {providerSettings}
         {customProviders}
         {actions}
         {busy}
-        onOpenConnect={(item) => (connectDialogProviderId = item.providerId)}
       />
     </div>
   {/if}

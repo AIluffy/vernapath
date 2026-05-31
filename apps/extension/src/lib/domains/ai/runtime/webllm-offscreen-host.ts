@@ -63,11 +63,28 @@ function createDefaultRuntimeState(model: string): StoredWebLlmRuntimeState {
   };
 }
 
+function omitStatusCheckTimestamps(
+  state: StoredWebLlmRuntimeState,
+): Omit<StoredWebLlmRuntimeState, "hostCheckedAt" | "updatedAt"> {
+  const { hostCheckedAt: _hostCheckedAt, updatedAt: _updatedAt, ...stableState } = state;
+  return stableState;
+}
+
+function hasMaterialRuntimeStateChange(
+  currentState: StoredWebLlmRuntimeState,
+  nextState: StoredWebLlmRuntimeState,
+): boolean {
+  return (
+    JSON.stringify(omitStatusCheckTimestamps(currentState)) !==
+    JSON.stringify(omitStatusCheckTimestamps(nextState))
+  );
+}
+
 async function persistRuntimeState(
   patch: Partial<StoredWebLlmRuntimeState> = {},
 ): Promise<StoredWebLlmRuntimeState> {
   const timestamp = nowIso();
-  runtimeState = {
+  const nextRuntimeState: StoredWebLlmRuntimeState = {
     ...runtimeState,
     ...patch,
     host: "offscreen",
@@ -76,6 +93,11 @@ async function persistRuntimeState(
     updatedAt: timestamp,
   };
 
+  if (!hasMaterialRuntimeStateChange(runtimeState, nextRuntimeState)) {
+    return runtimeState;
+  }
+
+  runtimeState = nextRuntimeState;
   await setStoredWebLlmRuntimeState(runtimeState);
   return runtimeState;
 }

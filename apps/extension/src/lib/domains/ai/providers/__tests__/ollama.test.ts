@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   fetchWithTimeout: vi.fn(),
   readJsonWithTimeout: vi.fn(),
   setStoredAiProviderState: vi.fn(),
+  reportSuppressedError: vi.fn(),
 }));
 
 vi.mock("ollama-ai-provider-v2", () => ({
@@ -30,6 +31,10 @@ vi.mock("~/lib/domains/ai/runtime/healthcheck", () => ({
 
 vi.mock("~/lib/domains/ai/runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
+}));
+
+vi.mock("~/lib/support/shared/errors", () => ({
+  reportSuppressedError: mocks.reportSuppressedError,
 }));
 
 vi.mock("~/lib/support/shared/logger", () => ({
@@ -61,6 +66,7 @@ describe("ollama ai provider", () => {
   function mockReadyOllamaEndpoint(model = "llama3.2:3b") {
     mocks.fetchWithTimeout.mockImplementation(
       mockFetchForUrls({
+        "/api/version": { ok: true, status: 200 },
         "/api/chat": { ok: true, status: 200 },
         "/api/tags": { ok: true, status: 200 },
       }),
@@ -111,9 +117,10 @@ describe("ollama ai provider", () => {
     await expect(ollamaAiProvider.ensureReady?.()).rejects.toThrow(/OLLAMA_ORIGINS/);
   });
 
-  it("reports origin blocked when GET endpoints succeed but chat API returns 403", async () => {
+  it("uses the version endpoint as the status-only connectivity signal", async () => {
     mocks.fetchWithTimeout.mockImplementation(
       mockFetchForUrls({
+        "/api/version": { ok: true, status: 200 },
         "/api/chat": { ok: false, status: 403 },
         "/api/tags": { ok: true, status: 200 },
       }),
@@ -123,10 +130,64 @@ describe("ollama ai provider", () => {
     });
 
     const inspection = await inspectOllamaEndpoint(DEFAULT_OLLAMA_BASE_URL);
+    const requestedUrls = mocks.fetchWithTimeout.mock.calls.map((call) => call[0]);
+
+    expect(inspection.available).toBe(true);
+    expect(requestedUrls[0]).toBe(`${DEFAULT_OLLAMA_BASE_URL}/api/version`);
+    expect(requestedUrls).not.toContain(`${DEFAULT_OLLAMA_BASE_URL}/api/chat`);
+  });
+
+  it("keeps Ollama reachable when the local server is started without pulled models", async () => {
+    mocks.fetchWithTimeout.mockImplementation(
+      mockFetchForUrls({
+        "/api/version": { ok: true, status: 200 },
+      }),
+    );
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [],
+    });
+
+    const inspection = await inspectOllamaEndpoint(DEFAULT_OLLAMA_BASE_URL);
+
+    expect(inspection.available).toBe(true);
+    expect(inspection.models).toEqual([]);
+    expect(inspection.message).toContain("Pull a model first");
+  });
+
+  it("treats a refused local endpoint as offline without logging the failed probe", async () => {
+    mocks.fetchWithTimeout.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const inspection = await inspectOllamaEndpoint(DEFAULT_OLLAMA_BASE_URL);
 
     expect(inspection.available).toBe(false);
-    expect(inspection.message).toContain("OLLAMA_ORIGINS");
-    expect(inspection.message).toContain("chrome-extension://test-extension-id");
+    expect(inspection.message).toContain(DEFAULT_OLLAMA_BASE_URL);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledWith(
+      `${DEFAULT_OLLAMA_BASE_URL}/api/version`,
+      { method: "GET" },
+      expect.any(Number),
+    );
+    expect(mocks.reportSuppressedError).not.toHaveBeenCalled();
+  });
+
+  it("does not POST to chat during a status-only endpoint inspection", async () => {
+    mocks.fetchWithTimeout.mockImplementation(
+      mockFetchForUrls({
+        "/api/version": { ok: true, status: 200 },
+        "/api/chat": { ok: false, status: 400 },
+        "/api/tags": { ok: true, status: 200 },
+      }),
+    );
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [{ name: "test-model" }],
+    });
+
+    const inspection = await inspectOllamaEndpoint(DEFAULT_OLLAMA_BASE_URL);
+    const requestedUrls = mocks.fetchWithTimeout.mock.calls.map((call) => call[0]);
+
+    expect(inspection.available).toBe(true);
+    expect(requestedUrls[0]).toBe(`${DEFAULT_OLLAMA_BASE_URL}/api/version`);
+    expect(requestedUrls).not.toContain(`${DEFAULT_OLLAMA_BASE_URL}/api/chat`);
   });
 
   it("keeps translation language metadata out of the user text", async () => {

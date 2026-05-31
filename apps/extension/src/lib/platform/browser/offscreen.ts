@@ -2,6 +2,7 @@ import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/m
 import { supportsOffscreen } from "~/lib/platform/browser/target";
 
 const OFFSCREEN_URL = "/offscreen.html";
+const OFFSCREEN_MESSAGE_RETRY_DELAYS_MS = [0, 25, 100] as const;
 
 type OffscreenReason =
   | "AUDIO_PLAYBACK"
@@ -28,6 +29,52 @@ interface OffscreenDocumentApi {
 interface ChromeOffscreenApi {
   runtime: OffscreenRuntimeApi;
   offscreen?: OffscreenDocumentApi;
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function isTransientOffscreenMessageError(error: unknown): boolean {
+  const message = getErrorMessage(error);
+  return (
+    message.includes("Could not establish connection. Receiving end does not exist") ||
+    message.includes("message channel closed before a response was received")
+  );
+}
+
+async function waitForOffscreenRetry(delayMs: number): Promise<void> {
+  if (delayMs <= 0) {
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, delayMs);
+  });
+}
+
+async function sendOffscreenTaskMessage(
+  payload: OffscreenTaskPayload,
+): Promise<{ ok?: boolean; error?: string; data?: unknown } | undefined> {
+  let lastError: unknown;
+
+  for (const delayMs of OFFSCREEN_MESSAGE_RETRY_DELAYS_MS) {
+    await waitForOffscreenRetry(delayMs);
+
+    try {
+      return await browser.runtime.sendMessage({
+        type: "offscreen.task.local",
+        payload,
+      });
+    } catch (error: unknown) {
+      lastError = error;
+      if (!isTransientOffscreenMessageError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 export async function ensureOffscreenDocument(
@@ -82,10 +129,7 @@ export async function runOffscreenTask(
     "Host WebLLM runtime lifecycle and heavy translation tasks away from popup and content script surfaces.",
   );
 
-  const response = await browser.runtime.sendMessage({
-    type: "offscreen.task.local",
-    payload,
-  });
+  const response = await sendOffscreenTaskMessage(payload);
 
   if (!response?.ok) {
     throw new Error(response?.error ?? "Offscreen task failed");

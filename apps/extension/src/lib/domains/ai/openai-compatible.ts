@@ -1,5 +1,9 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
+import {
+  generateWithOpenAiOAuthProvider,
+  translateWithOpenAiOAuthProvider,
+} from "~/lib/domains/ai/openai-codex-responses";
 import type {
   AiGenerateInput,
   AiGenerateResult,
@@ -36,6 +40,10 @@ export async function generateWithOpenAiCompatibleProvider(
   config: ResolvedAiExecutionConfig,
   input: AiGenerateInput,
 ): Promise<AiGenerateResult> {
+  if (config.auth?.type === "openai-oauth") {
+    return generateWithOpenAiOAuthProvider(config, input);
+  }
+
   if (!config.baseUrl) {
     throw new Error(`${config.providerLabel} requires a configured base URL.`);
   }
@@ -75,6 +83,10 @@ export async function translateWithOpenAiCompatibleProvider(
   config: ResolvedAiExecutionConfig,
   input: AiTranslateInput,
 ): Promise<AiTranslateResult> {
+  if (config.auth?.type === "openai-oauth") {
+    return translateWithOpenAiOAuthProvider(config, input);
+  }
+
   const result = await generateWithOpenAiCompatibleProvider(config, {
     system: "You translate text. Return only the translated text.",
     prompt: [

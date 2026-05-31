@@ -145,8 +145,18 @@ describe("createSettingsActionHandlers", () => {
     };
     const saveSelectedFallbackProviderConfigFieldValue = vi.fn(async () => savedSummary);
     const saveProviderModel = vi.fn(async () => savedSummary);
-    const saveAiProviderApiKeyValue = vi.fn(async () => savedSummary);
-    const clearAiProviderApiKeyAction = vi.fn(async () => savedSummary);
+    const connectAiProviderApiKeyValue = vi.fn(async () => savedSummary);
+    const connectOpenAiOAuthValue = vi.fn(async () => savedSummary);
+    const connectOpenAiOAuthDeviceCodeValue = vi.fn(async () => savedSummary);
+    const connectLocalServerProvider = vi.fn(async () => savedSummary);
+    const disconnectAiProviderAction = vi.fn(async () => savedSummary);
+    const requestOpenAiOAuthDeviceCodeAction = vi.fn(async () => ({
+      verificationUrl: "https://auth.openai.com/codex/device",
+      userCode: "ABCD-1234",
+      deviceAuthId: "device-123",
+      intervalSeconds: 1,
+      expiresAt: "2026-05-31T00:00:00.000Z",
+    }));
     const connectWebLlmProvider = vi.fn(async () => savedSummary);
     const connectWasmNmtProvider = vi.fn(async () => savedSummary);
     const initializeWebLlmProvider = vi.fn(async () => savedSummary);
@@ -154,8 +164,12 @@ describe("createSettingsActionHandlers", () => {
     const handlers = createSettingsActionHandlers(runAction, {
       saveSelectedFallbackProviderConfigFieldValue,
       saveProviderModel,
-      saveAiProviderApiKeyValue,
-      clearAiProviderApiKeyAction,
+      connectAiProviderApiKeyValue,
+      connectOpenAiOAuthValue,
+      connectOpenAiOAuthDeviceCodeValue,
+      connectLocalServerProvider,
+      disconnectAiProviderAction,
+      requestOpenAiOAuthDeviceCodeAction,
       connectWebLlmProvider,
       connectWasmNmtProvider,
       initializeWebLlmProvider,
@@ -165,6 +179,10 @@ describe("createSettingsActionHandlers", () => {
     void handlers.providerWorkspace.onConnectFallbackApiKey("deepl", "deepl-key");
     void handlers.providerWorkspace.onConnectAiProviderApiKey("openai", "sk-openai");
     void handlers.providerWorkspace.onDisconnectAiProvider("openai");
+    void handlers.providerWorkspace.onConnectOpenAiOAuth();
+    const deviceCode = await handlers.providerWorkspace.onStartOpenAiOAuthDeviceCode();
+    void handlers.providerWorkspace.onConnectOpenAiOAuthDeviceCode(deviceCode);
+    void handlers.providerWorkspace.onConnectLocalServerProvider("lmstudio");
     void handlers.providerWorkspace.onConnectWebLlmRuntime();
     void handlers.providerWorkspace.onConnectWasmNmtRuntime();
     void handlers.providerWorkspace.onProviderConfigFieldChange(
@@ -184,11 +202,16 @@ describe("createSettingsActionHandlers", () => {
       "deepl API key",
       "openai API key",
       "openai disconnect",
+      "openai OAuth",
+      "openai OAuth device code",
+      "lmstudio local server",
       "WebLLM connect",
       "WASM NMT connect",
       "lmstudio model",
       "ollama model",
     ]);
+    expect(capturedActions[1]?.successMessage).toBe("openai connected.");
+    expect(capturedActions[3]?.successMessage).toBe("openai connected.");
     for (const action of capturedActions) {
       await expect(action.action()).resolves.toEqual(savedSummary);
     }
@@ -197,8 +220,12 @@ describe("createSettingsActionHandlers", () => {
       "apiKeyRef",
       "deepl-key",
     );
-    expect(saveAiProviderApiKeyValue).toHaveBeenCalledWith("openai", "sk-openai");
-    expect(clearAiProviderApiKeyAction).toHaveBeenCalledWith("openai");
+    expect(connectAiProviderApiKeyValue).toHaveBeenCalledWith("openai", "sk-openai");
+    expect(disconnectAiProviderAction).toHaveBeenCalledWith("openai");
+    expect(connectOpenAiOAuthValue).toHaveBeenCalledOnce();
+    expect(requestOpenAiOAuthDeviceCodeAction).toHaveBeenCalledOnce();
+    expect(connectOpenAiOAuthDeviceCodeValue).toHaveBeenCalledWith(deviceCode);
+    expect(connectLocalServerProvider).toHaveBeenCalledWith("lmstudio");
     expect(connectWebLlmProvider).toHaveBeenCalledOnce();
     expect(connectWasmNmtProvider).toHaveBeenCalledOnce();
     expect(initializeWebLlmProvider).not.toHaveBeenCalled();

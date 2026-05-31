@@ -150,6 +150,7 @@ export type ProviderWorkspaceTone = "neutral" | "accent" | "success";
 export type ProviderWorkspaceConnectKind =
   | "ai-api-key"
   | "fallback-api-key"
+  | "local-server"
   | "endpoint"
   | "runtime"
   | "none";
@@ -160,6 +161,9 @@ export interface ProviderWorkspaceConnectModel {
   description: string;
   primaryLabel: string;
   hasCredential: boolean;
+  hasOAuthCredential?: boolean;
+  authMode?: "api-key" | "oauth";
+  oauthExpiresAt?: string;
   credentialMasked?: string;
   fallbackApiKeyValue?: string;
 }
@@ -458,6 +462,10 @@ function getProviderConfigFieldSelectOptions(
 
   if (providerId === "ollama") {
     return createStringSelectOptions(summary.ollama.modelOptions);
+  }
+
+  if (providerId === "lmstudio") {
+    return createStringSelectOptions(summary.lmstudio.modelOptions);
   }
 
   return createStringSelectOptions(field.suggestions);
@@ -808,6 +816,10 @@ function hasConfigurableEndpoint(fallbackProvider: FallbackProviderCardModel | n
   );
 }
 
+function isLocalServerProvider(providerId: string): boolean {
+  return providerId === "ollama" || providerId === "lmstudio";
+}
+
 function hasWebLlmRuntimeConnection(
   runtimeState: AppSettingsSummary["runtime"]["webllmRuntimeState"],
 ): boolean {
@@ -850,24 +862,54 @@ function hasRuntimeConnection(providerId: string, summary: AppSettingsSummary): 
   return false;
 }
 
+function hasLocalServerConnection(providerId: string, summary: AppSettingsSummary): boolean {
+  if (providerId === "ollama") {
+    return summary.ollama.reachable;
+  }
+
+  if (providerId === "lmstudio") {
+    return summary.lmstudio.reachable;
+  }
+
+  return false;
+}
+
 function createProviderWorkspaceConnectModel(input: {
   providerId: string;
   label: string;
   fallbackProvider: FallbackProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   runtimeConnected: boolean;
+  localServerConnected: boolean;
 }): ProviderWorkspaceConnectModel {
   const fallbackApiKeyField = getFallbackApiKeyField(input.fallbackProvider);
   const fallbackApiKeyValue = String(fallbackApiKeyField?.value ?? "");
 
+  if (isLocalServerProvider(input.providerId) && hasConfigurableEndpoint(input.fallbackProvider)) {
+    return {
+      kind: "local-server",
+      title: `Connect ${input.label}`,
+      description: `${input.label} is connected by checking whether its local server is running. Start ${input.label} locally, then check again.`,
+      primaryLabel: "Check local server",
+      hasCredential: input.localServerConnected,
+    };
+  }
+
   if (input.aiProvider?.transport === "http-api") {
+    const credential = input.aiProvider.credential;
+    const supportsOAuth = input.aiProvider.id === "openai";
     return {
       kind: "ai-api-key",
       title: `Connect ${input.label}`,
-      description: `${input.label} uses a provider-specific API key for model gateway requests.`,
-      primaryLabel: "Continue",
-      hasCredential: input.aiProvider.credential.hasApiKey,
-      credentialMasked: input.aiProvider.credential.apiKeyMasked,
+      description: supportsOAuth
+        ? `${input.label} can connect with OpenAI OAuth or a provider-specific API key.`
+        : `${input.label} uses a provider-specific API key for model gateway requests.`,
+      primaryLabel: supportsOAuth ? "Continue with OpenAI" : "Continue",
+      hasCredential: credential.hasApiKey || credential.hasOAuth,
+      hasOAuthCredential: credential.hasOAuth,
+      authMode: credential.authMode,
+      oauthExpiresAt: credential.oauthExpiresAt,
+      credentialMasked: credential.apiKeyMasked,
     };
   }
 
@@ -898,7 +940,7 @@ function createProviderWorkspaceConnectModel(input: {
       title: `Connect ${input.label}`,
       description: `${input.label} connects through endpoint and model settings in the provider configuration.`,
       primaryLabel: "Continue",
-      hasCredential: input.fallbackProvider?.state === "ready",
+      hasCredential: input.localServerConnected || input.fallbackProvider?.state === "ready",
     };
   }
 
@@ -921,7 +963,7 @@ function isProviderConnected(input: {
   }
 
   if (input.connect.kind === "ai-api-key") {
-    return input.aiProvider?.credential.hasApiKey ?? false;
+    return Boolean(input.aiProvider?.credential.hasApiKey || input.aiProvider?.credential.hasOAuth);
   }
 
   if (input.connect.kind === "fallback-api-key") {
@@ -929,6 +971,14 @@ function isProviderConnected(input: {
   }
 
   if (input.connect.kind === "runtime") {
+    return input.connect.hasCredential;
+  }
+
+  if (input.connect.kind === "local-server") {
+    return input.connect.hasCredential;
+  }
+
+  if (input.connect.kind === "endpoint") {
     return input.connect.hasCredential;
   }
 
@@ -971,6 +1021,10 @@ function createProviderWorkspace(
       ...(fallbackProvider?.badges ?? []),
       aiProvider?.catalogSource,
       aiProvider?.transport,
+      aiProvider?.credential.authMode === "oauth" || aiProvider?.credential.hasOAuth
+        ? "OAuth"
+        : undefined,
+      aiProvider?.credential.hasApiKey ? "API key" : undefined,
     ].filter((badge, index, collection): badge is string =>
       Boolean(badge && collection.indexOf(badge) === index),
     );
@@ -980,6 +1034,7 @@ function createProviderWorkspace(
       fallbackProvider,
       aiProvider,
       runtimeConnected: hasRuntimeConnection(providerId, summary),
+      localServerConnected: hasLocalServerConnection(providerId, summary),
     });
 
     return {

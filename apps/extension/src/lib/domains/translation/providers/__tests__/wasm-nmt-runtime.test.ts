@@ -327,6 +327,21 @@ describe("wasm nmt runtime", () => {
     );
   });
 
+  it("does not persist unchanged runtime state during status refreshes", async () => {
+    const { getRuntimeState } = await import("../wasm-nmt-runtime");
+
+    await getRuntimeState({
+      registryUrl: "https://example.com/index.json",
+    });
+    storageMock.setStoredWasmNmtRuntimeState.mockClear();
+
+    await getRuntimeState({
+      registryUrl: "https://example.com/index.json",
+    });
+
+    expect(storageMock.setStoredWasmNmtRuntimeState).not.toHaveBeenCalled();
+  });
+
   it("recovers stale in-flight language pair progress during status refreshes", async () => {
     storageMock.state = {
       state: "downloading",

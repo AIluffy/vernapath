@@ -313,6 +313,18 @@ export interface AiCatalogSnapshot {
 export interface AiProviderCredentialEntry {
   apiKey?: string;
   headers?: Record<string, string>;
+  oauth?: AiProviderOAuthCredential;
+  authMode?: "api-key" | "oauth";
+}
+
+export interface AiProviderOAuthCredential {
+  provider: "openai";
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: string;
+  tokenType?: "Bearer";
+  scope?: string;
+  accountId?: string;
 }
 
 export interface AiCredentialStore {
@@ -356,6 +368,13 @@ export interface ResolvedAiExecutionConfig {
   healthcheckPath?: string;
   loadPolicy?: ExecutionProviderLoadPolicy;
   generation?: AiModelOptions;
+  auth?: {
+    type: "openai-oauth";
+    accessToken: string;
+    refreshToken?: string;
+    expiresAt?: string;
+    accountId?: string;
+  };
 }
 
 export interface AiGatewayCandidate extends ResolvedAiExecutionConfig {

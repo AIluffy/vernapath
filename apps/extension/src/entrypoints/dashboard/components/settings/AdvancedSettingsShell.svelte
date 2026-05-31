@@ -33,7 +33,6 @@
 {#if activeSection === "engines"}
   <ProviderWorkspaceSection
     value={value.providerWorkspace}
-    providerSettings={value.providersExperimental}
     customProviders={value.providersExperimental.customProviders}
     actions={settingsActions.providerWorkspace}
     busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}

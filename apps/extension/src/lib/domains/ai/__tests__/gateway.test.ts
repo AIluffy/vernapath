@@ -21,6 +21,7 @@ const gatewayState = vi.hoisted(() => ({
   ollamaTranslateResults: [] as Array<AiTranslateResult | Error>,
   webllmGenerateResults: [] as Array<AiGenerateResult | Error>,
   webllmTranslateResults: [] as Array<AiTranslateResult | Error>,
+  credentialByProvider: new Map<string, unknown>(),
 }));
 
 function shiftProviderResult<TResult>(queue: Array<TResult | Error>, label: string): TResult {
@@ -45,8 +46,17 @@ vi.mock("~/lib/domains/ai/catalog", () => ({
 }));
 
 vi.mock("~/lib/domains/ai/credentials", () => ({
-  getAiProviderCredentials: async () => null,
+  getAiProviderCredentials: async (providerId: string) =>
+    gatewayState.credentialByProvider.get(providerId) ?? null,
 }));
+
+vi.mock("~/lib/domains/ai/openai-oauth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../openai-oauth")>();
+  return {
+    ...actual,
+    getFreshOpenAiOAuthCredential: async (oauth: unknown) => oauth,
+  };
+});
 
 vi.mock("~/lib/domains/ai/health", () => ({
   getAiProviderHealthSnapshot: async (providerId: string) =>
@@ -192,6 +202,7 @@ describe("ai gateway resolved execution", () => {
     gatewayState.ollamaTranslateResults = [];
     gatewayState.webllmGenerateResults = [];
     gatewayState.webllmTranslateResults = [];
+    gatewayState.credentialByProvider = new Map();
   });
 
   it("translates successfully with a single resolved provider and model", async () => {
@@ -337,5 +348,48 @@ describe("ai gateway resolved execution", () => {
     });
 
     expect(candidates.map((candidate) => candidate.providerId)).toEqual(["webllm"]);
+  });
+
+  it("resolves OpenAI OAuth through the Codex backend path without API key headers", async () => {
+    gatewayState.credentialByProvider.set("openai", {
+      apiKey: "sk-openai",
+      oauth: {
+        provider: "openai",
+        accessToken: "oauth-token",
+        refreshToken: "refresh-token",
+        expiresAt: "2026-05-31T00:00:00.000Z",
+        accountId: "account-123",
+      },
+      authMode: "oauth",
+    });
+
+    const resolved = await resolveAiProviderExecutionConfig(
+      {
+        providerId: "openai",
+        modelId: "gpt-4.1-mini",
+        baseUrl: "https://api.openai.example/v1",
+        transport: "http-api",
+      },
+      {
+        task: "translation",
+        settings: createSettings({}),
+      },
+    );
+
+    expect(resolved).toEqual(
+      expect.objectContaining({
+        providerId: "openai",
+        baseUrl: "https://chatgpt.com/backend-api",
+        healthcheckPath: "/codex/responses",
+        auth: {
+          type: "openai-oauth",
+          accessToken: "oauth-token",
+          refreshToken: "refresh-token",
+          expiresAt: "2026-05-31T00:00:00.000Z",
+          accountId: "account-123",
+        },
+      }),
+    );
+    expect(resolved.headers?.Authorization).toBeUndefined();
   });
 });

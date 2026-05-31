@@ -27,14 +27,62 @@ function normalizeCredentialEntry(
 
   const apiKey = entry.apiKey?.trim();
   const headers = normalizeHeaders(entry.headers);
-  if (!apiKey && !headers) {
+  const oauth = normalizeOAuthCredential(entry.oauth);
+  const authMode = normalizeAuthMode(entry.authMode, {
+    hasApiKey: Boolean(apiKey),
+    hasOAuth: Boolean(oauth),
+  });
+  if (!apiKey && !headers && !oauth) {
     return undefined;
   }
 
   return {
     apiKey: apiKey || undefined,
     headers,
+    oauth,
+    authMode,
   };
+}
+
+function normalizeOAuthCredential(
+  oauth: AiProviderCredentialEntry["oauth"] | undefined,
+): AiProviderCredentialEntry["oauth"] | undefined {
+  const accessToken = oauth?.accessToken?.trim();
+  if (!oauth || oauth.provider !== "openai" || !accessToken) {
+    return undefined;
+  }
+
+  return {
+    provider: "openai",
+    accessToken,
+    refreshToken: oauth.refreshToken?.trim() || undefined,
+    expiresAt: oauth.expiresAt?.trim() || undefined,
+    tokenType: oauth.tokenType === "Bearer" ? "Bearer" : undefined,
+    scope: oauth.scope?.trim() || undefined,
+    accountId: oauth.accountId?.trim() || undefined,
+  };
+}
+
+function normalizeAuthMode(
+  authMode: AiProviderCredentialEntry["authMode"] | undefined,
+  credentialState: {
+    hasApiKey: boolean;
+    hasOAuth: boolean;
+  },
+): AiProviderCredentialEntry["authMode"] | undefined {
+  if (authMode === "oauth" && credentialState.hasOAuth) {
+    return "oauth";
+  }
+
+  if (authMode === "api-key" && credentialState.hasApiKey) {
+    return "api-key";
+  }
+
+  if (credentialState.hasOAuth) {
+    return "oauth";
+  }
+
+  return credentialState.hasApiKey ? "api-key" : undefined;
 }
 
 function normalizeCredentialStore(
@@ -110,13 +158,25 @@ export async function clearAiProviderCredentials(providerId: string): Promise<Ai
 export function getMaskedAiCredentialState(entry: AiProviderCredentialEntry | null): {
   hasApiKey: boolean;
   apiKeyMasked?: string;
+  hasOAuth: boolean;
+  oauthProvider?: "openai";
+  oauthExpiresAt?: string;
+  authMode?: "api-key" | "oauth";
   headerCount: number;
 } {
   const apiKey = entry?.apiKey?.trim();
+  const hasOAuth = Boolean(entry?.oauth?.accessToken?.trim());
+  const baseState = {
+    hasOAuth,
+    oauthProvider: hasOAuth ? entry?.oauth?.provider : undefined,
+    oauthExpiresAt: entry?.oauth?.expiresAt,
+    authMode: entry?.authMode,
+    headerCount: Object.keys(entry?.headers ?? {}).length,
+  };
   if (!apiKey) {
     return {
       hasApiKey: false,
-      headerCount: Object.keys(entry?.headers ?? {}).length,
+      ...baseState,
     };
   }
 
@@ -126,6 +186,6 @@ export function getMaskedAiCredentialState(entry: AiProviderCredentialEntry | nu
       apiKey.length <= 8
         ? `${apiKey.slice(0, 2)}***`
         : `${apiKey.slice(0, 4)}***${apiKey.slice(-2)}`,
-    headerCount: Object.keys(entry?.headers ?? {}).length,
+    ...baseState,
   };
 }

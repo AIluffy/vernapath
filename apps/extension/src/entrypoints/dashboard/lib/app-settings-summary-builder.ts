@@ -7,7 +7,7 @@ import { getAiCredentialStore, getMaskedAiCredentialState } from "~/lib/domains/
 import { getAiHealthStore } from "~/lib/domains/ai/health";
 import type { AiCatalogProvider } from "~/lib/domains/ai/types";
 import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
-import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
+import { inspectLmStudioEndpoint } from "~/lib/domains/ai/providers/lmstudio-models";
 import { resolveRuntimePolicy } from "~/lib/support/runtime-policy";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
@@ -252,20 +252,6 @@ function buildFallbackProviderConfigFields(
   }));
 }
 
-async function listSelectedLmStudioModels(
-  settings: AppSettingsSnapshot,
-  credentialStore: Awaited<ReturnType<typeof getAiCredentialStore>>,
-): Promise<string[]> {
-  if (settings.fallbackTranslation.selection.selectedProviderId !== "lmstudio") {
-    return [];
-  }
-
-  return listLmStudioModels(
-    settings.fallbackTranslation.providerConfigs.lmstudio?.baseUrl,
-    credentialStore.providers?.lmstudio ?? null,
-  );
-}
-
 export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const settings = await getAppSettingsSnapshot();
   const policy = resolveRuntimePolicy(settings);
@@ -277,9 +263,10 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   ]);
   const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
   const ollamaBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
-  const [ollamaInspection, lmstudioModelOptions] = await Promise.all([
+  const lmstudioSettings = getProviderSettingsEntry(settings, "lmstudio");
+  const [ollamaInspection, lmstudioInspection] = await Promise.all([
     inspectOllamaEndpoint(ollamaBaseUrl),
-    listSelectedLmStudioModels(settings, credentialStore),
+    inspectLmStudioEndpoint(lmstudioSettings.baseUrl, null),
   ]);
   const parsedBaseUrl = parseOllamaBaseUrl(ollamaBaseUrl);
   const providers = runtime.providers;
@@ -298,7 +285,7 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const fallbackProviderConfigFields = buildFallbackProviderConfigFields(
     settings,
     ollamaInspection.models,
-    lmstudioModelOptions,
+    lmstudioInspection.models,
   );
 
   return {
@@ -325,6 +312,14 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       selectedModel: ollamaSettings.model || ollamaInspection.detectedModel || "",
       detectedModel: ollamaInspection.detectedModel,
       message: ollamaInspection.message,
+    },
+    lmstudio: {
+      baseUrl: lmstudioInspection.baseUrl,
+      reachable: lmstudioInspection.available,
+      modelOptions: lmstudioInspection.models,
+      selectedModel: lmstudioSettings.model || lmstudioInspection.detectedModel || "",
+      detectedModel: lmstudioInspection.detectedModel,
+      message: lmstudioInspection.message,
     },
     webllmCachedModels: runtime.webllmCachedModels,
     diagnostics: createDiagnostics(runtime),

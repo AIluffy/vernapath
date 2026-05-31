@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   getAiSettings: vi.fn(),
+  getAiCredentialStore: vi.fn(async () => ({ providers: {} })),
   getSettings: vi.fn(),
   getTranslationSettings: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
@@ -13,6 +14,13 @@ const mocks = vi.hoisted(() => ({
   getRegisteredTranslationProviders: vi.fn(),
   getFallbackProviderConfig: vi.fn(),
   readJsonWithTimeout: vi.fn(),
+  clearAiProviderCredentials: vi.fn(),
+  completeOpenAiDeviceAuthorization: vi.fn(),
+  connectOpenAiOAuthWithPopup: vi.fn(),
+  getAiProviderCredentials: vi.fn(),
+  refreshAiGatewayProviderHealth: vi.fn(),
+  requestOpenAiDeviceAuthorization: vi.fn(),
+  setAiProviderCredentials: vi.fn(),
 }));
 
 vi.mock("~/lib/domains/ai/providers/ollama", () => ({
@@ -38,14 +46,22 @@ vi.mock("~/lib/domains/ai/catalog", () => ({
 }));
 
 vi.mock("~/lib/domains/ai/credentials", () => ({
-  clearAiProviderCredentials: vi.fn(),
-  getAiCredentialStore: vi.fn(async () => ({})),
+  clearAiProviderCredentials: mocks.clearAiProviderCredentials,
+  getAiCredentialStore: mocks.getAiCredentialStore,
+  getAiProviderCredentials: mocks.getAiProviderCredentials,
   getMaskedAiCredentialState: vi.fn(() => undefined),
-  setAiProviderCredentials: vi.fn(),
+  setAiProviderCredentials: mocks.setAiProviderCredentials,
 }));
 
 vi.mock("~/lib/domains/ai/gateway", () => ({
-  refreshAiGatewayProviderHealth: vi.fn(),
+  refreshAiGatewayProviderHealth: mocks.refreshAiGatewayProviderHealth,
+}));
+
+vi.mock("~/lib/domains/ai/openai-oauth", () => ({
+  completeOpenAiDeviceAuthorization: mocks.completeOpenAiDeviceAuthorization,
+  connectOpenAiOAuthWithPopup: mocks.connectOpenAiOAuthWithPopup,
+  OPENAI_OAUTH_PROVIDER_ID: "openai",
+  requestOpenAiDeviceAuthorization: mocks.requestOpenAiDeviceAuthorization,
 }));
 
 vi.mock("~/lib/domains/ai/health", () => ({
@@ -216,7 +232,13 @@ vi.mock("~/lib/domains/language/common-language-options", () => ({
 }));
 
 import {
+  connectLocalServerProvider,
+  connectOpenAiOAuthDeviceCodeValue,
+  connectOpenAiOAuthValue,
+  connectAiProviderApiKeyValue,
+  disconnectAiProviderAction,
   getAppSettingsSummary,
+  requestOpenAiOAuthDeviceCodeAction,
   saveSelectedFallbackProviderConfigFieldValue,
   saveSelectedFallbackProviderValue,
 } from "../app-settings-service";
@@ -349,6 +371,7 @@ describe("getAppSettingsSummary", () => {
     };
     mocks.getSettings.mockResolvedValue(settings);
     mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getAiCredentialStore.mockResolvedValue({ providers: {} });
     mocks.getTranslationSettings.mockResolvedValue(settings);
     mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
     mocks.getRegisteredTranslationProviders.mockReturnValue([{ id: "lmstudio" }]);
@@ -391,13 +414,278 @@ describe("getAppSettingsSummary", () => {
   it("adds LM Studio model suggestions to selected fallback config fields", async () => {
     const summary = await getAppSettingsSummary();
 
-    expect(mocks.readJsonWithTimeout).toHaveBeenCalledWith("http://localhost:1234/api/v1/models", {
-      method: "GET",
-    });
+    expect(mocks.readJsonWithTimeout).toHaveBeenCalledWith(
+      "http://localhost:1234/api/v1/models",
+      {
+        method: "GET",
+      },
+      undefined,
+      { reportErrors: false },
+    );
     expect(summary.fallbackProviderConfigFields[0]?.suggestions).toEqual([
       "qwen2.5-7b-instruct",
       "deepseek-r1-distill-qwen-7b",
     ]);
+    expect(summary.lmstudio).toEqual(
+      expect.objectContaining({
+        baseUrl: "http://localhost:1234/v1",
+        reachable: true,
+        detectedModel: "qwen2.5-7b-instruct",
+        modelOptions: ["qwen2.5-7b-instruct", "deepseek-r1-distill-qwen-7b"],
+      }),
+    );
+  });
+
+  it("checks LM Studio local server without sending stored API keys", async () => {
+    mocks.getAiCredentialStore.mockResolvedValueOnce({
+      providers: {
+        lmstudio: {
+          apiKey: "local-secret",
+        },
+      },
+    });
+
+    await getAppSettingsSummary();
+
+    expect(mocks.readJsonWithTimeout).toHaveBeenCalledWith(
+      "http://localhost:1234/api/v1/models",
+      {
+        method: "GET",
+      },
+      undefined,
+      { reportErrors: false },
+    );
+  });
+});
+
+describe("connectLocalServerProvider", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const settings = {
+      ...createSettings(),
+      fallbackTranslation: {
+        selection: {
+          selectedProviderId: "lmstudio",
+        },
+        providerConfigs: {
+          lmstudio: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://localhost:1234/v1",
+            model: "",
+          },
+        },
+      },
+    };
+    mocks.getSettings.mockResolvedValue(settings);
+    mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getAiCredentialStore.mockResolvedValue({ providers: {} });
+    mocks.getTranslationSettings.mockResolvedValue(settings);
+    mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
+    mocks.getRegisteredTranslationProviders.mockReturnValue([{ id: "lmstudio" }]);
+    mocks.inferTranslationProviderDefinition.mockReturnValue({
+      configSchema: [],
+    });
+    mocks.getFallbackProviderConfig.mockReturnValue({
+      baseUrl: "http://localhost:1234/v1",
+      model: "",
+    });
+  });
+
+  it("resolves when the LM Studio local server is reachable", async () => {
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [
+        {
+          type: "llm",
+          key: "qwen2.5-7b-instruct",
+        },
+      ],
+    });
+
+    await expect(connectLocalServerProvider("lmstudio")).resolves.toEqual(
+      expect.objectContaining({
+        lmstudio: expect.objectContaining({
+          reachable: true,
+          detectedModel: "qwen2.5-7b-instruct",
+        }),
+      }),
+    );
+  });
+
+  it("rejects with a start-server prompt when the LM Studio local server is unavailable", async () => {
+    mocks.readJsonWithTimeout.mockResolvedValue(null);
+
+    await expect(connectLocalServerProvider("lmstudio")).rejects.toThrow(
+      "Start LM Studio local server",
+    );
+  });
+});
+
+describe("connectAiProviderApiKeyValue", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const settings = createSettings();
+    mocks.getSettings.mockResolvedValue(settings);
+    mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getTranslationSettings.mockResolvedValue(settings);
+    mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
+    mocks.getRegisteredTranslationProviders.mockReturnValue([]);
+    mocks.getProviderSettingsEntry.mockImplementation(
+      (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
+    );
+    mocks.getFallbackProviderConfig.mockReturnValue({});
+    mocks.readJsonWithTimeout.mockResolvedValue(null);
+    mocks.getAiProviderCredentials.mockResolvedValue(null);
+  });
+
+  it("saves an external provider API key and refreshes provider health", async () => {
+    await connectAiProviderApiKeyValue("openai", " sk-openai ");
+
+    expect(mocks.setAiProviderCredentials).toHaveBeenCalledWith("openai", {
+      apiKey: "sk-openai",
+      authMode: "api-key",
+    });
+    expect(mocks.refreshAiGatewayProviderHealth).toHaveBeenCalledWith("openai");
+    expect(mocks.clearAiProviderCredentials).not.toHaveBeenCalled();
+  });
+
+  it("clears an empty external provider API key without refreshing provider health", async () => {
+    await connectAiProviderApiKeyValue("openai", " ");
+
+    expect(mocks.clearAiProviderCredentials).toHaveBeenCalledWith("openai");
+    expect(mocks.setAiProviderCredentials).not.toHaveBeenCalled();
+    expect(mocks.refreshAiGatewayProviderHealth).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved key when provider health refresh fails", async () => {
+    mocks.refreshAiGatewayProviderHealth.mockRejectedValueOnce(new Error("Provider offline"));
+
+    await expect(connectAiProviderApiKeyValue("openai", "sk-openai")).rejects.toThrow(
+      "Provider offline",
+    );
+
+    expect(mocks.setAiProviderCredentials).toHaveBeenCalledWith("openai", {
+      apiKey: "sk-openai",
+      authMode: "api-key",
+    });
+    expect(mocks.clearAiProviderCredentials).not.toHaveBeenCalled();
+  });
+
+  it("preserves an existing OpenAI OAuth credential when saving an API key", async () => {
+    mocks.getAiProviderCredentials.mockResolvedValue({
+      oauth: {
+        provider: "openai",
+        accessToken: "access-token",
+      },
+      authMode: "oauth",
+    });
+
+    await connectAiProviderApiKeyValue("openai", "sk-openai");
+
+    expect(mocks.setAiProviderCredentials).toHaveBeenCalledWith("openai", {
+      apiKey: "sk-openai",
+      oauth: {
+        provider: "openai",
+        accessToken: "access-token",
+      },
+      authMode: "api-key",
+    });
+  });
+});
+
+describe("OpenAI OAuth actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const settings = createSettings();
+    mocks.getSettings.mockResolvedValue(settings);
+    mocks.getAiSettings.mockResolvedValue(settings.ai);
+    mocks.getTranslationSettings.mockResolvedValue(settings);
+    mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
+    mocks.getRegisteredTranslationProviders.mockReturnValue([]);
+    mocks.getProviderSettingsEntry.mockImplementation(
+      (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
+    );
+    mocks.getFallbackProviderConfig.mockReturnValue({});
+    mocks.readJsonWithTimeout.mockResolvedValue(null);
+    mocks.getAiProviderCredentials.mockResolvedValue(null);
+  });
+
+  it("connects OpenAI OAuth and refreshes provider health", async () => {
+    await connectOpenAiOAuthValue();
+
+    expect(mocks.connectOpenAiOAuthWithPopup).toHaveBeenCalledOnce();
+    expect(mocks.refreshAiGatewayProviderHealth).toHaveBeenCalledWith("openai");
+  });
+
+  it("exposes device-code OAuth start without mutating credentials", async () => {
+    const authorization = {
+      verificationUrl: "https://auth.openai.com/codex/device",
+      userCode: "ABCD-1234",
+      deviceAuthId: "device-123",
+      intervalSeconds: 1,
+      expiresAt: "2026-05-31T00:00:00.000Z",
+    };
+    mocks.requestOpenAiDeviceAuthorization.mockResolvedValue(authorization);
+
+    await expect(requestOpenAiOAuthDeviceCodeAction()).resolves.toBe(authorization);
+    expect(mocks.setAiProviderCredentials).not.toHaveBeenCalled();
+  });
+
+  it("completes device-code OAuth and refreshes provider health", async () => {
+    const authorization = {
+      verificationUrl: "https://auth.openai.com/codex/device",
+      userCode: "ABCD-1234",
+      deviceAuthId: "device-123",
+      intervalSeconds: 1,
+      expiresAt: "2026-05-31T00:00:00.000Z",
+    };
+
+    await connectOpenAiOAuthDeviceCodeValue(authorization);
+
+    expect(mocks.completeOpenAiDeviceAuthorization).toHaveBeenCalledWith(authorization);
+    expect(mocks.refreshAiGatewayProviderHealth).toHaveBeenCalledWith("openai");
+  });
+
+  it("disconnects OpenAI OAuth while preserving a saved API key", async () => {
+    mocks.getAiProviderCredentials.mockResolvedValue({
+      apiKey: "sk-openai",
+      oauth: {
+        provider: "openai",
+        accessToken: "access-token",
+      },
+      authMode: "oauth",
+    });
+
+    await disconnectAiProviderAction("openai");
+
+    expect(mocks.setAiProviderCredentials).toHaveBeenCalledWith("openai", {
+      apiKey: "sk-openai",
+      headers: undefined,
+      authMode: "api-key",
+    });
+    expect(mocks.clearAiProviderCredentials).not.toHaveBeenCalled();
+  });
+
+  it("disconnects OpenAI API key while preserving OAuth when API key is active", async () => {
+    mocks.getAiProviderCredentials.mockResolvedValue({
+      apiKey: "sk-openai",
+      oauth: {
+        provider: "openai",
+        accessToken: "access-token",
+      },
+      authMode: "api-key",
+    });
+
+    await disconnectAiProviderAction("openai");
+
+    expect(mocks.setAiProviderCredentials).toHaveBeenCalledWith("openai", {
+      headers: undefined,
+      oauth: {
+        provider: "openai",
+        accessToken: "access-token",
+      },
+      authMode: "oauth",
+    });
   });
 });
 

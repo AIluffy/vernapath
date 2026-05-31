@@ -24,6 +24,14 @@ function isAnalyzableTabUrl(url?: string): boolean {
   return Boolean(url && /^(https?:|file:)/.test(url));
 }
 
+function isMissingTabError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return /^No tab with id: \d+\.$/.test(error.message);
+}
+
 function toDashboardTargetTabState(tab: CapturableTab): DashboardTargetTabState | null {
   if (tab.id == null || isDashboardPageUrl(tab.url)) {
     return null;
@@ -105,6 +113,11 @@ export async function getLiveDashboardTargetTab(): Promise<LiveDashboardTargetTa
       analyzable: true,
     };
   } catch (error: unknown) {
+    if (isMissingTabError(error)) {
+      await clearDashboardTargetTab();
+      return null;
+    }
+
     reportSuppressedError(
       "dashboard-target",
       "Failed to resolve live dashboard target tab.",

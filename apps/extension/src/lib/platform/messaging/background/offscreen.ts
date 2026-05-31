@@ -22,11 +22,13 @@ export async function handleOffscreenBackgroundMessage(
   try {
     const data = await (async () => {
       if (message.payload.task === "execution.provider-task") {
-        logger.info("Provider task received in background", {
-          providerId: message.payload.providerId,
-          task: message.payload.providerTask,
-          transport: message.payload.providerContext?.transport,
-        });
+        if (message.payload.providerTask !== "provider.get-status") {
+          logger.info("Provider task received in background", {
+            providerId: message.payload.providerId,
+            task: message.payload.providerTask,
+            transport: message.payload.providerContext?.transport,
+          });
+        }
         const result = await dispatchExecutionProviderTask(
           message.payload.providerTask,
           message.payload.providerId,

@@ -1,7 +1,21 @@
 import { refreshAiCatalog } from "~/lib/domains/ai/catalog";
-import { clearAiProviderCredentials, setAiProviderCredentials } from "~/lib/domains/ai/credentials";
+import {
+  clearAiProviderCredentials,
+  getAiProviderCredentials,
+  setAiProviderCredentials,
+} from "~/lib/domains/ai/credentials";
 import { refreshAiGatewayProviderHealth } from "~/lib/domains/ai/gateway";
-import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
+import {
+  completeOpenAiDeviceAuthorization,
+  connectOpenAiOAuthWithPopup,
+  OPENAI_OAUTH_PROVIDER_ID,
+  requestOpenAiDeviceAuthorization,
+  type OpenAiOAuthDeviceAuthorization,
+} from "~/lib/domains/ai/openai-oauth";
+import type {
+  AiProviderCredentialEntry,
+  OpenAiCompatibleProviderConfig,
+} from "~/lib/domains/ai/types";
 import {
   getAiSettings,
   removeAiCustomProvider,
@@ -130,19 +144,108 @@ export async function saveAiProviderApiKeyValue(
   apiKey: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    if (apiKey.trim()) {
-      await setAiProviderCredentials(providerId, {
-        apiKey: apiKey.trim(),
-      });
-      return;
-    }
+    await saveAiProviderApiKeyCredential(providerId, apiKey, {
+      preferApiKey: true,
+    });
+  });
+}
 
-    await clearAiProviderCredentials(providerId);
+export async function connectAiProviderApiKeyValue(
+  providerId: string,
+  apiKey: string,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const saved = await saveAiProviderApiKeyCredential(providerId, apiKey, {
+      preferApiKey: true,
+    });
+    if (saved) {
+      await refreshAiGatewayProviderHealth(providerId);
+    }
   });
 }
 
 export async function clearAiProviderApiKeyAction(providerId: string): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
+    await clearAiProviderCredentials(providerId);
+  });
+}
+
+async function saveAiProviderApiKeyCredential(
+  providerId: string,
+  apiKey: string,
+  options: { preferApiKey: boolean },
+): Promise<boolean> {
+  const normalizedApiKey = apiKey.trim();
+  const current = await getAiProviderCredentials(providerId);
+  const nextCredential: AiProviderCredentialEntry = {
+    ...current,
+    apiKey: normalizedApiKey || undefined,
+    authMode: normalizedApiKey && options.preferApiKey ? "api-key" : current?.authMode,
+  };
+
+  if (normalizedApiKey) {
+    await setAiProviderCredentials(providerId, nextCredential);
+    return true;
+  }
+
+  if (current?.oauth || current?.headers) {
+    await setAiProviderCredentials(providerId, {
+      ...nextCredential,
+      authMode: current.oauth ? "oauth" : undefined,
+    });
+    return false;
+  }
+
+  await clearAiProviderCredentials(providerId);
+  return false;
+}
+
+export async function connectOpenAiOAuthValue(): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await connectOpenAiOAuthWithPopup();
+    await refreshAiGatewayProviderHealth(OPENAI_OAUTH_PROVIDER_ID);
+  });
+}
+
+export async function requestOpenAiOAuthDeviceCodeAction(): Promise<OpenAiOAuthDeviceAuthorization> {
+  return requestOpenAiDeviceAuthorization();
+}
+
+export async function connectOpenAiOAuthDeviceCodeValue(
+  authorization: OpenAiOAuthDeviceAuthorization,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await completeOpenAiDeviceAuthorization(authorization);
+    await refreshAiGatewayProviderHealth(OPENAI_OAUTH_PROVIDER_ID);
+  });
+}
+
+export async function disconnectAiProviderAction(providerId: string): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    const current = await getAiProviderCredentials(providerId);
+    if (providerId !== OPENAI_OAUTH_PROVIDER_ID) {
+      await clearAiProviderCredentials(providerId);
+      return;
+    }
+
+    if (current?.authMode === "oauth" && current.oauth) {
+      await setAiProviderCredentials(providerId, {
+        apiKey: current.apiKey,
+        headers: current.headers,
+        authMode: current.apiKey ? "api-key" : undefined,
+      });
+      return;
+    }
+
+    if (current?.authMode === "api-key" && current.apiKey) {
+      await setAiProviderCredentials(providerId, {
+        headers: current.headers,
+        oauth: current.oauth,
+        authMode: current.oauth ? "oauth" : undefined,
+      });
+      return;
+    }
+
     await clearAiProviderCredentials(providerId);
   });
 }

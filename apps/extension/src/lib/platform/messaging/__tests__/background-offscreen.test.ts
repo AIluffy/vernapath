@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   runOffscreenTask: vi.fn(),
   recordRuntimeSuccess: vi.fn(),
   recordRuntimeFailure: vi.fn(),
+  loggerInfo: vi.fn(),
 }));
 
 vi.mock("~/lib/support/execution-providers/dispatcher", () => ({
@@ -22,6 +23,15 @@ vi.mock("~/lib/platform/browser/offscreen", () => ({
 vi.mock("~/lib/platform/runtime/mode-manager", () => ({
   recordRuntimeSuccess: mocks.recordRuntimeSuccess,
   recordRuntimeFailure: mocks.recordRuntimeFailure,
+}));
+
+vi.mock("~/lib/support/shared/logger", () => ({
+  createLogger: () => ({
+    debug: vi.fn(),
+    error: vi.fn(),
+    info: mocks.loggerInfo,
+    warn: vi.fn(),
+  }),
 }));
 
 import { handleOffscreenBackgroundMessage } from "../background/offscreen";
@@ -92,6 +102,7 @@ describe("background offscreen message handler", () => {
       },
     });
     expect(mocks.runOffscreenTask).not.toHaveBeenCalled();
+    expect(mocks.loggerInfo).not.toHaveBeenCalled();
   });
 
   it("executes single-text translation tasks in the background host context", async () => {

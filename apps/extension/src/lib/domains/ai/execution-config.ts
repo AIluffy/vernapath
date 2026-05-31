@@ -1,5 +1,10 @@
 import { getAiProviderCredentials } from "~/lib/domains/ai/credentials";
 import { createAiModelRef, parseAiModelRef } from "~/lib/domains/ai/model-ref";
+import {
+  getFreshOpenAiOAuthCredential,
+  OPENAI_CODEX_BASE_URL,
+  shouldUseOpenAiOAuthCredential,
+} from "~/lib/domains/ai/openai-oauth";
 import type {
   AiCatalogProvider,
   AiModelRef,
@@ -67,18 +72,22 @@ export async function resolveExecutionConfig(
   }
 
   const credentials = await getAiProviderCredentials(provider.id);
-  const baseUrl =
-    providerOverride?.options?.baseUrl ??
-    customProvider?.options?.baseUrl ??
-    customProvider?.baseUrl ??
-    providerOverride?.apiUrl ??
-    provider.apiUrl;
+  const oauth = shouldUseOpenAiOAuthCredential(provider.id, credentials)
+    ? await getFreshOpenAiOAuthCredential(credentials.oauth)
+    : undefined;
+  const baseUrl = oauth
+    ? OPENAI_CODEX_BASE_URL
+    : (providerOverride?.options?.baseUrl ??
+      customProvider?.options?.baseUrl ??
+      customProvider?.baseUrl ??
+      providerOverride?.apiUrl ??
+      provider.apiUrl);
   const headers = mergeHeaders(
     customProvider?.headers,
     customProvider?.options?.defaultHeaders,
     providerOverride?.options?.defaultHeaders,
     credentials?.headers,
-    credentials?.apiKey ? { Authorization: `Bearer ${credentials.apiKey}` } : undefined,
+    !oauth && credentials?.apiKey ? { Authorization: `Bearer ${credentials.apiKey}` } : undefined,
   );
 
   return {
@@ -96,10 +105,11 @@ export async function resolveExecutionConfig(
       settings.timeoutMs,
     chunkTimeoutMs:
       providerOverride?.options?.chunkTimeoutMs ?? customProvider?.options?.chunkTimeoutMs,
-    healthcheckPath:
-      providerOverride?.options?.healthcheckPath ??
-      customProvider?.options?.healthcheckPath ??
-      "/models",
+    healthcheckPath: oauth
+      ? "/codex/responses"
+      : (providerOverride?.options?.healthcheckPath ??
+        customProvider?.options?.healthcheckPath ??
+        "/models"),
     loadPolicy: providerOverride?.options?.loadPolicy ?? customProvider?.options?.loadPolicy,
     generation:
       task === "translation"
@@ -107,6 +117,15 @@ export async function resolveExecutionConfig(
         : {
             ...modelOptions,
           },
+    auth: oauth
+      ? {
+          type: "openai-oauth",
+          accessToken: oauth.accessToken,
+          refreshToken: oauth.refreshToken,
+          expiresAt: oauth.expiresAt,
+          accountId: oauth.accountId,
+        }
+      : undefined,
   };
 }
 
@@ -142,12 +161,16 @@ export async function resolveSyntheticExecutionConfig(
   }
 
   const credentials = await getAiProviderCredentials(input.providerId);
-  const baseUrl =
-    input.baseUrl ??
-    providerOverride?.options?.baseUrl ??
-    customProvider?.options?.baseUrl ??
-    customProvider?.baseUrl ??
-    providerOverride?.apiUrl;
+  const oauth = shouldUseOpenAiOAuthCredential(input.providerId, credentials)
+    ? await getFreshOpenAiOAuthCredential(credentials.oauth)
+    : undefined;
+  const baseUrl = oauth
+    ? OPENAI_CODEX_BASE_URL
+    : (input.baseUrl ??
+      providerOverride?.options?.baseUrl ??
+      customProvider?.options?.baseUrl ??
+      customProvider?.baseUrl ??
+      providerOverride?.apiUrl);
 
   return {
     providerId: input.providerId,
@@ -162,7 +185,7 @@ export async function resolveSyntheticExecutionConfig(
       customProvider?.options?.defaultHeaders,
       providerOverride?.options?.defaultHeaders,
       credentials?.headers,
-      credentials?.apiKey ? { Authorization: `Bearer ${credentials.apiKey}` } : undefined,
+      !oauth && credentials?.apiKey ? { Authorization: `Bearer ${credentials.apiKey}` } : undefined,
     ),
     timeoutMs:
       providerOverride?.options?.timeoutMs ??
@@ -170,10 +193,11 @@ export async function resolveSyntheticExecutionConfig(
       settings.timeoutMs,
     chunkTimeoutMs:
       providerOverride?.options?.chunkTimeoutMs ?? customProvider?.options?.chunkTimeoutMs,
-    healthcheckPath:
-      providerOverride?.options?.healthcheckPath ??
-      customProvider?.options?.healthcheckPath ??
-      "/models",
+    healthcheckPath: oauth
+      ? "/codex/responses"
+      : (providerOverride?.options?.healthcheckPath ??
+        customProvider?.options?.healthcheckPath ??
+        "/models"),
     loadPolicy: providerOverride?.options?.loadPolicy ?? customProvider?.options?.loadPolicy,
     generation:
       task === "translation"
@@ -181,5 +205,14 @@ export async function resolveSyntheticExecutionConfig(
         : {
             ...modelOptions,
           },
+    auth: oauth
+      ? {
+          type: "openai-oauth",
+          accessToken: oauth.accessToken,
+          refreshToken: oauth.refreshToken,
+          expiresAt: oauth.expiresAt,
+          accountId: oauth.accountId,
+        }
+      : undefined,
   };
 }

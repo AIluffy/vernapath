@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   getProviderSettingsEntry: vi.fn(),
   getTranslationSettings: vi.fn(),
-  probeHttpEndpoint: vi.fn(),
+  readJsonWithTimeout: vi.fn(),
   setStoredAiProviderState: vi.fn(),
 }));
 
@@ -16,7 +16,7 @@ vi.mock("../../runtime/healthcheck", () => {
   return {
     normalizeBaseUrl: (baseUrl?: string, fallback = "http://127.0.0.1:11434") =>
       (baseUrl || fallback).replace(/\/+$/, ""),
-    probeHttpEndpoint: mocks.probeHttpEndpoint,
+    readJsonWithTimeout: mocks.readJsonWithTimeout,
   };
 });
 
@@ -44,7 +44,7 @@ describe("lmstudio ai provider", () => {
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
       return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
-    mocks.probeHttpEndpoint.mockResolvedValue(false);
+    mocks.readJsonWithTimeout.mockResolvedValue(null);
   });
 
   it("defaults to the local endpoint and requires a model before reporting ready", async () => {
@@ -61,6 +61,12 @@ describe("lmstudio ai provider", () => {
       model: "qwen2.5-7b-instruct",
     });
 
+    expect(mocks.readJsonWithTimeout).toHaveBeenCalledWith(
+      "http://localhost:1234/api/v1/models",
+      { method: "GET" },
+      undefined,
+      { reportErrors: false },
+    );
     expect(status.available).toBe(false);
     expect(status.status).toBe("offline");
     expect(status.message).toContain(DEFAULT_LM_STUDIO_BASE_URL);

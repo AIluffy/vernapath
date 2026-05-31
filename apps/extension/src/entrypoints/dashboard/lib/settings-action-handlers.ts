@@ -77,14 +77,20 @@ export function createSettingsActionHandlers(
   const {
     clearAiProviderApiKeyAction,
     clearWasmNmtCachesAction,
+    connectAiProviderApiKeyValue,
+    connectLocalServerProvider,
+    connectOpenAiOAuthDeviceCodeValue,
+    connectOpenAiOAuthValue,
     connectWasmNmtProvider,
     connectWebLlmProvider,
+    disconnectAiProviderAction,
     initializeWasmNmtProvider,
     initializeWebLlmProvider,
     refreshAiCatalogAction,
     refreshAiProviderHealthAction,
     refreshOllamaModels,
     removeAiCustomProviderAction,
+    requestOpenAiOAuthDeviceCodeAction,
     resetAllSettingsAction,
     resetCapabilityCacheAction,
     resetProviderStatesAction,
@@ -360,15 +366,29 @@ export function createSettingsActionHandlers(
         clearFallbackApiKeyValue,
         (providerId) => `${providerId} API key cleared.`,
       ),
-      onConnectAiProviderApiKey: bindResultAction<Parameters<typeof saveAiProviderApiKeyValue>>(
+      onConnectAiProviderApiKey: bindResultAction<Parameters<typeof connectAiProviderApiKeyValue>>(
         (providerId) => `${providerId} API key`,
-        saveAiProviderApiKeyValue,
-        (providerId) => `${providerId} API key saved.`,
+        connectAiProviderApiKeyValue,
+        (providerId) => `${providerId} connected.`,
       ),
-      onDisconnectAiProvider: bindResultAction<Parameters<typeof clearAiProviderApiKeyAction>>(
+      onDisconnectAiProvider: bindResultAction<Parameters<typeof disconnectAiProviderAction>>(
         (providerId) => `${providerId} disconnect`,
-        clearAiProviderApiKeyAction,
+        disconnectAiProviderAction,
         (providerId) => `${providerId} disconnected.`,
+      ),
+      onConnectOpenAiOAuth: bindResultAction<Parameters<typeof connectOpenAiOAuthValue>>(
+        "openai OAuth",
+        connectOpenAiOAuthValue,
+        "openai connected.",
+      ),
+      onStartOpenAiOAuthDeviceCode: requestOpenAiOAuthDeviceCodeAction,
+      onConnectOpenAiOAuthDeviceCode: bindResultAction<
+        Parameters<typeof connectOpenAiOAuthDeviceCodeValue>
+      >("openai OAuth device code", connectOpenAiOAuthDeviceCodeValue, "openai connected."),
+      onConnectLocalServerProvider: bindResultAction<Parameters<typeof connectLocalServerProvider>>(
+        (providerId) => `${providerId} local server`,
+        connectLocalServerProvider,
+        (providerId) => `${providerId} local server connected.`,
       ),
       onConnectWebLlmRuntime: bindResultAction(
         "WebLLM connect",

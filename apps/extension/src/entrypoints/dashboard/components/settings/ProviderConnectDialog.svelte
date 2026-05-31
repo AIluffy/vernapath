@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import X from "@lucide/svelte/icons/x";
   import { Button } from "~/components/ui/button/index.js";
@@ -22,6 +23,12 @@
   let apiKeyDraft = $state<string | null>(null);
   let baseUrlDraft = $state<string | null>(null);
   let modelDraft = $state<string | null>(null);
+  let openAiAuthMethod = $state<"oauth" | "api-key">("oauth");
+  let openAiDeviceAuthorization = $state<
+    Awaited<ReturnType<ProviderWorkspaceActions["onStartOpenAiOAuthDeviceCode"]>> | null
+  >(null);
+  let openAiOAuthError = $state("");
+  let localServerPrompt = $state("");
   let submitting = $state(false);
 
   const baseUrlField = $derived(
@@ -49,8 +56,32 @@
   );
   const runtimeBusy = $derived(Boolean(item.connect.kind === "runtime" && runtimeLoad?.busy));
   const submitDisabled = $derived(submitting || runtimeBusy);
+  const supportsOpenAiOAuth = $derived(
+    item.providerId === "openai" && item.connect.kind === "ai-api-key",
+  );
+  const showApiKeyForm = $derived(!supportsOpenAiOAuth || openAiAuthMethod === "api-key");
   const primaryLabel = $derived(
-    runtimeBusy && runtimeLoad ? runtimeLoad.statusLabel : item.connect.primaryLabel,
+    openAiDeviceAuthorization
+      ? "I've completed sign in"
+      : supportsOpenAiOAuth && openAiAuthMethod === "oauth"
+        ? "Continue with OpenAI"
+        : runtimeBusy && runtimeLoad
+          ? runtimeLoad.statusLabel
+          : item.connect.primaryLabel,
+  );
+  const localServerEndpoint = $derived(baseUrlValue || item.aiProvider?.baseUrl || "");
+  const localServerStatusLabel = $derived(
+    item.connect.hasCredential ? "Server reachable" : "Server not detected",
+  );
+  const localServerTone = $derived<"neutral" | "accent" | "success">(
+    item.connect.hasCredential ? "success" : "neutral",
+  );
+  const localServerHelp = $derived(
+    item.providerId === "lmstudio"
+      ? "Start LM Studio and enable its local server, then check the connection again."
+      : item.providerId === "ollama"
+        ? "Start Ollama locally, then check the connection again."
+        : "Start the local server, then check the connection again.",
   );
 
   function getInitialApiKeyValue(nextItem: ProviderWorkspaceConfigItemModel): string {
@@ -88,6 +119,17 @@
     return true;
   }
 
+  async function connectLocalServerProvider(): Promise<boolean> {
+    localServerPrompt = "";
+    const result = await actions.onConnectLocalServerProvider(providerId());
+    if (didActionSucceed(result)) {
+      return true;
+    }
+
+    localServerPrompt = localServerHelp;
+    return false;
+  }
+
   async function saveEndpointFields(): Promise<boolean> {
     if (baseUrlField && baseUrlValue !== String(baseUrlField.value ?? "")) {
       const result = await actions.onProviderConfigFieldChange(providerId(), "baseUrl", baseUrlValue);
@@ -111,6 +153,45 @@
     return true;
   }
 
+  function describeError(error: unknown, fallback: string): string {
+    return error instanceof Error ? error.message : fallback;
+  }
+
+  function openDeviceVerificationUrl(verificationUrl: string) {
+    globalThis.open?.(verificationUrl, "_blank", "noopener,noreferrer");
+  }
+
+  async function startOpenAiDeviceCodeFallback(): Promise<boolean> {
+    try {
+      openAiDeviceAuthorization = await actions.onStartOpenAiOAuthDeviceCode();
+      openAiOAuthError = "";
+      openDeviceVerificationUrl(openAiDeviceAuthorization.verificationUrl);
+    } catch (error) {
+      openAiOAuthError = describeError(error, "OpenAI device sign-in could not be started.");
+    }
+
+    return false;
+  }
+
+  async function connectOpenAiOAuth(): Promise<boolean> {
+    openAiOAuthError = "";
+    const result = await actions.onConnectOpenAiOAuth();
+    if (didActionSucceed(result)) {
+      return true;
+    }
+
+    return startOpenAiDeviceCodeFallback();
+  }
+
+  async function completeOpenAiDeviceCode(): Promise<boolean> {
+    if (!openAiDeviceAuthorization) {
+      return false;
+    }
+
+    const result = await actions.onConnectOpenAiOAuthDeviceCode(openAiDeviceAuthorization);
+    return didActionSucceed(result);
+  }
+
   async function handleSubmit() {
     if (submitDisabled) {
       return;
@@ -120,7 +201,11 @@
     try {
       let succeeded = true;
 
-      if (item.connect.kind === "ai-api-key") {
+      if (openAiDeviceAuthorization) {
+        succeeded = await completeOpenAiDeviceCode();
+      } else if (supportsOpenAiOAuth && openAiAuthMethod === "oauth") {
+        succeeded = await connectOpenAiOAuth();
+      } else if (item.connect.kind === "ai-api-key") {
         succeeded = didActionSucceed(
           await actions.onConnectAiProviderApiKey(item.providerId, apiKeyValue),
         );
@@ -130,6 +215,8 @@
         );
       } else if (item.connect.kind === "runtime") {
         succeeded = await runRuntimeAction();
+      } else if (item.connect.kind === "local-server") {
+        succeeded = await connectLocalServerProvider();
       } else if (item.connect.kind === "endpoint") {
         succeeded = await saveEndpointFields();
         if (succeeded && item.providerId === "ollama") {
@@ -181,7 +268,43 @@
 
     <p class="provider-connect-copy">{item.connect.description}</p>
 
-    {#if item.connect.kind === "ai-api-key" || item.connect.kind === "fallback-api-key"}
+    {#if supportsOpenAiOAuth && openAiAuthMethod === "oauth"}
+      <div class="provider-connect-oauth">
+        {#if item.connect.hasOAuthCredential}
+          <p class="provider-connect-note">
+            OpenAI OAuth is connected{item.connect.oauthExpiresAt
+              ? ` until ${item.connect.oauthExpiresAt}`
+              : ""}.
+          </p>
+        {/if}
+        {#if openAiDeviceAuthorization}
+          <div class="provider-connect-device">
+            <p>Open OpenAI sign-in and enter this one-time code.</p>
+            <strong>{openAiDeviceAuthorization.userCode}</strong>
+            <a href={openAiDeviceAuthorization.verificationUrl} target="_blank" rel="noreferrer">
+              <ExternalLink />
+              Open OpenAI sign-in
+            </a>
+          </div>
+        {/if}
+        {#if openAiOAuthError}
+          <p class="provider-connect-note">{openAiOAuthError}</p>
+        {/if}
+        <Button
+          variant="ghost"
+          type="button"
+          onclick={() => {
+            openAiAuthMethod = "api-key";
+            openAiDeviceAuthorization = null;
+            openAiOAuthError = "";
+          }}
+        >
+          Use API key
+        </Button>
+      </div>
+    {/if}
+
+    {#if (item.connect.kind === "ai-api-key" && showApiKeyForm) || item.connect.kind === "fallback-api-key"}
       {#if item.connect.credentialMasked}
         <p class="provider-connect-note">Stored key: {item.connect.credentialMasked}</p>
       {/if}
@@ -216,6 +339,22 @@
           />
         </label>
       {/if}
+    {:else if item.connect.kind === "local-server"}
+      <div class="provider-connect-local-server">
+        <div class="settings-status-header">
+          <div class="min-w-0">
+            <p class="settings-status-title">Local server</p>
+            <p class="settings-status-copy">
+              {localServerEndpoint ? `Endpoint: ${localServerEndpoint}` : item.label}
+            </p>
+          </div>
+          <StatusBadge label={localServerStatusLabel} tone={localServerTone} />
+        </div>
+        <p>{localServerHelp}</p>
+        {#if localServerPrompt}
+          <p class="provider-connect-alert">{localServerPrompt}</p>
+        {/if}
+      </div>
     {:else if item.connect.kind === "runtime"}
       <div class="provider-connect-runtime">
         {#if runtimeLoad}

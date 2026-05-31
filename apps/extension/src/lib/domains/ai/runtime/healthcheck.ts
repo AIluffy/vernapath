@@ -1,6 +1,10 @@
 import { DEFAULT_AI_REQUEST_TIMEOUT_MS } from "./constants";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 
+interface HealthcheckOptions {
+  reportErrors?: boolean;
+}
+
 export function normalizeBaseUrl(baseUrl?: string, fallback = "http://localhost:11434"): string {
   return (baseUrl || fallback).replace(/\/+$/, "");
 }
@@ -27,6 +31,7 @@ export async function probeHttpEndpoint(
   baseUrl: string,
   path: string,
   timeoutMs = DEFAULT_AI_REQUEST_TIMEOUT_MS,
+  options: HealthcheckOptions = {},
 ): Promise<boolean> {
   try {
     const response = await fetchWithTimeout(
@@ -39,9 +44,11 @@ export async function probeHttpEndpoint(
 
     return response.ok;
   } catch (error: unknown) {
-    reportSuppressedError("ai-healthcheck", "HTTP endpoint probe failed.", error, {
-      input: `${baseUrl}${path}`,
-    });
+    if (options.reportErrors !== false) {
+      reportSuppressedError("ai-healthcheck", "HTTP endpoint probe failed.", error, {
+        input: `${baseUrl}${path}`,
+      });
+    }
     return false;
   }
 }
@@ -50,6 +57,7 @@ export async function readJsonWithTimeout<T>(
   input: string,
   init: RequestInit,
   timeoutMs = DEFAULT_AI_REQUEST_TIMEOUT_MS,
+  options: HealthcheckOptions = {},
 ): Promise<T | null> {
   try {
     const response = await fetchWithTimeout(input, init, timeoutMs);
@@ -59,7 +67,9 @@ export async function readJsonWithTimeout<T>(
 
     return (await response.json()) as T;
   } catch (error: unknown) {
-    reportSuppressedError("ai-healthcheck", "Failed to read JSON endpoint.", error, { input });
+    if (options.reportErrors !== false) {
+      reportSuppressedError("ai-healthcheck", "Failed to read JSON endpoint.", error, { input });
+    }
     return null;
   }
 }

@@ -1,7 +1,8 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
-import { normalizeBaseUrl, probeHttpEndpoint } from "../runtime/healthcheck";
+import { normalizeBaseUrl, readJsonWithTimeout } from "../runtime/healthcheck";
 import { setStoredAiProviderState } from "../runtime/model-state";
+import { getLmStudioModelListUrl } from "./lmstudio-models";
 import type {
   AiGenerateInput,
   AiGenerateResult,
@@ -82,7 +83,11 @@ async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiP
     });
   }
 
-  const available = await probeHttpEndpoint(baseUrl, "/models");
+  const available = Boolean(
+    await readJsonWithTimeout(getLmStudioModelListUrl(baseUrl), { method: "GET" }, undefined, {
+      reportErrors: false,
+    }),
+  );
 
   return persistLmStudioState({
     id: "lmstudio",

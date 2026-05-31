@@ -41,6 +41,14 @@ export interface AppSettingsSummary {
     detectedModel?: string;
     message: string;
   };
+  lmstudio: {
+    baseUrl: string;
+    reachable: boolean;
+    modelOptions: string[];
+    selectedModel: string;
+    detectedModel?: string;
+    message: string;
+  };
   webllmCachedModels: string[];
   diagnostics: {
     recentErrors: DashboardDiagnosticsSummary["recentErrors"];

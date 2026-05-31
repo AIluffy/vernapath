@@ -17,6 +17,16 @@ interface OpenAiCompatibleModelListResponse {
   models?: Array<{ id?: string; model?: string; name?: string; key?: string; type?: string }>;
 }
 
+export interface LmStudioEndpointInspection {
+  available: boolean;
+  baseUrl: string;
+  models: string[];
+  detectedModel?: string;
+  message: string;
+}
+
+const QUIET_LOCAL_HEALTHCHECK_OPTIONS = { reportErrors: false } as const;
+
 function normalizeModelId(model: unknown): string | null {
   if (typeof model === "string") {
     return model.trim() ? model : null;
@@ -75,12 +85,6 @@ export function getLmStudioModelListUrl(baseUrl?: string): string {
   return `${getLmStudioServerRoot(baseUrl)}/api/v1/models`;
 }
 
-function getOpenAiCompatibleModelListUrl(baseUrl?: string): string {
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_LM_STUDIO_BASE_URL);
-
-  return normalizedBaseUrl.endsWith("/models") ? normalizedBaseUrl : `${normalizedBaseUrl}/models`;
-}
-
 function hasAuthorizationHeader(headers: Record<string, string>): boolean {
   return Object.keys(headers).some((key) => key.toLowerCase() === "authorization");
 }
@@ -111,6 +115,8 @@ export async function listLmStudioModels(
   const lmStudioPayload = await readJsonWithTimeout<LmStudioModelListResponse>(
     getLmStudioModelListUrl(baseUrl),
     requestInit,
+    undefined,
+    QUIET_LOCAL_HEALTHCHECK_OPTIONS,
   );
   const lmStudioModels = extractModelIds(lmStudioPayload);
 
@@ -118,10 +124,40 @@ export async function listLmStudioModels(
     return lmStudioModels;
   }
 
-  const openAiCompatiblePayload = await readJsonWithTimeout<OpenAiCompatibleModelListResponse>(
-    getOpenAiCompatibleModelListUrl(baseUrl),
-    requestInit,
-  );
+  return [];
+}
 
-  return extractModelIds(openAiCompatiblePayload);
+export async function inspectLmStudioEndpoint(
+  baseUrl?: string,
+  credentials?: AiProviderCredentialEntry | null,
+): Promise<LmStudioEndpointInspection> {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_LM_STUDIO_BASE_URL);
+  const requestInit = createModelListRequestInit(credentials);
+  const lmStudioPayload = await readJsonWithTimeout<LmStudioModelListResponse>(
+    getLmStudioModelListUrl(normalizedBaseUrl),
+    requestInit,
+    undefined,
+    QUIET_LOCAL_HEALTHCHECK_OPTIONS,
+  );
+  const lmStudioModels = extractModelIds(lmStudioPayload);
+
+  if (lmStudioPayload) {
+    const detectedModel = lmStudioModels[0];
+    return {
+      available: true,
+      baseUrl: normalizedBaseUrl,
+      models: lmStudioModels,
+      detectedModel,
+      message: detectedModel
+        ? `Detected LM Studio service at ${normalizedBaseUrl} with model ${detectedModel}.`
+        : `Detected LM Studio service at ${normalizedBaseUrl}, but no models are loaded.`,
+    };
+  }
+
+  return {
+    available: false,
+    baseUrl: normalizedBaseUrl,
+    models: [],
+    message: `No reachable LM Studio service detected at ${normalizedBaseUrl}.`,
+  };
 }

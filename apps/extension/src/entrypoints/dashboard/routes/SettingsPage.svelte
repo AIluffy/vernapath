@@ -13,7 +13,7 @@
   import DiagnosticsSection from "../components/settings/DiagnosticsSection.svelte";
   import ProviderWorkspaceSection from "../components/settings/ProviderWorkspaceSection.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-  import { getWebLlmModelOptions, type WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
+  import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import {
     buildSettingsPageModel,
@@ -28,6 +28,7 @@
 
   type StorageChangeMap = Record<string, { oldValue?: unknown; newValue?: unknown }>;
   type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
+  const WEBLLM_CONNECT_ACTION_LABEL = "WebLLM connect";
 
   const sectionIcons = {
     general: Globe2,
@@ -39,7 +40,7 @@
 
   let summary = $state<AppSettingsSummary | null>(null);
   let busyAction = $state("");
-  let notice = $state("");
+  let errorNotice = $state("");
   let activeSection = $state<SettingsSectionId>(DEFAULT_SETTINGS_SECTION_ID);
   let summaryRefreshTimer: number | undefined;
   let webllmModelOptions = $state<WebLlmModelOption[]>([]);
@@ -73,11 +74,12 @@
 
     webllmModelCatalogStatus = "loading";
     try {
+      const { getWebLlmModelOptions } = await import("~/lib/domains/ai/webllm-catalog");
       webllmModelOptions = await getWebLlmModelOptions();
       webllmModelCatalogStatus = "loaded";
     } catch (error) {
       webllmModelCatalogStatus = "idle";
-      notice =
+      errorNotice =
         error instanceof Error
           ? error.message
           : "WebLLM model catalog could not be loaded.";
@@ -86,9 +88,6 @@
 
   function setActiveSection(sectionId: SettingsSectionId) {
     activeSection = sectionId;
-    if (sectionId === "engines") {
-      void loadWebLlmModelOptions();
-    }
   }
 
   function scheduleSummaryLoad() {
@@ -140,22 +139,24 @@
   async function runAction(
     label: string,
     action: () => Promise<AppSettingsSummary>,
-    successMessage?: string,
   ) {
     busyAction = label;
-    notice = "";
+    errorNotice = "";
 
     try {
       summary = await action();
-      notice = successMessage ?? `${label} updated.`;
+      if (label === WEBLLM_CONNECT_ACTION_LABEL) {
+        void loadWebLlmModelOptions();
+      }
       return true;
     } catch (error) {
-      notice =
-        activeSection === "engines"
+      const errorMessage = error instanceof Error ? error.message : "Something went wrong.";
+      errorNotice =
+        label.endsWith(" local server")
+          ? errorMessage
+          : activeSection === "engines"
           ? "Provider settings could not be saved. Check the base URL, model, and transport, then try again. Leave the provider disabled until setup is complete."
-          : error instanceof Error
-            ? error.message
-            : "Something went wrong.";
+          : errorMessage;
       return false;
     } finally {
       busyAction = "";
@@ -233,7 +234,7 @@
     description={activeSectionMeta.description}
     sectionIndex={activeSectionNumber}
     sectionCount={activeSectionCount}
-    {notice}
+    notice={errorNotice}
     {busyAction}
     readinessLabel={pageModel?.readinessLabel}
     wide={activeSection === "engines"}
@@ -268,7 +269,6 @@
     {:else if activeSection === "engines"}
       <ProviderWorkspaceSection
         value={pageModel.providerWorkspace}
-        providerSettings={pageModel.providersExperimental}
         customProviders={pageModel.providersExperimental.customProviders}
         actions={settingsActions.providerWorkspace}
         busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}

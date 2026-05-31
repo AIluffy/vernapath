@@ -48,7 +48,7 @@ interface OllamaModelListResponse {
 interface ResolvedOllamaEndpoint {
   available: boolean;
   baseUrl: string;
-  path?: "/api/tags" | "/v1/models" | "/models";
+  path?: "/api/version";
   failureStatus?: number;
 }
 
@@ -83,38 +83,36 @@ function createForbiddenOriginMessage(baseUrl: string): string {
 }
 
 async function resolveEndpoint(baseUrl: string): Promise<ResolvedOllamaEndpoint> {
-  for (const path of ["/api/tags", "/v1/models", "/models"] as const) {
-    try {
-      const response = await fetchWithTimeout(
-        `${baseUrl}${path}`,
-        {
-          method: "GET",
-        },
-        DEFAULT_AI_REQUEST_TIMEOUT_MS,
-      );
+  const path = "/api/version" as const;
+  try {
+    const response = await fetchWithTimeout(
+      `${baseUrl}${path}`,
+      {
+        method: "GET",
+      },
+      DEFAULT_AI_REQUEST_TIMEOUT_MS,
+    );
 
-      if (response.ok) {
-        return {
-          available: true,
-          baseUrl,
-          path,
-        };
-      }
-
-      if (response.status === 403) {
-        return {
-          available: false,
-          baseUrl,
-          failureStatus: response.status,
-        };
-      }
-    } catch (error: unknown) {
-      reportSuppressedError("ollama-provider", "Origin compatibility probe failed.", error, {
+    if (response.ok) {
+      return {
+        available: true,
         baseUrl,
-        origin,
-      });
-      continue;
+        path,
+      };
     }
+
+    if (response.status === 403) {
+      return {
+        available: false,
+        baseUrl,
+        failureStatus: response.status,
+      };
+    }
+  } catch {
+    return {
+      available: false,
+      baseUrl,
+    };
   }
 
   return {
@@ -135,6 +133,7 @@ export async function listOllamaModels(baseUrl: string): Promise<string[]> {
     `${normalizedBaseUrl}/api/tags`,
     { method: "GET" },
     DEFAULT_AI_REQUEST_TIMEOUT_MS,
+    { reportErrors: false },
   );
 
   for (const model of tagsPayload?.models ?? []) {
@@ -148,6 +147,7 @@ export async function listOllamaModels(baseUrl: string): Promise<string[]> {
     `${normalizedBaseUrl}/v1/models`,
     { method: "GET" },
     DEFAULT_AI_REQUEST_TIMEOUT_MS,
+    { reportErrors: false },
   );
 
   for (const model of modelsPayload?.models ?? []) {
@@ -255,25 +255,6 @@ function createTranslationSystemPrompt(input: AiTranslateInput): string {
   ].join(" ");
 }
 
-async function isChatEndpointBlocked(baseUrl: string): Promise<boolean> {
-  try {
-    const response = await fetchWithTimeout(
-      `${baseUrl}/api/chat`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stream: false }),
-      },
-      DEFAULT_AI_REQUEST_TIMEOUT_MS,
-    );
-
-    return response.status === 403;
-  } catch (error: unknown) {
-    reportSuppressedError("ollama-provider", "Forbidden-origin probe failed.", error, { baseUrl });
-    return false;
-  }
-}
-
 export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndpointInspection> {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
   const endpoint = await resolveEndpoint(normalizedBaseUrl);
@@ -295,22 +276,10 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
 
   if (!detectedModel) {
     return {
-      available: false,
+      available: true,
       baseUrl: normalizedBaseUrl,
       models,
       message: `Ollama is reachable at ${normalizedBaseUrl} but no models are available. Pull a model first.`,
-    };
-  }
-
-  const chatBlocked = await isChatEndpointBlocked(normalizedBaseUrl);
-  if (chatBlocked) {
-    logger.error("Ollama chat endpoint blocked by origin check", { baseUrl: normalizedBaseUrl });
-    return {
-      available: false,
-      baseUrl: normalizedBaseUrl,
-      detectedModel,
-      models,
-      message: createForbiddenOriginMessage(normalizedBaseUrl),
     };
   }
 
@@ -347,13 +316,15 @@ async function createStatus(
 ): Promise<AiProviderState> {
   const { baseUrl, modelId } = resolvedConfig ?? (await getResolvedConfig(input));
   const inspection = await inspectOllamaEndpoint(baseUrl);
+  const resolvedModelId = inspection.detectedModel ?? modelId;
+  const ready = inspection.available && Boolean(resolvedModelId);
 
   const state: AiProviderState = {
     id: "ollama",
-    status: inspection.available ? "ready" : "offline",
-    available: inspection.available,
+    status: ready ? "ready" : "offline",
+    available: ready,
     message: inspection.message,
-    modelId: inspection.detectedModel ?? modelId,
+    modelId: resolvedModelId,
     updatedAt: Date.now(),
   };
 

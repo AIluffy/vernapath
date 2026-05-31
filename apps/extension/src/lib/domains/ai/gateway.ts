@@ -169,7 +169,10 @@ export async function resolveAiProviderExecutionConfig(
     ...resolved,
     modelRef,
     modelId: input.modelId,
-    baseUrl: input.baseUrl ?? resolved.baseUrl,
+    baseUrl:
+      resolved.auth?.type === "openai-oauth"
+        ? resolved.baseUrl
+        : (input.baseUrl ?? resolved.baseUrl),
     transport: input.transport,
   };
 }

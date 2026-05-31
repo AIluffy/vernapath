@@ -31,6 +31,20 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function omitUpdatedAt(
+  state: StoredWasmNmtRuntimeState,
+): Omit<StoredWasmNmtRuntimeState, "updatedAt"> {
+  const { updatedAt: _updatedAt, ...stableState } = state;
+  return stableState;
+}
+
+function hasMaterialRuntimeStateChange(
+  currentState: StoredWasmNmtRuntimeState,
+  nextState: StoredWasmNmtRuntimeState,
+): boolean {
+  return JSON.stringify(omitUpdatedAt(currentState)) !== JSON.stringify(omitUpdatedAt(nextState));
+}
+
 export function getRuntimeStateValue(): StoredWasmNmtRuntimeState {
   return runtimeState;
 }
@@ -67,9 +81,17 @@ function getPairStateKey(pair: TranslationLanguagePair): string {
 export async function persistRuntimeState(
   patch: Partial<StoredWasmNmtRuntimeState> = {},
 ): Promise<StoredWasmNmtRuntimeState> {
-  runtimeState = {
+  const nextRuntimeState = {
     ...runtimeState,
     ...patch,
+  };
+
+  if (!hasMaterialRuntimeStateChange(runtimeState, nextRuntimeState)) {
+    return runtimeState;
+  }
+
+  runtimeState = {
+    ...nextRuntimeState,
     updatedAt: new Date().toISOString(),
   };
 

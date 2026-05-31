@@ -56,15 +56,17 @@ async function createHealthSnapshot(
 
   if (config.providerId === "ollama") {
     const inspection = await inspectOllamaEndpoint(config.baseUrl ?? "http://localhost:11434");
+    const modelId = inspection.detectedModel ?? config.modelId;
+    const ready = inspection.available && Boolean(modelId);
     const snapshot: AiProviderHealthSnapshot = {
       providerId: config.providerId,
-      status: inspection.available ? "ready" : "offline",
+      status: ready ? "ready" : "offline",
       checkedAt: new Date().toISOString(),
       latencyMs: Date.now() - startedAt,
       availableModels: inspection.models,
-      error: inspection.available ? undefined : inspection.message,
+      error: ready ? undefined : inspection.message,
       resolvedBaseUrl: inspection.baseUrl,
-      modelId: inspection.detectedModel ?? config.modelId,
+      modelId,
       catalogSource: config.catalogSource,
     };
     await setStoredAiProviderState({
@@ -88,6 +90,23 @@ async function createHealthSnapshot(
       availableModels: status.modelId ? [status.modelId] : [config.modelId],
       error: status.available ? undefined : status.message,
       modelId: status.modelId ?? config.modelId,
+      catalogSource: config.catalogSource,
+    };
+  }
+
+  if (config.auth?.type === "openai-oauth") {
+    const ready = Boolean(config.auth.accountId);
+    return {
+      providerId: config.providerId,
+      status: ready ? "ready" : "offline",
+      checkedAt: new Date().toISOString(),
+      latencyMs: Date.now() - startedAt,
+      availableModels: [config.modelId],
+      resolvedBaseUrl: config.baseUrl,
+      error: ready
+        ? undefined
+        : "OpenAI OAuth token is stored, but the ChatGPT account id could not be extracted. Reconnect OpenAI OAuth.",
+      modelId: config.modelId,
       catalogSource: config.catalogSource,
     };
   }

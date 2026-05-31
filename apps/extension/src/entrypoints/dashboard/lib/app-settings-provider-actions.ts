@@ -13,12 +13,49 @@ import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";
 import { getAppSettingsSummary } from "./app-settings-summary-builder";
 
+type LocalServerProviderId = "ollama" | "lmstudio";
+
+function isLocalServerProviderId(providerId: string): providerId is LocalServerProviderId {
+  return providerId === "ollama" || providerId === "lmstudio";
+}
+
+function getLocalServerStartPrompt(providerId: LocalServerProviderId): string {
+  if (providerId === "ollama") {
+    return "Start Ollama local server and try again.";
+  }
+
+  return "Start LM Studio local server, enable the Local Server switch, then try again.";
+}
+
+function getLocalServerReachability(
+  summary: AppSettingsSummary,
+  providerId: LocalServerProviderId,
+) {
+  return providerId === "ollama" ? summary.ollama : summary.lmstudio;
+}
+
 export async function saveSelectedFallbackProviderValue(
   providerId: TranslationProviderId,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setExclusiveFallbackProvider(providerId);
   });
+}
+
+export async function connectLocalServerProvider(
+  providerId: TranslationProviderId,
+): Promise<AppSettingsSummary> {
+  if (!isLocalServerProviderId(providerId)) {
+    throw new Error(`${providerId} does not use a local server connection.`);
+  }
+
+  const summary = await getAppSettingsSummary();
+  const reachability = getLocalServerReachability(summary, providerId);
+  if (reachability.reachable) {
+    return summary;
+  }
+
+  throw new Error(`${reachability.message} ${getLocalServerStartPrompt(providerId)}`);
 }
 
 export async function saveSelectedFallbackModelValue(model: string): Promise<AppSettingsSummary> {

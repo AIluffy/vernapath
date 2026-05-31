@@ -224,6 +224,13 @@ describe("settings page model", () => {
       selectedModel: "",
       message: "Ready",
     },
+    lmstudio: {
+      baseUrl: "http://localhost:1234/v1",
+      reachable: false,
+      modelOptions: [],
+      selectedModel: "",
+      message: "No reachable LM Studio service detected.",
+    },
     webllmCachedModels: ["SmolLM2-360M-Instruct-q4f16_1-MLC"],
     diagnostics: {
       providerSummary: [],
@@ -407,7 +414,8 @@ describe("settings page model", () => {
             availableModels: ["gpt-4.1-mini"],
             models: [],
             credential: { hasApiKey: true, apiKeyMasked: "sk***42", headerCount: 0 },
-            healthStatus: "ready",
+            healthStatus: "offline",
+            healthError: "Provider health check failed",
           },
         ],
       },
@@ -437,6 +445,199 @@ describe("settings page model", () => {
         providerId: "openai",
         fallbackProvider: null,
         aiProvider: expect.objectContaining({ id: "openai" }),
+      }),
+    );
+    expect(model.providerWorkspace.cards.find((card) => card.providerId === "openai")).toEqual(
+      expect.objectContaining({
+        connected: true,
+        connectLabel: "Connected",
+        statusLabel: "offline",
+      }),
+    );
+  });
+
+  it("shows disconnected state for external AI providers without stored credentials", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      ai: {
+        ...summary.ai,
+        providers: [
+          {
+            id: "openai",
+            label: "OpenAI",
+            transport: "http-api",
+            catalogSource: "models.dev",
+            baseUrl: "https://api.openai.com/v1",
+            defaultModel: "openai/gpt-4.1-mini",
+            enabled: true,
+            explicitlyDisabled: false,
+            selectedAsSmall: false,
+            isCustom: false,
+            availableModels: ["gpt-4.1-mini"],
+            models: [],
+            credential: { hasApiKey: false, headerCount: 0 },
+            healthStatus: "ready",
+          },
+        ],
+      },
+    });
+
+    expect(model.providerWorkspace.cards.find((card) => card.providerId === "openai")).toEqual(
+      expect.objectContaining({
+        connected: false,
+        connectLabel: "Connect",
+      }),
+    );
+  });
+
+  it("uses local server connection checks for Ollama and LM Studio instead of API keys", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      ai: {
+        ...summary.ai,
+        providers: [
+          {
+            id: "ollama",
+            label: "Ollama",
+            transport: "http-api",
+            catalogSource: "local-overlay",
+            baseUrl: "http://localhost:11434",
+            defaultModel: "ollama/llama3.2",
+            enabled: true,
+            explicitlyDisabled: false,
+            selectedAsSmall: false,
+            isCustom: false,
+            availableModels: ["llama3.2"],
+            models: [],
+            credential: { hasApiKey: false, headerCount: 0 },
+            healthStatus: "offline",
+          },
+          {
+            id: "lmstudio",
+            label: "LM Studio",
+            transport: "http-api",
+            catalogSource: "local-overlay",
+            baseUrl: "http://localhost:1234/v1",
+            defaultModel: "lmstudio/qwen2.5",
+            enabled: true,
+            explicitlyDisabled: false,
+            selectedAsSmall: false,
+            isCustom: true,
+            availableModels: ["qwen2.5"],
+            models: [],
+            credential: { hasApiKey: false, headerCount: 0 },
+            healthStatus: "offline",
+          },
+        ],
+      },
+      ollama: {
+        ...summary.ollama,
+        reachable: false,
+        message: "No reachable Ollama service detected at http://localhost:11434.",
+      },
+      lmstudio: {
+        ...summary.lmstudio,
+        reachable: false,
+        message: "No reachable LM Studio service detected at http://localhost:1234/v1.",
+      },
+    });
+
+    const ollamaCard = model.providerWorkspace.cards.find((card) => card.providerId === "ollama");
+    const ollamaConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "ollama",
+    );
+    const lmstudioCard = model.providerWorkspace.cards.find(
+      (card) => card.providerId === "lmstudio",
+    );
+    const lmstudioConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "lmstudio",
+    );
+
+    expect(ollamaCard).toEqual(
+      expect.objectContaining({
+        connectKind: "local-server",
+        connected: false,
+        connectLabel: "Connect",
+      }),
+    );
+    expect(ollamaConfig?.connect).toEqual(
+      expect.objectContaining({
+        kind: "local-server",
+        primaryLabel: "Check local server",
+        hasCredential: false,
+      }),
+    );
+    expect(ollamaConfig?.connect.description).toContain("local server");
+    expect(lmstudioCard).toEqual(
+      expect.objectContaining({
+        connectKind: "local-server",
+        connected: false,
+        connectLabel: "Connect",
+      }),
+    );
+    expect(lmstudioConfig?.connect).toEqual(
+      expect.objectContaining({
+        kind: "local-server",
+        primaryLabel: "Check local server",
+        hasCredential: false,
+      }),
+    );
+    expect(lmstudioConfig?.connect.description).toContain("local server");
+  });
+
+  it("marks OpenAI connected from OAuth credentials even when health is offline", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      ai: {
+        ...summary.ai,
+        providers: [
+          {
+            id: "openai",
+            label: "OpenAI",
+            transport: "http-api",
+            catalogSource: "models.dev",
+            baseUrl: "https://api.openai.com/v1",
+            defaultModel: "openai/gpt-4.1-mini",
+            enabled: true,
+            explicitlyDisabled: false,
+            selectedAsSmall: false,
+            isCustom: false,
+            availableModels: ["gpt-4.1-mini"],
+            models: [],
+            credential: {
+              hasApiKey: false,
+              hasOAuth: true,
+              oauthProvider: "openai",
+              oauthExpiresAt: "2026-05-31T00:00:00.000Z",
+              authMode: "oauth",
+              headerCount: 0,
+            },
+            healthStatus: "offline",
+            healthError: "Reconnect required",
+          },
+        ],
+      },
+    });
+
+    const openAiCard = model.providerWorkspace.cards.find((card) => card.providerId === "openai");
+    const openAiConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "openai",
+    );
+
+    expect(openAiCard).toEqual(
+      expect.objectContaining({
+        connected: true,
+        connectLabel: "Connected",
+        badges: expect.arrayContaining(["OAuth"]),
+        statusLabel: "offline",
+      }),
+    );
+    expect(openAiConfig?.connect).toEqual(
+      expect.objectContaining({
+        kind: "ai-api-key",
+        hasCredential: true,
+        hasOAuthCredential: true,
+        authMode: "oauth",
       }),
     );
   });
@@ -502,6 +703,97 @@ describe("settings page model", () => {
       expect.objectContaining({
         kind: "runtime",
         hasCredential: false,
+      }),
+    );
+  });
+
+  it("marks local server providers connected from endpoint health without selecting them", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          selection: {
+            selectedProviderId: "wasm-nmt",
+          },
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            ollama: {
+              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              enabled: false,
+            },
+            lmstudio: {
+              ...summary.settings.fallbackTranslation.providerConfigs.lmstudio,
+              enabled: false,
+            },
+            "wasm-nmt": {
+              ...summary.settings.fallbackTranslation.providerConfigs["wasm-nmt"],
+              enabled: true,
+            },
+          },
+        },
+      },
+      providers: summary.providers.map((provider: any) =>
+        provider.id === "ollama" || provider.id === "lmstudio"
+          ? {
+              ...provider,
+              state: "disabled",
+              isEnabled: false,
+            }
+          : provider,
+      ),
+      runtime: {
+        ...summary.runtime,
+        currentLanguagePair: {
+          source: "en",
+          target: "zh-CN",
+        },
+      },
+      lmstudio: {
+        baseUrl: "http://localhost:1234/v1",
+        reachable: true,
+        modelOptions: ["qwen2.5-7b-instruct"],
+        selectedModel: "qwen2.5-7b-instruct",
+        detectedModel: "qwen2.5-7b-instruct",
+        message: "Detected LM Studio service.",
+      },
+    });
+
+    const ollamaCard = model.providerWorkspace.cards.find((card) => card.providerId === "ollama");
+    const lmstudioCard = model.providerWorkspace.cards.find(
+      (card) => card.providerId === "lmstudio",
+    );
+    const ollamaConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "ollama",
+    );
+    const lmstudioConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "lmstudio",
+    );
+    const lmstudioModelField = model.providerWorkspace.configItems
+      .find((item) => item.providerId === "lmstudio")
+      ?.fallbackProvider?.configFields.find((field) => field.key === "model");
+
+    expect(ollamaCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: false,
+        connected: true,
+        connectLabel: "Connected",
+      }),
+    );
+    expect(ollamaConfig?.connect.kind).toBe("local-server");
+    expect(lmstudioCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: false,
+        connected: true,
+        connectLabel: "Connected",
+      }),
+    );
+    expect(lmstudioConfig?.connect.kind).toBe("local-server");
+    expect(lmstudioModelField).toEqual(
+      expect.objectContaining({
+        control: "select",
+        selectOptions: [{ value: "qwen2.5-7b-instruct", label: "qwen2.5-7b-instruct" }],
       }),
     );
   });

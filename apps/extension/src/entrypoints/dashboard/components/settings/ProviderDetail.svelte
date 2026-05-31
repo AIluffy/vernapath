@@ -1,6 +1,5 @@
 <script lang="ts">
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
-  import Plug from "@lucide/svelte/icons/plug";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import Unplug from "@lucide/svelte/icons/unplug";
@@ -22,7 +21,6 @@
   import SettingRow from "../SettingRow.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
-  import AiGatewaySettingsSection from "./AiGatewaySettingsSection.svelte";
   import { aiStatusTone, formatStoredAt, toAiListId } from "./experimental-section-helpers";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
@@ -30,49 +28,22 @@
 
   interface Props {
     item: ProviderWorkspaceConfigItemModel | null;
-    providerSettings: ProvidersExperimentalModel;
     customProviders: ProvidersExperimentalModel["customProviders"];
     actions: ProviderWorkspaceActions;
     busy?: boolean;
-    onOpenConnect: (item: ProviderWorkspaceConfigItemModel) => void;
   }
 
   let {
     item,
-    providerSettings,
     customProviders,
     actions,
     busy = false,
-    onOpenConnect,
   }: Props = $props();
 
   const defaultAccordionValue = ["overview", "connection"];
 
   function toFallbackProviderId(providerId: string): TranslationProviderId {
     return providerId as TranslationProviderId;
-  }
-
-  function canDisconnect(nextItem: ProviderWorkspaceConfigItemModel): boolean {
-    return (
-      nextItem.connect.hasCredential &&
-      (nextItem.connect.kind === "ai-api-key" || nextItem.connect.kind === "fallback-api-key")
-    );
-  }
-
-  function connectButtonLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    if (canDisconnect(nextItem)) {
-      return "Disconnect";
-    }
-
-    return nextItem.connect.hasCredential ? "Connected" : nextItem.connect.primaryLabel;
-  }
-
-  async function handleConfigDisconnect(nextItem: ProviderWorkspaceConfigItemModel) {
-    if (nextItem.connect.kind === "ai-api-key") {
-      await actions.onDisconnectAiProvider(nextItem.providerId);
-    } else if (nextItem.connect.kind === "fallback-api-key") {
-      await actions.onDisconnectFallbackApiKey(toFallbackProviderId(nextItem.providerId));
-    }
   }
 
   function webLlmTone(status: WebLlmFallbackModelLoad["status"]): StatusTone {
@@ -128,59 +99,8 @@
   <section class="provider-detail">
     <header class="provider-detail-header">
       <div class="min-w-0">
-        <div class="provider-detail-title-row">
-          {#if item.aiProvider?.logoUrl}
-            <img class="provider-config-logo" src={item.aiProvider.logoUrl} alt={`${item.label} logo`} />
-          {/if}
-          <h2>{item.label}</h2>
-          {#if item.fallbackProvider?.isSelected}
-            <span class="settings-status-role">Fallback</span>
-          {/if}
-        </div>
+        <h2>{item.label}</h2>
         <p>{item.description}</p>
-      </div>
-
-      <div class="provider-detail-actions">
-        <StatusBadge label={item.statusLabel} tone={item.statusTone} />
-        {#if item.fallbackProvider}
-          <button
-            class="settings-action-button"
-            type="button"
-            disabled={item.fallbackProvider.isSelected || busy}
-            onclick={() => actions.onSelectedProviderChange(toFallbackProviderId(item.providerId))}
-          >
-            <CheckCircle2 />
-            {item.fallbackProvider.isSelected ? "Enabled" : "Enable"}
-          </button>
-        {/if}
-        {#if item.connect.kind !== "none"}
-          {#if canDisconnect(item)}
-            <button
-              class="settings-action-button"
-              type="button"
-              onclick={() => handleConfigDisconnect(item)}
-            >
-              <Unplug />
-              Disconnect
-            </button>
-          {:else}
-            <button
-              class="settings-action-button"
-              type="button"
-              disabled={item.connect.hasCredential}
-              onclick={() => onOpenConnect(item)}
-            >
-              <Plug />
-              {connectButtonLabel(item)}
-            </button>
-          {/if}
-        {/if}
-        {#if item.fallbackProvider?.id === "ollama"}
-          <button class="settings-action-button" type="button" onclick={() => actions.onTestOllamaConnection()}>
-            <Plug />
-            Test connection
-          </button>
-        {/if}
       </div>
     </header>
 
@@ -363,36 +283,6 @@
               {/if}
             </div>
           {/if}
-        </AccordionContent>
-      </AccordionItem>
-
-      <AccordionItem value="gateway-policy">
-        <AccordionTrigger>Gateway policy</AccordionTrigger>
-        <AccordionContent>
-          <AiGatewaySettingsSection
-            value={providerSettings}
-            onRefreshAiCatalog={() => {
-              void actions.onRefreshAiCatalog();
-            }}
-            onAiSmallModelChange={(value) => {
-              void actions.onAiSmallModelChange(value);
-            }}
-            onAiEnabledProvidersChange={(value) => {
-              void actions.onAiEnabledProvidersChange(value);
-            }}
-            onAiDisabledProvidersChange={(value) => {
-              void actions.onAiDisabledProvidersChange(value);
-            }}
-            onAiRetryCountChange={(value) => {
-              void actions.onAiRetryCountChange(value);
-            }}
-            onAiTimeoutChange={(value) => {
-              void actions.onAiTimeoutChange(value);
-            }}
-            onAiCatalogMaxAgeChange={(value) => {
-              void actions.onAiCatalogMaxAgeChange(value);
-            }}
-          />
         </AccordionContent>
       </AccordionItem>
 

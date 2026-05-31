@@ -2,7 +2,14 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type WxtViteConfig } from "wxt";
 import appConfig from "./src/app.config";
 
-const REQUIRED_PERMISSIONS = ["storage", "activeTab", "tabs", "offscreen", "declarativeNetRequest"];
+const REQUIRED_PERMISSIONS = [
+  "storage",
+  "activeTab",
+  "tabs",
+  "offscreen",
+  "declarativeNetRequest",
+  "identity",
+];
 const EXPECTED_AI_RUNTIME_CHUNK_LIMIT_KB = 8192;
 
 interface ViteLoggerLike {
