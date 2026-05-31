@@ -127,4 +127,58 @@ describe("runtime load models", () => {
       }),
     );
   });
+
+  it("does not offer a WASM NMT download when source and target languages match", () => {
+    const model = createWasmNmtRuntimeLoadModel({
+      selectedProviderId: "wasm-nmt",
+      runtimeState: {
+        state: "download-required",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [],
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      sourceLanguage: "zh",
+      targetLanguage: "zh-CN",
+    });
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: false,
+        pairLabel: "zh -> zh-CN",
+        ready: true,
+        status: "ready",
+        statusLabel: "No model needed",
+      }),
+    );
+    expect(model?.detail).toContain("source and target languages already match");
+  });
+
+  it("does not offer a WASM NMT download for unsupported explicit language pairs", () => {
+    const model = createWasmNmtRuntimeLoadModel({
+      selectedProviderId: "wasm-nmt",
+      runtimeState: {
+        state: "download-required",
+        supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
+        cachedLanguagePairs: [],
+        registryUrl: "https://example.com/index.json",
+        updatedAt: "2026-05-20T00:00:00.000Z",
+      },
+      sourceLanguage: "fr",
+      targetLanguage: "zh-CN",
+    });
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: false,
+        pairLabel: "fr -> zh-CN",
+        ready: false,
+        status: "unsupported",
+        statusLabel: "Unsupported pair",
+      }),
+    );
+    expect(model?.detail).toContain("WASM NMT does not support fr -> zh-CN");
+  });
 });

@@ -136,6 +136,14 @@
     );
   }
 
+  function shouldUseRawEngineError(label: string): boolean {
+    return (
+      label.endsWith(" local server") ||
+      label.startsWith("WASM ") ||
+      label.startsWith("WebLLM ")
+    );
+  }
+
   async function runAction(
     label: string,
     action: () => Promise<AppSettingsSummary>,
@@ -152,7 +160,7 @@
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Something went wrong.";
       errorNotice =
-        label.endsWith(" local server")
+        shouldUseRawEngineError(label)
           ? errorMessage
           : activeSection === "engines"
           ? "Provider settings could not be saved. Check the base URL, model, and transport, then try again. Leave the provider disabled until setup is complete."

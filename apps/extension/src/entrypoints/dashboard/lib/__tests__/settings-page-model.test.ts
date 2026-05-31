@@ -351,11 +351,7 @@ describe("settings page model", () => {
         groupId: "local-llm",
       }),
     );
-    expect(lmstudio?.configFields.map((field) => field.key)).toEqual([
-      "transport",
-      "baseUrl",
-      "model",
-    ]);
+    expect(lmstudio?.configFields.map((field) => field.key)).toEqual(["baseUrl", "model"]);
     expect(lmstudio?.configFields.find((field) => field.key === "model")).toEqual(
       expect.objectContaining({
         control: "input",
@@ -364,6 +360,7 @@ describe("settings page model", () => {
     );
 
     const webllm = localLlm?.providers.find((provider) => provider.id === "webllm");
+    expect(webllm?.configFields.map((field) => field.key)).not.toContain("transport");
     expect(webllm?.configFields.find((field) => field.key === "model")).toEqual(
       expect.objectContaining({
         control: "select",
@@ -376,6 +373,11 @@ describe("settings page model", () => {
       }),
     );
     expect(webllm?.webllmModelLoad).toEqual(expect.objectContaining({ model: webllm?.model }));
+    expect(
+      offline?.providers
+        .find((provider) => provider.id === "wasm-nmt")
+        ?.configFields.map((field) => field.key),
+    ).toEqual(["loadPolicy", "registryUrl"]);
   });
 
   it("builds a provider-centric workspace without showing AI Gateway as a provider row", () => {

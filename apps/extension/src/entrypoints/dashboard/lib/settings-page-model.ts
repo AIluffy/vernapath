@@ -268,6 +268,8 @@ export interface BuildSettingsPageModelOptions {
 
 type ProviderConfigField = AppSettingsSummary["fallbackProviderConfigFields"][number];
 
+const HIDDEN_PROVIDER_CONFIG_FIELD_KEYS = new Set(["transport"]);
+
 const SECTION_FIELD_ALLOWLIST = {
   basic: [
     "defaultTargetLanguage",
@@ -557,15 +559,17 @@ function createProviderConfigFieldModels(
       : [],
   );
 
-  return configSchema.map((field) =>
-    createProviderConfigFieldModel(
-      field,
-      providerId,
-      summary,
-      options,
-      selectedFieldsByKey.get(field.key),
-    ),
-  );
+  return configSchema
+    .filter((field) => !HIDDEN_PROVIDER_CONFIG_FIELD_KEYS.has(field.key))
+    .map((field) =>
+      createProviderConfigFieldModel(
+        field,
+        providerId,
+        summary,
+        options,
+        selectedFieldsByKey.get(field.key),
+      ),
+    );
 }
 
 function createWebLlmSettingsRuntimeStateFallback(model: string): StoredWebLlmRuntimeState {

@@ -21,4 +21,9 @@ describe("settings editor notice", () => {
     expect(settingsContentSource).toContain("{#if notice}");
     expect(settingsContentSource).toContain('class="settings-editor-notice"');
   });
+
+  it("keeps WASM NMT runtime errors visible instead of replacing them with provider config copy", () => {
+    expect(settingsPageSource).toContain("shouldUseRawEngineError(label)");
+    expect(settingsPageSource).toContain('label.startsWith("WASM ")');
+  });
 });

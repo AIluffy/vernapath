@@ -278,6 +278,19 @@ function getWasmNmtPairError(
   return undefined;
 }
 
+function hasKnownWasmNmtLanguagePairs(state: StoredWasmNmtRuntimeState): boolean {
+  return state.supportedLanguagePairs.length > 0;
+}
+
+function isWasmNmtPairSupported(
+  state: StoredWasmNmtRuntimeState,
+  requestedPair: TranslationLanguagePair,
+): boolean {
+  return state.supportedLanguagePairs.some((pair) =>
+    areLanguagePairsEquivalent(pair, requestedPair),
+  );
+}
+
 function getWasmNmtStatusForPair(
   state: StoredWasmNmtRuntimeState,
   requestedPair: TranslationLanguagePair,
@@ -414,6 +427,49 @@ export function createWasmNmtRuntimeLoadModel(
 
   const state = input.runtimeState ?? createWasmNmtRuntimeStateFallback(input.registryUrl);
   const requestedPair = resolveRequestedWasmNmtPair(state, input);
+  const pairLabel = formatWasmNmtPairLabel(requestedPair);
+  const runtimePairLabel = state.activePair ? formatWasmNmtPairLabel(state.activePair) : undefined;
+  if (
+    requestedPair.source !== "auto" &&
+    areLocalesEquivalent(requestedPair.source, requestedPair.target)
+  ) {
+    return {
+      sourceLanguage: requestedPair.source,
+      targetLanguage: requestedPair.target,
+      pairLabel,
+      runtimePairLabel,
+      status: "ready",
+      statusLabel: "No model needed",
+      detail: `WASM NMT does not need to download a model because source and target languages already match for ${pairLabel}.`,
+      cached: false,
+      ready: true,
+      busy: false,
+      progressPercent: 0,
+      action: null,
+    };
+  }
+
+  if (
+    state.state !== "unsupported" &&
+    hasKnownWasmNmtLanguagePairs(state) &&
+    !isWasmNmtPairSupported(state, requestedPair)
+  ) {
+    return {
+      sourceLanguage: requestedPair.source === "auto" ? undefined : requestedPair.source,
+      targetLanguage: requestedPair.target,
+      pairLabel,
+      runtimePairLabel,
+      status: "unsupported",
+      statusLabel: "Unsupported pair",
+      detail: `WASM NMT does not support ${pairLabel}. Choose a supported language pair before downloading.`,
+      cached: false,
+      ready: false,
+      busy: false,
+      progressPercent: 0,
+      action: null,
+    };
+  }
+
   const cached = state.cachedLanguagePairs.some((pair) =>
     areLanguagePairsEquivalent(pair, requestedPair),
   );
@@ -424,9 +480,7 @@ export function createWasmNmtRuntimeLoadModel(
     status === "downloading" ||
     status === "initializing" ||
     status === "warming-up";
-  const pairLabel = formatWasmNmtPairLabel(requestedPair);
   const pairError = getWasmNmtPairError(state, requestedPair);
-  const runtimePairLabel = state.activePair ? formatWasmNmtPairLabel(state.activePair) : undefined;
   const action = getWasmNmtAction(
     status,
     cached,

@@ -18,6 +18,10 @@
     WasmNmtFallbackModelLoad,
     WebLlmFallbackModelLoad,
   } from "../../lib/settings-page-model";
+  import {
+    getWasmNmtAutoInitializeKey,
+    shouldAutoInitializeWasmNmtProvider,
+  } from "../../lib/provider-workspace-auto-load";
   import SettingRow from "../SettingRow.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
@@ -41,6 +45,10 @@
   }: Props = $props();
 
   const defaultAccordionValue = ["overview", "connection"];
+  let lastWasmNmtAutoInitializeKey = "";
+  const showSupplementarySections = $derived(item?.providerId !== "wasm-nmt");
+  const shouldAutoInitializeWasmNmt = $derived(shouldAutoInitializeWasmNmtProvider(item, busy));
+  const wasmNmtAutoInitializeKey = $derived(getWasmNmtAutoInitializeKey(item, busy));
 
   function toFallbackProviderId(providerId: string): TranslationProviderId {
     return providerId as TranslationProviderId;
@@ -88,6 +96,19 @@
       Boolean(nextItem.fallbackProvider?.isSelected),
     );
   }
+
+  $effect(() => {
+    if (
+      !shouldAutoInitializeWasmNmt ||
+      !wasmNmtAutoInitializeKey ||
+      wasmNmtAutoInitializeKey === lastWasmNmtAutoInitializeKey
+    ) {
+      return;
+    }
+
+    lastWasmNmtAutoInitializeKey = wasmNmtAutoInitializeKey;
+    void actions.onInitializeWasm();
+  });
 </script>
 
 {#if !item}
@@ -121,10 +142,6 @@
               <div class="settings-status-kv-row">
                 <span>Class</span>
                 <strong>{item.fallbackProvider.providerClass}</strong>
-              </div>
-              <div class="settings-status-kv-row">
-                <span>Transport</span>
-                <strong>{item.fallbackProvider.transport ?? "Not configured"}</strong>
               </div>
               <div class="settings-status-kv-row">
                 <span>Model</span>
@@ -337,6 +354,19 @@
                 </div>
               {:else}
                 <p class="settings-status-detail">{load.detail}</p>
+                {#if load.action}
+                  <div class="settings-status-actions">
+                    <button
+                      class="settings-action-button"
+                      type="button"
+                      disabled={busy}
+                      onclick={() => handleRuntimeAction(item.fallbackProvider!)}
+                    >
+                      <RefreshCw />
+                      {load.actionLabel}
+                    </button>
+                  </div>
+                {/if}
               {/if}
             </div>
           {/if}
@@ -389,133 +419,135 @@
         </AccordionContent>
       </AccordionItem>
 
-      <AccordionItem value="fallback">
-        <AccordionTrigger>Fallback behavior</AccordionTrigger>
-        <AccordionContent>
-          {#if item.fallbackProvider}
-            <div class="settings-status-actions">
-              <button
-                class="settings-action-button"
-                type="button"
-                disabled={item.fallbackProvider.isSelected || busy}
-                onclick={() => actions.onSelectedProviderChange(toFallbackProviderId(item.providerId))}
-              >
-                <CheckCircle2 />
-                {item.fallbackProvider.isSelected ? "In use" : "Use as fallback"}
-              </button>
-
-              {#if item.fallbackProvider.id === "ollama"}
+      {#if showSupplementarySections}
+        <AccordionItem value="fallback">
+          <AccordionTrigger>Fallback behavior</AccordionTrigger>
+          <AccordionContent>
+            {#if item.fallbackProvider}
+              <div class="settings-status-actions">
                 <button
                   class="settings-action-button"
                   type="button"
-                  onclick={() => actions.onRefreshOllamaModels()}
+                  disabled={item.fallbackProvider.isSelected || busy}
+                  onclick={() => actions.onSelectedProviderChange(toFallbackProviderId(item.providerId))}
                 >
-                  <RefreshCw />
-                  Refresh models
+                  <CheckCircle2 />
+                  {item.fallbackProvider.isSelected ? "In use" : "Use as fallback"}
                 </button>
-              {/if}
 
-              {#if item.fallbackProvider.webllmModelLoad?.action || item.fallbackProvider.wasmNmtModelLoad?.action}
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  disabled={busy}
-                  onclick={() => handleRuntimeAction(item.fallbackProvider!)}
-                >
-                  <RefreshCw />
-                  {item.fallbackProvider.webllmModelLoad?.actionLabel ??
-                    item.fallbackProvider.wasmNmtModelLoad?.actionLabel}
-                </button>
-              {/if}
+                {#if item.fallbackProvider.id === "ollama"}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() => actions.onRefreshOllamaModels()}
+                  >
+                    <RefreshCw />
+                    Refresh models
+                  </button>
+                {/if}
 
-              {#if item.fallbackProvider.wasmNmtModelLoad}
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  onclick={() => actions.onClearWasmCaches()}
-                >
-                  <Trash2 />
-                  Clear cache
-                </button>
-              {/if}
-            </div>
-          {:else}
-            <p class="settings-summary-line">This provider is not available as a translation fallback.</p>
-          {/if}
-        </AccordionContent>
-      </AccordionItem>
+                {#if item.fallbackProvider.webllmModelLoad?.action || item.fallbackProvider.wasmNmtModelLoad?.action}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    disabled={busy}
+                    onclick={() => handleRuntimeAction(item.fallbackProvider!)}
+                  >
+                    <RefreshCw />
+                    {item.fallbackProvider.webllmModelLoad?.actionLabel ??
+                      item.fallbackProvider.wasmNmtModelLoad?.actionLabel}
+                  </button>
+                {/if}
 
-      <AccordionItem value="privacy">
-        <AccordionTrigger>Privacy</AccordionTrigger>
-        <AccordionContent>
-          <div class="settings-status-kv provider-config-kv">
-            <div class="settings-status-kv-row">
-              <span>Text location</span>
-              <strong>{item.fallbackProvider?.isRemote ? "Remote provider" : "Local or browser runtime"}</strong>
-            </div>
-            <div class="settings-status-kv-row">
-              <span>Credential</span>
-              <strong>{item.connect.hasCredential ? "Stored separately" : "Not configured"}</strong>
-            </div>
-            {#if item.aiProvider}
+                {#if item.fallbackProvider.wasmNmtModelLoad}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() => actions.onClearWasmCaches()}
+                  >
+                    <Trash2 />
+                    Clear cache
+                  </button>
+                {/if}
+              </div>
+            {:else}
+              <p class="settings-summary-line">This provider is not available as a translation fallback.</p>
+            {/if}
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="privacy">
+          <AccordionTrigger>Privacy</AccordionTrigger>
+          <AccordionContent>
+            <div class="settings-status-kv provider-config-kv">
               <div class="settings-status-kv-row">
-                <span>Health checked</span>
-                <strong>{formatStoredAt(item.aiProvider.healthCheckedAt)}</strong>
+                <span>Text location</span>
+                <strong>{item.fallbackProvider?.isRemote ? "Remote provider" : "Local or browser runtime"}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>Credential</span>
+                <strong>{item.connect.hasCredential ? "Stored separately" : "Not configured"}</strong>
+              </div>
+              {#if item.aiProvider}
+                <div class="settings-status-kv-row">
+                  <span>Health checked</span>
+                  <strong>{formatStoredAt(item.aiProvider.healthCheckedAt)}</strong>
+                </div>
+              {/if}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="advanced">
+          <AccordionTrigger>Advanced</AccordionTrigger>
+          <AccordionContent>
+            {#if item.aiProvider}
+              <div class="provider-config-subtitle-row">
+                <h4>AI model provider</h4>
+                <StatusBadge
+                  label={item.aiProvider.healthStatus.replace(/-/g, " ")}
+                  tone={aiStatusTone(item.aiProvider.healthStatus)}
+                />
+              </div>
+              {#if item.aiProvider.healthError}
+                <p class="settings-status-detail">{item.aiProvider.healthError}</p>
+              {/if}
+              <div class="settings-status-actions">
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  onclick={() => actions.onRefreshAiProviderHealth(item.aiProvider!.id)}
+                >
+                  <RefreshCw />
+                  Refresh health
+                </button>
+
+                {#if item.aiProvider.transport === "http-api" && item.aiProvider.credential.hasApiKey}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() => actions.onDisconnectAiProvider(item.aiProvider!.id)}
+                  >
+                    <Unplug />
+                    Clear API key
+                  </button>
+                {/if}
+
+                {#if item.aiProvider.isCustom}
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() => actions.onRemoveAiCustomProvider(item.aiProvider!.id)}
+                  >
+                    <Trash2 />
+                    Remove provider
+                  </button>
+                {/if}
               </div>
             {/if}
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-
-      <AccordionItem value="advanced">
-        <AccordionTrigger>Advanced</AccordionTrigger>
-        <AccordionContent>
-          {#if item.aiProvider}
-            <div class="provider-config-subtitle-row">
-              <h4>AI model provider</h4>
-              <StatusBadge
-                label={item.aiProvider.healthStatus.replace(/-/g, " ")}
-                tone={aiStatusTone(item.aiProvider.healthStatus)}
-              />
-            </div>
-            {#if item.aiProvider.healthError}
-              <p class="settings-status-detail">{item.aiProvider.healthError}</p>
-            {/if}
-            <div class="settings-status-actions">
-              <button
-                class="settings-action-button"
-                type="button"
-                onclick={() => actions.onRefreshAiProviderHealth(item.aiProvider!.id)}
-              >
-                <RefreshCw />
-                Refresh health
-              </button>
-
-              {#if item.aiProvider.transport === "http-api" && item.aiProvider.credential.hasApiKey}
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  onclick={() => actions.onDisconnectAiProvider(item.aiProvider!.id)}
-                >
-                  <Unplug />
-                  Clear API key
-                </button>
-              {/if}
-
-              {#if item.aiProvider.isCustom}
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  onclick={() => actions.onRemoveAiCustomProvider(item.aiProvider!.id)}
-                >
-                  <Trash2 />
-                  Remove provider
-                </button>
-              {/if}
-            </div>
-          {/if}
-        </AccordionContent>
-      </AccordionItem>
+          </AccordionContent>
+        </AccordionItem>
+      {/if}
     </Accordion>
   </section>
 {/if}
