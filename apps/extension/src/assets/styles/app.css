@@ -491,10 +491,6 @@
     @apply text-right font-semibold text-foreground;
   }
 
-  .settings-status-detail {
-    @apply mt-3 text-sm leading-6 text-muted-foreground;
-  }
-
   .settings-status-actions {
     @apply mt-3 flex flex-wrap gap-2;
   }
@@ -745,6 +741,119 @@
   .provider-runtime-panel,
   .provider-model-inventory {
     @apply rounded-md border border-border/70 bg-background/40 p-3;
+  }
+
+  .ollama-connection-panel {
+    @apply grid gap-4;
+  }
+
+  .ollama-config-list .setting-row-control {
+    @apply md:max-w-[420px];
+  }
+
+  .ollama-context-control {
+    @apply grid w-full gap-2;
+  }
+
+  .ollama-context-toggle {
+    @apply flex items-center justify-end gap-2 text-xs font-medium text-muted-foreground;
+  }
+
+  .ollama-model-management {
+    @apply grid gap-3 rounded-xl border border-border/70 bg-background/40 p-3;
+  }
+
+  .ollama-model-section {
+    @apply grid gap-2;
+  }
+
+  .ollama-model-section-header {
+    @apply flex items-center justify-between gap-3 border-b border-border/70 pb-2 text-sm font-semibold text-foreground;
+  }
+
+  .ollama-model-list {
+    @apply grid gap-2;
+  }
+
+  .ollama-model-row {
+    background-color: hsl(var(--panel-muted));
+    @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border/70 p-1;
+  }
+
+  .ollama-model-row-selected {
+    @apply border-primary/60 bg-primary/5;
+  }
+
+  .ollama-model-select {
+    @apply grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left transition;
+  }
+
+  .ollama-model-select:not(:disabled) {
+    @apply cursor-pointer hover:bg-background/70;
+  }
+
+  .ollama-model-select:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  .ollama-model-icon {
+    background-color: hsl(var(--background));
+    @apply flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground;
+  }
+
+  .ollama-model-icon svg {
+    @apply size-4;
+  }
+
+  .ollama-model-copy {
+    @apply grid min-w-0 gap-1;
+  }
+
+  .ollama-model-copy strong {
+    @apply truncate text-sm font-semibold text-foreground;
+  }
+
+  .ollama-model-copy span {
+    @apply text-xs font-medium text-muted-foreground;
+  }
+
+  .ollama-model-selected-label {
+    @apply rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary;
+  }
+
+  .ollama-model-delete {
+    @apply mr-1 gap-1.5 whitespace-nowrap;
+  }
+
+  .ollama-model-empty {
+    background-color: hsl(var(--panel-muted));
+    @apply flex items-center gap-2 rounded-xl border border-border/70 px-3 py-3 text-sm text-muted-foreground;
+  }
+
+  .ollama-model-empty svg {
+    @apply size-4 shrink-0;
+  }
+
+  .ollama-panel-actions {
+    @apply mt-0;
+  }
+
+  @media (max-width: 640px) {
+    .ollama-model-row {
+      @apply grid-cols-1;
+    }
+
+    .ollama-model-select {
+      @apply grid-cols-[auto_minmax(0,1fr)];
+    }
+
+    .ollama-model-selected-label {
+      @apply col-start-2 justify-self-start;
+    }
+
+    .ollama-model-delete {
+      @apply col-start-1 mb-1 ml-2 justify-self-start;
+    }
   }
 
   .provider-custom-provider-dialog {

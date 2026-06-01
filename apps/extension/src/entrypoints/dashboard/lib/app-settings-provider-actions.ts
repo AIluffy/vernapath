@@ -3,6 +3,7 @@ import {
   setExclusiveFallbackProvider,
   setFallbackProviderConfigField,
   setProviderBaseUrl,
+  setProviderContextWindow,
   setProviderEnabled,
   setProviderModel,
   setProviderTransport,
@@ -107,7 +108,7 @@ export async function saveProviderModel(
 export async function saveSelectedFallbackProviderConfigFieldValue(
   providerId: TranslationProviderId,
   fieldKey: string,
-  value: string | boolean,
+  value: string | boolean | number,
 ): Promise<AppSettingsSummary> {
   switch (fieldKey) {
     case "enabled":
@@ -119,6 +120,14 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
       );
     case "baseUrl":
       return saveProviderBaseUrl(providerId, String(value));
+    case "contextWindow":
+      return refreshAfter(async () => {
+        await setProviderContextWindow(providerId, Number(value));
+      });
+    case "contextWindowEnabled":
+      return refreshAfter(async () => {
+        await setProviderContextWindow(providerId, value ? 8192 : undefined);
+      });
     case "model":
       return refreshAfter(async () => {
         await setFallbackProviderConfigField(providerId, fieldKey, value);

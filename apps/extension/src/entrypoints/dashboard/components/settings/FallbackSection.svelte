@@ -218,8 +218,6 @@
               {/if}
             </div>
 
-            <p class="settings-status-detail">{provider.detail}</p>
-
             {#if provider.webllmModelLoad}
               <div class="settings-summary-panel mt-3">
                 <div class="settings-status-header">
@@ -245,8 +243,6 @@
                       ></div>
                     </div>
                   </div>
-                {:else}
-                  <p class="settings-status-detail">{provider.webllmModelLoad.detail}</p>
                 {/if}
               </div>
             {/if}
@@ -276,8 +272,6 @@
                       ></div>
                     </div>
                   </div>
-                {:else}
-                  <p class="settings-status-detail">{provider.wasmNmtModelLoad.detail}</p>
                 {/if}
               </div>
             {/if}

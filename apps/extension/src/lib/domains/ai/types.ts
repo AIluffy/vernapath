@@ -99,6 +99,7 @@ export interface AiGenerateInput {
   messages?: AiMessage[];
   model?: string;
   baseUrl?: string;
+  contextWindow?: number;
   headers?: Record<string, string>;
   transport?: TranslationTransport;
   currentHost?: TranslationExecutionHost;
@@ -122,6 +123,7 @@ export interface AiTranslateInput {
   text: string;
   model?: string;
   baseUrl?: string;
+  contextWindow?: number;
   headers?: Record<string, string>;
   transport?: TranslationTransport;
   currentHost?: TranslationExecutionHost;
@@ -134,6 +136,7 @@ export interface AiTranslateBatchInput {
   texts: string[];
   model?: string;
   baseUrl?: string;
+  contextWindow?: number;
   headers?: Record<string, string>;
   transport?: TranslationTransport;
   currentHost?: TranslationExecutionHost;
@@ -149,6 +152,7 @@ export interface AiTranslateBatchResult {
 export interface AiProviderExecutionContext {
   model?: string;
   baseUrl?: string;
+  contextWindow?: number;
   headers?: Record<string, string>;
   transport?: TranslationTransport;
   currentHost?: TranslationExecutionHost;
@@ -168,6 +172,7 @@ export interface AiTranslationDispatchRequest {
   text: string;
   model?: string;
   baseUrl?: string;
+  contextWindow?: number;
   headers?: Record<string, string>;
   transport?: TranslationTransport;
   timeoutMs?: number | false;
@@ -180,6 +185,7 @@ export interface AiTranslationBatchDispatchRequest {
   texts: string[];
   model?: string;
   baseUrl?: string;
+  contextWindow?: number;
   headers?: Record<string, string>;
   transport?: TranslationTransport;
   timeoutMs?: number | false;

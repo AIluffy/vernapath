@@ -76,8 +76,6 @@
         {/if}
       </div>
 
-      <p class="settings-status-detail">{selectedProvider.detail}</p>
-
       <div class="settings-status-actions">
         {#if selectedProvider.id === "ollama"}
           <button class="settings-action-button" type="button" onclick={() => onTestOllamaConnection?.()}>

@@ -88,6 +88,28 @@ function mergeFallbackTranslationPatch(
   });
 }
 
+function normalizeContextWindow(value: number | undefined): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+
+  const contextWindow = Math.floor(value);
+  return contextWindow >= 512 ? contextWindow : undefined;
+}
+
+function normalizeProviderBaseUrl(
+  providerId: TranslationProviderId,
+  baseUrl: string,
+): string | undefined {
+  const normalizedBaseUrl = normalizeProviderString(baseUrl);
+  if (!normalizedBaseUrl || providerId !== "ollama") {
+    return normalizedBaseUrl;
+  }
+
+  const rootBaseUrl = normalizedBaseUrl.replace(/\/+$/, "");
+  return rootBaseUrl.endsWith("/api") ? rootBaseUrl.slice(0, -"/api".length) : rootBaseUrl;
+}
+
 export function normalizeTranslationSettings(
   storedSettings: Partial<TranslationSettings> | undefined,
 ): TranslationSettings {
@@ -353,7 +375,7 @@ export async function setProviderBaseUrl(
   providerId: TranslationProviderId,
   baseUrl: string,
 ): Promise<TranslationSettings> {
-  const normalizedBaseUrl = normalizeProviderString(baseUrl);
+  const normalizedBaseUrl = normalizeProviderBaseUrl(providerId, baseUrl);
   return updateTranslationSettings({
     ...(providerId === "ollama"
       ? {
@@ -367,6 +389,15 @@ export async function setProviderBaseUrl(
         },
       },
     },
+  });
+}
+
+export async function setProviderContextWindow(
+  providerId: TranslationProviderId,
+  contextWindow: number | undefined,
+): Promise<TranslationSettings> {
+  return setFallbackProviderConfig(providerId, {
+    contextWindow: normalizeContextWindow(contextWindow),
   });
 }
 
@@ -398,7 +429,7 @@ export async function setProviderModel(
 export async function setFallbackProviderConfigField(
   providerId: TranslationProviderId,
   fieldKey: string,
-  value: string | boolean,
+  value: string | boolean | number,
 ): Promise<TranslationSettings> {
   switch (fieldKey) {
     case "enabled":
@@ -407,6 +438,10 @@ export async function setFallbackProviderConfigField(
       return setProviderTransport(providerId, value as TranslationTransport);
     case "baseUrl":
       return setProviderBaseUrl(providerId, String(value));
+    case "contextWindow":
+      return setProviderContextWindow(providerId, Number(value));
+    case "contextWindowEnabled":
+      return setProviderContextWindow(providerId, value ? 8192 : undefined);
     case "model": {
       const normalizedModel = normalizeProviderString(String(value));
       return updateTranslationSettings({

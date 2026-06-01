@@ -159,7 +159,7 @@ export function createSettingsActionHandlers(
   const saveProviderWorkspaceConfigFieldValue = (
     providerId: Parameters<typeof saveSelectedFallbackProviderConfigFieldValue>[0],
     fieldKey: string,
-    value: string | boolean,
+    value: string | boolean | number,
     isSelectedFallback = false,
   ) => {
     if (fieldKey === "model" && !isSelectedFallback) {

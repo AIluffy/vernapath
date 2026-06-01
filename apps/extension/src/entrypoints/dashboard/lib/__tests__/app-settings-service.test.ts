@@ -13,6 +13,14 @@ const mocks = vi.hoisted(() => ({
   inferTranslationProviderDefinition: vi.fn(),
   getRegisteredTranslationProviders: vi.fn(),
   getFallbackProviderConfig: vi.fn(),
+  inspectOllamaEndpoint: vi.fn(async () => ({
+    available: false,
+    detectedModel: undefined,
+    downloadedModels: [],
+    message: "Not checked",
+    models: [],
+    runningModels: [],
+  })),
   readJsonWithTimeout: vi.fn(),
   clearAiProviderCredentials: vi.fn(),
   completeOpenAiDeviceAuthorization: vi.fn(),
@@ -25,12 +33,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/domains/ai/providers/ollama", () => ({
   DEFAULT_OLLAMA_BASE_URL: "http://localhost:11434",
-  inspectOllamaEndpoint: vi.fn(async () => ({
-    available: false,
-    detectedModel: undefined,
-    message: "Not checked",
-    models: [],
-  })),
+  inspectOllamaEndpoint: mocks.inspectOllamaEndpoint,
 }));
 
 vi.mock("~/lib/domains/ai/catalog", () => ({
@@ -170,6 +173,7 @@ vi.mock("~/lib/domains/translation/settings-store", () => ({
   setOllamaBaseUrl: vi.fn(),
   setPreferredOllamaModel: vi.fn(),
   setProviderBaseUrl: vi.fn(),
+  setProviderContextWindow: vi.fn(),
   setProviderEnabled: vi.fn(),
   setProviderModel: vi.fn(),
   setProviderTransport: vi.fn(),
@@ -454,6 +458,26 @@ describe("getAppSettingsSummary", () => {
       },
       undefined,
       { reportErrors: false },
+    );
+  });
+
+  it("does not use detected Ollama models as the selected model", async () => {
+    mocks.inspectOllamaEndpoint.mockResolvedValueOnce({
+      available: true,
+      detectedModel: "translatedgemma:latest",
+      downloadedModels: [{ name: "translatedgemma:latest" }],
+      message: "Detected local Ollama service.",
+      models: ["translatedgemma:latest"],
+      runningModels: [],
+    } as any);
+
+    const summary = await getAppSettingsSummary();
+
+    expect(summary.ollama).toEqual(
+      expect.objectContaining({
+        detectedModel: "translatedgemma:latest",
+        selectedModel: "",
+      }),
     );
   });
 });

@@ -14,6 +14,7 @@ export interface TranslationProviderUserConfig {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  contextWindow?: number;
   apiKeyRef?: string;
   region?: string;
   loadPolicy?: ExecutionProviderLoadPolicy;
@@ -35,6 +36,15 @@ const DEFAULT_SELECTED_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
 function normalizeConfiguredValue(value: string | undefined): string | undefined {
   const normalizedValue = value?.trim();
   return normalizedValue ? normalizedValue : undefined;
+}
+
+function normalizeContextWindow(value: number | undefined): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+
+  const contextWindow = Math.floor(value);
+  return contextWindow >= 512 ? contextWindow : undefined;
 }
 
 export function getRuntimeTranslationProviderIds(): TranslationProviderId[] {
@@ -99,6 +109,7 @@ function normalizeProviderConfig(
     transport: normalizeTransportSelection(providerId, config?.transport ?? defaults.transport),
     baseUrl: normalizeConfiguredValue(config?.baseUrl) ?? defaults.baseUrl,
     model: normalizeConfiguredValue(config?.model) ?? defaults.model,
+    contextWindow: normalizeContextWindow(config?.contextWindow) ?? defaults.contextWindow,
     apiKeyRef: normalizeConfiguredValue(config?.apiKeyRef) ?? defaults.apiKeyRef,
     region: normalizeConfiguredValue(config?.region) ?? defaults.region,
     loadPolicy: config?.loadPolicy ?? defaults.loadPolicy,

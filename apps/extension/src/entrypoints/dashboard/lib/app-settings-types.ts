@@ -6,6 +6,10 @@ import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import type { StartupMode, ThemePreference } from "~/lib/domains/settings/store";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type {
+  OllamaModelMetadata,
+  OllamaRunningModelMetadata,
+} from "~/lib/domains/ai/providers/ollama";
 
 export interface LanguageOption {
   code: string;
@@ -37,6 +41,8 @@ export interface AppSettingsSummary {
     autoDetect: boolean;
     reachable: boolean;
     modelOptions: string[];
+    downloadedModels: OllamaModelMetadata[];
+    runningModels: OllamaRunningModelMetadata[];
     selectedModel: string;
     detectedModel?: string;
     message: string;
@@ -69,7 +75,7 @@ export interface AppSettingsFallbackProviderDefinition {
 }
 
 export interface AppSettingsFallbackProviderConfigField extends TranslationProviderConfigField {
-  value: string | boolean;
+  value: string | boolean | number;
   suggestions?: string[];
 }
 

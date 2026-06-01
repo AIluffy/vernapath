@@ -46,6 +46,7 @@ describe("settings page model", () => {
             baseUrl: "http://127.0.0.1:11434",
             model: "llama3.2",
             loadPolicy: "on-select",
+            contextWindow: 8192,
           },
           webllm: {
             enabled: false,
@@ -222,6 +223,8 @@ describe("settings page model", () => {
       reachable: true,
       modelOptions: [],
       selectedModel: "",
+      runningModels: [],
+      downloadedModels: [],
       message: "Ready",
     },
     lmstudio: {
@@ -585,6 +588,169 @@ describe("settings page model", () => {
       }),
     );
     expect(lmstudioConfig?.connect.description).toContain("local server");
+  });
+
+  it("exposes Ollama connection panel data with API endpoint and model metadata", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            ollama: {
+              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              baseUrl: "http://localhost:11434",
+            },
+          },
+        },
+      },
+      ollama: {
+        ...summary.ollama,
+        baseUrl: "http://localhost:11434",
+        reachable: true,
+        selectedModel: "qwen3:8b",
+        modelOptions: ["qwen3:8b", "llama3.2:3b"],
+        runningModels: [
+          {
+            name: "qwen3:8b",
+            sizeLabel: "4.87 GB",
+            sizeVramLabel: "1 GB",
+          },
+        ],
+        downloadedModels: [
+          {
+            name: "qwen3:8b",
+            sizeLabel: "4.87 GB",
+          },
+          {
+            name: "llama3.2:3b",
+            sizeLabel: "3.07 GB",
+          },
+        ],
+      },
+    });
+
+    const ollamaConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "ollama",
+    );
+
+    expect(ollamaConfig?.ollamaConnection).toEqual(
+      expect.objectContaining({
+        apiEndpoint: "http://localhost:11434/api",
+        contextWindowEnabled: true,
+        contextWindowValue: 8192,
+        contextWindowMin: 512,
+        reachable: true,
+        discoverUrl: "https://ollama.com/library",
+      }),
+    );
+    expect(ollamaConfig?.ollamaConnection?.runningModels).toEqual([
+      expect.objectContaining({
+        name: "qwen3:8b",
+        sizeLabel: "4.87 GB",
+        sizeVramLabel: "1 GB",
+        selected: true,
+        selectable: true,
+        deleteDisabled: true,
+      }),
+    ]);
+    expect(ollamaConfig?.ollamaConnection?.downloadedModels).toEqual([
+      expect.objectContaining({
+        name: "qwen3:8b",
+        selected: true,
+        selectable: true,
+        deleteDisabled: true,
+      }),
+      expect.objectContaining({
+        name: "llama3.2:3b",
+        selected: false,
+        selectable: true,
+        deleteDisabled: true,
+      }),
+    ]);
+  });
+
+  it("does not default Ollama to a downloaded model when no model is selected", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            ollama: {
+              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              model: "",
+            },
+          },
+        },
+      },
+      ollama: {
+        ...summary.ollama,
+        reachable: true,
+        selectedModel: "",
+        modelOptions: ["translatedgemma:latest", "qwen3:8b"],
+        runningModels: [],
+        downloadedModels: [
+          {
+            name: "translatedgemma:latest",
+            sizeLabel: "3.07 GB",
+          },
+          {
+            name: "qwen3:8b",
+            sizeLabel: "4.87 GB",
+          },
+        ],
+      },
+    });
+
+    const ollamaConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "ollama",
+    );
+
+    expect(ollamaConfig?.ollamaConnection).toEqual(
+      expect.objectContaining({
+        selectedModel: "",
+      }),
+    );
+    expect(ollamaConfig?.ollamaConnection?.downloadedModels).toEqual([
+      expect.objectContaining({ name: "translatedgemma:latest", selected: false }),
+      expect.objectContaining({ name: "qwen3:8b", selected: false }),
+    ]);
+  });
+
+  it("uses a disabled default context window value when Ollama has no custom setting", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            ollama: {
+              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              contextWindow: undefined,
+            },
+          },
+        },
+      },
+    });
+
+    const ollamaConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "ollama",
+    );
+
+    expect(ollamaConfig?.ollamaConnection).toEqual(
+      expect.objectContaining({
+        contextWindowEnabled: false,
+        contextWindowValue: 8192,
+        contextWindowMin: 512,
+      }),
+    );
   });
 
   it("marks OpenAI connected from OAuth credentials even when health is offline", () => {

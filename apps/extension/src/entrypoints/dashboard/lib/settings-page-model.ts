@@ -24,6 +24,13 @@ import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import {
+  DEFAULT_OLLAMA_CONTEXT_WINDOW,
+  MIN_OLLAMA_CONTEXT_WINDOW,
+  toOllamaApiEndpoint,
+  type OllamaModelMetadata,
+  type OllamaRunningModelMetadata,
+} from "~/lib/domains/ai/providers/ollama";
+import {
   getTranslationProviderDefinition,
   getTranslationProviderPresentation,
   TRANSLATION_PROVIDER_GROUPS,
@@ -194,12 +201,39 @@ export interface ProviderWorkspaceConfigItemModel {
   fallbackProvider: FallbackProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   connect: ProviderWorkspaceConnectModel;
+  ollamaConnection?: OllamaConnectionModel;
 }
 
 export interface ProviderWorkspaceModel {
   selectedProviderId: string;
   cards: ProviderWorkspaceCardModel[];
   configItems: ProviderWorkspaceConfigItemModel[];
+}
+
+export interface OllamaConnectionModel {
+  apiEndpoint: string;
+  rootBaseUrl: string;
+  reachable: boolean;
+  message: string;
+  selectedModel: string;
+  contextWindowEnabled: boolean;
+  contextWindowValue: number;
+  contextWindowMin: number;
+  runningModels: OllamaConnectionModelItem[];
+  downloadedModels: OllamaConnectionModelItem[];
+  discoverUrl: string;
+}
+
+export interface OllamaConnectionModelItem {
+  name: string;
+  sizeLabel?: string;
+  sizeVramLabel?: string;
+  digest?: string;
+  modifiedAt?: string;
+  expiresAt?: string;
+  selected: boolean;
+  selectable: boolean;
+  deleteDisabled: true;
 }
 
 export interface DiagnosticsSettingsModel {
@@ -488,7 +522,7 @@ function getConfiguredProviderValue(
   summary: AppSettingsSummary,
   providerId: TranslationProviderId,
   fieldKey: TranslationProviderConfigField["key"],
-): string | boolean {
+): string | boolean | number {
   const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.[providerId];
 
   switch (fieldKey) {
@@ -500,6 +534,8 @@ function getConfiguredProviderValue(
       return providerConfig?.baseUrl ?? "";
     case "model":
       return providerConfig?.model ?? "";
+    case "contextWindow":
+      return providerConfig?.contextWindow ?? "";
     case "loadPolicy":
       return providerConfig?.loadPolicy ?? "";
     case "registryUrl":
@@ -878,6 +914,57 @@ function hasLocalServerConnection(providerId: string, summary: AppSettingsSummar
   return false;
 }
 
+function normalizeOllamaConnectionItem(
+  model: OllamaModelMetadata | OllamaRunningModelMetadata,
+  selectedModel: string,
+  selectable: boolean,
+): OllamaConnectionModelItem {
+  const runningModel = model as OllamaRunningModelMetadata;
+  return {
+    name: model.name,
+    sizeLabel: model.sizeLabel,
+    sizeVramLabel: runningModel.sizeVramLabel,
+    digest: model.digest,
+    modifiedAt: model.modifiedAt,
+    expiresAt: runningModel.expiresAt,
+    selected: model.name === selectedModel,
+    selectable,
+    deleteDisabled: true,
+  };
+}
+
+function createOllamaConnectionModel(
+  providerId: string,
+  summary: AppSettingsSummary,
+): OllamaConnectionModel | undefined {
+  if (providerId !== "ollama") {
+    return undefined;
+  }
+
+  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.ollama;
+  const contextWindow = providerConfig?.contextWindow;
+  const selectedModel = summary.ollama.selectedModel;
+  const selectable = summary.ollama.reachable;
+
+  return {
+    apiEndpoint: toOllamaApiEndpoint(providerConfig?.baseUrl ?? summary.ollama.baseUrl),
+    rootBaseUrl: providerConfig?.baseUrl ?? summary.ollama.baseUrl,
+    reachable: summary.ollama.reachable,
+    message: summary.ollama.message,
+    selectedModel,
+    contextWindowEnabled: typeof contextWindow === "number",
+    contextWindowValue: contextWindow ?? DEFAULT_OLLAMA_CONTEXT_WINDOW,
+    contextWindowMin: MIN_OLLAMA_CONTEXT_WINDOW,
+    runningModels: summary.ollama.runningModels.map((model) =>
+      normalizeOllamaConnectionItem(model, selectedModel, selectable),
+    ),
+    downloadedModels: summary.ollama.downloadedModels.map((model) =>
+      normalizeOllamaConnectionItem(model, selectedModel, selectable),
+    ),
+    discoverUrl: "https://ollama.com/library",
+  };
+}
+
 function createProviderWorkspaceConnectModel(input: {
   providerId: string;
   label: string;
@@ -1051,6 +1138,7 @@ function createProviderWorkspace(
       fallbackProvider,
       aiProvider,
       connect,
+      ollamaConnection: createOllamaConnectionModel(providerId, summary),
     } satisfies ProviderWorkspaceConfigItemModel;
   });
 

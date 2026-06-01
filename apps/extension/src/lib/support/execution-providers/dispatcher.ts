@@ -83,6 +83,7 @@ async function resolveExecutionContext(
       normalizeConfiguredValue(providerSettings.baseUrl),
     model:
       normalizeConfiguredValue(context.model) ?? normalizeConfiguredValue(providerSettings.model),
+    contextWindow: context.contextWindow ?? providerSettings.contextWindow,
     apiKeyRef:
       normalizeConfiguredValue(context.apiKeyRef) ??
       normalizeConfiguredValue(extendedProviderSettings.apiKeyRef),

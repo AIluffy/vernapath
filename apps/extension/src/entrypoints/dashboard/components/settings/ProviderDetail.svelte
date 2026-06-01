@@ -1,8 +1,9 @@
 <script lang="ts">
-  import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
+  import Bot from "@lucide/svelte/icons/bot";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import HardDrive from "@lucide/svelte/icons/hard-drive";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import Unplug from "@lucide/svelte/icons/unplug";
   import {
     Accordion,
     AccordionContent,
@@ -13,6 +14,7 @@
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type {
     FallbackProviderCardModel,
+    OllamaConnectionModelItem,
     ProviderWorkspaceConfigItemModel,
     ProvidersExperimentalModel,
     WasmNmtFallbackModelLoad,
@@ -25,7 +27,6 @@
   import SettingRow from "../SettingRow.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
-  import { aiStatusTone, formatStoredAt, toAiListId } from "./experimental-section-helpers";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
   type StatusTone = "neutral" | "accent" | "success";
@@ -46,7 +47,8 @@
 
   const defaultAccordionValue = ["overview", "connection"];
   let lastWasmNmtAutoInitializeKey = "";
-  const showSupplementarySections = $derived(item?.providerId !== "wasm-nmt");
+  const showModelSection = $derived(Boolean(item?.fallbackProvider?.webllmModelLoad));
+  const genericAiProviderConnection = $derived(item?.ollamaConnection ? null : item?.aiProvider);
   const shouldAutoInitializeWasmNmt = $derived(shouldAutoInitializeWasmNmtProvider(item, busy));
   const wasmNmtAutoInitializeKey = $derived(getWasmNmtAutoInitializeKey(item, busy));
 
@@ -87,7 +89,7 @@
   function updateFallbackField(
     nextItem: ProviderWorkspaceConfigItemModel,
     fieldKey: string,
-    nextValue: string | boolean,
+    nextValue: string | boolean | number,
   ) {
     return actions.onProviderConfigFieldChange(
       toFallbackProviderId(nextItem.providerId),
@@ -95,6 +97,17 @@
       nextValue,
       Boolean(nextItem.fallbackProvider?.isSelected),
     );
+  }
+
+  function selectOllamaModel(
+    nextItem: ProviderWorkspaceConfigItemModel,
+    model: OllamaConnectionModelItem,
+  ) {
+    if (!model.selectable || model.selected) {
+      return;
+    }
+
+    return updateFallbackField(nextItem, "model", model.name);
   }
 
   $effect(() => {
@@ -150,76 +163,284 @@
             {/if}
           </div>
 
-          {#if item.fallbackProvider}
-            <p class="settings-status-detail">{item.fallbackProvider.detail}</p>
-          {/if}
         </AccordionContent>
       </AccordionItem>
 
       <AccordionItem value="connection">
         <AccordionTrigger>Connection</AccordionTrigger>
         <AccordionContent>
-          <div class="provider-detail-copy-block">
-            <p>{item.connect.description}</p>
-            {#if item.connect.hasCredential && item.connect.credentialMasked}
-              <span>Stored credential: {item.connect.credentialMasked}</span>
-            {/if}
-          </div>
+          {#if item.ollamaConnection}
+            {@const ollama = item.ollamaConnection}
+            <div class="ollama-connection-panel">
+              <div class="settings-list provider-config-list ollama-config-list">
+                <SettingRow
+                  title="Server API endpoint"
+                  description="Ollama server API endpoint. The extension stores the server root internally."
+                  inset
+                >
+                  <input
+                    class="settings-input"
+                    type="url"
+                    value={ollama.apiEndpoint}
+                    placeholder="http://localhost:11434/api"
+                    onchange={(event) =>
+                      updateFallbackField(
+                        item,
+                        "baseUrl",
+                        (event.currentTarget as HTMLInputElement).value,
+                      )}
+                  />
+                </SettingRow>
 
-          {#if item.fallbackProvider && item.fallbackProvider.configFields.length > 0}
-            <div class="settings-list provider-config-list">
-              {#each item.fallbackProvider.configFields as field (field.key)}
-                <SettingRow title={field.label} description={field.hint} inset>
-                  {#if field.control === "select"}
-                    <select
-                      class="settings-input"
-                      value={String(field.value ?? "")}
-                      onchange={(event) =>
-                        updateFallbackField(
-                          item,
-                          field.key,
-                          (event.currentTarget as HTMLSelectElement).value,
-                        )}
-                    >
-                      {#if !String(field.value ?? "")}
-                        <option value="" disabled>
-                          {field.placeholder ?? `Select ${field.label}`}
-                        </option>
-                      {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
-                        <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
-                      {/if}
-                      {#each field.selectOptions ?? [] as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                      {/each}
-                    </select>
-                  {:else if field.control === "switch"}
-                    <div class="settings-toggle-cell">
+                <SettingRow
+                  title="Context window size"
+                  description={`Custom context window size in tokens. Minimum: ${ollama.contextWindowMin}.`}
+                  inset
+                >
+                  <div class="ollama-context-control">
+                    <label class="ollama-context-toggle">
                       <ToggleSwitch
-                        checked={Boolean(field.value)}
-                        onToggle={(nextValue) => updateFallbackField(item, field.key, nextValue)}
+                        checked={ollama.contextWindowEnabled}
+                        onToggle={(nextValue) =>
+                          updateFallbackField(item, "contextWindowEnabled", nextValue)}
                       />
-                    </div>
-                  {:else}
+                      <span>Use custom context window</span>
+                    </label>
                     <input
                       class="settings-input"
-                      type={field.type === "url" ? "url" : "text"}
-                      value={String(field.value ?? "")}
-                      placeholder={field.placeholder}
+                      type="number"
+                      min={ollama.contextWindowMin}
+                      value={String(ollama.contextWindowValue)}
+                      disabled={!ollama.contextWindowEnabled}
                       onchange={(event) =>
                         updateFallbackField(
                           item,
-                          field.key,
-                          (event.currentTarget as HTMLInputElement).value,
+                          "contextWindow",
+                          Number((event.currentTarget as HTMLInputElement).value),
                         )}
                     />
-                  {/if}
+                  </div>
                 </SettingRow>
-              {/each}
+              </div>
+
+              <div class="ollama-model-management">
+                <div class="provider-config-subtitle-row">
+                  <h4>Model management</h4>
+                  <StatusBadge
+                    label={ollama.reachable ? "Server reachable" : "Server not detected"}
+                    tone={ollama.reachable ? "success" : "neutral"}
+                  />
+                </div>
+
+                <section class="ollama-model-section">
+                  <div class="ollama-model-section-header">
+                    <span>Running models ({ollama.runningModels.length})</span>
+                  </div>
+                  {#if ollama.runningModels.length > 0}
+                    <div class="ollama-model-list">
+                      {#each ollama.runningModels as model (model.name)}
+                        <article
+                          class="ollama-model-row"
+                          class:ollama-model-row-selected={model.selected}
+                        >
+                          <button
+                            class="ollama-model-select"
+                            type="button"
+                            disabled={!model.selectable}
+                            aria-pressed={model.selected}
+                            onclick={() => selectOllamaModel(item, model)}
+                          >
+                            <div class="ollama-model-icon"><Bot /></div>
+                            <div class="ollama-model-copy">
+                              <strong>{model.name}</strong>
+                              <span>{model.sizeVramLabel ?? model.sizeLabel ?? "Size unavailable"}</span>
+                            </div>
+                            {#if model.selected}
+                              <span class="ollama-model-selected-label">Selected</span>
+                            {/if}
+                          </button>
+                        </article>
+                      {/each}
+                    </div>
+                  {:else}
+                    <div class="ollama-model-empty">
+                      <RefreshCw />
+                      <span>
+                        {ollama.reachable
+                          ? "Ollama is connected, but no models are currently running."
+                          : "Start Ollama and refresh status to inspect running models."}
+                      </span>
+                    </div>
+                  {/if}
+                </section>
+
+                <section class="ollama-model-section">
+                  <div class="ollama-model-section-header">
+                    <span>Downloaded models ({ollama.downloadedModels.length})</span>
+                  </div>
+                  {#if ollama.downloadedModels.length > 0}
+                    <div class="ollama-model-list">
+                      {#each ollama.downloadedModels as model (model.name)}
+                        <article
+                          class="ollama-model-row"
+                          class:ollama-model-row-selected={model.selected}
+                        >
+                          <button
+                            class="ollama-model-select"
+                            type="button"
+                            disabled={!model.selectable}
+                            aria-pressed={model.selected}
+                            onclick={() => selectOllamaModel(item, model)}
+                          >
+                            <div class="ollama-model-icon"><HardDrive /></div>
+                            <div class="ollama-model-copy">
+                              <strong>{model.name}</strong>
+                              <span>{model.sizeLabel ?? "Size unavailable"}</span>
+                            </div>
+                            {#if model.selected}
+                              <span class="ollama-model-selected-label">Selected</span>
+                            {/if}
+                          </button>
+                          <button
+                            class="settings-action-button ollama-model-delete"
+                            type="button"
+                            disabled={model.deleteDisabled}
+                            title="Model deletion is not enabled in this panel yet."
+                          >
+                            <Trash2 />
+                            Delete
+                          </button>
+                        </article>
+                      {/each}
+                    </div>
+                  {:else}
+                    <div class="ollama-model-empty">
+                      <HardDrive />
+                      <span>No downloaded models were reported by Ollama.</span>
+                    </div>
+                  {/if}
+                </section>
+
+                <div class="settings-status-actions ollama-panel-actions">
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    onclick={() => actions.onRefreshOllamaModels()}
+                  >
+                    <RefreshCw />
+                    Refresh status
+                  </button>
+                  <a
+                    class="settings-action-button"
+                    href={ollama.discoverUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink />
+                    Discover more models
+                  </a>
+                </div>
+              </div>
+            </div>
+          {:else}
+            <div class="provider-detail-copy-block">
+              <p>{item.connect.description}</p>
+              {#if item.connect.hasCredential && item.connect.credentialMasked}
+                <span>Stored credential: {item.connect.credentialMasked}</span>
+              {/if}
+            </div>
+
+            {#if item.fallbackProvider && item.fallbackProvider.configFields.length > 0}
+              <div class="settings-list provider-config-list">
+                {#each item.fallbackProvider.configFields as field (field.key)}
+                  <SettingRow title={field.label} description={field.hint} inset>
+                    {#if field.control === "select"}
+                      <select
+                        class="settings-input"
+                        value={String(field.value ?? "")}
+                        onchange={(event) =>
+                          updateFallbackField(
+                            item,
+                            field.key,
+                            (event.currentTarget as HTMLSelectElement).value,
+                          )}
+                      >
+                        {#if !String(field.value ?? "")}
+                          <option value="" disabled>
+                            {field.placeholder ?? `Select ${field.label}`}
+                          </option>
+                        {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
+                          <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
+                        {/if}
+                        {#each field.selectOptions ?? [] as option (option.value)}
+                          <option value={option.value}>{option.label}</option>
+                        {/each}
+                      </select>
+                    {:else if field.control === "switch"}
+                      <div class="settings-toggle-cell">
+                        <ToggleSwitch
+                          checked={Boolean(field.value)}
+                          onToggle={(nextValue) => updateFallbackField(item, field.key, nextValue)}
+                        />
+                      </div>
+                    {:else}
+                      <input
+                        class="settings-input"
+                        type={field.type === "url" ? "url" : "text"}
+                        value={String(field.value ?? "")}
+                        placeholder={field.placeholder}
+                        onchange={(event) =>
+                          updateFallbackField(
+                            item,
+                            field.key,
+                            (event.currentTarget as HTMLInputElement).value,
+                          )}
+                      />
+                    {/if}
+                  </SettingRow>
+                {/each}
+              </div>
+            {/if}
+          {/if}
+
+          {#if item.fallbackProvider?.wasmNmtModelLoad}
+            {@const load = item.fallbackProvider.wasmNmtModelLoad}
+            <div class="provider-runtime-panel">
+              <div class="settings-status-header">
+                <div class="min-w-0">
+                  <p class="settings-status-title">WASM NMT pair</p>
+                  <p class="settings-status-copy">{load.pairLabel}</p>
+                </div>
+                <StatusBadge label={load.statusLabel} tone={wasmNmtTone(load.status)} />
+              </div>
+              {#if load.busy}
+                <div class="settings-progress">
+                  <div class="settings-progress-header">
+                    <span>{load.progressLabel ?? load.detail}</span>
+                    <strong>{load.progressPercent}%</strong>
+                  </div>
+                  <div class="settings-progress-track" aria-hidden="true">
+                    <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
+                  </div>
+                </div>
+              {:else if load.action}
+                <div class="settings-status-actions">
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    disabled={busy}
+                    onclick={() => handleRuntimeAction(item.fallbackProvider!)}
+                  >
+                    <RefreshCw />
+                    {load.actionLabel}
+                  </button>
+                </div>
+              {/if}
             </div>
           {/if}
 
-          {#if item.aiProvider}
-            {@const aiProvider = item.aiProvider}
+          {#if genericAiProviderConnection}
+            {@const aiProvider = genericAiProviderConnection}
             {@const customProvider = customProviders[aiProvider.id]}
             <div class="settings-list provider-config-list">
               <SettingRow
@@ -303,248 +524,34 @@
         </AccordionContent>
       </AccordionItem>
 
-      <AccordionItem value="model">
-        <AccordionTrigger>Model</AccordionTrigger>
-        <AccordionContent>
-          {#if item.fallbackProvider?.webllmModelLoad}
-            {@const load = item.fallbackProvider.webllmModelLoad}
-            <div class="provider-runtime-panel">
-              <div class="settings-status-header">
-                <div class="min-w-0">
-                  <p class="settings-status-title">Browser local model</p>
-                  <p class="settings-status-copy">{load.model}</p>
-                </div>
-                <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
-              </div>
-              {#if load.busy}
-                <div class="settings-progress">
-                  <div class="settings-progress-header">
-                    <span>{load.progressLabel ?? load.detail}</span>
-                    <strong>{load.progressPercent}%</strong>
-                  </div>
-                  <div class="settings-progress-track" aria-hidden="true">
-                    <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
-                  </div>
-                </div>
-              {:else}
-                <p class="settings-status-detail">{load.detail}</p>
-              {/if}
-            </div>
-          {/if}
-
-          {#if item.fallbackProvider?.wasmNmtModelLoad}
-            {@const load = item.fallbackProvider.wasmNmtModelLoad}
-            <div class="provider-runtime-panel">
-              <div class="settings-status-header">
-                <div class="min-w-0">
-                  <p class="settings-status-title">WASM NMT pair</p>
-                  <p class="settings-status-copy">{load.pairLabel}</p>
-                </div>
-                <StatusBadge label={load.statusLabel} tone={wasmNmtTone(load.status)} />
-              </div>
-              {#if load.busy}
-                <div class="settings-progress">
-                  <div class="settings-progress-header">
-                    <span>{load.progressLabel ?? load.detail}</span>
-                    <strong>{load.progressPercent}%</strong>
-                  </div>
-                  <div class="settings-progress-track" aria-hidden="true">
-                    <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
-                  </div>
-                </div>
-              {:else}
-                <p class="settings-status-detail">{load.detail}</p>
-                {#if load.action}
-                  <div class="settings-status-actions">
-                    <button
-                      class="settings-action-button"
-                      type="button"
-                      disabled={busy}
-                      onclick={() => handleRuntimeAction(item.fallbackProvider!)}
-                    >
-                      <RefreshCw />
-                      {load.actionLabel}
-                    </button>
-                  </div>
-                {/if}
-              {/if}
-            </div>
-          {/if}
-
-          {#if item.aiProvider}
-            {@const aiProvider = item.aiProvider}
-            {@const customProvider = customProviders[aiProvider.id]}
-            <div class="settings-list provider-config-list">
-              <SettingRow
-                title="Provider default model"
-                description="Optional provider-level default used when the ordered model chain is empty."
-                inset
-              >
-                <div>
-                  <input
-                    class="settings-input"
-                    value={aiProvider.defaultModel ?? ""}
-                    list={toAiListId(aiProvider.id)}
-                    placeholder="provider/model or model"
-                    onchange={(event) =>
-                      aiProvider.isCustom && customProvider
-                        ? actions.onAiCustomProviderChange({
-                            ...customProvider,
-                            defaultModel:
-                              (event.currentTarget as HTMLInputElement).value.trim() || undefined,
-                          })
-                        : actions.onAiProviderDefaultModelChange(
-                            aiProvider.id,
-                            (event.currentTarget as HTMLInputElement).value,
-                          )}
-                  />
-                  <datalist id={toAiListId(aiProvider.id)}>
-                    {#each aiProvider.models as model (model.value)}
-                      <option value={model.value}>{model.label}</option>
-                    {/each}
-                  </datalist>
-                </div>
-              </SettingRow>
-            </div>
-
-            <div class="provider-model-inventory">
-              <p class="settings-summary-title">Model inventory</p>
-              <p class="settings-summary-line">
-                {aiProvider.availableModels.length > 0
-                  ? aiProvider.availableModels.join(", ")
-                  : "No discovered models yet. Manual model entry is still allowed."}
-              </p>
-            </div>
-          {/if}
-        </AccordionContent>
-      </AccordionItem>
-
-      {#if showSupplementarySections}
-        <AccordionItem value="fallback">
-          <AccordionTrigger>Fallback behavior</AccordionTrigger>
+      {#if showModelSection}
+        <AccordionItem value="model">
+          <AccordionTrigger>Model</AccordionTrigger>
           <AccordionContent>
-            {#if item.fallbackProvider}
-              <div class="settings-status-actions">
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  disabled={item.fallbackProvider.isSelected || busy}
-                  onclick={() => actions.onSelectedProviderChange(toFallbackProviderId(item.providerId))}
-                >
-                  <CheckCircle2 />
-                  {item.fallbackProvider.isSelected ? "In use" : "Use as fallback"}
-                </button>
-
-                {#if item.fallbackProvider.id === "ollama"}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() => actions.onRefreshOllamaModels()}
-                  >
-                    <RefreshCw />
-                    Refresh models
-                  </button>
-                {/if}
-
-                {#if item.fallbackProvider.webllmModelLoad?.action || item.fallbackProvider.wasmNmtModelLoad?.action}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    disabled={busy}
-                    onclick={() => handleRuntimeAction(item.fallbackProvider!)}
-                  >
-                    <RefreshCw />
-                    {item.fallbackProvider.webllmModelLoad?.actionLabel ??
-                      item.fallbackProvider.wasmNmtModelLoad?.actionLabel}
-                  </button>
-                {/if}
-
-                {#if item.fallbackProvider.wasmNmtModelLoad}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() => actions.onClearWasmCaches()}
-                  >
-                    <Trash2 />
-                    Clear cache
-                  </button>
-                {/if}
-              </div>
-            {:else}
-              <p class="settings-summary-line">This provider is not available as a translation fallback.</p>
-            {/if}
-          </AccordionContent>
-        </AccordionItem>
-
-        <AccordionItem value="privacy">
-          <AccordionTrigger>Privacy</AccordionTrigger>
-          <AccordionContent>
-            <div class="settings-status-kv provider-config-kv">
-              <div class="settings-status-kv-row">
-                <span>Text location</span>
-                <strong>{item.fallbackProvider?.isRemote ? "Remote provider" : "Local or browser runtime"}</strong>
-              </div>
-              <div class="settings-status-kv-row">
-                <span>Credential</span>
-                <strong>{item.connect.hasCredential ? "Stored separately" : "Not configured"}</strong>
-              </div>
-              {#if item.aiProvider}
-                <div class="settings-status-kv-row">
-                  <span>Health checked</span>
-                  <strong>{formatStoredAt(item.aiProvider.healthCheckedAt)}</strong>
+            {#if item.fallbackProvider?.webllmModelLoad}
+              {@const load = item.fallbackProvider.webllmModelLoad}
+              <div class="provider-runtime-panel">
+                <div class="settings-status-header">
+                  <div class="min-w-0">
+                    <p class="settings-status-title">Browser local model</p>
+                    <p class="settings-status-copy">{load.model}</p>
+                  </div>
+                  <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
                 </div>
-              {/if}
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-
-        <AccordionItem value="advanced">
-          <AccordionTrigger>Advanced</AccordionTrigger>
-          <AccordionContent>
-            {#if item.aiProvider}
-              <div class="provider-config-subtitle-row">
-                <h4>AI model provider</h4>
-                <StatusBadge
-                  label={item.aiProvider.healthStatus.replace(/-/g, " ")}
-                  tone={aiStatusTone(item.aiProvider.healthStatus)}
-                />
-              </div>
-              {#if item.aiProvider.healthError}
-                <p class="settings-status-detail">{item.aiProvider.healthError}</p>
-              {/if}
-              <div class="settings-status-actions">
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  onclick={() => actions.onRefreshAiProviderHealth(item.aiProvider!.id)}
-                >
-                  <RefreshCw />
-                  Refresh health
-                </button>
-
-                {#if item.aiProvider.transport === "http-api" && item.aiProvider.credential.hasApiKey}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() => actions.onDisconnectAiProvider(item.aiProvider!.id)}
-                  >
-                    <Unplug />
-                    Clear API key
-                  </button>
-                {/if}
-
-                {#if item.aiProvider.isCustom}
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    onclick={() => actions.onRemoveAiCustomProvider(item.aiProvider!.id)}
-                  >
-                    <Trash2 />
-                    Remove provider
-                  </button>
+                {#if load.busy}
+                  <div class="settings-progress">
+                    <div class="settings-progress-header">
+                      <span>{load.progressLabel ?? load.detail}</span>
+                      <strong>{load.progressPercent}%</strong>
+                    </div>
+                    <div class="settings-progress-track" aria-hidden="true">
+                      <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
+                    </div>
+                  </div>
                 {/if}
               </div>
             {/if}
+
           </AccordionContent>
         </AccordionItem>
       {/if}

@@ -43,6 +43,7 @@ export interface TranslationProviderDefinitionDefaultConfig {
   supportedTransports?: readonly TranslationTransport[];
   baseUrl?: string;
   model?: string;
+  contextWindow?: number;
   loadPolicy?: ExecutionProviderLoadPolicy;
   registryUrl?: string;
 }

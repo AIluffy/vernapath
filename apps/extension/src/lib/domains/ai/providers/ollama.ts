@@ -27,22 +27,43 @@ const logger = createLogger("ollama-provider");
 interface ResolvedOllamaConfig {
   baseUrl: string;
   modelId: string;
+  contextWindow?: number;
 }
 
 async function getOllamaTranslationSettings(): Promise<{
   ollamaBaseUrl: string;
   preferredOllamaModel: string;
+  contextWindow?: number;
 }> {
   const { getTranslationSettings } = await import("~/lib/domains/translation/settings-store");
   const settings = await getTranslationSettings();
   return {
     ollamaBaseUrl: settings.ollamaBaseUrl,
     preferredOllamaModel: settings.preferredOllamaModel,
+    contextWindow: settings.fallbackTranslation?.providerConfigs?.ollama?.contextWindow,
   };
 }
 
+interface OllamaModelDetailsResponse {
+  family?: string;
+  parameter_size?: string;
+  quantization_level?: string;
+}
+
+interface OllamaModelListItemResponse {
+  name?: string;
+  id?: string;
+  model?: string;
+  size?: number;
+  size_vram?: number;
+  digest?: string;
+  modified_at?: string;
+  expires_at?: string;
+  details?: OllamaModelDetailsResponse;
+}
+
 interface OllamaModelListResponse {
-  models?: Array<{ name?: string; id?: string; model?: string }>;
+  models?: OllamaModelListItemResponse[];
 }
 
 interface ResolvedOllamaEndpoint {
@@ -57,10 +78,89 @@ export interface OllamaEndpointInspection {
   baseUrl: string;
   detectedModel?: string;
   models: string[];
+  downloadedModels: OllamaModelMetadata[];
+  runningModels: OllamaRunningModelMetadata[];
   message: string;
 }
 
 const OLLAMA_API_PATH_SUFFIX = "/api";
+export const DEFAULT_OLLAMA_CONTEXT_WINDOW = 8192;
+export const MIN_OLLAMA_CONTEXT_WINDOW = 512;
+
+export interface OllamaModelMetadata {
+  name: string;
+  sizeBytes?: number;
+  sizeLabel?: string;
+  digest?: string;
+  modifiedAt?: string;
+  family?: string;
+  parameterSize?: string;
+  quantizationLevel?: string;
+}
+
+export interface OllamaRunningModelMetadata extends OllamaModelMetadata {
+  sizeVramBytes?: number;
+  sizeVramLabel?: string;
+  expiresAt?: string;
+}
+
+export function normalizeOllamaRootBaseUrl(baseUrl: string): string {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL).replace(/\/+$/, "");
+  return normalizedBaseUrl.endsWith(OLLAMA_API_PATH_SUFFIX)
+    ? normalizedBaseUrl.slice(0, -OLLAMA_API_PATH_SUFFIX.length)
+    : normalizedBaseUrl;
+}
+
+export function toOllamaApiEndpoint(baseUrl: string): string {
+  return `${normalizeOllamaRootBaseUrl(baseUrl)}${OLLAMA_API_PATH_SUFFIX}`;
+}
+
+export function normalizeOllamaContextWindow(value: unknown): number | undefined {
+  const parsedValue =
+    typeof value === "string" && value.trim()
+      ? Number(value)
+      : typeof value === "number"
+        ? value
+        : NaN;
+
+  if (!Number.isFinite(parsedValue)) {
+    return undefined;
+  }
+
+  const contextWindow = Math.floor(parsedValue);
+  return contextWindow >= MIN_OLLAMA_CONTEXT_WINDOW ? contextWindow : undefined;
+}
+
+function normalizeModelByteSize(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.round(value)
+    : undefined;
+}
+
+function trimFixedNumber(value: string): string {
+  return value.replace(/\.0+$/, "").replace(/(\.\d*[1-9])0+$/, "$1");
+}
+
+export function formatOllamaModelSize(sizeBytes: number | undefined): string | undefined {
+  if (typeof sizeBytes !== "number") {
+    return undefined;
+  }
+
+  const units = ["B", "KB", "MB", "GB", "TB"] as const;
+  let value = sizeBytes;
+  let unitIndex = 0;
+
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+
+  if (unitIndex === 0) {
+    return `${sizeBytes} ${units[unitIndex]}`;
+  }
+
+  return `${trimFixedNumber(value.toFixed(2))} ${units[unitIndex]}`;
+}
 
 function getExtensionOrigin(): string | null {
   try {
@@ -125,36 +225,112 @@ function normalizeModelName(model: { name?: string; id?: string; model?: string 
   return model.name ?? model.model ?? model.id ?? null;
 }
 
-export async function listOllamaModels(baseUrl: string): Promise<string[]> {
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
-  const models = new Set<string>();
-
-  const tagsPayload = await readJsonWithTimeout<OllamaModelListResponse>(
-    `${normalizedBaseUrl}/api/tags`,
-    { method: "GET" },
-    DEFAULT_AI_REQUEST_TIMEOUT_MS,
-    { reportErrors: false },
-  );
-
-  for (const model of tagsPayload?.models ?? []) {
-    const name = normalizeModelName(model);
-    if (name) {
-      models.add(name);
-    }
+function toOllamaModelMetadata(model: OllamaModelListItemResponse): OllamaModelMetadata | null {
+  const name = normalizeModelName(model);
+  if (!name) {
+    return null;
   }
 
-  const modelsPayload = await readJsonWithTimeout<OllamaModelListResponse>(
-    `${normalizedBaseUrl}/v1/models`,
+  const sizeBytes = normalizeModelByteSize(model.size);
+  return {
+    name,
+    sizeBytes,
+    sizeLabel: formatOllamaModelSize(sizeBytes),
+    digest: model.digest,
+    modifiedAt: model.modified_at,
+    family: model.details?.family,
+    parameterSize: model.details?.parameter_size,
+    quantizationLevel: model.details?.quantization_level,
+  };
+}
+
+function toOllamaRunningModelMetadata(
+  model: OllamaModelListItemResponse,
+): OllamaRunningModelMetadata | null {
+  const metadata = toOllamaModelMetadata(model);
+  if (!metadata) {
+    return null;
+  }
+
+  const sizeVramBytes = normalizeModelByteSize(model.size_vram);
+  return {
+    ...metadata,
+    sizeVramBytes,
+    sizeVramLabel: formatOllamaModelSize(sizeVramBytes),
+    expiresAt: model.expires_at,
+  };
+}
+
+function dedupeModelMetadata<TModel extends { name: string }>(models: TModel[]): TModel[] {
+  const names = new Set<string>();
+  const dedupedModels: TModel[] = [];
+
+  for (const model of models) {
+    if (names.has(model.name)) {
+      continue;
+    }
+
+    names.add(model.name);
+    dedupedModels.push(model);
+  }
+
+  return dedupedModels;
+}
+
+async function readOllamaModelList(
+  normalizedBaseUrl: string,
+  path: "/api/tags" | "/api/ps" | "/v1/models",
+): Promise<OllamaModelListItemResponse[]> {
+  const payload = await readJsonWithTimeout<OllamaModelListResponse>(
+    `${normalizedBaseUrl}${path}`,
     { method: "GET" },
     DEFAULT_AI_REQUEST_TIMEOUT_MS,
     { reportErrors: false },
   );
 
-  for (const model of modelsPayload?.models ?? []) {
-    const name = normalizeModelName(model);
-    if (name) {
-      models.add(name);
-    }
+  return payload?.models ?? [];
+}
+
+export async function listOllamaDownloadedModels(baseUrl: string): Promise<OllamaModelMetadata[]> {
+  const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
+  const models = await readOllamaModelList(normalizedBaseUrl, "/api/tags");
+  return dedupeModelMetadata(
+    models
+      .map((model) => toOllamaModelMetadata(model))
+      .filter((model): model is OllamaModelMetadata => Boolean(model)),
+  );
+}
+
+export async function listOllamaRunningModels(
+  baseUrl: string,
+): Promise<OllamaRunningModelMetadata[]> {
+  const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
+  const models = await readOllamaModelList(normalizedBaseUrl, "/api/ps");
+  return dedupeModelMetadata(
+    models
+      .map((model) => toOllamaRunningModelMetadata(model))
+      .filter((model): model is OllamaRunningModelMetadata => Boolean(model)),
+  );
+}
+
+async function listOllamaCompatibleModelNames(normalizedBaseUrl: string): Promise<string[]> {
+  return readOllamaModelList(normalizedBaseUrl, "/v1/models").then((models) =>
+    models
+      .map((model) => normalizeModelName(model))
+      .filter((name): name is string => Boolean(name)),
+  );
+}
+
+export async function listOllamaModels(baseUrl: string): Promise<string[]> {
+  const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
+  const models = new Set<string>();
+
+  for (const model of await listOllamaDownloadedModels(normalizedBaseUrl)) {
+    models.add(model.name);
+  }
+
+  for (const name of await listOllamaCompatibleModelNames(normalizedBaseUrl)) {
+    models.add(name);
   }
 
   return [...models];
@@ -165,10 +341,7 @@ async function getFirstModelId(baseUrl: string): Promise<string | undefined> {
 }
 
 function normalizeOllamaProviderBaseUrl(baseUrl: string): string {
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL).replace(/\/+$/, "");
-  return normalizedBaseUrl.endsWith(OLLAMA_API_PATH_SUFFIX)
-    ? normalizedBaseUrl
-    : `${normalizedBaseUrl}${OLLAMA_API_PATH_SUFFIX}`;
+  return toOllamaApiEndpoint(baseUrl);
 }
 
 function describeFetchInput(input: RequestInfo | URL): string {
@@ -204,10 +377,15 @@ function createOllamaFetch(baseUrl: string): typeof fetch {
   };
 }
 
-function createOllamaModel(rootBaseUrl: string, modelId: string) {
+function createOllamaModel(rootBaseUrl: string, modelId: string, contextWindow?: number) {
   const baseURL = normalizeOllamaProviderBaseUrl(rootBaseUrl);
+  const normalizedContextWindow = normalizeOllamaContextWindow(contextWindow);
 
-  logger.info("Creating Ollama model instance", { modelId, baseURL });
+  logger.info("Creating Ollama model instance", {
+    modelId,
+    baseURL,
+    contextWindow: normalizedContextWindow,
+  });
 
   const provider = createOllama({
     baseURL,
@@ -215,7 +393,16 @@ function createOllamaModel(rootBaseUrl: string, modelId: string) {
     fetch: createOllamaFetch(rootBaseUrl),
   });
 
-  return provider.chat(modelId);
+  return provider.chat(
+    modelId,
+    normalizedContextWindow
+      ? {
+          options: {
+            num_ctx: normalizedContextWindow,
+          },
+        }
+      : undefined,
+  );
 }
 
 function createOllamaMessages(input: AiGenerateInput) {
@@ -256,13 +443,15 @@ function createTranslationSystemPrompt(input: AiTranslateInput): string {
 }
 
 export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndpointInspection> {
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl, DEFAULT_OLLAMA_BASE_URL);
+  const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
   const endpoint = await resolveEndpoint(normalizedBaseUrl);
 
   if (!endpoint.available) {
     return {
       available: false,
       baseUrl: normalizedBaseUrl,
+      downloadedModels: [],
+      runningModels: [],
       models: [],
       message:
         endpoint.failureStatus === 403
@@ -271,7 +460,18 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
     };
   }
 
-  const models = await listOllamaModels(normalizedBaseUrl);
+  const [downloadedModels, compatibleModelNames, runningModels] = await Promise.all([
+    listOllamaDownloadedModels(normalizedBaseUrl),
+    listOllamaCompatibleModelNames(normalizedBaseUrl),
+    listOllamaRunningModels(normalizedBaseUrl),
+  ]);
+  const models = [
+    ...new Set([
+      ...downloadedModels.map((model) => model.name),
+      ...compatibleModelNames,
+      ...runningModels.map((model) => model.name),
+    ]),
+  ];
   const detectedModel = models[0];
 
   if (!detectedModel) {
@@ -279,6 +479,8 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
       available: true,
       baseUrl: normalizedBaseUrl,
       models,
+      downloadedModels,
+      runningModels,
       message: `Ollama is reachable at ${normalizedBaseUrl} but no models are available. Pull a model first.`,
     };
   }
@@ -288,6 +490,8 @@ export async function inspectOllamaEndpoint(baseUrl: string): Promise<OllamaEndp
     baseUrl: normalizedBaseUrl,
     detectedModel,
     models,
+    downloadedModels,
+    runningModels,
     message: `Detected local Ollama service at ${normalizedBaseUrl} with model ${detectedModel}.`,
   };
 }
@@ -296,18 +500,19 @@ async function getResolvedConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<ResolvedOllamaConfig> {
   const settings = await getOllamaTranslationSettings();
-  const baseUrl = normalizeBaseUrl(
-    overrides.baseUrl ?? settings.ollamaBaseUrl,
-    DEFAULT_OLLAMA_BASE_URL,
-  );
+  const baseUrl = normalizeOllamaRootBaseUrl(overrides.baseUrl ?? settings.ollamaBaseUrl);
   const configuredModel = overrides.model || settings.preferredOllamaModel || "";
   const modelId = configuredModel || (await getFirstModelId(baseUrl)) || "";
+  const contextWindow = normalizeOllamaContextWindow(
+    overrides.contextWindow ?? settings.contextWindow,
+  );
   logger.info("Ollama config resolved", {
     baseUrl,
     modelId: modelId || "(none)",
     source: configuredModel ? "configured" : modelId ? "auto-detected" : "missing",
+    contextWindow,
   });
-  return { baseUrl, modelId };
+  return { baseUrl, modelId, contextWindow };
 }
 
 async function createStatus(
@@ -348,9 +553,17 @@ async function ensureReadyWithResolvedConfig(
   }
 }
 
-async function generateViaAiSdk(input: AiGenerateInput, modelId: string, baseUrl: string) {
+async function generateViaAiSdk(
+  input: AiGenerateInput,
+  modelId: string,
+  baseUrl: string,
+  contextWindow?: number,
+) {
   const requestedModel = input.model ?? modelId;
-  const ollamaModel = createOllamaModel(baseUrl, requestedModel);
+  const normalizedContextWindow = normalizeOllamaContextWindow(
+    input.contextWindow ?? contextWindow,
+  );
+  const ollamaModel = createOllamaModel(baseUrl, requestedModel, normalizedContextWindow);
   const params = {
     model: requestedModel,
     baseUrl,
@@ -358,6 +571,7 @@ async function generateViaAiSdk(input: AiGenerateInput, modelId: string, baseUrl
     messageCount: createOllamaMessages(input).length,
     temperature: input.generation?.temperature,
     maxOutputTokens: input.generation?.maxTokens,
+    contextWindow: normalizedContextWindow,
   };
   logger.info("Ollama API request sending", params);
 
@@ -413,11 +627,11 @@ export const ollamaAiProvider: AiProvider = {
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
     const resolvedConfig = await getResolvedConfig(input);
-    const { baseUrl, modelId } = resolvedConfig;
-    logger.info("Ollama generate starting", { model: modelId, baseUrl });
+    const { baseUrl, modelId, contextWindow } = resolvedConfig;
+    logger.info("Ollama generate starting", { model: modelId, baseUrl, contextWindow });
     await ensureReadyWithResolvedConfig(input, resolvedConfig);
 
-    const result = await generateViaAiSdk(input, modelId, baseUrl);
+    const result = await generateViaAiSdk(input, modelId, baseUrl, contextWindow);
     if (!result.text) {
       throw new Error("Ollama request failed to return content.");
     }
@@ -448,6 +662,7 @@ export const ollamaAiProvider: AiProvider = {
       transport: input.transport,
       currentHost: input.currentHost,
       timeoutMs: input.timeoutMs,
+      contextWindow: input.contextWindow,
     });
 
     return {

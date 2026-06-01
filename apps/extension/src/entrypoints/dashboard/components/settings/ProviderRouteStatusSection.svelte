@@ -49,8 +49,6 @@
           </div>
         </div>
 
-        <p class="settings-status-detail">{provider.detail}</p>
-
         <div class="settings-status-actions">
           {#if provider.id === "native-site-switch"}
             <button

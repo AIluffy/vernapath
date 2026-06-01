@@ -269,6 +269,7 @@ function createAiExecutionProvider(
         await legacyProvider.getStatus({
           model: context?.model,
           baseUrl: context?.baseUrl,
+          contextWindow: context?.contextWindow,
           transport: context?.transport,
           currentHost: context?.currentHost,
         }),
@@ -282,6 +283,7 @@ function createAiExecutionProvider(
             task: "provider.initialize",
             model: context?.model,
             baseUrl: context?.baseUrl,
+            contextWindow: context?.contextWindow,
             transport: context?.transport,
             currentHost: context?.currentHost,
           }),
@@ -291,6 +293,7 @@ function createAiExecutionProvider(
       await legacyProvider.ensureReady?.({
         model: context?.model,
         baseUrl: context?.baseUrl,
+        contextWindow: context?.contextWindow,
         transport: context?.transport,
         currentHost: context?.currentHost,
       });
@@ -304,6 +307,7 @@ function createAiExecutionProvider(
             task: "provider.warmup",
             model: context?.model,
             baseUrl: context?.baseUrl,
+            contextWindow: context?.contextWindow,
             transport: context?.transport,
             currentHost: context?.currentHost,
           }),
@@ -313,6 +317,7 @@ function createAiExecutionProvider(
       await legacyProvider.ensureReady?.({
         model: context?.model,
         baseUrl: context?.baseUrl,
+        contextWindow: context?.contextWindow,
         transport: context?.transport,
         currentHost: context?.currentHost,
       });
@@ -335,6 +340,7 @@ function createAiExecutionProvider(
         text: request.text,
         model: context?.model,
         baseUrl: context?.baseUrl,
+        contextWindow: context?.contextWindow,
         transport: context?.transport,
         currentHost: context?.currentHost,
         timeoutMs: context?.timeoutMs,
@@ -355,6 +361,7 @@ function createAiExecutionProvider(
             texts: request.texts,
             model: context?.model,
             baseUrl: context?.baseUrl,
+            contextWindow: context?.contextWindow,
             transport: context?.transport,
             currentHost: context?.currentHost,
             timeoutMs: context?.timeoutMs,
@@ -369,6 +376,7 @@ function createAiExecutionProvider(
         ...input,
         model: input.model ?? context?.model,
         baseUrl: input.baseUrl ?? context?.baseUrl,
+        contextWindow: input.contextWindow ?? context?.contextWindow,
         transport: input.transport ?? context?.transport,
         currentHost: input.currentHost ?? context?.currentHost,
         timeoutMs: input.timeoutMs ?? context?.timeoutMs,

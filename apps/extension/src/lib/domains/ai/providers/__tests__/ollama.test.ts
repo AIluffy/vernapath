@@ -46,7 +46,12 @@ vi.mock("~/lib/support/shared/logger", () => ({
   }),
 }));
 
-import { DEFAULT_OLLAMA_BASE_URL, inspectOllamaEndpoint, ollamaAiProvider } from "../ollama";
+import {
+  DEFAULT_OLLAMA_BASE_URL,
+  inspectOllamaEndpoint,
+  normalizeOllamaRootBaseUrl,
+  ollamaAiProvider,
+} from "../ollama";
 
 describe("ollama ai provider", () => {
   beforeEach(() => {
@@ -137,6 +142,69 @@ describe("ollama ai provider", () => {
     expect(requestedUrls).not.toContain(`${DEFAULT_OLLAMA_BASE_URL}/api/chat`);
   });
 
+  it("normalizes Ollama API endpoints back to the server root", () => {
+    expect(normalizeOllamaRootBaseUrl("http://localhost:11434/api")).toBe("http://localhost:11434");
+    expect(normalizeOllamaRootBaseUrl("http://localhost:11434/api/")).toBe(
+      "http://localhost:11434",
+    );
+  });
+
+  it("inspects downloaded and running model metadata with readable sizes", async () => {
+    mocks.fetchWithTimeout.mockImplementation(
+      mockFetchForUrls({
+        "/api/version": { ok: true, status: 200 },
+      }),
+    );
+    mocks.readJsonWithTimeout.mockImplementation(async (url: string) => {
+      if (url.includes("/api/tags")) {
+        return {
+          models: [
+            {
+              name: "qwen3:8b",
+              size: 5_230_190_592,
+              digest: "sha256:qwen",
+              modified_at: "2026-05-30T00:00:00.000Z",
+            },
+          ],
+        };
+      }
+
+      if (url.includes("/api/ps")) {
+        return {
+          models: [
+            {
+              name: "qwen3:8b",
+              size: 5_230_190_592,
+              size_vram: 1_073_741_824,
+              expires_at: "2026-05-30T01:00:00.000Z",
+            },
+          ],
+        };
+      }
+
+      return { models: [] };
+    });
+
+    const inspection = await inspectOllamaEndpoint("http://localhost:11434/api");
+
+    expect(inspection.baseUrl).toBe(DEFAULT_OLLAMA_BASE_URL);
+    expect(inspection.models).toEqual(["qwen3:8b"]);
+    expect(inspection.downloadedModels).toEqual([
+      expect.objectContaining({
+        name: "qwen3:8b",
+        sizeBytes: 5_230_190_592,
+        sizeLabel: "4.87 GB",
+      }),
+    ]);
+    expect(inspection.runningModels).toEqual([
+      expect.objectContaining({
+        name: "qwen3:8b",
+        sizeVramBytes: 1_073_741_824,
+        sizeVramLabel: "1 GB",
+      }),
+    ]);
+  });
+
   it("keeps Ollama reachable when the local server is started without pulled models", async () => {
     mocks.fetchWithTimeout.mockImplementation(
       mockFetchForUrls({
@@ -212,6 +280,22 @@ describe("ollama ai provider", () => {
     };
     expect(request.messages?.[0]?.content).not.toContain("Target language");
     expect(request.messages?.[0]?.content).not.toContain("Source language");
+  });
+
+  it("passes configured context window size to Ollama chat models", async () => {
+    mockReadyOllamaEndpoint();
+
+    await ollamaAiProvider.generate({
+      prompt: "Introduction",
+      model: "llama3.2:3b",
+      contextWindow: 8192,
+    });
+
+    expect(mocks.createOllama.mock.results[0]?.value.chat).toHaveBeenCalledWith("llama3.2:3b", {
+      options: {
+        num_ctx: 8192,
+      },
+    });
   });
 
   it("reuses the resolved config when checking readiness for generation", async () => {

@@ -170,7 +170,7 @@ function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnos
 function getConfigFieldValue(
   fieldKey: TranslationProviderConfigField["key"],
   providerConfig: ReturnType<typeof getFallbackProviderConfig>,
-): string | boolean {
+): string | boolean | number {
   switch (fieldKey) {
     case "enabled":
       return providerConfig.enabled ?? false;
@@ -180,6 +180,8 @@ function getConfigFieldValue(
       return providerConfig.baseUrl ?? "";
     case "model":
       return providerConfig.model ?? "";
+    case "contextWindow":
+      return providerConfig.contextWindow ?? "";
     case "loadPolicy":
       return providerConfig.loadPolicy ?? "";
     case "registryUrl":
@@ -309,7 +311,9 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       autoDetect: policy.providerRuntime.ollama.autoDetect,
       reachable: ollamaInspection.available,
       modelOptions: ollamaInspection.models,
-      selectedModel: ollamaSettings.model || ollamaInspection.detectedModel || "",
+      downloadedModels: ollamaInspection.downloadedModels,
+      runningModels: ollamaInspection.runningModels,
+      selectedModel: ollamaSettings.model || "",
       detectedModel: ollamaInspection.detectedModel,
       message: ollamaInspection.message,
     },
