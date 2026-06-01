@@ -2,7 +2,11 @@ import {
   isDashboardPageUrl,
   openOrFocusDashboardPage,
 } from "~/lib/platform/browser/dashboard-page";
-import { captureDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
+import { getActiveTab, type BrowserTab } from "~/lib/platform/browser/tabs";
+import {
+  captureDashboardTargetTab,
+  getLiveDashboardTargetTab,
+} from "~/lib/platform/runtime/dashboard-target";
 import { recordRuntimeFailure } from "~/lib/platform/runtime/mode-manager";
 import type {
   ExtensionMessage,
@@ -23,21 +27,60 @@ type BackgroundSender = {
   };
 };
 
-function requireTabContext(sender: BackgroundSender): {
+function toTabContext(tab: BackgroundSender["tab"]): {
   tabId: number;
   url?: string;
   title?: string;
-} {
-  const tabId = sender.tab?.id;
+} | null {
+  const tabId = tab?.id;
   if (tabId == null) {
-    throw new Error("Missing sender tab context");
+    return null;
   }
 
   return {
     tabId,
-    url: sender.tab?.url,
-    title: sender.tab?.title,
+    url: tab?.url,
+    title: tab?.title,
   };
+}
+
+function canResolveActiveTab(tab: BrowserTab | null): tab is BrowserTab & { id: number } {
+  if (tab?.id == null || isDashboardPageUrl(tab.url)) {
+    return false;
+  }
+
+  return !tab.url || /^(https?:|file:)/.test(tab.url);
+}
+
+async function resolveTabContext(sender: BackgroundSender): Promise<{
+  tabId: number;
+  url?: string;
+  title?: string;
+}> {
+  const senderContext = toTabContext(sender.tab);
+  if (senderContext) {
+    return senderContext;
+  }
+
+  const activeTab = await getActiveTab();
+  if (canResolveActiveTab(activeTab)) {
+    return {
+      tabId: activeTab.id,
+      url: activeTab.url,
+      title: activeTab.title,
+    };
+  }
+
+  const liveTarget = await getLiveDashboardTargetTab();
+  if (liveTarget?.stored.tabId != null && liveTarget.analyzable) {
+    return {
+      tabId: liveTarget.stored.tabId,
+      url: liveTarget.liveTab?.url ?? liveTarget.stored.url,
+      title: liveTarget.liveTab?.title ?? liveTarget.stored.title,
+    };
+  }
+
+  throw new Error("Missing sender tab context");
 }
 
 export function canHandleLanguageBackgroundMessage(
@@ -75,7 +118,7 @@ export async function handleLanguageBackgroundMessage(
     };
   }
 
-  const target = requireTabContext(sender);
+  const target = await resolveTabContext(sender);
 
   if (message.type === "language.resolve") {
     const data = await resolveLanguageForTab(target, {

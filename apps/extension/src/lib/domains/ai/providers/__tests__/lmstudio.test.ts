@@ -5,6 +5,12 @@ const mocks = vi.hoisted(() => ({
   generateText: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
   getTranslationSettings: vi.fn(),
+  logger: {
+    debug: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  },
   readJsonWithTimeout: vi.fn(),
   setStoredAiProviderState: vi.fn(),
 }));
@@ -34,6 +40,10 @@ vi.mock("../../runtime/model-state", () => ({
   setStoredAiProviderState: mocks.setStoredAiProviderState,
 }));
 
+vi.mock("~/lib/support/shared/logger", () => ({
+  createLogger: () => mocks.logger,
+}));
+
 import { DEFAULT_LM_STUDIO_BASE_URL, lmStudioAiProvider } from "../lmstudio";
 
 describe("lmstudio ai provider", () => {
@@ -55,12 +65,56 @@ describe("lmstudio ai provider", () => {
       return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
     mocks.readJsonWithTimeout.mockResolvedValue(null);
-    mocks.createOpenAICompatible.mockReturnValue({
-      chatModel: vi.fn((modelId: string) => ({ modelId })),
-    });
+    mocks.createOpenAICompatible.mockReturnValue(vi.fn((modelId: string) => ({ modelId })));
     mocks.generateText.mockResolvedValue({
       text: "Bonjour",
-      response: { modelId: "qwen2.5-7b-instruct" },
+      finishReason: "stop",
+      rawFinishReason: "stop",
+      usage: {
+        inputTokens: 12,
+        outputTokens: 2,
+        totalTokens: 14,
+      },
+      totalUsage: {
+        inputTokens: 12,
+        outputTokens: 2,
+        totalTokens: 14,
+      },
+      warnings: undefined,
+      content: [{ type: "text", text: "Bonjour" }],
+      request: {
+        body: {
+          model: "qwen2.5-7b-instruct",
+          messages: [],
+        },
+      },
+      response: {
+        id: "cmpl-test",
+        modelId: "qwen2.5-7b-instruct",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: {
+          id: "cmpl-test",
+          model: "qwen2.5-7b-instruct",
+          object: "chat.completion",
+          choices: [
+            {
+              index: 0,
+              finish_reason: "stop",
+              message: {
+                role: "assistant",
+                content: "Bonjour",
+              },
+            },
+          ],
+          usage: {
+            prompt_tokens: 12,
+            completion_tokens: 2,
+            total_tokens: 14,
+          },
+        },
+      },
     });
   });
 
@@ -89,7 +143,7 @@ describe("lmstudio ai provider", () => {
     expect(status.message).toContain(DEFAULT_LM_STUDIO_BASE_URL);
   });
 
-  it("uses the native v1 chat endpoint when a context window is configured", async () => {
+  it("uses the OpenAI-compatible endpoint when a context window is configured", async () => {
     mocks.getTranslationSettings.mockResolvedValue({
       fallbackTranslation: {
         providerConfigs: {
@@ -103,38 +157,81 @@ describe("lmstudio ai provider", () => {
         },
       },
     });
-    mocks.readJsonWithTimeout
-      .mockResolvedValueOnce({
-        models: [{ key: "qwen2.5-7b-instruct", type: "llm" }],
-      })
-      .mockResolvedValueOnce({
-        model_instance_id: "qwen2.5-7b-instruct",
-        output: [{ type: "message", content: "Bonjour" }],
-      });
+    mocks.readJsonWithTimeout.mockResolvedValueOnce({
+      models: [{ key: "qwen2.5-7b-instruct", type: "llm" }],
+    });
 
     const result = await lmStudioAiProvider.generate({
       prompt: "Translate hello",
       model: "qwen2.5-7b-instruct",
     });
 
-    const [chatUrl, chatInit] = mocks.readJsonWithTimeout.mock.calls[1] as [string, RequestInit];
-    const requestBody = JSON.parse(String(chatInit.body)) as {
-      context_length?: number;
-      input?: string;
-      model?: string;
-      store?: boolean;
-      stream?: boolean;
-    };
-
     expect(result.text).toBe("Bonjour");
-    expect(chatUrl).toBe("http://localhost:1234/api/v1/chat");
-    expect(requestBody).toMatchObject({
-      context_length: 8192,
-      input: "Translate hello",
-      model: "qwen2.5-7b-instruct",
-      store: false,
-      stream: false,
+    expect(mocks.readJsonWithTimeout).toHaveBeenCalledTimes(1);
+    expect(mocks.createOpenAICompatible).toHaveBeenCalledWith({
+      name: "lmstudio",
+      baseURL: "http://localhost:1234/v1",
+      headers: undefined,
     });
-    expect(mocks.generateText).not.toHaveBeenCalled();
+    expect(mocks.createOpenAICompatible.mock.results[0]?.value).toHaveBeenCalledWith(
+      "qwen2.5-7b-instruct",
+    );
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: { modelId: "qwen2.5-7b-instruct" },
+      }),
+    );
+    expect(mocks.logger.info).toHaveBeenCalledWith(
+      "LM Studio AI response received",
+      expect.objectContaining({
+        finishReason: "stop",
+        responseBody: expect.objectContaining({
+          choices: [
+            expect.objectContaining({
+              contentLength: 7,
+              contentPreview: "Bonjour",
+              finishReason: "stop",
+            }),
+          ],
+          model: "qwen2.5-7b-instruct",
+        }),
+        textLength: 7,
+        textPreview: "Bonjour",
+      }),
+    );
+  });
+
+  it("passes custom headers to the OpenAI-compatible provider", async () => {
+    mocks.getTranslationSettings.mockResolvedValue({
+      fallbackTranslation: {
+        providerConfigs: {
+          lmstudio: {
+            enabled: true,
+            transport: "http-api",
+            baseUrl: "http://localhost:1234/api/v1",
+            model: "qwen2.5-7b-instruct",
+          },
+        },
+      },
+    });
+    mocks.readJsonWithTimeout.mockResolvedValueOnce({
+      models: [{ key: "qwen2.5-7b-instruct", type: "llm" }],
+    });
+
+    await lmStudioAiProvider.generate({
+      prompt: "Translate hello",
+      model: "qwen2.5-7b-instruct",
+      headers: {
+        Authorization: "Bearer local-token",
+      },
+    });
+
+    expect(mocks.createOpenAICompatible).toHaveBeenCalledWith({
+      name: "lmstudio",
+      baseURL: "http://localhost:1234/v1",
+      headers: {
+        Authorization: "Bearer local-token",
+      },
+    });
   });
 });
