@@ -5,24 +5,25 @@ import { describe, expect, it } from "vite-plus/test";
 const providerDetailPath = fileURLToPath(new URL("../ProviderDetail.svelte", import.meta.url));
 const providerDetailSource = readFileSync(providerDetailPath, "utf8");
 
-describe("provider detail Ollama connection panel", () => {
-  it("does not render generic AI provider connection fields for Ollama", () => {
+describe("provider detail local server connection panel", () => {
+  it("does not render generic AI provider connection fields for local server providers", () => {
     expect(providerDetailSource).toContain("{#if genericAiProviderConnection}");
     expect(providerDetailSource).toContain(
-      "const genericAiProviderConnection = $derived(item?.ollamaConnection ? null : item?.aiProvider);",
+      "const genericAiProviderConnection = $derived(localServerConnection ? null : item?.aiProvider);",
     );
   });
 
-  it("renders downloaded model rows as selection controls", () => {
-    expect(providerDetailSource).toContain("function selectOllamaModel(");
+  it("renders local server model rows as selection controls", () => {
+    expect(providerDetailSource).toContain("function selectLocalServerModel(");
     expect(providerDetailSource).toContain('updateFallbackField(nextItem, "model", model.name)');
     expect(providerDetailSource).toContain("aria-pressed={model.selected}");
-    expect(providerDetailSource).toContain("onclick={() => selectOllamaModel(item, model)}");
+    expect(providerDetailSource).toContain("onclick={() => selectLocalServerModel(item, model)}");
   });
 
   it("distinguishes selected models from currently running models", () => {
-    expect(providerDetailSource).toContain("no models are currently running");
-    expect(providerDetailSource).toContain("inspect running models");
+    expect(providerDetailSource).toContain("{#each localServer.modelSections as section");
+    expect(providerDetailSource).toContain("section.emptyWhenReachable");
+    expect(providerDetailSource).toContain("section.emptyWhenUnavailable");
     expect(providerDetailSource).toContain(
       '<span class="ollama-model-selected-label">Selected</span>',
     );
@@ -32,9 +33,9 @@ describe("provider detail Ollama connection panel", () => {
     );
   });
 
-  it("does not repeat the Ollama inspection message inside the connection panel", () => {
-    expect(providerDetailSource).toContain("{#if item.ollamaConnection}");
-    expect(providerDetailSource).not.toContain("<p>{ollama.message}</p>");
+  it("does not repeat the local server inspection message inside the connection panel", () => {
+    expect(providerDetailSource).toContain("{#if localServerConnection}");
+    expect(providerDetailSource).not.toContain("<p>{localServer.message}</p>");
   });
 
   it("does not render provider default model controls in provider detail", () => {
@@ -42,5 +43,10 @@ describe("provider detail Ollama connection panel", () => {
     expect(providerDetailSource).not.toContain("Model inventory");
     expect(providerDetailSource).not.toContain("toAiListId");
     expect(providerDetailSource).not.toContain("onAiProviderDefaultModelChange");
+  });
+
+  it("refreshes the active local server provider instead of hard-coding Ollama", () => {
+    expect(providerDetailSource).toContain("actions.onRefreshLocalServerModels");
+    expect(providerDetailSource).toContain("onRefreshLocalServerModels(localServer.providerId)");
   });
 });

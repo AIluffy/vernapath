@@ -4,6 +4,7 @@
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import X from "@lucide/svelte/icons/x";
   import {
     Accordion,
     AccordionContent,
@@ -19,6 +20,7 @@
     ProvidersExperimentalModel,
     WasmNmtFallbackModelLoad,
     WebLlmFallbackModelLoad,
+    WebLlmConnectionModelItem,
   } from "../../lib/settings-page-model";
   import {
     getWasmNmtAutoInitializeKey,
@@ -47,13 +49,22 @@
 
   const defaultAccordionValue = ["overview", "connection"];
   let lastWasmNmtAutoInitializeKey = "";
-  const showModelSection = $derived(Boolean(item?.fallbackProvider?.webllmModelLoad));
-  const genericAiProviderConnection = $derived(item?.ollamaConnection ? null : item?.aiProvider);
+  let webLlmSelectionSubmitting = $state(false);
+  let webLlmModelActionSubmitting = $state(false);
+  let webLlmCancelSubmitting = $state(false);
+  let webLlmRefreshSubmitting = $state(false);
+  const localServerConnection = $derived(item?.ollamaConnection ?? item?.lmstudioConnection ?? null);
+  const webllmConnection = $derived(item?.webllmConnection ?? null);
+  const genericAiProviderConnection = $derived(localServerConnection ? null : item?.aiProvider);
   const shouldAutoInitializeWasmNmt = $derived(shouldAutoInitializeWasmNmtProvider(item, busy));
   const wasmNmtAutoInitializeKey = $derived(getWasmNmtAutoInitializeKey(item, busy));
 
   function toFallbackProviderId(providerId: string): TranslationProviderId {
     return providerId as TranslationProviderId;
+  }
+
+  function didActionSucceed(result: unknown): boolean {
+    return result !== false;
   }
 
   function webLlmTone(status: WebLlmFallbackModelLoad["status"]): StatusTone {
@@ -99,7 +110,7 @@
     );
   }
 
-  function selectOllamaModel(
+  function selectLocalServerModel(
     nextItem: ProviderWorkspaceConfigItemModel,
     model: OllamaConnectionModelItem,
   ) {
@@ -108,6 +119,88 @@
     }
 
     return updateFallbackField(nextItem, "model", model.name);
+  }
+
+  function getSelectedWebLlmModel(): string {
+    return webllmConnection?.selectedModel ?? "";
+  }
+
+  function isSelectedWebLlmModel(model: WebLlmConnectionModelItem): boolean {
+    return model.value === getSelectedWebLlmModel();
+  }
+
+  async function selectWebLlmModel(model: WebLlmConnectionModelItem): Promise<boolean> {
+    if (!item || !model.selectable || isSelectedWebLlmModel(model)) {
+      return true;
+    }
+
+    const result = await updateFallbackField(item, "model", model.value);
+    return didActionSucceed(result);
+  }
+
+  async function handleWebLlmModelSelect(model: WebLlmConnectionModelItem) {
+    if (webLlmSelectionSubmitting || webLlmModelActionSubmitting) {
+      return;
+    }
+
+    webLlmSelectionSubmitting = true;
+    try {
+      await selectWebLlmModel(model);
+    } finally {
+      webLlmSelectionSubmitting = false;
+    }
+  }
+
+  async function handleWebLlmModelAction(
+    model: WebLlmConnectionModelItem,
+    event: MouseEvent,
+  ) {
+    event.stopPropagation();
+    if (webLlmModelActionSubmitting || webLlmSelectionSubmitting || !model.action) {
+      return;
+    }
+
+    webLlmModelActionSubmitting = true;
+    try {
+      const selected = await selectWebLlmModel(model);
+      if (!selected) {
+        return;
+      }
+
+      if (model.action === "retry") {
+        await actions.onRetryWebLlm();
+      } else {
+        await actions.onInitializeWebLlm();
+      }
+    } finally {
+      webLlmModelActionSubmitting = false;
+    }
+  }
+
+  async function cancelWebLlmLoad() {
+    if (webLlmCancelSubmitting) {
+      return;
+    }
+
+    webLlmCancelSubmitting = true;
+    try {
+      await actions.onCancelWebLlm();
+    } finally {
+      webLlmCancelSubmitting = false;
+    }
+  }
+
+  async function handleWebLlmStatusRefresh() {
+    if (webLlmRefreshSubmitting) {
+      return;
+    }
+
+    webLlmRefreshSubmitting = true;
+    try {
+      await actions.onConnectWebLlmRuntime();
+    } finally {
+      webLlmRefreshSubmitting = false;
+    }
   }
 
   $effect(() => {
@@ -169,20 +262,20 @@
       <AccordionItem value="connection">
         <AccordionTrigger>Connection</AccordionTrigger>
         <AccordionContent>
-          {#if item.ollamaConnection}
-            {@const ollama = item.ollamaConnection}
+          {#if localServerConnection}
+            {@const localServer = localServerConnection}
             <div class="ollama-connection-panel">
               <div class="settings-list provider-config-list ollama-config-list">
                 <SettingRow
                   title="Server API endpoint"
-                  description="Ollama server API endpoint. The extension stores the server root internally."
+                  description={localServer.apiEndpointDescription}
                   inset
                 >
                   <input
                     class="settings-input"
                     type="url"
-                    value={ollama.apiEndpoint}
-                    placeholder="http://localhost:11434/api"
+                    value={localServer.apiEndpoint}
+                    placeholder={localServer.apiEndpointPlaceholder}
                     onchange={(event) =>
                       updateFallbackField(
                         item,
@@ -194,13 +287,13 @@
 
                 <SettingRow
                   title="Context window size"
-                  description={`Custom context window size in tokens. Minimum: ${ollama.contextWindowMin}.`}
+                  description={`Custom context window size in tokens. Minimum: ${localServer.contextWindowMin}.`}
                   inset
                 >
                   <div class="ollama-context-control">
                     <label class="ollama-context-toggle">
                       <ToggleSwitch
-                        checked={ollama.contextWindowEnabled}
+                        checked={localServer.contextWindowEnabled}
                         onToggle={(nextValue) =>
                           updateFallbackField(item, "contextWindowEnabled", nextValue)}
                       />
@@ -209,9 +302,9 @@
                     <input
                       class="settings-input"
                       type="number"
-                      min={ollama.contextWindowMin}
-                      value={String(ollama.contextWindowValue)}
-                      disabled={!ollama.contextWindowEnabled}
+                      min={localServer.contextWindowMin}
+                      value={String(localServer.contextWindowValue)}
+                      disabled={!localServer.contextWindowEnabled}
                       onchange={(event) =>
                         updateFallbackField(
                           item,
@@ -227,112 +320,88 @@
                 <div class="provider-config-subtitle-row">
                   <h4>Model management</h4>
                   <StatusBadge
-                    label={ollama.reachable ? "Server reachable" : "Server not detected"}
-                    tone={ollama.reachable ? "success" : "neutral"}
+                    label={localServer.reachable ? "Server reachable" : "Server not detected"}
+                    tone={localServer.reachable ? "success" : "neutral"}
                   />
                 </div>
 
-                <section class="ollama-model-section">
-                  <div class="ollama-model-section-header">
-                    <span>Running models ({ollama.runningModels.length})</span>
-                  </div>
-                  {#if ollama.runningModels.length > 0}
-                    <div class="ollama-model-list">
-                      {#each ollama.runningModels as model (model.name)}
-                        <article
-                          class="ollama-model-row"
-                          class:ollama-model-row-selected={model.selected}
-                        >
-                          <button
-                            class="ollama-model-select"
-                            type="button"
-                            disabled={!model.selectable}
-                            aria-pressed={model.selected}
-                            onclick={() => selectOllamaModel(item, model)}
+                {#each localServer.modelSections as section (section.id)}
+                  <section class="ollama-model-section">
+                    <div class="ollama-model-section-header">
+                      <span>{section.label} ({section.models.length})</span>
+                    </div>
+                    {#if section.models.length > 0}
+                      <div class="ollama-model-list">
+                        {#each section.models as model (model.name)}
+                          <article
+                            class="ollama-model-row"
+                            class:ollama-model-row-selected={model.selected}
                           >
-                            <div class="ollama-model-icon"><Bot /></div>
-                            <div class="ollama-model-copy">
-                              <strong>{model.name}</strong>
-                              <span>{model.sizeVramLabel ?? model.sizeLabel ?? "Size unavailable"}</span>
-                            </div>
-                            {#if model.selected}
-                              <span class="ollama-model-selected-label">Selected</span>
+                            <button
+                              class="ollama-model-select"
+                              type="button"
+                              disabled={!model.selectable}
+                              aria-pressed={model.selected}
+                              onclick={() => selectLocalServerModel(item, model)}
+                            >
+                              <div class="ollama-model-icon">
+                                {#if section.icon === "bot"}
+                                  <Bot />
+                                {:else}
+                                  <HardDrive />
+                                {/if}
+                              </div>
+                              <div class="ollama-model-copy">
+                                <strong>{model.name}</strong>
+                                <span>{model.sizeVramLabel ?? model.sizeLabel ?? "Size unavailable"}</span>
+                              </div>
+                              {#if model.selected}
+                                <span class="ollama-model-selected-label">Selected</span>
+                              {/if}
+                            </button>
+                            {#if section.showDeleteAction}
+                              <button
+                                class="settings-action-button ollama-model-delete"
+                                type="button"
+                                disabled={model.deleteDisabled}
+                                title="Model deletion is not enabled in this panel yet."
+                              >
+                                <Trash2 />
+                                Delete
+                              </button>
                             {/if}
-                          </button>
-                        </article>
-                      {/each}
-                    </div>
-                  {:else}
-                    <div class="ollama-model-empty">
-                      <RefreshCw />
-                      <span>
-                        {ollama.reachable
-                          ? "Ollama is connected, but no models are currently running."
-                          : "Start Ollama and refresh status to inspect running models."}
-                      </span>
-                    </div>
-                  {/if}
-                </section>
-
-                <section class="ollama-model-section">
-                  <div class="ollama-model-section-header">
-                    <span>Downloaded models ({ollama.downloadedModels.length})</span>
-                  </div>
-                  {#if ollama.downloadedModels.length > 0}
-                    <div class="ollama-model-list">
-                      {#each ollama.downloadedModels as model (model.name)}
-                        <article
-                          class="ollama-model-row"
-                          class:ollama-model-row-selected={model.selected}
-                        >
-                          <button
-                            class="ollama-model-select"
-                            type="button"
-                            disabled={!model.selectable}
-                            aria-pressed={model.selected}
-                            onclick={() => selectOllamaModel(item, model)}
-                          >
-                            <div class="ollama-model-icon"><HardDrive /></div>
-                            <div class="ollama-model-copy">
-                              <strong>{model.name}</strong>
-                              <span>{model.sizeLabel ?? "Size unavailable"}</span>
-                            </div>
-                            {#if model.selected}
-                              <span class="ollama-model-selected-label">Selected</span>
-                            {/if}
-                          </button>
-                          <button
-                            class="settings-action-button ollama-model-delete"
-                            type="button"
-                            disabled={model.deleteDisabled}
-                            title="Model deletion is not enabled in this panel yet."
-                          >
-                            <Trash2 />
-                            Delete
-                          </button>
-                        </article>
-                      {/each}
-                    </div>
-                  {:else}
-                    <div class="ollama-model-empty">
-                      <HardDrive />
-                      <span>No downloaded models were reported by Ollama.</span>
-                    </div>
-                  {/if}
-                </section>
+                          </article>
+                        {/each}
+                      </div>
+                    {:else}
+                      <div class="ollama-model-empty">
+                        {#if section.icon === "bot"}
+                          <RefreshCw />
+                        {:else}
+                          <HardDrive />
+                        {/if}
+                        <span>
+                          {localServer.reachable
+                            ? section.emptyWhenReachable
+                            : section.emptyWhenUnavailable}
+                        </span>
+                      </div>
+                    {/if}
+                  </section>
+                {/each}
 
                 <div class="settings-status-actions ollama-panel-actions">
                   <button
                     class="settings-action-button"
                     type="button"
-                    onclick={() => actions.onRefreshOllamaModels()}
+                    onclick={() => actions.onRefreshLocalServerModels(localServer.providerId)}
                   >
                     <RefreshCw />
                     Refresh status
                   </button>
                   <a
                     class="settings-action-button"
-                    href={ollama.discoverUrl}
+                    href={localServer.discoverUrl}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -521,40 +590,127 @@
               {/if}
             </div>
           {/if}
-        </AccordionContent>
-      </AccordionItem>
 
-      {#if showModelSection}
-        <AccordionItem value="model">
-          <AccordionTrigger>Model</AccordionTrigger>
-          <AccordionContent>
-            {#if item.fallbackProvider?.webllmModelLoad}
-              {@const load = item.fallbackProvider.webllmModelLoad}
-              <div class="provider-runtime-panel">
-                <div class="settings-status-header">
-                  <div class="min-w-0">
-                    <p class="settings-status-title">Browser local model</p>
-                    <p class="settings-status-copy">{load.model}</p>
-                  </div>
-                  <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
+          {#if item.fallbackProvider?.webllmModelLoad && webllmConnection}
+            {@const load = item.fallbackProvider.webllmModelLoad}
+            <div class="webllm-model-management">
+              <div class="settings-status-header">
+                <div class="min-w-0">
+                  <p class="settings-status-title">Browser local model</p>
+                  <p class="settings-status-copy">{load.model}</p>
                 </div>
-                {#if load.busy}
-                  <div class="settings-progress">
-                    <div class="settings-progress-header">
-                      <span>{load.progressLabel ?? load.detail}</span>
-                      <strong>{load.progressPercent}%</strong>
-                    </div>
-                    <div class="settings-progress-track" aria-hidden="true">
-                      <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
-                    </div>
+                <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
+              </div>
+
+              <section class="webllm-model-section">
+                <div class="webllm-model-section-header">
+                  <span>Browser models ({webllmConnection.models.length})</span>
+                </div>
+                {#if webllmConnection.models.length > 0}
+                  <div class="webllm-model-list">
+                    {#each webllmConnection.models as model (model.value)}
+                      <article
+                        class="webllm-model-row"
+                        class:webllm-model-row-selected={isSelectedWebLlmModel(model)}
+                      >
+                        <button
+                          class="webllm-model-select"
+                          type="button"
+                          disabled={!model.selectable ||
+                            webLlmSelectionSubmitting ||
+                            webLlmModelActionSubmitting ||
+                            busy ||
+                            load.busy}
+                          aria-pressed={isSelectedWebLlmModel(model)}
+                          onclick={() => handleWebLlmModelSelect(model)}
+                        >
+                          <div class="webllm-model-icon"><HardDrive /></div>
+                          <div class="webllm-model-copy">
+                            <strong>{model.label}</strong>
+                            <span>
+                              {model.sizeLabel} · {model.contextLabel}{model.cached
+                                ? " · Cached"
+                                : " · Not loaded"}
+                            </span>
+                          </div>
+                          {#if isSelectedWebLlmModel(model)}
+                            <span class="webllm-model-selected-label">Selected</span>
+                          {/if}
+                        </button>
+                        {#if isSelectedWebLlmModel(model) && model.action}
+                          <button
+                            class="settings-action-button webllm-model-action"
+                            type="button"
+                            disabled={webLlmSelectionSubmitting ||
+                              webLlmModelActionSubmitting ||
+                              busy ||
+                              load.busy}
+                            onclick={(event) => handleWebLlmModelAction(model, event)}
+                          >
+                            <HardDrive />
+                            {model.actionLabel}
+                          </button>
+                        {/if}
+                      </article>
+                    {/each}
+                  </div>
+                {:else}
+                  <div class="webllm-model-empty">
+                    <HardDrive />
+                    <span>Connect WebLLM to load the model catalog.</span>
                   </div>
                 {/if}
-              </div>
-            {/if}
+              </section>
 
-          </AccordionContent>
-        </AccordionItem>
-      {/if}
+              {#if load.busy}
+                <div class="settings-progress">
+                  <div class="settings-progress-header">
+                    <span>{load.progressLabel ?? load.detail}</span>
+                    <strong>{load.progressPercent}%</strong>
+                  </div>
+                  <div class="settings-progress-track" aria-hidden="true">
+                    <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
+                  </div>
+                </div>
+                <div class="settings-status-actions webllm-panel-actions">
+                  <button
+                    class="settings-action-button"
+                    type="button"
+                    disabled={webLlmCancelSubmitting}
+                    onclick={cancelWebLlmLoad}
+                  >
+                    <X />
+                    Cancel
+                  </button>
+                </div>
+              {:else}
+                <p class="webllm-model-detail">{load.detail}</p>
+              {/if}
+
+              <div class="settings-status-actions webllm-panel-actions">
+                <button
+                  class="settings-action-button"
+                  type="button"
+                  disabled={webLlmRefreshSubmitting}
+                  onclick={handleWebLlmStatusRefresh}
+                >
+                  <RefreshCw />
+                  Refresh status
+                </button>
+                <a
+                  class="settings-action-button"
+                  href={webllmConnection.discoverUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink />
+                  Discover more models
+                </a>
+              </div>
+            </div>
+          {/if}
+        </AccordionContent>
+      </AccordionItem>
     </Accordion>
   </section>
 {/if}

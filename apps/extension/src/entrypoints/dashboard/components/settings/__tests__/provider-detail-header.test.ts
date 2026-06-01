@@ -31,7 +31,7 @@ function getWasmNmtModelPanelSource(): string {
 
 function getConnectionAccordionSource(): string {
   const start = providerDetailSource.indexOf('<AccordionItem value="connection">');
-  const end = providerDetailSource.indexOf("{#if showModelSection}", start);
+  const end = providerDetailSource.indexOf("</AccordionItem>", start);
 
   if (start < 0 || end < 0) {
     throw new Error("Provider detail connection accordion markup was not found.");
@@ -45,7 +45,7 @@ function getStandaloneModelAccordionSource(): string {
   const end = providerDetailSource.indexOf("</AccordionItem>", start);
 
   if (start < 0 || end < 0) {
-    throw new Error("Provider detail model accordion markup was not found.");
+    return "";
   }
 
   return providerDetailSource.slice(start, end);
@@ -88,13 +88,12 @@ describe("provider detail header", () => {
     const wasmPanelSource = getWasmNmtModelPanelSource();
     const modelAccordionSource = getStandaloneModelAccordionSource();
 
-    expect(providerDetailSource).toContain(
-      "const showModelSection = $derived(Boolean(item?.fallbackProvider?.webllmModelLoad));",
-    );
+    expect(providerDetailSource).not.toContain("showModelSection");
     expect(wasmPanelSource).toContain("WASM NMT pair");
     expect(wasmPanelSource).toContain("{:else if load.action}");
     expect(wasmPanelSource).toContain("handleRuntimeAction(item.fallbackProvider!)");
     expect(wasmPanelSource).toContain("{load.actionLabel}");
+    expect(providerDetailSource).not.toContain('<AccordionItem value="model">');
     expect(modelAccordionSource).not.toContain("wasmNmtModelLoad");
     expect(modelAccordionSource).not.toContain("WASM NMT pair");
   });

@@ -2,7 +2,11 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
 import { normalizeBaseUrl, readJsonWithTimeout } from "../runtime/healthcheck";
 import { setStoredAiProviderState } from "../runtime/model-state";
-import { getLmStudioModelListUrl } from "./lmstudio-models";
+import {
+  getLmStudioApiBaseUrl,
+  getLmStudioModelListUrl,
+  getLmStudioOpenAiCompatibleBaseUrl,
+} from "./lmstudio-models";
 import type {
   AiGenerateInput,
   AiGenerateResult,
@@ -13,11 +17,28 @@ import type {
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
 
-export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
+export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/api/v1";
+const MIN_LM_STUDIO_CONTEXT_WINDOW = 512;
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalizedValue = value?.trim();
   return normalizedValue ? normalizedValue : undefined;
+}
+
+function normalizeLmStudioContextWindow(value: unknown): number | undefined {
+  const parsedValue =
+    typeof value === "string" && value.trim()
+      ? Number(value)
+      : typeof value === "number"
+        ? value
+        : NaN;
+
+  if (!Number.isFinite(parsedValue)) {
+    return undefined;
+  }
+
+  const contextWindow = Math.floor(parsedValue);
+  return contextWindow >= MIN_LM_STUDIO_CONTEXT_WINDOW ? contextWindow : undefined;
 }
 
 async function getLmStudioProviderSettings() {
@@ -50,19 +71,95 @@ function createSystemPrompt(input: AiGenerateInput): string | undefined {
   return [input.system, jsonInstruction].filter(Boolean).join("\n\n") || undefined;
 }
 
+function createNativeSystemPrompt(input: AiGenerateInput): string | undefined {
+  const messageSystemPrompts =
+    input.messages
+      ?.filter((message) => message.role === "system")
+      .map((message) => message.content) ?? [];
+
+  return (
+    [createSystemPrompt(input), ...messageSystemPrompts].filter(Boolean).join("\n\n") || undefined
+  );
+}
+
+function createNativeInput(input: AiGenerateInput): string {
+  return createLmStudioMessages(input)
+    .filter((message) => message.role !== "system")
+    .map((message) =>
+      message.role === "assistant" ? `Assistant: ${message.content}` : message.content,
+    )
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+interface LmStudioNativeOutputItem {
+  type?: string;
+  content?: unknown;
+}
+
+interface LmStudioNativeChatResponse {
+  model?: string;
+  model_instance_id?: string;
+  output?: Array<LmStudioNativeOutputItem | string>;
+  output_text?: string;
+  text?: string;
+  message?: {
+    content?: string;
+  };
+  choices?: Array<{
+    text?: string;
+    message?: {
+      content?: string;
+    };
+  }>;
+}
+
+function extractLmStudioNativeText(payload: LmStudioNativeChatResponse): string {
+  if (Array.isArray(payload.output)) {
+    return payload.output
+      .map((item) => {
+        if (typeof item === "string") {
+          return item;
+        }
+
+        if (item.type === "message" && typeof item.content === "string") {
+          return item.content;
+        }
+
+        return "";
+      })
+      .join("")
+      .trim();
+  }
+
+  return (
+    payload.output_text ??
+    payload.text ??
+    payload.message?.content ??
+    payload.choices?.[0]?.message?.content ??
+    payload.choices?.[0]?.text ??
+    ""
+  ).trim();
+}
+
 async function resolveLmStudioConfig(
   overrides: AiProviderExecutionContext = {},
-): Promise<{ baseUrl: string; modelId?: string }> {
+): Promise<{ apiBaseUrl: string; baseUrl: string; modelId?: string; contextWindow?: number }> {
   const providerSettings = await getLmStudioProviderSettings();
+  const configuredBaseUrl = normalizeBaseUrl(
+    normalizeConfiguredValue(overrides.baseUrl) ??
+      normalizeConfiguredValue(providerSettings.baseUrl),
+    DEFAULT_LM_STUDIO_BASE_URL,
+  );
 
   return {
-    baseUrl: normalizeBaseUrl(
-      normalizeConfiguredValue(overrides.baseUrl) ??
-        normalizeConfiguredValue(providerSettings.baseUrl),
-      DEFAULT_LM_STUDIO_BASE_URL,
-    ),
+    apiBaseUrl: getLmStudioApiBaseUrl(configuredBaseUrl),
+    baseUrl: getLmStudioOpenAiCompatibleBaseUrl(configuredBaseUrl),
     modelId:
       normalizeConfiguredValue(overrides.model) ?? normalizeConfiguredValue(providerSettings.model),
+    contextWindow: normalizeLmStudioContextWindow(
+      overrides.contextWindow ?? providerSettings.contextWindow,
+    ),
   };
 }
 
@@ -72,13 +169,13 @@ async function persistLmStudioState(state: AiProviderState): Promise<AiProviderS
 }
 
 async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiProviderState> {
-  const { baseUrl, modelId } = await resolveLmStudioConfig(input);
+  const { apiBaseUrl, baseUrl, modelId } = await resolveLmStudioConfig(input);
   if (!modelId) {
     return persistLmStudioState({
       id: "lmstudio",
       status: "unavailable",
       available: false,
-      message: `LM Studio requires a configured model before it can execute at ${baseUrl}.`,
+      message: `LM Studio requires a configured model before it can execute at ${apiBaseUrl}.`,
       updatedAt: Date.now(),
     });
   }
@@ -94,8 +191,8 @@ async function createStatus(input: AiProviderExecutionContext = {}): Promise<AiP
     status: available ? "ready" : "offline",
     available,
     message: available
-      ? `LM Studio is ready to use ${modelId} via ${baseUrl}.`
-      : `No reachable LM Studio server detected at ${baseUrl}.`,
+      ? `LM Studio is ready to use ${modelId} via ${apiBaseUrl}.`
+      : `No reachable LM Studio server detected at ${apiBaseUrl}.`,
     modelId,
     updatedAt: Date.now(),
   });
@@ -129,6 +226,44 @@ async function generateViaLmStudio(input: AiGenerateInput, modelId: string, base
   };
 }
 
+async function generateViaLmStudioNative(
+  input: AiGenerateInput,
+  modelId: string,
+  apiBaseUrl: string,
+  contextWindow: number,
+) {
+  const requestedModel = input.model ?? modelId;
+  const payload = {
+    model: requestedModel,
+    input: createNativeInput(input),
+    system_prompt: createNativeSystemPrompt(input),
+    temperature: input.generation?.temperature,
+    top_p: input.generation?.topP,
+    max_output_tokens: input.generation?.maxTokens,
+    context_length: contextWindow,
+    stream: false,
+    store: false,
+  };
+  const response = await readJsonWithTimeout<LmStudioNativeChatResponse>(
+    `${apiBaseUrl}/chat`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...input.headers,
+      },
+      body: JSON.stringify(payload),
+    },
+    input.timeoutMs === false ? undefined : input.timeoutMs,
+  );
+
+  return {
+    text: response ? extractLmStudioNativeText(response) : "",
+    model: response?.model ?? response?.model_instance_id ?? requestedModel,
+    raw: response,
+  };
+}
+
 export const lmStudioAiProvider: AiProvider = {
   id: "lmstudio",
   async isAvailable() {
@@ -145,19 +280,27 @@ export const lmStudioAiProvider: AiProvider = {
     }
   },
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
-    const { baseUrl, modelId } = await resolveLmStudioConfig(input);
+    const { apiBaseUrl, baseUrl, modelId, contextWindow } = await resolveLmStudioConfig(input);
     if (!modelId) {
-      throw new Error(`LM Studio requires a configured model before it can execute at ${baseUrl}.`);
+      throw new Error(
+        `LM Studio requires a configured model before it can execute at ${apiBaseUrl}.`,
+      );
     }
 
     await this.ensureReady?.({
-      baseUrl,
+      baseUrl: apiBaseUrl,
       model: modelId,
+      contextWindow,
       transport: input.transport,
       currentHost: input.currentHost,
     });
 
-    const result = await generateViaLmStudio(input, modelId, baseUrl);
+    const requestContextWindow = normalizeLmStudioContextWindow(
+      input.contextWindow ?? contextWindow,
+    );
+    const result = requestContextWindow
+      ? await generateViaLmStudioNative(input, modelId, apiBaseUrl, requestContextWindow)
+      : await generateViaLmStudio(input, modelId, baseUrl);
     if (!result.text) {
       throw new Error("LM Studio request failed to return content.");
     }
@@ -185,6 +328,7 @@ export const lmStudioAiProvider: AiProvider = {
       transport: input.transport,
       currentHost: input.currentHost,
       timeoutMs: input.timeoutMs,
+      contextWindow: input.contextWindow,
     });
 
     return {

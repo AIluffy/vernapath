@@ -312,11 +312,17 @@ describe("launcher helpers", () => {
         label: "LM Studio",
       }),
     );
-    expect(model.configFields.map((field) => field.key)).toEqual(["transport", "baseUrl", "model"]);
+    expect(model.configFields.map((field) => field.key)).toEqual([
+      "transport",
+      "baseUrl",
+      "model",
+      "loadPolicy",
+    ]);
     expect(model.configFields.map((field) => field.value)).toEqual([
       "http-api",
       "http://localhost:1234/v1",
       "qwen2.5-7b-instruct",
+      "on-select",
     ]);
     expect(model.configFields.find((field) => field.key === "model")?.suggestions).toEqual([
       "qwen2.5-7b-instruct",

@@ -71,7 +71,7 @@ export interface TranslationProviderDefinition {
 }
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
-export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/v1";
+export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/api/v1";
 export const DEFAULT_WEBLLM_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
 
@@ -237,11 +237,17 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       supportedTransports: ["http-api"],
       baseUrl: DEFAULT_LM_STUDIO_BASE_URL,
       model: "",
+      loadPolicy: "on-select",
     },
-    configSchema: [TRANSPORT_CONFIG_FIELD, BASE_URL_CONFIG_FIELD, MODEL_CONFIG_FIELD],
+    configSchema: [
+      TRANSPORT_CONFIG_FIELD,
+      BASE_URL_CONFIG_FIELD,
+      MODEL_CONFIG_FIELD,
+      LOAD_POLICY_CONFIG_FIELD,
+    ],
     summary: {
-      role: "Local OpenAI-compatible fallback",
-      providerClass: "OpenAI-compatible",
+      role: "Local server fallback",
+      providerClass: "Local Server",
       level: 2,
     },
     presentation: createProviderPresentation("local-llm", 30),

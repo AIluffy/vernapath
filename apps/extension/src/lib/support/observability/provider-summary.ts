@@ -365,6 +365,59 @@ function createUnavailableProviderStatus(
   };
 }
 
+function getStoredWebLlmProviderDetail(
+  runtimeState: StoredWebLlmRuntimeState | null,
+  model: string | undefined,
+): string {
+  const modelLabel = runtimeState?.model || model || "the selected model";
+
+  if (!runtimeState) {
+    return "WebLLM has not been connected in this browser runtime yet.";
+  }
+
+  if (runtimeState.state === "unsupported") {
+    return "This browser context does not expose the WebGPU runtime WebLLM needs.";
+  }
+
+  if (runtimeState.state === "error") {
+    return runtimeState.lastError ?? `WebLLM could not load model ${modelLabel}.`;
+  }
+
+  if (runtimeState.state === "ready") {
+    return `WebLLM runtime is ready with model ${modelLabel}.`;
+  }
+
+  return `Model ${modelLabel} is configured, but the current extension runtime still needs to load it.`;
+}
+
+function createStoredWebLlmProviderStatus(
+  provider: ExtensionTranslationProvider,
+  context: TranslationProviderContext,
+  runtimeState: StoredWebLlmRuntimeState | null,
+): TranslationProviderStatus {
+  const disabled = context.enabled === false;
+  const state = disabled ? "disabled" : (runtimeState?.state ?? "checking");
+
+  return {
+    id: provider.id,
+    kind: provider.kind,
+    label: provider.meta.label,
+    description: provider.meta.description,
+    transport: context.transport ?? provider.meta.recommendedTransport ?? provider.meta.transport,
+    state,
+    available: state === "ready",
+    detail: disabled
+      ? `${provider.meta.label} is disabled in settings.`
+      : getStoredWebLlmProviderDetail(runtimeState, context.model),
+    checkedAt: runtimeState?.updatedAt ?? new Date().toISOString(),
+    modelId: runtimeState?.model ?? context.model,
+    supportedLanguagePairs: provider.meta.supportedLanguagePairs,
+    setupRequirements: provider.meta.setupRequirements,
+    capabilities: provider.meta.capabilities,
+    registryUrl: context.registryUrl,
+  };
+}
+
 async function collectProviderStatusSnapshot(
   capability: SiteLanguageCapability | null,
   settings: AppSettingsSnapshot,
@@ -390,6 +443,13 @@ async function collectProviderStatusSnapshot(
         ...baseProviderContext,
         enabled: getTranslationProviderEnabled(provider.id, settings),
       });
+
+      if (provider.id === "webllm") {
+        return [
+          provider.id,
+          createStoredWebLlmProviderStatus(provider, context, webllmRuntimeState),
+        ] as const;
+      }
 
       try {
         return [

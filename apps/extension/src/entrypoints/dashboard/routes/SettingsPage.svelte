@@ -88,6 +88,9 @@
 
   function setActiveSection(sectionId: SettingsSectionId) {
     activeSection = sectionId;
+    if (sectionId === "engines") {
+      void loadWebLlmModelOptions();
+    }
   }
 
   function scheduleSummaryLoad() {

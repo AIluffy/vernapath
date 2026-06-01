@@ -838,6 +838,88 @@
     @apply mt-0;
   }
 
+  .webllm-model-management {
+    @apply grid gap-3 rounded-md border border-border/70 bg-background/40 p-3;
+  }
+
+  .webllm-model-section {
+    @apply grid gap-2;
+  }
+
+  .webllm-model-section-header {
+    @apply flex items-center justify-between gap-3 border-b border-border/70 pb-2 text-sm font-semibold text-foreground;
+  }
+
+  .webllm-model-list {
+    max-height: min(360px, 42dvh);
+    scrollbar-gutter: stable;
+    @apply grid gap-2 overflow-auto pr-1;
+  }
+
+  .webllm-model-row {
+    background-color: hsl(var(--panel-muted));
+    @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border/70 p-1;
+  }
+
+  .webllm-model-row-selected {
+    @apply border-primary/60 bg-primary/5;
+  }
+
+  .webllm-model-select {
+    @apply grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition;
+  }
+
+  .webllm-model-select:not(:disabled) {
+    @apply cursor-pointer hover:bg-background/70;
+  }
+
+  .webllm-model-select:disabled {
+    @apply cursor-not-allowed opacity-70;
+  }
+
+  .webllm-model-icon {
+    background-color: hsl(var(--background));
+    @apply flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground;
+  }
+
+  .webllm-model-icon svg {
+    @apply size-4;
+  }
+
+  .webllm-model-copy {
+    @apply grid min-w-0 gap-1;
+  }
+
+  .webllm-model-copy strong {
+    @apply truncate text-sm font-semibold text-foreground;
+  }
+
+  .webllm-model-copy span,
+  .webllm-model-detail {
+    @apply text-xs font-medium leading-5 text-muted-foreground;
+  }
+
+  .webllm-model-selected-label {
+    @apply rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary;
+  }
+
+  .webllm-model-action {
+    @apply mr-1 gap-1.5 whitespace-nowrap;
+  }
+
+  .webllm-model-empty {
+    background-color: hsl(var(--panel-muted));
+    @apply flex items-center gap-2 rounded-md border border-border/70 px-3 py-3 text-sm text-muted-foreground;
+  }
+
+  .webllm-model-empty svg {
+    @apply size-4 shrink-0;
+  }
+
+  .webllm-panel-actions {
+    @apply mt-0;
+  }
+
   @media (max-width: 640px) {
     .ollama-model-row {
       @apply grid-cols-1;
@@ -852,6 +934,22 @@
     }
 
     .ollama-model-delete {
+      @apply col-start-1 mb-1 ml-2 justify-self-start;
+    }
+
+    .webllm-model-row {
+      @apply grid-cols-1;
+    }
+
+    .webllm-model-select {
+      @apply grid-cols-[auto_minmax(0,1fr)];
+    }
+
+    .webllm-model-selected-label {
+      @apply col-start-2 justify-self-start;
+    }
+
+    .webllm-model-action {
       @apply col-start-1 mb-1 ml-2 justify-self-start;
     }
   }

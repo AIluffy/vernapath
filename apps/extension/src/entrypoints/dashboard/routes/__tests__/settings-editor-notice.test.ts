@@ -26,4 +26,24 @@ describe("settings editor notice", () => {
     expect(settingsPageSource).toContain("shouldUseRawEngineError(label)");
     expect(settingsPageSource).toContain('label.startsWith("WASM ")');
   });
+
+  it("loads the WebLLM translation model catalog when the engines section opens", () => {
+    const setActiveSectionStart = settingsPageSource.indexOf("function setActiveSection(");
+    const setActiveSectionEnd = settingsPageSource.indexOf("\n  }\n", setActiveSectionStart);
+
+    if (setActiveSectionStart < 0 || setActiveSectionEnd < 0) {
+      throw new Error("setActiveSection implementation was not found.");
+    }
+
+    const setActiveSectionSource = settingsPageSource.slice(
+      setActiveSectionStart,
+      setActiveSectionEnd,
+    );
+
+    expect(settingsPageSource).toContain(
+      'const { getWebLlmModelOptions } = await import("~/lib/domains/ai/webllm-catalog");',
+    );
+    expect(setActiveSectionSource).toContain('sectionId === "engines"');
+    expect(setActiveSectionSource).toContain("void loadWebLlmModelOptions()");
+  });
 });

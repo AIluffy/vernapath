@@ -81,8 +81,16 @@ function getLmStudioServerRoot(baseUrl: string | undefined): string {
   return withoutModelsPath.replace(/\/(?:api\/v1|v1|api)$/, "");
 }
 
+export function getLmStudioApiBaseUrl(baseUrl?: string): string {
+  return `${getLmStudioServerRoot(baseUrl)}/api/v1`;
+}
+
+export function getLmStudioOpenAiCompatibleBaseUrl(baseUrl?: string): string {
+  return `${getLmStudioServerRoot(baseUrl)}/v1`;
+}
+
 export function getLmStudioModelListUrl(baseUrl?: string): string {
-  return `${getLmStudioServerRoot(baseUrl)}/api/v1/models`;
+  return `${getLmStudioApiBaseUrl(baseUrl)}/models`;
 }
 
 function hasAuthorizationHeader(headers: Record<string, string>): boolean {

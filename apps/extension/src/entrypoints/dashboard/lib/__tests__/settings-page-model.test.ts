@@ -354,7 +354,11 @@ describe("settings page model", () => {
         groupId: "local-llm",
       }),
     );
-    expect(lmstudio?.configFields.map((field) => field.key)).toEqual(["baseUrl", "model"]);
+    expect(lmstudio?.configFields.map((field) => field.key)).toEqual([
+      "baseUrl",
+      "model",
+      "loadPolicy",
+    ]);
     expect(lmstudio?.configFields.find((field) => field.key === "model")).toEqual(
       expect.objectContaining({
         control: "input",
@@ -364,17 +368,7 @@ describe("settings page model", () => {
 
     const webllm = localLlm?.providers.find((provider) => provider.id === "webllm");
     expect(webllm?.configFields.map((field) => field.key)).not.toContain("transport");
-    expect(webllm?.configFields.find((field) => field.key === "model")).toEqual(
-      expect.objectContaining({
-        control: "select",
-        selectOptions: [
-          {
-            value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
-            label: "SmolLM2 360M Instruct q4f16_1",
-          },
-        ],
-      }),
-    );
+    expect(webllm?.configFields.map((field) => field.key)).toEqual(["loadPolicy"]);
     expect(webllm?.webllmModelLoad).toEqual(expect.objectContaining({ model: webllm?.model }));
     expect(
       offline?.providers
@@ -672,6 +666,70 @@ describe("settings page model", () => {
     ]);
   });
 
+  it("exposes LM Studio connection panel data with native API endpoint and model rows", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            lmstudio: {
+              ...summary.settings.fallbackTranslation.providerConfigs.lmstudio,
+              baseUrl: "http://localhost:1234/v1",
+              model: "qwen2.5-7b-instruct",
+            },
+          },
+        },
+      },
+      lmstudio: {
+        ...summary.lmstudio,
+        baseUrl: "http://localhost:1234/api/v1",
+        reachable: true,
+        selectedModel: "qwen2.5-7b-instruct",
+        modelOptions: ["qwen2.5-7b-instruct", "deepseek-r1-distill-qwen-7b"],
+        detectedModel: "qwen2.5-7b-instruct",
+        message: "Detected LM Studio service.",
+      },
+    });
+
+    const lmstudioConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "lmstudio",
+    );
+
+    expect(lmstudioConfig?.lmstudioConnection).toEqual(
+      expect.objectContaining({
+        providerId: "lmstudio",
+        providerLabel: "LM Studio",
+        apiEndpoint: "http://localhost:1234/api/v1",
+        apiEndpointPlaceholder: "http://localhost:1234/api/v1",
+        reachable: true,
+        discoverUrl: "https://lmstudio.ai/docs/developer/rest",
+      }),
+    );
+    expect(lmstudioConfig?.lmstudioConnection?.modelSections).toEqual([
+      expect.objectContaining({
+        id: "available",
+        label: "Available models",
+        models: [
+          expect.objectContaining({
+            name: "qwen2.5-7b-instruct",
+            selected: true,
+            selectable: true,
+            deleteDisabled: true,
+          }),
+          expect.objectContaining({
+            name: "deepseek-r1-distill-qwen-7b",
+            selected: false,
+            selectable: true,
+            deleteDisabled: true,
+          }),
+        ],
+      }),
+    ]);
+  });
+
   it("does not default Ollama to a downloaded model when no model is selected", () => {
     const model = buildSettingsPageModel({
       ...summary,
@@ -720,6 +778,206 @@ describe("settings page model", () => {
       expect.objectContaining({ name: "translatedgemma:latest", selected: false }),
       expect.objectContaining({ name: "qwen3:8b", selected: false }),
     ]);
+  });
+
+  it("exposes WebLLM connection model rows for select and manual load actions", () => {
+    const webllmModelOptions = [
+      {
+        value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        label: "SmolLM2 360M Instruct q4f16_1",
+        vram: 376.06,
+        contextWindow: 4096,
+        lowResource: true,
+        family: "SmolLM2",
+      },
+      {
+        value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        label: "Qwen2.5 1.5B Instruct q4f16_1",
+        vram: 1536,
+        contextWindow: 8192,
+        lowResource: false,
+        family: "Qwen2.5",
+      },
+    ];
+    const model = buildSettingsPageModel(summary, { webllmModelOptions });
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmConfig?.webllmConnection).toEqual(
+      expect.objectContaining({
+        selectedModel: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        runtimeModel: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        discoverUrl: "https://webllm.mlc.ai/docs/user/",
+      }),
+    );
+    expect(webllmConfig?.webllmConnection?.models).toEqual([
+      expect.objectContaining({
+        value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        sizeLabel: "376 MB",
+        contextLabel: "4,096 token context",
+        cached: true,
+        selected: true,
+        runtimeSelected: true,
+        selectable: true,
+        action: "initialize",
+        actionLabel: "Load model",
+      }),
+      expect.objectContaining({
+        value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        sizeLabel: "1.5 GB",
+        contextLabel: "8,192 token context",
+        cached: false,
+        selected: false,
+        selectable: true,
+        action: null,
+      }),
+    ]);
+  });
+
+  it("omits the generic WebLLM model config field because Browser models handles selection", () => {
+    const model = buildSettingsPageModel(summary, {
+      webllmModelOptions: [
+        {
+          value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+          label: "Qwen2.5 1.5B Instruct q4f16_1",
+          vram: 1536,
+          contextWindow: 8192,
+          lowResource: false,
+          family: "Qwen2.5",
+        },
+      ],
+    });
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmConfig?.fallbackProvider?.configFields.map((field) => field.key)).not.toContain(
+      "model",
+    );
+    expect(webllmConfig?.webllmConnection?.models).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+          selected: false,
+          selectable: true,
+        }),
+        expect.objectContaining({
+          value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          selected: true,
+          selectable: true,
+        }),
+      ]),
+    );
+  });
+
+  it("keeps WebLLM Browser models in catalog order when the selected model changes", () => {
+    const model = buildSettingsPageModel(
+      {
+        ...summary,
+        settings: {
+          ...summary.settings,
+          fallbackTranslation: {
+            ...summary.settings.fallbackTranslation,
+            providerConfigs: {
+              ...summary.settings.fallbackTranslation.providerConfigs,
+              webllm: {
+                ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+                model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+              },
+            },
+          },
+        },
+        webllmCachedModels: [],
+        runtime: {
+          ...summary.runtime,
+          webllmRuntimeState: {
+            ...summary.runtime.webllmRuntimeState,
+            model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+          },
+        },
+      },
+      {
+        webllmModelOptions: [
+          {
+            value: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+            label: "Qwen2.5 0.5B Instruct q4f16_1",
+            vram: 945,
+            contextWindow: 4096,
+            lowResource: true,
+            family: "Qwen2.5",
+          },
+          {
+            value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+            label: "Qwen2.5 1.5B Instruct q4f16_1",
+            vram: 1629.75,
+            contextWindow: 4096,
+            lowResource: true,
+            family: "Qwen2.5",
+          },
+          {
+            value: "Qwen2-0.5B-Instruct-q4f16_1-MLC",
+            label: "Qwen2 0.5B Instruct q4f16_1",
+            vram: 945,
+            contextWindow: 4096,
+            lowResource: true,
+            family: "Qwen2",
+          },
+        ],
+      },
+    );
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmConfig?.webllmConnection?.models.map((item) => item.value)).toEqual([
+      "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+      "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+      "Qwen2-0.5B-Instruct-q4f16_1-MLC",
+    ]);
+    expect(webllmConfig?.webllmConnection?.models[1]).toEqual(
+      expect.objectContaining({
+        value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        selected: true,
+      }),
+    );
+  });
+
+  it("marks the selected WebLLM connection row as manually downloadable when it is not cached", () => {
+    const model = buildSettingsPageModel(
+      {
+        ...summary,
+        webllmCachedModels: [],
+      },
+      {
+        webllmModelOptions: [
+          {
+            value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+            label: "SmolLM2 360M Instruct q4f16_1",
+            vram: 376.06,
+            contextWindow: 4096,
+            lowResource: true,
+            family: "SmolLM2",
+          },
+        ],
+      },
+    );
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmConfig?.webllmConnection?.models[0]).toEqual(
+      expect.objectContaining({
+        cached: false,
+        selected: true,
+        action: "download",
+        actionLabel: "Download model",
+      }),
+    );
   });
 
   it("uses a disabled default context window value when Ollama has no custom setting", () => {
@@ -966,7 +1224,7 @@ describe("settings page model", () => {
     );
   });
 
-  it("keeps an already connected runtime provider connected when another provider is selected", () => {
+  it("marks WebLLM connected after a manual Connect status probe without marking the model loaded", () => {
     const model = buildSettingsPageModel({
       ...summary,
       runtime: {
@@ -979,6 +1237,52 @@ describe("settings page model", () => {
           hostSessionId: "test-host",
           hostCheckedAt: "2026-05-29T00:00:00.000Z",
           transport: "none",
+          updatedAt: "2026-05-29T00:00:00.000Z",
+        },
+      },
+    });
+
+    const webllmCard = model.providerWorkspace.cards.find((card) => card.providerId === "webllm");
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmCard).toEqual(
+      expect.objectContaining({
+        isSelectedFallback: false,
+        connected: true,
+        connectLabel: "Connected",
+      }),
+    );
+    expect(webllmConfig?.connect).toEqual(
+      expect.objectContaining({
+        kind: "runtime",
+        hasCredential: true,
+      }),
+    );
+    expect(webllmConfig?.fallbackProvider?.webllmModelLoad).toEqual(
+      expect.objectContaining({
+        action: "initialize",
+        ready: false,
+        status: "download-required",
+      }),
+    );
+  });
+
+  it("keeps an initialized WebLLM runtime connected when another provider is selected", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      runtime: {
+        ...summary.runtime,
+        webllmRuntimeState: {
+          state: "ready",
+          model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          supported: true,
+          host: "offscreen",
+          hostSessionId: "test-host",
+          hostCheckedAt: "2026-05-29T00:00:00.000Z",
+          initializedAt: "2026-05-29T00:00:00.000Z",
+          transport: "official-engine",
           updatedAt: "2026-05-29T00:00:00.000Z",
         },
       },

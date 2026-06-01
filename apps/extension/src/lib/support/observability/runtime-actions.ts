@@ -359,6 +359,14 @@ export async function retryWebLlm(): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(retryWebLlmOffscreenRuntime);
 }
 
+export async function cancelWebLlm(): Promise<RuntimeSummary> {
+  return refreshRuntimeSummaryAfter(async () => {
+    const settings = await getTranslationSettings();
+    const { unloadWebLlmRuntime } = await loadWebLlmRuntime();
+    await unloadWebLlmRuntime(settings.preferredWebllmModel);
+  });
+}
+
 export async function initializeWasmNmt(): Promise<RuntimeSummary> {
   const providerContext = await getCurrentLanguagePairProviderContext();
   return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "wasm-nmt", providerContext);

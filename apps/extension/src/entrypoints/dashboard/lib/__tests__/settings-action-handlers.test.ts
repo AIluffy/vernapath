@@ -149,6 +149,7 @@ describe("createSettingsActionHandlers", () => {
     const connectOpenAiOAuthValue = vi.fn(async () => savedSummary);
     const connectOpenAiOAuthDeviceCodeValue = vi.fn(async () => savedSummary);
     const connectLocalServerProvider = vi.fn(async () => savedSummary);
+    const refreshLocalServerModels = vi.fn(async () => savedSummary);
     const disconnectAiProviderAction = vi.fn(async () => savedSummary);
     const requestOpenAiOAuthDeviceCodeAction = vi.fn(async () => ({
       verificationUrl: "https://auth.openai.com/codex/device",
@@ -157,6 +158,7 @@ describe("createSettingsActionHandlers", () => {
       intervalSeconds: 1,
       expiresAt: "2026-05-31T00:00:00.000Z",
     }));
+    const cancelWebLlmProvider = vi.fn(async () => savedSummary);
     const connectWebLlmProvider = vi.fn(async () => savedSummary);
     const connectWasmNmtProvider = vi.fn(async () => savedSummary);
     const initializeWebLlmProvider = vi.fn(async () => savedSummary);
@@ -168,6 +170,8 @@ describe("createSettingsActionHandlers", () => {
       connectOpenAiOAuthValue,
       connectOpenAiOAuthDeviceCodeValue,
       connectLocalServerProvider,
+      refreshLocalServerModels,
+      cancelWebLlmProvider,
       disconnectAiProviderAction,
       requestOpenAiOAuthDeviceCodeAction,
       connectWebLlmProvider,
@@ -183,7 +187,9 @@ describe("createSettingsActionHandlers", () => {
     const deviceCode = await handlers.providerWorkspace.onStartOpenAiOAuthDeviceCode();
     void handlers.providerWorkspace.onConnectOpenAiOAuthDeviceCode(deviceCode);
     void handlers.providerWorkspace.onConnectLocalServerProvider("lmstudio");
+    void handlers.providerWorkspace.onRefreshLocalServerModels("lmstudio");
     void handlers.providerWorkspace.onConnectWebLlmRuntime();
+    void handlers.providerWorkspace.onCancelWebLlm();
     void handlers.providerWorkspace.onConnectWasmNmtRuntime();
     void handlers.providerWorkspace.onProviderConfigFieldChange(
       "lmstudio",
@@ -205,7 +211,9 @@ describe("createSettingsActionHandlers", () => {
       "openai OAuth",
       "openai OAuth device code",
       "lmstudio local server",
+      "lmstudio models",
       "WebLLM connect",
+      "WebLLM cancel",
       "WASM NMT connect",
       "lmstudio model",
       "ollama model",
@@ -226,7 +234,9 @@ describe("createSettingsActionHandlers", () => {
     expect(requestOpenAiOAuthDeviceCodeAction).toHaveBeenCalledOnce();
     expect(connectOpenAiOAuthDeviceCodeValue).toHaveBeenCalledWith(deviceCode);
     expect(connectLocalServerProvider).toHaveBeenCalledWith("lmstudio");
+    expect(refreshLocalServerModels).toHaveBeenCalledWith("lmstudio");
     expect(connectWebLlmProvider).toHaveBeenCalledOnce();
+    expect(cancelWebLlmProvider).toHaveBeenCalledOnce();
     expect(connectWasmNmtProvider).toHaveBeenCalledOnce();
     expect(initializeWebLlmProvider).not.toHaveBeenCalled();
     expect(initializeWasmNmtProvider).not.toHaveBeenCalled();

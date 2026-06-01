@@ -119,7 +119,7 @@ describe("runtime connect actions", () => {
     });
   });
 
-  it("connects WebLLM by selecting it and loading status without initializing the model", async () => {
+  it("connects WebLLM by selecting it and probing status without initializing the model", async () => {
     await connectWebLlm();
 
     expect(mocks.setSelectedFallbackProvider).toHaveBeenCalledWith("webllm");

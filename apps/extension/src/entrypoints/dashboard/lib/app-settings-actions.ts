@@ -1,6 +1,7 @@
 export {
   clearAiProviderApiKeyAction,
   clearWasmNmtCachesAction,
+  cancelWebLlmProvider,
   connectAiProviderApiKeyValue,
   connectLocalServerProvider,
   connectOpenAiOAuthDeviceCodeValue,
@@ -13,6 +14,7 @@ export {
   openCurrentPageLauncherHint,
   refreshAiCatalogAction,
   refreshAiProviderHealthAction,
+  refreshLocalServerModels,
   refreshOllamaModels,
   removeAiCustomProviderAction,
   requestOpenAiOAuthDeviceCodeAction,

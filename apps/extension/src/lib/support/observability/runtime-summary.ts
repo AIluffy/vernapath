@@ -62,7 +62,6 @@ import {
 } from "~/lib/support/observability/runtime-tab-context";
 
 export type { ProviderId, ProviderSummary } from "~/lib/support/observability/provider-summary";
-export * from "./runtime-actions";
 
 export interface RuntimeSummary {
   generatedAt: string;

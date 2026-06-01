@@ -75,6 +75,7 @@ export function createSettingsActionHandlers(
   actionOverrides: Partial<SettingsActionDependencies> = {},
 ) {
   const {
+    cancelWebLlmProvider,
     clearAiProviderApiKeyAction,
     clearWasmNmtCachesAction,
     connectAiProviderApiKeyValue,
@@ -88,6 +89,7 @@ export function createSettingsActionHandlers(
     initializeWebLlmProvider,
     refreshAiCatalogAction,
     refreshAiProviderHealthAction,
+    refreshLocalServerModels,
     refreshOllamaModels,
     removeAiCustomProviderAction,
     requestOpenAiOAuthDeviceCodeAction,
@@ -252,6 +254,11 @@ export function createSettingsActionHandlers(
         "WebLLM model download triggered.",
       ),
       onRetryWebLlm: bindAction("WebLLM retry", retryWebLlmProvider, "WebLLM retry triggered."),
+      onCancelWebLlm: bindAction(
+        "WebLLM cancel",
+        cancelWebLlmProvider,
+        "WebLLM model load canceled.",
+      ),
       onInitializeWasm: bindAction(
         "WASM initialize",
         initializeWasmNmtProvider,
@@ -410,6 +417,11 @@ export function createSettingsActionHandlers(
         retryWebLlmProvider,
         "WebLLM retry triggered.",
       ),
+      onCancelWebLlm: bindResultAction(
+        "WebLLM cancel",
+        cancelWebLlmProvider,
+        "WebLLM model load canceled.",
+      ),
       onInitializeWasm: bindResultAction(
         "WASM initialize",
         initializeWasmNmtProvider,
@@ -434,6 +446,11 @@ export function createSettingsActionHandlers(
         "Ollama models",
         refreshOllamaModels,
         "Ollama model list refreshed.",
+      ),
+      onRefreshLocalServerModels: bindResultAction(
+        (providerId) => `${providerId} models`,
+        refreshLocalServerModels,
+        (providerId) => `${providerId} model list refreshed.`,
       ),
       onRefreshAiCatalog: bindResultAction(
         "AI catalog",
@@ -532,6 +549,7 @@ export function createSettingsActionHandlers(
       ),
       onWarmup: bindAction("WebLLM warmup", warmupWebLlmProvider, "WebLLM warmup triggered."),
       onRetry: bindAction("WebLLM retry", retryWebLlmProvider, "WebLLM retry triggered."),
+      onCancel: bindAction("WebLLM cancel", cancelWebLlmProvider, "WebLLM model load canceled."),
     },
     language: {
       onSourceLanguageChange: bindAction(
@@ -594,6 +612,11 @@ export function createSettingsActionHandlers(
         "WebLLM model download triggered.",
       ),
       onRetryWebLlm: bindAction("WebLLM retry", retryWebLlmProvider, "WebLLM retry triggered."),
+      onCancelWebLlm: bindAction(
+        "WebLLM cancel",
+        cancelWebLlmProvider,
+        "WebLLM model load canceled.",
+      ),
       onInitializeWasmNmt: bindAction(
         "WASM NMT download",
         initializeWasmNmtProvider,

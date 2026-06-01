@@ -30,7 +30,9 @@ import {
   type OllamaModelMetadata,
   type OllamaRunningModelMetadata,
 } from "~/lib/domains/ai/providers/ollama";
+import { getLmStudioApiBaseUrl } from "~/lib/domains/ai/providers/lmstudio-models";
 import {
+  DEFAULT_LM_STUDIO_BASE_URL,
   getTranslationProviderDefinition,
   getTranslationProviderPresentation,
   TRANSLATION_PROVIDER_GROUPS,
@@ -202,6 +204,8 @@ export interface ProviderWorkspaceConfigItemModel {
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   connect: ProviderWorkspaceConnectModel;
   ollamaConnection?: OllamaConnectionModel;
+  lmstudioConnection?: LocalServerConnectionModel;
+  webllmConnection?: WebLlmConnectionModel;
 }
 
 export interface ProviderWorkspaceModel {
@@ -211,7 +215,11 @@ export interface ProviderWorkspaceModel {
 }
 
 export interface OllamaConnectionModel {
+  providerId: "ollama";
+  providerLabel: string;
   apiEndpoint: string;
+  apiEndpointDescription: string;
+  apiEndpointPlaceholder: string;
   rootBaseUrl: string;
   reachable: boolean;
   message: string;
@@ -221,7 +229,39 @@ export interface OllamaConnectionModel {
   contextWindowMin: number;
   runningModels: OllamaConnectionModelItem[];
   downloadedModels: OllamaConnectionModelItem[];
+  modelSections: LocalServerConnectionModelSection[];
   discoverUrl: string;
+}
+
+export interface LmStudioConnectionModel {
+  providerId: "lmstudio";
+  providerLabel: string;
+  apiEndpoint: string;
+  apiEndpointDescription: string;
+  apiEndpointPlaceholder: string;
+  rootBaseUrl: string;
+  reachable: boolean;
+  message: string;
+  selectedModel: string;
+  contextWindowEnabled: boolean;
+  contextWindowValue: number;
+  contextWindowMin: number;
+  runningModels: OllamaConnectionModelItem[];
+  downloadedModels: OllamaConnectionModelItem[];
+  modelSections: LocalServerConnectionModelSection[];
+  discoverUrl: string;
+}
+
+export type LocalServerConnectionModel = OllamaConnectionModel | LmStudioConnectionModel;
+
+export interface LocalServerConnectionModelSection {
+  id: "running" | "downloaded" | "available";
+  label: string;
+  icon: "bot" | "hard-drive";
+  models: OllamaConnectionModelItem[];
+  emptyWhenReachable: string;
+  emptyWhenUnavailable: string;
+  showDeleteAction: boolean;
 }
 
 export interface OllamaConnectionModelItem {
@@ -234,6 +274,26 @@ export interface OllamaConnectionModelItem {
   selected: boolean;
   selectable: boolean;
   deleteDisabled: true;
+}
+
+export interface WebLlmConnectionModel {
+  selectedModel: string;
+  runtimeModel: string;
+  models: WebLlmConnectionModelItem[];
+  discoverUrl: string;
+}
+
+export interface WebLlmConnectionModelItem {
+  value: string;
+  label: string;
+  sizeLabel: string;
+  contextLabel: string;
+  cached: boolean;
+  selected: boolean;
+  runtimeSelected: boolean;
+  selectable: boolean;
+  action: "download" | "initialize" | "retry" | null;
+  actionLabel?: string;
 }
 
 export interface DiagnosticsSettingsModel {
@@ -303,6 +363,7 @@ export interface BuildSettingsPageModelOptions {
 type ProviderConfigField = AppSettingsSummary["fallbackProviderConfigFields"][number];
 
 const HIDDEN_PROVIDER_CONFIG_FIELD_KEYS = new Set(["transport"]);
+const WEBLLM_DISCOVER_URL = "https://webllm.mlc.ai/docs/user/";
 
 const SECTION_FIELD_ALLOWLIST = {
   basic: [
@@ -462,6 +523,49 @@ function resolveWebLlmModelOptions(
   return model ? [createFallbackWebLlmModelOption(model)] : [];
 }
 
+function formatWebLlmSizeLabel(vramMb: number): string {
+  if (!Number.isFinite(vramMb) || vramMb <= 0) {
+    return "Size unavailable";
+  }
+
+  if (vramMb >= 1024) {
+    const value = vramMb / 1024;
+    return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} GB`;
+  }
+
+  return `${Math.round(vramMb)} MB`;
+}
+
+function formatWebLlmContextLabel(contextWindow: number): string {
+  if (!Number.isFinite(contextWindow) || contextWindow <= 0) {
+    return "Context unavailable";
+  }
+
+  return `${contextWindow.toLocaleString("en-US")} token context`;
+}
+
+function resolveWebLlmConnectionModelOptions(input: {
+  selectedModel: string;
+  runtimeModel: string;
+  cachedModels: readonly string[];
+  options: BuildSettingsPageModelOptions;
+}): WebLlmModelOption[] {
+  const modelMap = new Map<string, WebLlmModelOption>();
+
+  for (const option of input.options.webllmModelOptions ?? []) {
+    modelMap.set(option.value, option);
+  }
+
+  for (const model of [input.selectedModel, input.runtimeModel, ...input.cachedModels]) {
+    const normalizedModel = model.trim();
+    if (normalizedModel && !modelMap.has(normalizedModel)) {
+      modelMap.set(normalizedModel, createFallbackWebLlmModelOption(normalizedModel));
+    }
+  }
+
+  return [...modelMap.values()];
+}
+
 function createStringSelectOptions(
   values: string[] | undefined,
 ): Array<{ value: string; label: string }> | undefined {
@@ -596,7 +700,11 @@ function createProviderConfigFieldModels(
   );
 
   return configSchema
-    .filter((field) => !HIDDEN_PROVIDER_CONFIG_FIELD_KEYS.has(field.key))
+    .filter(
+      (field) =>
+        !HIDDEN_PROVIDER_CONFIG_FIELD_KEYS.has(field.key) &&
+        !(providerId === "webllm" && field.key === "model"),
+    )
     .map((field) =>
       createProviderConfigFieldModel(
         field,
@@ -705,6 +813,69 @@ function createProviderWebLlmModelLoad(
     cachedModels: summary.webllmCachedModels,
     fallbackState: "checking",
   });
+}
+
+function getWebLlmConnectionAction(
+  option: WebLlmModelOption,
+  runtimeLoad: WebLlmFallbackModelLoad | null,
+): Pick<WebLlmConnectionModelItem, "action" | "actionLabel"> {
+  if (!runtimeLoad || runtimeLoad.model !== option.value || !runtimeLoad.action) {
+    return { action: null };
+  }
+
+  if (runtimeLoad.action === "retry") {
+    return { action: "retry", actionLabel: runtimeLoad.actionLabel };
+  }
+
+  return {
+    action: runtimeLoad.cached ? "initialize" : "download",
+    actionLabel: runtimeLoad.actionLabel,
+  };
+}
+
+function createWebLlmConnectionModel(
+  providerId: string,
+  summary: AppSettingsSummary,
+  options: BuildSettingsPageModelOptions,
+  runtimeLoad: WebLlmFallbackModelLoad | null,
+): WebLlmConnectionModel | undefined {
+  if (providerId !== "webllm") {
+    return undefined;
+  }
+
+  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.webllm;
+  const selectedModel =
+    providerConfig?.model ||
+    summary.settings.preferredWebllmModel ||
+    runtimeLoad?.model ||
+    summary.runtime.webllmRuntimeState?.model ||
+    "";
+  const runtimeModel = runtimeLoad?.runtimeModel || summary.runtime.webllmRuntimeState?.model || "";
+  const cachedModels = summary.webllmCachedModels;
+  const cachedModelSet = new Set(cachedModels);
+  const modelOptions = resolveWebLlmConnectionModelOptions({
+    selectedModel,
+    runtimeModel,
+    cachedModels,
+    options,
+  });
+
+  return {
+    selectedModel,
+    runtimeModel,
+    discoverUrl: WEBLLM_DISCOVER_URL,
+    models: modelOptions.map((option) => ({
+      value: option.value,
+      label: option.label,
+      sizeLabel: formatWebLlmSizeLabel(option.vram),
+      contextLabel: formatWebLlmContextLabel(option.contextWindow),
+      cached: cachedModelSet.has(option.value),
+      selected: option.value === selectedModel,
+      runtimeSelected: option.value === runtimeModel,
+      selectable: runtimeLoad?.busy !== true,
+      ...getWebLlmConnectionAction(option, runtimeLoad),
+    })),
+  };
 }
 
 function createProviderWasmNmtModelLoad(
@@ -933,6 +1104,19 @@ function normalizeOllamaConnectionItem(
   };
 }
 
+function normalizeLocalServerModelItem(
+  modelName: string,
+  selectedModel: string,
+  selectable: boolean,
+): OllamaConnectionModelItem {
+  return {
+    name: modelName,
+    selected: modelName === selectedModel,
+    selectable,
+    deleteDisabled: true,
+  };
+}
+
 function createOllamaConnectionModel(
   providerId: string,
   summary: AppSettingsSummary,
@@ -947,7 +1131,12 @@ function createOllamaConnectionModel(
   const selectable = summary.ollama.reachable;
 
   return {
+    providerId: "ollama",
+    providerLabel: "Ollama",
     apiEndpoint: toOllamaApiEndpoint(providerConfig?.baseUrl ?? summary.ollama.baseUrl),
+    apiEndpointDescription:
+      "Ollama server API endpoint. The extension stores the server root internally.",
+    apiEndpointPlaceholder: "http://localhost:11434/api",
     rootBaseUrl: providerConfig?.baseUrl ?? summary.ollama.baseUrl,
     reachable: summary.ollama.reachable,
     message: summary.ollama.message,
@@ -961,7 +1150,80 @@ function createOllamaConnectionModel(
     downloadedModels: summary.ollama.downloadedModels.map((model) =>
       normalizeOllamaConnectionItem(model, selectedModel, selectable),
     ),
+    modelSections: [
+      {
+        id: "running",
+        label: "Running models",
+        icon: "bot",
+        models: summary.ollama.runningModels.map((model) =>
+          normalizeOllamaConnectionItem(model, selectedModel, selectable),
+        ),
+        emptyWhenReachable: "Ollama is connected, but no models are currently running.",
+        emptyWhenUnavailable: "Start Ollama and refresh status to inspect running models.",
+        showDeleteAction: false,
+      },
+      {
+        id: "downloaded",
+        label: "Downloaded models",
+        icon: "hard-drive",
+        models: summary.ollama.downloadedModels.map((model) =>
+          normalizeOllamaConnectionItem(model, selectedModel, selectable),
+        ),
+        emptyWhenReachable: "No downloaded models were reported by Ollama.",
+        emptyWhenUnavailable: "Start Ollama and refresh status to inspect downloaded models.",
+        showDeleteAction: true,
+      },
+    ],
     discoverUrl: "https://ollama.com/library",
+  };
+}
+
+function createLmStudioConnectionModel(
+  providerId: string,
+  summary: AppSettingsSummary,
+): LmStudioConnectionModel | undefined {
+  if (providerId !== "lmstudio") {
+    return undefined;
+  }
+
+  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.lmstudio;
+  const contextWindow = providerConfig?.contextWindow;
+  const rootBaseUrl = providerConfig?.baseUrl ?? summary.lmstudio.baseUrl;
+  const selectedModel = summary.lmstudio.selectedModel;
+  const selectable = summary.lmstudio.reachable;
+  const models = summary.lmstudio.modelOptions.map((modelName) =>
+    normalizeLocalServerModelItem(modelName, selectedModel, selectable),
+  );
+
+  return {
+    providerId: "lmstudio",
+    providerLabel: "LM Studio",
+    apiEndpoint: getLmStudioApiBaseUrl(rootBaseUrl),
+    apiEndpointDescription:
+      "LM Studio native v1 REST API endpoint. The extension stores the server root internally.",
+    apiEndpointPlaceholder: DEFAULT_LM_STUDIO_BASE_URL,
+    rootBaseUrl,
+    reachable: summary.lmstudio.reachable,
+    message: summary.lmstudio.message,
+    selectedModel,
+    contextWindowEnabled: typeof contextWindow === "number",
+    contextWindowValue: contextWindow ?? DEFAULT_OLLAMA_CONTEXT_WINDOW,
+    contextWindowMin: MIN_OLLAMA_CONTEXT_WINDOW,
+    runningModels: [],
+    downloadedModels: models,
+    modelSections: [
+      {
+        id: "available",
+        label: "Available models",
+        icon: "hard-drive",
+        models,
+        emptyWhenReachable: "LM Studio is connected, but no models were reported by the v1 API.",
+        emptyWhenUnavailable:
+          "Start LM Studio, enable the Local Server switch, and refresh status to inspect models.",
+        showDeleteAction: true,
+      },
+    ],
+    discoverUrl: "https://lmstudio.ai/docs/developer/rest",
   };
 }
 
@@ -1082,6 +1344,7 @@ const FIRST_PROVIDER_WORKSPACE_PROVIDER_ID = "wasm-nmt";
 function createProviderWorkspace(
   summary: AppSettingsSummary,
   fallbackProviderGroups: FallbackProviderGroupModel[],
+  options: BuildSettingsPageModelOptions,
 ): ProviderWorkspaceModel {
   const fallbackProviders = fallbackProviderGroups.flatMap((group) => group.providers);
   const fallbackById = new Map(fallbackProviders.map((provider) => [provider.id, provider]));
@@ -1139,6 +1402,13 @@ function createProviderWorkspace(
       aiProvider,
       connect,
       ollamaConnection: createOllamaConnectionModel(providerId, summary),
+      lmstudioConnection: createLmStudioConnectionModel(providerId, summary),
+      webllmConnection: createWebLlmConnectionModel(
+        providerId,
+        summary,
+        options,
+        fallbackProvider?.webllmModelLoad ?? null,
+      ),
     } satisfies ProviderWorkspaceConfigItemModel;
   });
 
@@ -1236,7 +1506,7 @@ export function buildSettingsPageModel(
     keywords: [provider.role, provider.providerClass, ...provider.badges],
   }));
   const providerGroups = createFallbackProviderGroups(summary, options);
-  const providerWorkspace = createProviderWorkspace(summary, providerGroups);
+  const providerWorkspace = createProviderWorkspace(summary, providerGroups, options);
   const blockingChecklistItems = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "blocked",
   );

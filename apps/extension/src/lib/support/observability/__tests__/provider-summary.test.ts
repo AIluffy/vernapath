@@ -101,4 +101,72 @@ describe("buildProviderSummaries", () => {
     });
     expect(wasmSummary?.detail).toContain("Failed to fetch");
   });
+
+  it("builds WebLLM summary from stored runtime state without live probing the provider", async () => {
+    const settings = createSettingsSnapshot();
+    const webllmConfig = settings.fallbackTranslation.providerConfigs.webllm;
+
+    const summaries = await buildProviderSummaries(
+      null,
+      {
+        ...settings,
+        fallbackTranslation: {
+          ...settings.fallbackTranslation,
+          selection: {
+            selectedProviderId: "webllm",
+          },
+          providerConfigs: {
+            ...settings.fallbackTranslation.providerConfigs,
+            webllm: {
+              ...webllmConfig,
+              enabled: true,
+            },
+          },
+        },
+      },
+      "enhanced",
+      {
+        family: "chromium",
+        supportsOffscreen: true,
+        supportsSidePanel: true,
+        supportsBuiltInAi: false,
+        supportsWebGpu: true,
+        browserNote: "Chromium test target.",
+        webllmConstraintNote: "WebGPU is available.",
+      },
+      {
+        hasStorage: true,
+        hasActiveTab: true,
+        hasTabs: true,
+        hasScripting: true,
+        hasHostAccess: true,
+        missingPermissions: [],
+        missingOrigins: [],
+        injectable: true,
+      },
+      {
+        state: "download-required",
+        model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        supported: true,
+        host: "none",
+        transport: "none",
+        updatedAt: "2026-05-29T00:00:00.000Z",
+      },
+    );
+
+    const webllmSummary = summaries.find((summary) => summary.id === "webllm");
+
+    expect(mocks.getManagedTranslationProviderStatus).not.toHaveBeenCalledWith(
+      "webllm",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(webllmSummary).toMatchObject({
+      id: "webllm",
+      state: "download-required",
+      supported: true,
+      transport: "browser-direct",
+    });
+    expect(webllmSummary?.detail).toContain("needs to load it");
+  });
 });

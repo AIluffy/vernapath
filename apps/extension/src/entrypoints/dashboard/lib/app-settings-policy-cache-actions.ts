@@ -1,4 +1,5 @@
 import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
+import { inspectLmStudioEndpoint } from "~/lib/domains/ai/providers/lmstudio-models";
 import {
   setAutoFallback,
   setAutoVerify,
@@ -28,12 +29,12 @@ import {
   setOllamaAutoDetect,
   setOllamaBaseUrl,
   setPreferredOllamaModel,
+  setProviderModel,
   setWasmNmtAutoInitialize,
   setWasmNmtEnabled,
   setWebllmAutoWarmup,
   setWebllmEnabled,
 } from "~/lib/domains/translation/settings-store";
-import { switchPreferredWebllmModel } from "~/lib/support/observability/runtime-actions";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { buildOllamaBaseUrl } from "./app-settings-parsers";
 import { refreshAfter } from "./app-settings-action-refresh";
@@ -230,6 +231,8 @@ export async function savePreferredWebllmModelValue(
   preferredWebllmModel: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
+    const { switchPreferredWebllmModel } =
+      await import("~/lib/support/observability/runtime-actions");
     await switchPreferredWebllmModel(preferredWebllmModel);
   });
 }
@@ -239,15 +242,32 @@ export async function testOllamaConnection(): Promise<AppSettingsSummary> {
 }
 
 export async function refreshOllamaModels(): Promise<AppSettingsSummary> {
+  return refreshLocalServerModels("ollama");
+}
+
+export async function refreshLocalServerModels(
+  providerId: "ollama" | "lmstudio",
+): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     const settings = await getTranslationSettings();
-    const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
-    const inspection = await inspectOllamaEndpoint(
-      ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
-    );
-    const preferredModel = ollamaSettings.model || inspection.detectedModel;
+
+    if (providerId === "ollama") {
+      const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
+      const inspection = await inspectOllamaEndpoint(
+        ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
+      );
+      const preferredModel = ollamaSettings.model || inspection.detectedModel;
+      if (preferredModel) {
+        await setPreferredOllamaModel(preferredModel);
+      }
+      return;
+    }
+
+    const lmstudioSettings = getProviderSettingsEntry(settings, "lmstudio");
+    const inspection = await inspectLmStudioEndpoint(lmstudioSettings.baseUrl, null);
+    const preferredModel = lmstudioSettings.model || inspection.detectedModel;
     if (preferredModel) {
-      await setPreferredOllamaModel(preferredModel);
+      await setProviderModel("lmstudio", preferredModel);
     }
   });
 }

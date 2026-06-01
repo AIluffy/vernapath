@@ -31,6 +31,12 @@ export async function retryWebLlmProvider(): Promise<AppSettingsSummary> {
   return getAppSettingsSummary();
 }
 
+export async function cancelWebLlmProvider(): Promise<AppSettingsSummary> {
+  const { cancelWebLlm } = await loadRuntimeActions();
+  await cancelWebLlm();
+  return getAppSettingsSummary();
+}
+
 export async function initializeWasmNmtProvider(): Promise<AppSettingsSummary> {
   const { initializeWasmNmt } = await loadRuntimeActions();
   await initializeWasmNmt();
