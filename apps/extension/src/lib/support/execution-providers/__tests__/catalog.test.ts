@@ -19,10 +19,6 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("~/lib/domains/translation/provider-definitions", () => ({
-  listBuiltinTranslationProviderDefinitions: () => [],
-}));
-
 vi.mock("~/lib/domains/settings/store", () => ({
   getProviderSettingsEntry: () => ({}),
   getSettings: async () => ({}),
@@ -44,6 +40,10 @@ vi.mock("~/lib/domains/ai/providers/webllm", () => ({
 }));
 
 import { BUILTIN_EXECUTION_PROVIDERS } from "../catalog";
+import {
+  getExecutionProviderDefinition,
+  listBuiltinExecutionProviderDefinitions,
+} from "../definitions";
 
 function getBuiltinProvider(providerId: string) {
   const provider = BUILTIN_EXECUTION_PROVIDERS.find(({ id }) => id === providerId);
@@ -55,6 +55,53 @@ function getBuiltinProvider(providerId: string) {
 }
 
 describe("execution provider catalog", () => {
+  it("registers one builtin provider for every builtin execution definition", () => {
+    const providerIds = BUILTIN_EXECUTION_PROVIDERS.map((provider) => provider.id);
+    const definitionIds = listBuiltinExecutionProviderDefinitions().map(
+      (definition) => definition.id,
+    );
+
+    expect(providerIds).toEqual(definitionIds);
+  });
+
+  it("keeps canonical metadata on key builtin definitions", () => {
+    expect(getExecutionProviderDefinition("ollama")).toMatchObject({
+      kind: "local-server",
+      defaultExecutionHost: "background",
+      executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
+      meta: {
+        label: "Ollama",
+      },
+    });
+    expect(getExecutionProviderDefinition("webllm")).toMatchObject({
+      kind: "browser-runtime",
+      defaultExecutionHost: "offscreen",
+      executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
+    });
+    expect(getExecutionProviderDefinition("wasm-nmt")).toMatchObject({
+      kind: "wasm-runtime",
+      defaultExecutionHost: "offscreen",
+      executionCapabilities: ["translate-text", "translate-batch"],
+    });
+    expect(getExecutionProviderDefinition("lmstudio")).toMatchObject({
+      kind: "local-server",
+      defaultExecutionHost: "background",
+      capabilities: {
+        requiresConfiguredModel: true,
+      },
+    });
+    expect(getExecutionProviderDefinition("gateway")).toMatchObject({
+      kind: "remote-service",
+      defaultExecutionHost: "background",
+      executionCapabilities: [
+        "translate-text",
+        "translate-batch",
+        "generate-text",
+        "structured-detect",
+      ],
+    });
+  });
+
   it("does not expose batch translation for local model and WebLLM providers", () => {
     for (const providerId of ["ollama", "lmstudio", "webllm"]) {
       const provider = getBuiltinProvider(providerId);
@@ -81,6 +128,7 @@ describe("execution provider catalog", () => {
     expect(mocks.getWebLlmProviderStatus).toHaveBeenCalledWith({
       model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
       baseUrl: undefined,
+      contextWindow: undefined,
       transport: undefined,
       currentHost: undefined,
     });
@@ -92,5 +140,32 @@ describe("execution provider catalog", () => {
       available: true,
       modelId: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
     });
+  });
+
+  it("rejects mismatched translation provider and execution definition bindings", async () => {
+    vi.resetModules();
+    vi.doMock("../definitions", async () => {
+      const actual = await vi.importActual<typeof import("../definitions")>("../definitions");
+
+      return {
+        ...actual,
+        getExecutionProviderDefinition(providerId: string) {
+          if (providerId === "deepl") {
+            return actual.getExecutionProviderDefinition("microsoft-translator");
+          }
+
+          return actual.getExecutionProviderDefinition(providerId);
+        },
+      };
+    });
+
+    try {
+      await expect(import("../catalog")).rejects.toThrow(
+        "Execution provider definition microsoft-translator cannot be bound to translation provider deepl.",
+      );
+    } finally {
+      vi.doUnmock("../definitions");
+      vi.resetModules();
+    }
   });
 });

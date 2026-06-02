@@ -4,8 +4,8 @@ import {
   getProviderSettingsEntry,
   getTranslationSettings,
 } from "~/lib/domains/translation/settings-store";
-import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getExecutionProviderById, hasExecutionCapability } from "./registry";
+import { getExecutionProviderDefinition } from "./definitions";
 import { createLogger } from "~/lib/support/shared/logger";
 import type {
   ExecutionCapability,
@@ -108,7 +108,7 @@ function resolveExecutionHost(
 ): ExecutionDispatchResult["executionHost"] {
   return (
     normalizeDeclaredExecutionHost(providerMeta?.capabilities?.executionHost) ??
-    getTranslationProviderDefinition(providerId)?.defaultExecutionHost ??
+    getExecutionProviderDefinition(providerId)?.defaultExecutionHost ??
     "background"
   );
 }

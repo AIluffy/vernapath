@@ -3,7 +3,7 @@ import {
   dispatchExecutionTranslate,
   dispatchExecutionTranslateBatch,
 } from "~/lib/support/execution-providers/dispatcher";
-import { toExecutionProviderStatusFromAiState } from "~/lib/support/execution-providers/catalog";
+import { toExecutionProviderStatusFromAiState } from "~/lib/support/execution-providers/ai-status";
 import type {
   ExtensionMessage,
   ExtensionResponse,

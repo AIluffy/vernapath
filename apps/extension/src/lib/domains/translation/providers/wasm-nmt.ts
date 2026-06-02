@@ -5,23 +5,17 @@ import type {
 } from "~/lib/support/execution-providers/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import {
-  createTranslationProviderMeta,
   type TranslationBatchRequest,
   type TranslationPairSupportResult,
   type TranslationTextRequest,
 } from "~/lib/domains/translation-runtime/index.js";
+import { getExecutionProviderDefinition } from "~/lib/support/execution-providers/definitions";
 
-const WASM_NMT_META = createTranslationProviderMeta({
-  id: "wasm-nmt",
-  label: "WASM NMT",
-  description:
-    "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
-  transport: "local-runtime",
-  capabilities: {
-    deterministic: true,
-    offline: true,
-  },
-});
+const WASM_NMT_DEFINITION = getExecutionProviderDefinition("wasm-nmt");
+if (!WASM_NMT_DEFINITION) {
+  throw new Error("Missing execution provider definition for wasm-nmt.");
+}
+const WASM_NMT_META = WASM_NMT_DEFINITION.meta;
 
 async function loadWasmNmtRuntime() {
   return import("~/lib/domains/translation/providers/wasm-nmt-runtime");
@@ -64,10 +58,10 @@ function getStatusDetail(state: StoredWasmNmtRuntimeState): string {
 }
 
 export const wasmNmtTranslationProvider: ExecutionProvider = {
-  id: "wasm-nmt",
-  kind: "wasm-runtime",
+  id: WASM_NMT_DEFINITION.id,
+  kind: WASM_NMT_DEFINITION.kind,
   meta: WASM_NMT_META,
-  executionCapabilities: ["translate-text", "translate-batch"],
+  executionCapabilities: WASM_NMT_DEFINITION.executionCapabilities,
   async supportsPair(
     sourceLanguage: string | undefined,
     targetLanguage: string,

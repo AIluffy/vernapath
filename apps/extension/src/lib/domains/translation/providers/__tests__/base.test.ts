@@ -144,7 +144,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("~/lib/support/execution-providers/catalog", () => ({
+vi.mock("~/lib/support/execution-providers/ai-status", () => ({
   toExecutionProviderStatusFromAiState: mocks.toExecutionProviderStatusFromAiState,
 }));
 

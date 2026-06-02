@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
     getProviderSettingsEntry: vi.fn((_settings: unknown, providerId: string) => {
       return providerSettings[providerId] ?? {};
     }),
-    getTranslationProviderDefinition: vi.fn((providerId: string) => {
+    getExecutionProviderDefinition: vi.fn((providerId: string) => {
       return definitions[providerId];
     }),
     getExecutionProviderById: vi.fn((providerId: string) => {
@@ -55,8 +55,8 @@ vi.mock("~/lib/domains/translation/settings-store", () => ({
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
 }));
 
-vi.mock("~/lib/domains/translation/provider-definitions", () => ({
-  getTranslationProviderDefinition: mocks.getTranslationProviderDefinition,
+vi.mock("../definitions", () => ({
+  getExecutionProviderDefinition: mocks.getExecutionProviderDefinition,
 }));
 
 vi.mock("~/lib/support/shared/logger", () => ({

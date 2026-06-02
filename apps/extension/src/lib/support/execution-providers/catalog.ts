@@ -1,6 +1,5 @@
-import { createTranslationProviderMeta } from "~/lib/domains/translation-runtime/index.js";
 import type { TranslationProvider } from "~/lib/domains/translation-runtime/index.js";
-import type { AiProvider, AiProviderState } from "~/lib/domains/ai/types";
+import type { AiProvider } from "~/lib/domains/ai/types";
 import { gatewayAiProvider } from "~/lib/domains/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/domains/ai/providers/lmstudio";
 import { ollamaAiProvider } from "~/lib/domains/ai/providers/ollama";
@@ -8,22 +7,11 @@ import { deeplTranslationProvider } from "~/lib/domains/translation/providers/an
 import { FREE_ANYLANG_TRANSLATION_PROVIDERS } from "~/lib/domains/translation/providers/anylang/free";
 import { libretranslateTranslationProvider } from "~/lib/domains/translation/providers/anylang/libretranslate";
 import { microsoftTranslationProvider } from "~/lib/domains/translation/providers/anylang/microsoft";
-import { listBuiltinTranslationProviderDefinitions } from "~/lib/domains/translation/provider-definitions";
-import type {
-  ExecutionCapability,
-  ExecutionProvider,
-  ExecutionProviderContext,
-  ExecutionProviderKind,
-  ExecutionProviderStatus,
-} from "./types";
+import type { ExecutionProvider, ExecutionProviderContext, ExecutionProviderStatus } from "./types";
+import { toExecutionProviderStatusFromAiState } from "./ai-status";
+import { getExecutionProviderDefinition, type ExecutionProviderDefinition } from "./definitions";
 
 type LegacyAiProvider = AiProvider;
-
-interface ExecutionProviderMetaDefinition {
-  kind: ExecutionProviderKind;
-  meta: ReturnType<typeof createTranslationProviderMeta>;
-  executionCapabilities: readonly ExecutionCapability[];
-}
 
 async function loadWasmNmtTranslationProvider(): Promise<ExecutionProvider> {
   const { wasmNmtTranslationProvider } =
@@ -36,214 +24,39 @@ async function loadWebLlmAiProvider(): Promise<LegacyAiProvider> {
   return webLlmAiProvider;
 }
 
-const AI_EXECUTION_PROVIDER_META: Record<string, ExecutionProviderMetaDefinition> = {
-  ollama: {
-    kind: "local-server",
-    meta: createTranslationProviderMeta({
-      id: "ollama",
-      label: "Ollama",
-      description: "Local server provider used when a compatible Ollama endpoint is reachable.",
-      transport: "http-api",
-      setupRequirements: [
-        {
-          id: "ollama-endpoint",
-          label: "Local Ollama endpoint",
-          description: "A reachable Ollama HTTP endpoint must be available.",
-        },
-      ],
-      capabilities: {
-        localServer: true,
-      },
-    }),
-    executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
-  },
-  webllm: {
-    kind: "browser-runtime",
-    meta: createTranslationProviderMeta({
-      id: "webllm",
-      label: "WebLLM",
-      description:
-        "Browser-side enhanced provider with initialization and warmup lifecycle management.",
-      transport: "browser-direct",
-      setupRequirements: [
-        {
-          id: "webgpu-support",
-          label: "WebGPU-capable browser runtime",
-          description:
-            "The current browser/runtime must expose the WebGPU features required by WebLLM.",
-        },
-      ],
-      capabilities: {
-        browserRuntime: true,
-      },
-    }),
-    executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
-  },
-  lmstudio: {
-    kind: "local-server",
-    meta: createTranslationProviderMeta({
-      id: "lmstudio",
-      label: "LM Studio",
-      description:
-        "Local OpenAI-compatible server provider configured through a manual endpoint and model.",
-      transport: "http-api",
-      setupRequirements: [
-        {
-          id: "lmstudio-endpoint",
-          label: "LM Studio endpoint",
-          description: "Enable the local LM Studio server and confirm the endpoint value.",
-        },
-        {
-          id: "lmstudio-model",
-          label: "LM Studio model",
-          description:
-            "Enter the local model id that LM Studio should run for fallback translation.",
-        },
-      ],
-      capabilities: {
-        localServer: true,
-        defaultEnabled: false,
-      },
-    }),
-    executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
-  },
-  gateway: {
-    kind: "remote-service",
-    meta: createTranslationProviderMeta({
-      id: "gateway",
-      label: "AI Gateway",
-      description:
-        "Remote AI gateway provider for explicitly configured hosted models over http-api transport.",
-      transport: "http-api",
-      recommendedTransport: "http-api",
-      setupRequirements: [
-        {
-          id: "gateway-base-url",
-          label: "Gateway base URL",
-          description:
-            "Provide the compatible gateway base URL that will receive remote model requests.",
-        },
-        {
-          id: "gateway-model",
-          label: "Gateway model",
-          description: "Enter the hosted gateway model id to use for fallback translation.",
-        },
-      ],
-      capabilities: {
-        defaultEnabled: false,
-      },
-    }),
-    executionCapabilities: [
-      "translate-text",
-      "translate-batch",
-      "generate-text",
-      "structured-detect",
-    ],
-  },
-};
+function requireExecutionProviderDefinition(providerId: string): ExecutionProviderDefinition {
+  const definition = getExecutionProviderDefinition(providerId);
+  if (!definition) {
+    throw new Error(`Missing execution provider definition for ${providerId}.`);
+  }
 
-const WASM_NMT_META = createTranslationProviderMeta({
-  id: "wasm-nmt",
-  label: "WASM NMT",
-  description:
-    "Lightweight offline translation baseline that provides a deterministic in-browser fallback before heavier model providers.",
-  transport: "local-runtime",
-  capabilities: {
-    deterministic: true,
-    offline: true,
-  },
-});
-
-function getAiExecutionProviderMeta(
-  providerId: string,
-): ExecutionProviderMetaDefinition | undefined {
-  return AI_EXECUTION_PROVIDER_META[providerId];
+  return definition;
 }
 
-function createExecutionProviderStatus(
-  meta: ExecutionProviderMetaDefinition["meta"],
-  kind: ExecutionProviderKind,
-  input: {
-    state: ExecutionProviderStatus["state"];
-    available: boolean;
-    detail: string;
-    checkedAt?: string;
-    modelId?: string;
-    supportedLanguagePairs?: ExecutionProviderStatus["supportedLanguagePairs"];
-    setupRequirements?: ExecutionProviderStatus["setupRequirements"];
-    capabilities?: ExecutionProviderStatus["capabilities"];
-    activePair?: ExecutionProviderStatus["activePair"];
-    cachedLanguagePairs?: ExecutionProviderStatus["cachedLanguagePairs"];
-    registryUrl?: string;
-    progress?: number;
-    progressLabel?: string;
-  },
+function mergeExecutionProviderStatusDefinition(
+  definition: ExecutionProviderDefinition,
+  status: ExecutionProviderStatus,
 ): ExecutionProviderStatus {
   return {
-    id: meta.id,
-    kind,
-    label: meta.label,
-    description: meta.description,
-    transport: meta.recommendedTransport ?? meta.transport,
-    state: input.state,
-    available: input.available,
-    detail: input.detail,
-    checkedAt: input.checkedAt ?? new Date().toISOString(),
-    modelId: input.modelId,
-    supportedLanguagePairs: input.supportedLanguagePairs,
-    setupRequirements: input.setupRequirements ?? meta.setupRequirements,
-    capabilities: input.capabilities ?? meta.capabilities,
-    activePair: input.activePair,
-    cachedLanguagePairs: input.cachedLanguagePairs,
-    registryUrl: input.registryUrl,
-    progress: input.progress,
-    progressLabel: input.progressLabel,
+    ...status,
+    id: definition.id,
+    kind: definition.kind,
+    label: definition.meta.label,
+    description: definition.meta.description,
+    setupRequirements: status.setupRequirements ?? definition.meta.setupRequirements,
+    supportedLanguagePairs: status.supportedLanguagePairs ?? definition.meta.supportedLanguagePairs,
+    capabilities: status.capabilities ?? definition.meta.capabilities,
   };
-}
-
-export function toExecutionProviderStatusFromAiState(
-  state: AiProviderState,
-): ExecutionProviderStatus {
-  const meta =
-    getAiExecutionProviderMeta(state.id) ??
-    (() => {
-      const builtinDefinition = listBuiltinTranslationProviderDefinitions().find(
-        (definition) => definition.id === state.id,
-      );
-
-      return {
-        kind: builtinDefinition?.kind ?? "remote-service",
-        meta: createTranslationProviderMeta({
-          id: state.id,
-          label: state.id,
-          description: `${state.id} diagnostics are available through the execution provider bridge.`,
-          transport: "http-api",
-        }),
-        executionCapabilities: ["generate-text"] as const,
-      } satisfies ExecutionProviderMetaDefinition;
-    })();
-
-  return createExecutionProviderStatus(meta.meta, meta.kind, {
-    state: state.status,
-    available: state.available,
-    detail: state.message ?? `${meta.meta.label} diagnostics are unavailable.`,
-    checkedAt: new Date(state.updatedAt).toISOString(),
-    modelId: state.modelId,
-    supportedLanguagePairs: [{ source: "any", target: "any" }],
-  });
 }
 
 function createAiExecutionProvider(
   providerId: string,
   loadProvider: () => Promise<LegacyAiProvider>,
 ): ExecutionProvider {
-  const definition = getAiExecutionProviderMeta(providerId);
-  if (!definition) {
-    throw new Error(`Missing execution provider metadata for AI provider ${providerId}.`);
-  }
+  const definition = requireExecutionProviderDefinition(providerId);
 
   return {
-    id: providerId,
+    id: definition.id,
     kind: definition.kind,
     meta: definition.meta,
     executionCapabilities: definition.executionCapabilities,
@@ -370,25 +183,39 @@ function createAiExecutionProvider(
 
 function createTranslationExecutionProvider(
   provider: TranslationProvider,
-  kind: ExecutionProviderKind,
-  executionCapabilities: readonly ExecutionCapability[],
+  definition: ExecutionProviderDefinition,
 ): ExecutionProvider {
+  if (provider.id !== definition.id) {
+    throw new Error(
+      `Execution provider definition ${definition.id} cannot be bound to translation provider ${provider.id}.`,
+    );
+  }
+
   const maybeManagedProvider = provider as Partial<ExecutionProvider>;
 
   return {
-    id: provider.id,
-    kind,
-    meta: provider.meta,
-    executionCapabilities,
+    id: definition.id,
+    kind: definition.kind,
+    meta: definition.meta,
+    executionCapabilities: definition.executionCapabilities,
     async getStatus(context) {
       const status = await provider.getStatus(context);
-      return {
-        ...status,
-        kind,
-      };
+      return mergeExecutionProviderStatusDefinition(definition, status as ExecutionProviderStatus);
     },
-    initialize: maybeManagedProvider.initialize?.bind(provider),
-    warmup: maybeManagedProvider.warmup?.bind(provider),
+    initialize: maybeManagedProvider.initialize
+      ? async (context) =>
+          mergeExecutionProviderStatusDefinition(
+            definition,
+            await maybeManagedProvider.initialize!(context),
+          )
+      : undefined,
+    warmup: maybeManagedProvider.warmup
+      ? async (context) =>
+          mergeExecutionProviderStatusDefinition(
+            definition,
+            await maybeManagedProvider.warmup!(context),
+          )
+      : undefined,
     supportsPair: provider.supportsPair?.bind(provider),
     translate: provider.translate?.bind(provider),
     translateBatch: provider.translateBatch?.bind(provider),
@@ -396,45 +223,45 @@ function createTranslationExecutionProvider(
 }
 
 function createLazyTranslationExecutionProvider(
-  providerId: string,
-  kind: ExecutionProviderKind,
-  meta: ExecutionProvider["meta"],
-  executionCapabilities: readonly ExecutionCapability[],
+  definition: ExecutionProviderDefinition,
   loadProvider: () => Promise<ExecutionProvider>,
 ): ExecutionProvider {
   return {
-    id: providerId,
-    kind,
-    meta,
-    executionCapabilities,
+    id: definition.id,
+    kind: definition.kind,
+    meta: definition.meta,
+    executionCapabilities: definition.executionCapabilities,
     async getStatus(context) {
       const status = await (await loadProvider()).getStatus(context);
-      return {
-        ...status,
-        kind,
-      };
+      return mergeExecutionProviderStatusDefinition(definition, status);
     },
     async initialize(context) {
       const provider = await loadProvider();
-      return provider.initialize?.(context) ?? provider.getStatus(context);
+      return mergeExecutionProviderStatusDefinition(
+        definition,
+        (await provider.initialize?.(context)) ?? (await provider.getStatus(context)),
+      );
     },
     async warmup(context) {
       const provider = await loadProvider();
-      return provider.warmup?.(context) ?? provider.getStatus(context);
+      return mergeExecutionProviderStatusDefinition(
+        definition,
+        (await provider.warmup?.(context)) ?? (await provider.getStatus(context)),
+      );
     },
     async supportsPair(sourceLanguage, targetLanguage, context) {
       const provider = await loadProvider();
       return (
         (await provider.supportsPair?.(sourceLanguage, targetLanguage, context)) ?? {
           supported: true,
-          reason: `${meta.label} is treated as broadly capable when the provider is ready.`,
+          reason: `${definition.meta.label} is treated as broadly capable when the provider is ready.`,
         }
       );
     },
     async translate(request, context) {
       const provider = await loadProvider();
       if (!provider.translate) {
-        throw new Error(`${meta.label} does not implement text translation.`);
+        throw new Error(`${definition.meta.label} does not implement text translation.`);
       }
 
       return provider.translate(request, context);
@@ -442,7 +269,7 @@ function createLazyTranslationExecutionProvider(
     async translateBatch(request, context) {
       const provider = await loadProvider();
       if (!provider.translateBatch) {
-        throw new Error(`${meta.label} does not implement batch translation.`);
+        throw new Error(`${definition.meta.label} does not implement batch translation.`);
       }
 
       return provider.translateBatch(request, context);
@@ -453,31 +280,25 @@ function createLazyTranslationExecutionProvider(
 export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
   createAiExecutionProvider("ollama", async () => ollamaAiProvider),
   createLazyTranslationExecutionProvider(
-    "wasm-nmt",
-    "wasm-runtime",
-    WASM_NMT_META,
-    ["translate-text", "translate-batch"],
+    requireExecutionProviderDefinition("wasm-nmt"),
     loadWasmNmtTranslationProvider,
   ),
   createAiExecutionProvider("webllm", loadWebLlmAiProvider),
   ...FREE_ANYLANG_TRANSLATION_PROVIDERS.map((provider) =>
-    createTranslationExecutionProvider(provider, "remote-service", [
-      "translate-text",
-      "translate-batch",
-    ]),
+    createTranslationExecutionProvider(provider, requireExecutionProviderDefinition(provider.id)),
   ),
-  createTranslationExecutionProvider(microsoftTranslationProvider, "remote-service", [
-    "translate-text",
-    "translate-batch",
-  ]),
-  createTranslationExecutionProvider(deeplTranslationProvider, "remote-service", [
-    "translate-text",
-    "translate-batch",
-  ]),
-  createTranslationExecutionProvider(libretranslateTranslationProvider, "remote-service", [
-    "translate-text",
-    "translate-batch",
-  ]),
+  createTranslationExecutionProvider(
+    microsoftTranslationProvider,
+    requireExecutionProviderDefinition("microsoft-translator"),
+  ),
+  createTranslationExecutionProvider(
+    deeplTranslationProvider,
+    requireExecutionProviderDefinition("deepl"),
+  ),
+  createTranslationExecutionProvider(
+    libretranslateTranslationProvider,
+    requireExecutionProviderDefinition("libretranslate"),
+  ),
   createAiExecutionProvider("lmstudio", async () => lmStudioAiProvider),
   createAiExecutionProvider("gateway", async () => gatewayAiProvider),
 ];
