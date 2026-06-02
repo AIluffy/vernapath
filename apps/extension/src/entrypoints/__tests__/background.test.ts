@@ -11,6 +11,13 @@ const mocks = vi.hoisted(() => ({
   },
   installedListener: null as ((details: { reason: string }) => void) | null,
   actionListener: null as ((tab: { id?: number }) => void) | null,
+  updatedListener: null as
+    | ((
+        tabId: number,
+        changeInfo: { status?: string },
+        tab: { url?: string; title?: string },
+      ) => void)
+    | null,
 }));
 
 vi.mock("~/lib/platform/runtime/dashboard-target", () => ({
@@ -43,6 +50,7 @@ describe("background entrypoint", () => {
     vi.clearAllMocks();
     mocks.installedListener = null;
     mocks.actionListener = null;
+    mocks.updatedListener = null;
     mocks.captureDashboardTargetTab.mockResolvedValue(undefined);
     mocks.openOrFocusDashboardPage.mockResolvedValue(undefined);
     mocks.registerOllamaCorsBypassRule.mockResolvedValue(undefined);
@@ -66,6 +74,21 @@ describe("background entrypoint", () => {
           addListener: vi.fn((listener: (tab: { id?: number }) => void) => {
             mocks.actionListener = listener;
           }),
+        },
+      },
+      tabs: {
+        onUpdated: {
+          addListener: vi.fn(
+            (
+              listener: (
+                tabId: number,
+                changeInfo: { status?: string },
+                tab: { url?: string; title?: string },
+              ) => void,
+            ) => {
+              mocks.updatedListener = listener;
+            },
+          ),
         },
       },
     });

@@ -13,6 +13,10 @@ import {
   updateTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
+import {
+  getSameTargetFallbackCapabilityForTab,
+  getTranslatedFallbackCapability,
+} from "~/lib/platform/runtime/fallback-session";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
 import { getSettings } from "~/lib/domains/settings/store";
 import {
@@ -59,6 +63,33 @@ export async function resolveLanguageForTab(
     persistSession?: boolean;
   } = {},
 ): Promise<LanguageResolvePayload> {
+  const existingSession = await getTabSessionState(target.tabId);
+  const translatedFallbackCapability = getTranslatedFallbackCapability(existingSession, target.url);
+  if (!options.suppressPersistence && translatedFallbackCapability) {
+    if (!existingSession?.preFallbackCapability && options.persistSession !== false) {
+      const timestamp = new Date().toISOString();
+      await updateTabSessionState(target.tabId, {
+        url: target.url,
+        title: target.title,
+        lastCapability: translatedFallbackCapability,
+        lastCapabilityAt: existingSession?.lastCapabilityAt ?? timestamp,
+        preFallbackCapability: translatedFallbackCapability,
+        preFallbackCapabilityAt:
+          existingSession?.preFallbackCapabilityAt ??
+          existingSession?.lastSwitchAt ??
+          existingSession?.lastCapabilityAt ??
+          timestamp,
+      });
+    }
+
+    return {
+      capability: translatedFallbackCapability,
+      entries: resolveLanguageEntries(translatedFallbackCapability, [
+        ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+      ]),
+    };
+  }
+
   const response = await sendTabMessage(target.tabId, {
     type: "language.resolve.local",
     payload: {
@@ -190,7 +221,12 @@ async function finishFallbackSwitch(
   target: TargetTabContext,
   targetLanguage: string,
   fallbackResult: TranslationFallbackResponse["data"],
+  preFallback: {
+    capability: SiteLanguageCapability;
+    sourceLanguage?: string;
+  },
 ): Promise<LanguageOperationPayload> {
+  const timestamp = new Date().toISOString();
   if (fallbackResult.translationResult?.status === "success") {
     logger.info("Translation fallback succeeded", {
       tabId: target.tabId,
@@ -200,11 +236,15 @@ async function finishFallbackSwitch(
     await updateTabSessionState(target.tabId, {
       url: target.url,
       title: target.title,
-      lastCapability: fallbackResult.capability,
-      lastCapabilityAt: new Date().toISOString(),
+      lastCapability: preFallback.capability,
+      lastCapabilityAt: timestamp,
+      preFallbackCapability: preFallback.capability,
+      preFallbackCapabilityAt: timestamp,
       lastSwitchStatus: "success",
       lastSwitchTarget: targetLanguage,
-      lastSwitchAt: new Date().toISOString(),
+      lastSwitchAt: timestamp,
+      fallbackTranslationTarget: targetLanguage,
+      fallbackTranslationSourceLanguage: preFallback.sourceLanguage,
       activeProvider: fallbackResult.translationResult
         .provider as TabRuntimeSessionState["activeProvider"],
       providerSelectionReason: getTranslationResultSelectionReason(
@@ -236,17 +276,21 @@ async function finishFallbackSwitch(
   await updateTabSessionState(target.tabId, {
     url: target.url,
     title: target.title,
-    lastCapability: fallbackResult.capability,
-    lastCapabilityAt: new Date().toISOString(),
+    lastCapability: preFallback.capability,
+    lastCapabilityAt: timestamp,
     lastSwitchStatus: "failed",
     lastSwitchTarget: targetLanguage,
-    lastSwitchAt: new Date().toISOString(),
+    lastSwitchAt: timestamp,
     activeProvider: fallbackResult.translationResult
       ?.provider as TabRuntimeSessionState["activeProvider"],
     providerSelectionReason: getTranslationResultSelectionReason(fallbackResult.translationResult),
     latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
     uiStatus: "failed",
     fallbackTranslationState: "idle",
+    fallbackTranslationTarget: undefined,
+    fallbackTranslationSourceLanguage: undefined,
+    preFallbackCapability: undefined,
+    preFallbackCapabilityAt: undefined,
   });
   if (fallbackResult.translationResult?.latestRouteTrace) {
     recordLatestRouteTrace(fallbackResult.translationResult.latestRouteTrace);
@@ -273,6 +317,26 @@ export async function switchLanguageForTab(
   });
 
   const settings = await getSettings();
+  const skippedFallbackCapability = await getSameTargetFallbackCapabilityForTab(
+    target,
+    targetLanguage,
+  );
+  if (skippedFallbackCapability) {
+    await notifyStatus(target.tabId, {
+      status: "fallback",
+      targetLanguage,
+      detail: "Page already has this fallback translation.",
+    });
+    return {
+      status: "fallback",
+      targetLanguage,
+      capability: skippedFallbackCapability,
+      entries: resolveLanguageEntries(skippedFallbackCapability, [
+        ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+      ]),
+    };
+  }
+
   const restoredBeforeResolve = await restoreTranslatedFallbackBeforeResolve(target);
   const resolvedPage = await resolveLanguageForTab(
     target,
@@ -309,6 +373,10 @@ export async function switchLanguageForTab(
       latestRouteTrace,
       uiStatus: "success",
       fallbackTranslationState: "idle",
+      fallbackTranslationTarget: undefined,
+      fallbackTranslationSourceLanguage: undefined,
+      preFallbackCapability: undefined,
+      preFallbackCapabilityAt: undefined,
     });
     recordLatestRouteTrace(latestRouteTrace);
 
@@ -343,7 +411,10 @@ export async function switchLanguageForTab(
       },
     );
 
-    return finishFallbackSwitch(target, targetLanguage, fallbackResult);
+    return finishFallbackSwitch(target, targetLanguage, fallbackResult, {
+      capability: resolvedPage.capability,
+      sourceLanguage: languagePreference.sourceLanguage,
+    });
   }
 
   const nativeResponse = await sendTabMessage(target.tabId, {
@@ -397,6 +468,10 @@ export async function switchLanguageForTab(
       latestRouteTrace,
       uiStatus: "success",
       fallbackTranslationState: "idle",
+      fallbackTranslationTarget: undefined,
+      fallbackTranslationSourceLanguage: undefined,
+      preFallbackCapability: undefined,
+      preFallbackCapabilityAt: undefined,
     });
     recordLatestRouteTrace(latestRouteTrace);
     await recordRuntimeSuccess("switcher");
@@ -436,5 +511,8 @@ export async function switchLanguageForTab(
     },
   );
 
-  return finishFallbackSwitch(target, targetLanguage, fallbackResult);
+  return finishFallbackSwitch(target, targetLanguage, fallbackResult, {
+    capability: nativeResult.capability,
+    sourceLanguage: nativeFailurePreference.sourceLanguage,
+  });
 }

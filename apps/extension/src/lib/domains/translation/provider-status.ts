@@ -111,7 +111,6 @@ function resolveProviderEnabled(
 
 function createDisabledTranslationProviderStatus(
   providerId: TranslationProviderId,
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
   context: TranslationProviderContext,
 ): TranslationProviderStatus {
   const provider = getTranslationProviderById(providerId);
@@ -142,7 +141,7 @@ async function getLiveTranslationProviderStatus(
 ): Promise<TranslationProviderStatus> {
   const enabled = resolveProviderEnabled(providerId, settings, context);
   if (!enabled) {
-    return createDisabledTranslationProviderStatus(providerId, settings, context);
+    return createDisabledTranslationProviderStatus(providerId, context);
   }
 
   const provider = getTranslationProviderById(providerId);
@@ -190,7 +189,7 @@ export async function runManagedTranslationProviderTask(
     enabled: resolveProviderEnabled(providerId, settings, context),
   };
   if (resolvedContext.enabled === false) {
-    return createDisabledTranslationProviderStatus(providerId, settings, resolvedContext);
+    return createDisabledTranslationProviderStatus(providerId, resolvedContext);
   }
 
   const result = await dispatchExecutionProviderTask(task, providerId, resolvedContext);

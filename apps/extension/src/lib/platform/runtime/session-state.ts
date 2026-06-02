@@ -14,9 +14,13 @@ export interface TabRuntimeSessionState {
   title?: string;
   lastCapability?: SiteLanguageCapability;
   lastCapabilityAt?: string;
+  preFallbackCapability?: SiteLanguageCapability;
+  preFallbackCapabilityAt?: string;
   lastSwitchStatus?: SwitchStatus;
   lastSwitchTarget?: string;
   lastSwitchAt?: string;
+  fallbackTranslationTarget?: string;
+  fallbackTranslationSourceLanguage?: string;
   activeProvider?: TranslationProviderId;
   providerSelectionReason?: string;
   latestRouteTrace?: LatestRouteTrace;

@@ -13,6 +13,7 @@ import {
   updateTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
+import { getTranslatedFallbackCapability } from "~/lib/platform/runtime/fallback-session";
 import { createLogger } from "~/lib/support/shared/logger";
 
 const logger = createLogger("runtime-tab-context");
@@ -86,6 +87,23 @@ export async function resolveCapabilityFromActiveTab(): Promise<RuntimeTabCapabi
   }
 
   const sessionState = runtimeTab.sessionState;
+  const translatedFallbackCapability = getTranslatedFallbackCapability(
+    sessionState,
+    runtimeTab.url,
+  );
+  if (translatedFallbackCapability) {
+    return {
+      activeTabId: runtimeTab.tabId,
+      capability: translatedFallbackCapability,
+      entries: resolveLanguageEntries(translatedFallbackCapability, [
+        ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+      ]),
+      currentTabTitle: runtimeTab.title,
+      currentTabUrl: runtimeTab.url,
+      sessionState,
+    };
+  }
+
   if (!runtimeTab.analyzable) {
     const emptyCapability = createEmptyCapability();
     return {
@@ -123,6 +141,9 @@ export async function resolveCapabilityFromActiveTab(): Promise<RuntimeTabCapabi
   try {
     const response = await sendTabMessage(runtimeTab.tabId, {
       type: "language.resolve.local",
+      payload: {
+        tabId: runtimeTab.tabId,
+      },
     });
 
     if (!response.ok) {

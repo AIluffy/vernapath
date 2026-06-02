@@ -15,7 +15,6 @@ import {
   resolveSelectedFallbackProvider,
 } from "~/lib/domains/translation/route-policy";
 import type {
-  ProviderAttemptTrace,
   TranslationRouteDecision,
   TranslationRouteInspection,
   TranslationRouterContext,

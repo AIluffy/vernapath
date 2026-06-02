@@ -172,4 +172,104 @@ describe("resolveSiteLanguageCapability", () => {
     await expect(freshResolve).resolves.toMatchObject({ pageLang: "zh" });
     await normalResolve;
   });
+
+  it("uses the pre-fallback capability for translated fallback pages even on fresh resolves", async () => {
+    const { resolveSiteLanguageCapability } = await import("../resolver");
+    const documentRef = {} as Document;
+    const url = "https://example.test/products";
+
+    mocks.getTabSessionState.mockResolvedValue({
+      tabId: 12,
+      url,
+      fallbackTranslationState: "translated",
+      fallbackTranslationTarget: "zh",
+      fallbackTranslationSourceLanguage: "en",
+      preFallbackCapability: {
+        pageLang: "en",
+        supportedLanguages: [],
+        switchMode: "unknown",
+        confidence: 0.91,
+      },
+      preFallbackCapabilityAt: "2026-06-02T00:00:00.000Z",
+      lastUpdatedAt: "2026-06-02T00:00:00.000Z",
+    });
+
+    const capability = await resolveSiteLanguageCapability(documentRef, url, {
+      tabId: 12,
+      forceFresh: true,
+    });
+
+    expect(capability.pageLang).toBe("en");
+    expect(mocks.collectDetectionProbes).not.toHaveBeenCalled();
+    expect(mocks.hydrateCapabilityFromRecipeCache).not.toHaveBeenCalled();
+  });
+
+  it("recovers legacy translated fallback pages from the route trace source language", async () => {
+    const { resolveSiteLanguageCapability } = await import("../resolver");
+    const documentRef = {} as Document;
+    const url = "https://example.test/products";
+
+    mocks.getTabSessionState.mockResolvedValue({
+      tabId: 12,
+      url,
+      fallbackTranslationState: "translated",
+      fallbackTranslationTarget: "zh",
+      lastCapability: {
+        pageLang: "zh",
+        supportedLanguages: [],
+        switchMode: "unknown",
+        confidence: 0.78,
+      },
+      lastCapabilityAt: "2026-06-02T00:00:00.000Z",
+      latestRouteTrace: {
+        requestedSourceLanguage: "en",
+        requestedTargetLanguage: "zh",
+        attempts: [],
+        outcome: "translation-success",
+        updatedAt: "2026-06-02T00:00:00.000Z",
+      },
+      lastUpdatedAt: "2026-06-02T00:00:00.000Z",
+    });
+
+    const capability = await resolveSiteLanguageCapability(documentRef, url, {
+      tabId: 12,
+      forceFresh: true,
+    });
+
+    expect(capability.pageLang).toBe("en");
+    expect(mocks.collectDetectionProbes).not.toHaveBeenCalled();
+  });
+
+  it("keeps translated fallback source when only the URL hash changes", async () => {
+    const { resolveSiteLanguageCapability } = await import("../resolver");
+    const documentRef = {} as Document;
+
+    mocks.getTabSessionState.mockResolvedValue({
+      tabId: 12,
+      url: "https://example.test/products",
+      fallbackTranslationState: "translated",
+      fallbackTranslationTarget: "zh",
+      fallbackTranslationSourceLanguage: "en",
+      preFallbackCapability: {
+        pageLang: "en",
+        supportedLanguages: [],
+        switchMode: "unknown",
+        confidence: 0.91,
+      },
+      preFallbackCapabilityAt: "2026-06-02T00:00:00.000Z",
+      lastUpdatedAt: "2026-06-02T00:00:00.000Z",
+    });
+
+    const capability = await resolveSiteLanguageCapability(
+      documentRef,
+      "https://example.test/products#overview",
+      {
+        tabId: 12,
+        forceFresh: true,
+      },
+    );
+
+    expect(capability.pageLang).toBe("en");
+    expect(mocks.collectDetectionProbes).not.toHaveBeenCalled();
+  });
 });

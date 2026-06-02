@@ -118,6 +118,11 @@ describe("content handlers", () => {
       expect.objectContaining({
         ok: true,
         type: "translation.fallback.local",
+        data: expect.objectContaining({
+          capability: expect.objectContaining({
+            pageLang: "en",
+          }),
+        }),
       }),
     );
     expect(mocks.runTranslationPipeline).toHaveBeenCalledWith(

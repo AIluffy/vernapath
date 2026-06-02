@@ -194,11 +194,6 @@ export function registerContentHandlers(): void {
             } else if (nextSession !== null) {
               await nextSession.restore();
             }
-            const fallbackCapability = {
-              ...capability,
-              pageLang: message.payload.targetLanguage,
-            };
-
             logger.info("Translation fallback completed", {
               status: translationResult.status,
               provider: translationResult.provider,
@@ -210,10 +205,8 @@ export function registerContentHandlers(): void {
               data: {
                 status: translationResult.status === "success" ? "fallback" : "failed",
                 targetLanguage: message.payload.targetLanguage,
-                capability: fallbackCapability,
-                entries: resolveLanguageEntries(fallbackCapability, [
-                  ...DEFAULT_FALLBACK_LANGUAGE_CODES,
-                ]),
+                capability,
+                entries: resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
                 translationResult,
               },
             });

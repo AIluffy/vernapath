@@ -24,6 +24,7 @@ import {
 } from "~/lib/domains/language/llm-escalation";
 import { createLogger } from "~/lib/support/shared/logger";
 import { getTabSessionState } from "~/lib/platform/runtime/session-state";
+import { getTranslatedFallbackCapability } from "~/lib/platform/runtime/fallback-session";
 import {
   incrementMetric,
   recordDetectorSummary,
@@ -90,6 +91,13 @@ export async function resolveSiteLanguageCapability(
 
     const sessionState =
       typeof options.tabId === "number" ? await getTabSessionState(options.tabId) : null;
+    const translatedFallbackCapability = getTranslatedFallbackCapability(sessionState, url);
+    if (!suppressPersistence && translatedFallbackCapability) {
+      incrementMetric("cache.session.fallback-hit", 1);
+      recordDuration("capability.resolve.duration", performance.now() - startedAt);
+      return translatedFallbackCapability;
+    }
+
     if (
       !suppressPersistence &&
       !forceFresh &&

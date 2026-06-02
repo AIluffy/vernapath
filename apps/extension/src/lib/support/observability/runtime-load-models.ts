@@ -333,7 +333,6 @@ function isWasmNmtPairSupported(
 function getWasmNmtStatusForPair(
   state: StoredWasmNmtRuntimeState,
   requestedPair: TranslationLanguagePair,
-  cached: boolean,
 ): StoredWasmNmtRuntimeState["state"] {
   if (state.state === "unsupported" || state.state === "error") {
     return state.state;
@@ -512,7 +511,7 @@ export function createWasmNmtRuntimeLoadModel(
   const cached = state.cachedLanguagePairs.some((pair) =>
     areLanguagePairsEquivalent(pair, requestedPair),
   );
-  const status = getWasmNmtStatusForPair(state, requestedPair, cached);
+  const status = getWasmNmtStatusForPair(state, requestedPair);
   const ready = status === "ready";
   const busy =
     status === "checking" ||

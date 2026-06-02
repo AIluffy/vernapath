@@ -1,6 +1,7 @@
 import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/domains/language/orchestrator";
 import { registerOllamaCorsBypassRule } from "~/lib/platform/browser/ollama-cors";
 import { captureDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
+import { registerTabRuntimeLifecycleHandlers } from "~/lib/platform/runtime/tab-lifecycle";
 import { createLogger } from "~/lib/support/shared/logger";
 
 const logger = createLogger("background");
@@ -12,6 +13,7 @@ async function registerHandlers(): Promise<void> {
 }
 
 export default defineBackground(() => {
+  registerTabRuntimeLifecycleHandlers();
   void registerOllamaCorsBypassRule();
 
   browser.runtime.onInstalled.addListener((details) => {

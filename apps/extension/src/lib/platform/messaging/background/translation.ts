@@ -3,6 +3,11 @@ import {
   updateTabSessionState,
   type TabRuntimeSessionState,
 } from "~/lib/platform/runtime/session-state";
+import { getSameTargetFallbackCapability } from "~/lib/platform/runtime/fallback-session";
+import {
+  DEFAULT_FALLBACK_LANGUAGE_CODES,
+  resolveLanguageEntries,
+} from "~/lib/domains/language/orchestrator";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { recordLatestRouteTrace } from "~/lib/support/shared/metrics";
@@ -139,6 +144,32 @@ export async function handleTranslationBackgroundMessage(
 
   if (message.type === "translation.fallback") {
     try {
+      const existingState = await getTabSessionState(target.tabId);
+      const skippedFallbackCapability = getSameTargetFallbackCapability(
+        existingState,
+        message.payload.targetLanguage,
+        target.url,
+      );
+      if (skippedFallbackCapability) {
+        await notifyStatus(target.tabId, {
+          status: "fallback",
+          targetLanguage: message.payload.targetLanguage,
+          detail: "Page already has this fallback translation.",
+        });
+        return {
+          ok: true,
+          type: "translation.fallback",
+          data: {
+            status: "fallback",
+            targetLanguage: message.payload.targetLanguage,
+            capability: skippedFallbackCapability,
+            entries: resolveLanguageEntries(skippedFallbackCapability, [
+              ...DEFAULT_FALLBACK_LANGUAGE_CODES,
+            ]),
+          },
+        };
+      }
+
       await markFallbackTranslationRestoring(target.tabId, target);
       await notifyStatus(target.tabId, {
         status: "fallback",
@@ -149,21 +180,28 @@ export async function handleTranslationBackgroundMessage(
         message.payload.targetLanguage,
         message.payload.sourceLanguage,
       );
+      const fallbackCompletedAt = new Date().toISOString();
+      const fallbackSucceeded = data.translationResult?.status === "success";
       await updateTabSessionState(target.tabId, {
         url: target.url,
         title: target.title,
         lastCapability: data.capability,
-        lastCapabilityAt: new Date().toISOString(),
-        lastSwitchStatus: data.translationResult?.status === "success" ? "success" : "failed",
+        lastCapabilityAt: fallbackCompletedAt,
+        preFallbackCapability: fallbackSucceeded ? data.capability : undefined,
+        preFallbackCapabilityAt: fallbackSucceeded ? fallbackCompletedAt : undefined,
+        lastSwitchStatus: fallbackSucceeded ? "success" : "failed",
         lastSwitchTarget: message.payload.targetLanguage,
-        lastSwitchAt: new Date().toISOString(),
+        lastSwitchAt: fallbackCompletedAt,
+        fallbackTranslationTarget: fallbackSucceeded ? message.payload.targetLanguage : undefined,
+        fallbackTranslationSourceLanguage: fallbackSucceeded
+          ? (message.payload.sourceLanguage ?? data.translationResult?.sourceLanguage)
+          : undefined,
         activeProvider: data.translationResult
           ?.provider as TabRuntimeSessionState["activeProvider"],
         providerSelectionReason: getTranslationResultSelectionReason(data.translationResult),
         latestRouteTrace: data.translationResult?.latestRouteTrace,
-        uiStatus: data.translationResult?.status === "success" ? "fallback" : "failed",
-        fallbackTranslationState:
-          data.translationResult?.status === "success" ? "translated" : "idle",
+        uiStatus: fallbackSucceeded ? "fallback" : "failed",
+        fallbackTranslationState: fallbackSucceeded ? "translated" : "idle",
       });
       if (data.translationResult?.latestRouteTrace) {
         recordLatestRouteTrace(data.translationResult.latestRouteTrace);
@@ -205,6 +243,10 @@ export async function handleTranslationBackgroundMessage(
             : "No active fallback translation session was found.",
           uiStatus: "idle" as const,
           fallbackTranslationState: "idle" as const,
+          fallbackTranslationTarget: undefined,
+          fallbackTranslationSourceLanguage: undefined,
+          preFallbackCapability: undefined,
+          preFallbackCapabilityAt: undefined,
         }
       : {}),
   });

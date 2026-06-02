@@ -19,6 +19,7 @@
     type DashboardTranslator,
   } from "../lib/dashboard-i18n";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
+  import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
   import {
     buildSettingsPageModel,
     type SettingsPageModel,
@@ -198,6 +199,7 @@
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);
+    const stopTabSync = registerDashboardTabSync(() => loadSummary());
 
     return () => {
       if (summaryRefreshTimer) {
@@ -205,6 +207,7 @@
       }
 
       browser.storage.onChanged.removeListener(handleStorageChange);
+      stopTabSync();
     };
   });
 

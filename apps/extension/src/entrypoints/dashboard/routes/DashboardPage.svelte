@@ -9,6 +9,7 @@
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../lib/dashboard-i18n";
+  import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
   import {
     dismissDashboardNotice,
     getDashboardSummary,
@@ -426,11 +427,13 @@
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);
+    const stopTabSync = registerDashboardTabSync(loadSummary);
 
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
       browser.storage.onChanged.removeListener(handleStorageChange);
+      stopTabSync();
     };
   });
 </script>
