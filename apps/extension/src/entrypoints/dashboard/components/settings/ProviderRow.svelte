@@ -18,6 +18,8 @@
     connected: boolean;
     selected: boolean;
     inUse: boolean;
+    selectable: boolean;
+    disabledReason?: string;
     connectLabel: string;
     connectDisabled?: boolean;
     i18n?: DashboardTranslator;
@@ -35,6 +37,8 @@
     connected,
     selected,
     inUse,
+    selectable = true,
+    disabledReason,
     connectLabel,
     connectDisabled = false,
     i18n = DEFAULT_DASHBOARD_TRANSLATOR,
@@ -54,7 +58,7 @@
   );
 
   function handleSelectChange() {
-    if (!selected) {
+    if (selectable && !selected) {
       return onSelect(providerId);
     }
   }
@@ -65,14 +69,16 @@
   }
 </script>
 
-<article class="provider-row" data-active={selected}>
+<article class="provider-row" data-active={selected} data-disabled={!selectable}>
   <label class="provider-row-body">
     <input
       class="provider-row-radio"
       type="radio"
       name="provider-row-selection"
       checked={selected}
+      disabled={!selectable}
       aria-label={providerSelectLabel}
+      aria-describedby={disabledReason ? `provider-row-disabled-${providerId}` : undefined}
       onchange={handleSelectChange}
     />
     <span class="provider-row-name">{name}</span>
@@ -93,5 +99,11 @@
         {connectLabel}
       </button>
     </div>
+  {/if}
+
+  {#if disabledReason}
+    <p class="provider-row-disabled-reason" id={`provider-row-disabled-${providerId}`}>
+      {disabledReason}
+    </p>
   {/if}
 </article>

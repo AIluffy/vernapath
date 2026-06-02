@@ -66,15 +66,15 @@ describe("WebLLM catalog", () => {
         lowResource: true,
         family: "Qwen2.5",
       },
-      {
-        value: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
-        label: "DeepSeek R1 Distill Qwen 7B q4f16_1",
-        vram: 5106.67,
-        contextWindow: 4096,
-        lowResource: false,
-        family: "DeepSeek-R1-Distill-Qwen",
-      },
     ]);
+  });
+
+  it("omits translation models that require more than 4 GB of browser memory", async () => {
+    const options = await getWebLlmModelOptions();
+
+    expect(options.map((option) => option.value)).not.toContain(
+      "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+    );
   });
 
   it("keeps the default WebLLM model inside the translation-capable set", () => {

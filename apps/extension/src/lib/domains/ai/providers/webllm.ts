@@ -14,6 +14,7 @@ import {
   DEFAULT_WEBLLM_TRANSLATION_PROMPT,
   GEMINI_NANO_WEBLLM_MODEL,
 } from "~/lib/domains/translation/provider-definitions";
+import { createTranslationSystemPrompt, createTranslationUserMessage } from "./translation-prompt";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
 type WebLlmOffscreenHostModule = typeof import("~/lib/domains/ai/runtime/webllm-offscreen-host");
@@ -48,16 +49,6 @@ function isOffscreenHost(input?: AiProviderExecutionContext): boolean {
 
 function isGeminiNanoModel(model: string | undefined): boolean {
   return model === GEMINI_NANO_WEBLLM_MODEL;
-}
-
-function createTranslationPrompt(input: AiTranslateInput): string {
-  return [
-    `Target language: ${input.targetLang}`,
-    input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
-    input.text,
-  ]
-    .filter(Boolean)
-    .join("\n");
 }
 
 async function getGeminiNanoRuntimeState(model: string): Promise<StoredWebLlmRuntimeState> {
@@ -223,8 +214,8 @@ async function translateWithOffscreenHost(
   const { generateWithWebLlmHost } = await loadWebLlmOffscreenHost();
   const generated = await generateWithWebLlmHost(
     {
-      system: input.prompt ?? DEFAULT_WEBLLM_TRANSLATION_PROMPT,
-      prompt: createTranslationPrompt(input),
+      system: createTranslationSystemPrompt(input, DEFAULT_WEBLLM_TRANSLATION_PROMPT),
+      prompt: createTranslationUserMessage(input),
       model,
     },
     model,

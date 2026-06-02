@@ -122,12 +122,22 @@ describe("webLlmAiProvider", () => {
 
     expect(mocks.generateWithWebLlmHost).toHaveBeenCalledWith(
       {
-        system: "Translate tersely.",
-        prompt: "Target language: fr\nSource language: en\nhello",
+        system: expect.stringContaining("Translate tersely."),
+        prompt: "hello",
         model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
       },
       "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
     );
+    const request = mocks.generateWithWebLlmHost.mock.calls[0]?.[0] as {
+      system?: string;
+      prompt?: string;
+    };
+    expect(request.system).toContain("Target language: fr.");
+    expect(request.system).toContain("Source language: en.");
+    expect(request.system).toContain("Translate only the user message.");
+    expect(request.system).not.toContain("Additional user instruction");
+    expect(request.prompt).not.toContain("Target language");
+    expect(request.prompt).not.toContain("Source language");
   });
 
   it("uses Browser AI Gemini Nano without invoking the WebLLM host", async () => {

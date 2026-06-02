@@ -153,9 +153,19 @@ describe("browser-ai Gemini Nano runtime", () => {
 
     expect(mocks.generateText).toHaveBeenCalledWith(
       expect.objectContaining({
-        system: "Translate tersely.",
-        messages: [{ role: "user", content: "Target language: fr\nSource language: en\nhello" }],
+        system: expect.stringContaining("Translate tersely."),
+        messages: [{ role: "user", content: "hello" }],
       }),
     );
+    const request = mocks.generateText.mock.calls[0]?.[0] as {
+      system?: string;
+      messages?: Array<{ content: string }>;
+    };
+    expect(request.system).toContain("Target language: fr.");
+    expect(request.system).toContain("Source language: en.");
+    expect(request.system).toContain("Translate only the user message.");
+    expect(request.system).not.toContain("Additional user instruction");
+    expect(request.messages?.[0]?.content).not.toContain("Target language");
+    expect(request.messages?.[0]?.content).not.toContain("Source language");
   });
 });

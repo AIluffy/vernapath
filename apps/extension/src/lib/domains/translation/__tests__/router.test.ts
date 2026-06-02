@@ -54,7 +54,7 @@ const providerState = vi.hoisted(() => ({
         transport: "browser-direct",
         capabilities: {},
       },
-      supportsPair: vi.fn(() => ({
+      supportsPair: vi.fn((_sourceLanguage?: string, _targetLanguage?: string) => ({
         supported: false,
         reason:
           "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
@@ -788,6 +788,58 @@ describe("translation router", () => {
       ),
     ).rejects.toThrow(
       "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
+    );
+  });
+
+  it("uses explicit context source language for providers that cannot route from auto", async () => {
+    const tartuNlp = providerState.providers["tartu-nlp"];
+    tartuNlp.supportsPair.mockImplementationOnce((sourceLanguage: string | undefined) => ({
+      supported: sourceLanguage === "en",
+      reason: `TartuNLP checked ${sourceLanguage ?? "auto"} -> et.`,
+    }));
+    routeTestState.statuses.set(
+      "tartu-nlp",
+      createStatus({
+        id: "tartu-nlp",
+        kind: "remote-service",
+        label: "TartuNLP",
+        transport: "browser-direct",
+      }),
+    );
+
+    const route = await resolveTranslationProviderRoute(
+      {
+        sourceLanguage: "auto",
+        targetLanguage: "et",
+      },
+      {
+        sourceLanguage: "en",
+        settings: createSettings({
+          selectedProviderId: "tartu-nlp",
+          providerConfigs: {
+            "tartu-nlp": {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        }),
+      },
+    );
+
+    expect(tartuNlp.supportsPair).toHaveBeenCalledWith(
+      "en",
+      "et",
+      expect.objectContaining({
+        sourceLanguage: "en",
+        targetLanguage: "et",
+      }),
+    );
+    expect(route.providerId).toBe("tartu-nlp");
+    expect(route.providerContext).toEqual(
+      expect.objectContaining({
+        sourceLanguage: "en",
+        targetLanguage: "et",
+      }),
     );
   });
 

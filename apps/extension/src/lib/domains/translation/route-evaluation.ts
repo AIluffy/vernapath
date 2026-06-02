@@ -40,6 +40,23 @@ import type {
 
 const logger = createLogger("translation-router");
 
+function resolveExplicitSourceLanguage(
+  requestSourceLanguage: string | undefined,
+  contextSourceLanguage: string | undefined,
+): string | undefined {
+  const normalizedRequestSourceLanguage = requestSourceLanguage?.trim();
+  if (normalizedRequestSourceLanguage && normalizedRequestSourceLanguage !== "auto") {
+    return normalizedRequestSourceLanguage;
+  }
+
+  const normalizedContextSourceLanguage = contextSourceLanguage?.trim();
+  if (normalizedContextSourceLanguage && normalizedContextSourceLanguage !== "auto") {
+    return normalizedContextSourceLanguage;
+  }
+
+  return normalizedRequestSourceLanguage;
+}
+
 function getPairSupportFromStatus(
   status: TranslationProviderStatus,
   input: TranslationRequest,
@@ -144,9 +161,13 @@ export async function buildResolvedProviderContext(
       ...(await getTranslationSettings()),
     } satisfies TranslationRouterSettings);
   const currentMode = context?.currentMode ?? (await resolveCurrentMode(settings));
+  const sourceLanguage = resolveExplicitSourceLanguage(
+    input.sourceLanguage,
+    context?.sourceLanguage,
+  );
   const providerContext = buildTranslationProviderContext(settings, {
     ...context,
-    sourceLanguage: input.sourceLanguage,
+    sourceLanguage,
     targetLanguage: input.targetLanguage,
     currentMode,
     eagerLifecycle: false,
@@ -209,11 +230,15 @@ async function evaluateProviderCandidate(
   }
 
   const status = await getManagedTranslationProviderStatus(providerId, settings, evaluationContext);
+  const effectiveInput: TranslationRequest = {
+    ...input,
+    sourceLanguage: evaluationContext.sourceLanguage ?? input.sourceLanguage,
+  };
   const pairSupport =
-    getPairSupportFromStatus(status, input) ??
+    getPairSupportFromStatus(status, effectiveInput) ??
     (await getPairSupport(
       providerId,
-      input.sourceLanguage,
+      effectiveInput.sourceLanguage,
       input.targetLanguage,
       evaluationContext,
     ));

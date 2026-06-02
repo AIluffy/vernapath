@@ -18,6 +18,7 @@ const baseItem = {
   statusTone: "neutral",
   modelSummary: "Model: Not configured",
   inUse: false,
+  selectable: true,
   connectLabel: "Connect",
   connectDisabled: false,
 } satisfies Omit<ProviderListItem, "providerId" | "name" | "connected">;
@@ -93,6 +94,12 @@ describe("provider list groups", () => {
     expect(item.badges).toEqual([]);
     expect(providerWorkspaceSectionSource).toContain("description: card.description");
     expect(providerWorkspaceSectionSource).toContain("badges: card.badges");
+  });
+
+  it("passes provider selection disabled state through the workspace list item shape", () => {
+    expect(providerWorkspaceSectionSource).toContain("selectable: card.selectable");
+    expect(providerWorkspaceSectionSource).toContain("disabledReason: card.disabledReason");
+    expect(providerWorkspaceSectionSource).toContain("card?.selectable === false");
   });
 
   it("persists provider radio selection as selected fallback enablement", () => {

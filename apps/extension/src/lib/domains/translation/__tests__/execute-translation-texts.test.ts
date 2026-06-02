@@ -226,6 +226,61 @@ describe("executeTranslationTexts", () => {
     expect(result.fallbackTriggered).toBe(false);
   });
 
+  it("uses the provider context source language when the request source is auto", async () => {
+    const plan = {
+      request: {
+        sourceLanguage: "auto",
+        targetLanguage: "et",
+      },
+      settings: {
+        cacheEnabled: false,
+        translationCacheEnabled: false,
+        maxCacheEntries: 25,
+      },
+      primary: {
+        providerId: "tartu-nlp",
+        providerContext: {
+          transport: "browser-direct",
+          sourceLanguage: "en",
+        },
+        providerVariant: "browser-direct",
+        selectionReason: "Selected TartuNLP as the configured provider.",
+        attempts: [
+          {
+            providerId: "tartu-nlp",
+            state: "ready",
+            available: true,
+            pairSupported: true,
+            reasonCode: "selected",
+            stage: "route",
+            reason: "TartuNLP is ready.",
+          },
+        ],
+      },
+      fallbacks: [],
+      fallbackPolicy: {},
+    };
+
+    await executeTranslationTexts(plan as never, ["Hello"], {
+      url: "https://example.test/page",
+      enabled: false,
+      maxEntries: 25,
+    });
+
+    expect(mocks.dispatchExecutionTranslate).toHaveBeenCalledWith(
+      {
+        providerId: "tartu-nlp",
+        sourceLanguage: "en",
+        targetLanguage: "et",
+        text: "Hello",
+      },
+      {
+        transport: "browser-direct",
+        sourceLanguage: "en",
+      },
+    );
+  });
+
   it("keeps serial provider execution when the selected provider does not support translateBatch", async () => {
     mocks.dispatchExecutionTranslate
       .mockResolvedValueOnce({

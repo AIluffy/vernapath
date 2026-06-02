@@ -15,6 +15,10 @@ import {
   DEFAULT_WEBLLM_TRANSLATION_PROMPT,
   GEMINI_NANO_WEBLLM_MODEL,
 } from "~/lib/domains/translation/provider-definitions";
+import {
+  createTranslationSystemPrompt,
+  createTranslationUserMessage,
+} from "~/lib/domains/ai/providers/translation-prompt";
 
 type BrowserAiGeminiNanoAvailability = Awaited<
   ReturnType<BrowserAIChatLanguageModel["availability"]>
@@ -22,16 +26,6 @@ type BrowserAiGeminiNanoAvailability = Awaited<
 
 function createBrowserAiGeminiNanoModel(): BrowserAIChatLanguageModel {
   return browserAI();
-}
-
-function createTranslationPrompt(input: AiTranslateInput): string {
-  return [
-    `Target language: ${input.targetLang}`,
-    input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
-    input.text,
-  ]
-    .filter(Boolean)
-    .join("\n");
 }
 
 function createBrowserAiMessages(input: AiGenerateInput) {
@@ -140,8 +134,8 @@ export async function translateWithBrowserAiGeminiNano(
   input: AiTranslateInput,
 ): Promise<AiTranslateResult> {
   const result = await generateWithBrowserAiGeminiNano({
-    system: input.prompt ?? DEFAULT_WEBLLM_TRANSLATION_PROMPT,
-    prompt: createTranslationPrompt(input),
+    system: createTranslationSystemPrompt(input, DEFAULT_WEBLLM_TRANSLATION_PROMPT),
+    prompt: createTranslationUserMessage(input),
     generation: {
       kind: "translation",
     },

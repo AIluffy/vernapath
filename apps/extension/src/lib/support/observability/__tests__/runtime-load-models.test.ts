@@ -69,6 +69,37 @@ describe("runtime load models", () => {
     );
   });
 
+  it("surfaces unsupported Gemini Nano runtime checks instead of marking it ready", () => {
+    const model = createWebLlmRuntimeLoadModel({
+      selectedProviderId: "webllm",
+      model: "gemini-nano",
+      runtimeState: {
+        state: "unsupported",
+        model: "gemini-nano",
+        supported: false,
+        host: "none",
+        transport: "none",
+        lastError: "Chrome embedded Gemini Nano is not exposed in this browser context.",
+        updatedAt: "2026-05-18T00:00:00.000Z",
+      },
+      cachedModels: [],
+      fallbackState: "download-required",
+    });
+
+    expect(model).toEqual(
+      expect.objectContaining({
+        action: null,
+        busy: false,
+        cached: true,
+        model: "gemini-nano",
+        ready: false,
+        status: "unsupported",
+        statusLabel: "Unsupported",
+        detail: "Chrome embedded Gemini Nano is not exposed in this browser context.",
+      }),
+    );
+  });
+
   it("exposes WASM NMT loading progress for the active language pair", () => {
     const model = createWasmNmtRuntimeLoadModel({
       selectedProviderId: "wasm-nmt",

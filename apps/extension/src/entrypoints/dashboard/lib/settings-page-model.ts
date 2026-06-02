@@ -6,7 +6,12 @@ import {
 } from "./app-settings-summary";
 import type { SearchableSelectOption } from "../components/controls/SearchableSelect.types";
 import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
+import {
+  isWebLlmTranslationModelId,
+  isWebLlmTranslationModelSizeAllowed,
+} from "~/lib/domains/ai/webllm-model-filters";
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
+import { createTranslationSystemPrompt } from "~/lib/domains/ai/providers/translation-prompt";
 import {
   createWasmNmtRuntimeLoadModel,
   createWebLlmRuntimeLoadModel,
@@ -33,12 +38,17 @@ import {
 import { getLmStudioApiBaseUrl } from "~/lib/domains/ai/providers/lmstudio-models";
 import {
   DEFAULT_LM_STUDIO_BASE_URL,
+  DEFAULT_WEBLLM_TRANSLATION_PROMPT,
   GEMINI_NANO_WEBLLM_MODEL,
   getTranslationProviderDefinition,
   getTranslationProviderPresentation,
   TRANSLATION_PROVIDER_GROUPS,
   type TranslationProviderGroupId,
 } from "~/lib/domains/translation/provider-definitions";
+import {
+  TARTU_NLP_PROVIDER_ID,
+  resolveTartuNlpPairSupport,
+} from "~/lib/domains/translation/providers/tartu-nlp-language-pairs";
 import {
   DEFAULT_DASHBOARD_TRANSLATOR,
   type DashboardMessageKey,
@@ -195,6 +205,8 @@ export interface ProviderWorkspaceCardModel {
   connectKind: ProviderWorkspaceConnectKind;
   connected: boolean;
   isSelectedFallback: boolean;
+  selectable: boolean;
+  disabledReason?: string;
   hasFallbackConfig: boolean;
   hasAiConfig: boolean;
 }
@@ -285,6 +297,7 @@ export interface OllamaConnectionModelItem {
 export interface WebLlmConnectionModel {
   selectedModel: string;
   runtimeModel: string;
+  effectiveSystemPrompt: string;
   models: WebLlmConnectionModelItem[];
   discoverUrl: string;
 }
@@ -302,6 +315,8 @@ export interface WebLlmConnectionModelItem {
   detailLabel: string;
   statusLabel: string;
   selectable: boolean;
+  disabledReason?: string;
+  disabledHelp?: string;
   action: "download" | "initialize" | "retry" | null;
   actionLabel?: string;
 }
@@ -603,15 +618,21 @@ function resolveWebLlmConnectionModelOptions(input: {
   options: BuildSettingsPageModelOptions;
 }): WebLlmModelOption[] {
   const modelMap = new Map<string, WebLlmModelOption>();
+  const catalogLoaded = (input.options.webllmModelOptions?.length ?? 0) > 0;
   modelMap.set(GEMINI_NANO_WEBLLM_MODEL, createFallbackWebLlmModelOption(GEMINI_NANO_WEBLLM_MODEL));
 
-  for (const option of input.options.webllmModelOptions ?? []) {
+  for (const option of (input.options.webllmModelOptions ?? []).filter(
+    isWebLlmTranslationModelSizeAllowed,
+  )) {
     modelMap.set(option.value, option);
   }
 
   for (const model of [input.selectedModel, input.runtimeModel, ...input.cachedModels]) {
     const normalizedModel = model.trim();
     if (normalizedModel && !modelMap.has(normalizedModel)) {
+      if (catalogLoaded && isWebLlmTranslationModelId(normalizedModel)) {
+        continue;
+      }
       modelMap.set(normalizedModel, createFallbackWebLlmModelOption(normalizedModel));
     }
   }
@@ -912,6 +933,26 @@ function getWebLlmConnectionAction(
   };
 }
 
+function getGeminiNanoSupportBlock(
+  summary: AppSettingsSummary,
+  i18n: DashboardTranslator,
+): Pick<WebLlmConnectionModelItem, "disabledReason" | "disabledHelp" | "selectable"> | null {
+  const state = summary.runtime.webllmRuntimeState;
+
+  if (
+    state?.model !== GEMINI_NANO_WEBLLM_MODEL ||
+    (state.state !== "unsupported" && state.supported !== false)
+  ) {
+    return null;
+  }
+
+  return {
+    selectable: false,
+    disabledReason: state.lastError ?? i18n.t("settings.provider.geminiNanoUnsupported.reason"),
+    disabledHelp: i18n.t("settings.provider.geminiNanoUnsupported.help"),
+  };
+}
+
 function createWebLlmConnectionModel(
   providerId: string,
   summary: AppSettingsSummary,
@@ -933,6 +974,12 @@ function createWebLlmConnectionModel(
   const runtimeModel = runtimeLoad?.runtimeModel || summary.runtime.webllmRuntimeState?.model || "";
   const cachedModels = summary.webllmCachedModels;
   const cachedModelSet = new Set(cachedModels);
+  const sourceLang =
+    summary.settings.sourceLanguage && summary.settings.sourceLanguage !== "auto"
+      ? summary.settings.sourceLanguage
+      : summary.runtime.currentLanguagePair?.source;
+  const targetLang =
+    summary.runtime.currentLanguagePair?.target || summary.settings.defaultTargetLanguage;
   const modelOptions = resolveWebLlmConnectionModelOptions({
     selectedModel,
     runtimeModel,
@@ -943,9 +990,19 @@ function createWebLlmConnectionModel(
   return {
     selectedModel,
     runtimeModel,
+    effectiveSystemPrompt: createTranslationSystemPrompt(
+      {
+        sourceLang,
+        targetLang,
+        text: "",
+        prompt: providerConfig?.prompt,
+      },
+      DEFAULT_WEBLLM_TRANSLATION_PROMPT,
+    ),
     discoverUrl: WEBLLM_DISCOVER_URL,
     models: modelOptions.map((option) => {
       const browserEmbedded = option.browserEmbedded === true;
+      const supportBlock = browserEmbedded ? getGeminiNanoSupportBlock(summary, i18n) : null;
       const sizeLabel = browserEmbedded
         ? (option.sourceLabel ?? i18n.t("settings.provider.browserEmbeddedModel"))
         : formatWebLlmSizeLabel(option.vram, i18n);
@@ -973,7 +1030,9 @@ function createWebLlmConnectionModel(
           ? sizeLabel
           : `${sizeLabel} · ${contextLabel} · ${statusLabel}`,
         statusLabel,
-        selectable: browserEmbedded || runtimeLoad?.busy !== true,
+        selectable: supportBlock?.selectable ?? (browserEmbedded || runtimeLoad?.busy !== true),
+        disabledReason: supportBlock?.disabledReason,
+        disabledHelp: supportBlock?.disabledHelp,
         ...getWebLlmConnectionAction(option, runtimeLoad),
       };
     }),
@@ -1491,6 +1550,28 @@ function isProviderConnected(input: {
 const HIDDEN_PROVIDER_WORKSPACE_PROVIDER_IDS = new Set<string>(["gateway"]);
 const FIRST_PROVIDER_WORKSPACE_PROVIDER_ID = "wasm-nmt";
 
+function getProviderWorkspaceSelectionBlock(input: {
+  providerId: string;
+  summary: AppSettingsSummary;
+}): Pick<ProviderWorkspaceCardModel, "selectable" | "disabledReason"> {
+  if (input.providerId !== TARTU_NLP_PROVIDER_ID) {
+    return { selectable: true };
+  }
+
+  const pairSupport = resolveTartuNlpPairSupport(
+    input.summary.runtime.currentLanguagePair?.source ?? input.summary.settings.sourceLanguage,
+    input.summary.settings.defaultTargetLanguage,
+  );
+  if (!pairSupport || pairSupport.supported) {
+    return { selectable: true };
+  }
+
+  return {
+    selectable: false,
+    disabledReason: pairSupport.reason,
+  };
+}
+
 function createProviderWorkspace(
   summary: AppSettingsSummary,
   fallbackProviderGroups: FallbackProviderGroupModel[],
@@ -1568,6 +1649,10 @@ function createProviderWorkspace(
   });
 
   const cards = configItems.map((item) => {
+    const selectionBlock = getProviderWorkspaceSelectionBlock({
+      providerId: item.providerId,
+      summary,
+    });
     const connected = isProviderConnected({
       fallbackProvider: item.fallbackProvider,
       aiProvider: item.aiProvider,
@@ -1588,6 +1673,8 @@ function createProviderWorkspace(
       connectKind: item.connect.kind,
       connected,
       isSelectedFallback: item.fallbackProvider?.isSelected ?? false,
+      selectable: selectionBlock.selectable,
+      disabledReason: selectionBlock.disabledReason,
       hasFallbackConfig: Boolean(item.fallbackProvider),
       hasAiConfig: Boolean(item.aiProvider),
     } satisfies ProviderWorkspaceCardModel;

@@ -1,4 +1,14 @@
 import { GEMINI_NANO_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
+import {
+  isWebLlmTranslationModelId,
+  isWebLlmTranslationModelSizeAllowed,
+} from "./webllm-model-filters";
+
+export {
+  MAX_WEBLLM_TRANSLATION_MODEL_VRAM_MB,
+  isWebLlmTranslationModelId,
+  isWebLlmTranslationModelSizeAllowed,
+} from "./webllm-model-filters";
 
 export interface WebLlmModelOption {
   value: string;
@@ -29,19 +39,6 @@ type WebLlmModule = {
   prebuiltAppConfig: WebLlmPrebuiltAppConfig;
 };
 
-const TRANSLATION_MODEL_PATTERNS = [
-  /^Qwen3-\d+(?:\.\d+)?B-/i,
-  /^Qwen2(?:\.5)?-\d+(?:\.\d+)?B-Instruct-/i,
-  /^DeepSeek-R1-Distill-Qwen-\d+B-/i,
-];
-
-const NON_TRANSLATION_MODEL_PATTERNS = [
-  /(?:^|-)embed(?:-|$)/i,
-  /(?:^|-)Base(?:-|$)/i,
-  /(?:^|-)Coder(?:-|$)/i,
-  /(?:^|-)Math(?:-|$)/i,
-];
-
 const PINNED_BROWSER_MODEL_OPTIONS: WebLlmModelOption[] = [
   {
     value: GEMINI_NANO_WEBLLM_MODEL,
@@ -70,19 +67,6 @@ async function loadPrebuiltModelRecords(): Promise<WebLlmPrebuiltModelRecord[]> 
   return prebuiltAppConfig.model_list;
 }
 
-export function isWebLlmTranslationModelId(modelId: string): boolean {
-  const normalizedModelId = modelId.trim();
-  if (!normalizedModelId) {
-    return false;
-  }
-
-  if (NON_TRANSLATION_MODEL_PATTERNS.some((pattern) => pattern.test(normalizedModelId))) {
-    return false;
-  }
-
-  return TRANSLATION_MODEL_PATTERNS.some((pattern) => pattern.test(normalizedModelId));
-}
-
 function toWebLlmModelOption(model: WebLlmPrebuiltModelRecord): WebLlmModelOption {
   return {
     value: model.model_id,
@@ -103,6 +87,7 @@ export async function getWebLlmModelOptions(): Promise<WebLlmModelOption[]> {
   const webLlmOptions = models
     .filter((model) => isWebLlmTranslationModelId(model.model_id))
     .map(toWebLlmModelOption)
+    .filter(isWebLlmTranslationModelSizeAllowed)
     .sort(compareWebLlmModelOptions);
 
   return [

@@ -13,6 +13,8 @@ export interface ProviderListItem {
   modelSummary: string;
   connected: boolean;
   inUse: boolean;
+  selectable: boolean;
+  disabledReason?: string;
   connectLabel: string;
   connectDisabled: boolean;
 }

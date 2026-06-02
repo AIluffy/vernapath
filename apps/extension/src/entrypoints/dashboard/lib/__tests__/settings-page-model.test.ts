@@ -442,12 +442,176 @@ describe("settings page model", () => {
     const webllm = localLlm?.providers.find((provider) => provider.id === "webllm");
     expect(webllm?.configFields.map((field) => field.key)).not.toContain("transport");
     expect(webllm?.configFields.map((field) => field.key)).toEqual(["loadPolicy", "prompt"]);
+    expect(webllm?.configFields.find((field) => field.key === "prompt")).toEqual(
+      expect.objectContaining({
+        placeholder:
+          "Translate the user-provided text only. Return only the translated result, with no explanation, labels, quotes, or repeated input.",
+      }),
+    );
     expect(webllm?.webllmModelLoad).toEqual(expect.objectContaining({ model: webllm?.model }));
     expect(
       offline?.providers
         .find((provider) => provider.id === "wasm-nmt")
         ?.configFields.map((field) => field.key),
     ).toEqual(["loadPolicy", "registryUrl"]);
+  });
+
+  it("disables TartuNLP provider selection when the configured language pair is unsupported", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      providers: [
+        ...summary.providers,
+        {
+          id: "tartu-nlp",
+          kind: "provider",
+          name: "TartuNLP",
+          role: "Free public endpoint",
+          description: "TartuNLP public endpoint",
+          providerClass: "Cloud API",
+          state: "ready",
+          supported: true,
+          isRemote: true,
+          badges: ["remote"],
+          transport: "browser-direct",
+          detail: "Ready",
+        },
+      ],
+      settings: {
+        ...summary.settings,
+        sourceLanguage: "en",
+        defaultTargetLanguage: "zh-CN",
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            "tartu-nlp": {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        },
+      },
+    });
+
+    const tartuNlpCard = model.providerWorkspace.cards.find(
+      (card) => card.providerId === "tartu-nlp",
+    );
+
+    expect(tartuNlpCard).toEqual(
+      expect.objectContaining({
+        providerId: "tartu-nlp",
+        selectable: false,
+        disabledReason:
+          "TartuNLP cannot translate en -> zh-CN. It supports only en, et, de, lt, lv, fi, ru, no, hu, se and requires a detected source language.",
+      }),
+    );
+  });
+
+  it("keeps TartuNLP provider selectable when the configured language pair is supported", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      providers: [
+        ...summary.providers,
+        {
+          id: "tartu-nlp",
+          kind: "provider",
+          name: "TartuNLP",
+          role: "Free public endpoint",
+          description: "TartuNLP public endpoint",
+          providerClass: "Cloud API",
+          state: "ready",
+          supported: true,
+          isRemote: true,
+          badges: ["remote"],
+          transport: "browser-direct",
+          detail: "Ready",
+        },
+      ],
+      settings: {
+        ...summary.settings,
+        sourceLanguage: "en-US",
+        defaultTargetLanguage: "et",
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            "tartu-nlp": {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        },
+      },
+    });
+
+    const tartuNlpCard = model.providerWorkspace.cards.find(
+      (card) => card.providerId === "tartu-nlp",
+    );
+
+    expect(tartuNlpCard).toEqual(
+      expect.objectContaining({
+        providerId: "tartu-nlp",
+        selectable: true,
+      }),
+    );
+    expect(tartuNlpCard?.disabledReason).toBeUndefined();
+  });
+
+  it("uses the current page source language before disabling TartuNLP for auto source settings", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      providers: [
+        ...summary.providers,
+        {
+          id: "tartu-nlp",
+          kind: "provider",
+          name: "TartuNLP",
+          role: "Free public endpoint",
+          description: "TartuNLP public endpoint",
+          providerClass: "Cloud API",
+          state: "ready",
+          supported: true,
+          isRemote: true,
+          badges: ["remote"],
+          transport: "browser-direct",
+          detail: "Ready",
+        },
+      ],
+      settings: {
+        ...summary.settings,
+        sourceLanguage: "auto",
+        defaultTargetLanguage: "et",
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            "tartu-nlp": {
+              enabled: true,
+              transport: "browser-direct",
+            },
+          },
+        },
+      },
+      runtime: {
+        ...summary.runtime,
+        currentLanguagePair: {
+          source: "en",
+          target: "et",
+        },
+      },
+    });
+
+    const tartuNlpCard = model.providerWorkspace.cards.find(
+      (card) => card.providerId === "tartu-nlp",
+    );
+
+    expect(tartuNlpCard).toEqual(
+      expect.objectContaining({
+        providerId: "tartu-nlp",
+        selectable: true,
+      }),
+    );
+    expect(tartuNlpCard?.disabledReason).toBeUndefined();
   });
 
   it("builds a provider-centric workspace without showing AI Gateway as a provider row", () => {
@@ -885,6 +1049,13 @@ describe("settings page model", () => {
         discoverUrl: "https://webllm.mlc.ai/docs/user/",
       }),
     );
+    expect(webllmConfig?.webllmConnection?.effectiveSystemPrompt).toContain(
+      "Translate the user-provided text only.",
+    );
+    expect(webllmConfig?.webllmConnection?.effectiveSystemPrompt).toContain(
+      "Translate only the user message.",
+    );
+    expect(webllmConfig?.webllmConnection?.effectiveSystemPrompt).toContain("Target language: en.");
     expect(webllmConfig?.webllmConnection?.models).toEqual([
       expect.objectContaining({
         value: "gemini-nano",
@@ -916,6 +1087,118 @@ describe("settings page model", () => {
         action: null,
       }),
     ]);
+  });
+
+  it("does not re-add oversized WebLLM models from selected or runtime state", () => {
+    const model = buildSettingsPageModel(
+      {
+        ...summary,
+        settings: {
+          ...summary.settings,
+          fallbackTranslation: {
+            ...summary.settings.fallbackTranslation,
+            providerConfigs: {
+              ...summary.settings.fallbackTranslation.providerConfigs,
+              webllm: {
+                ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+                model: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+              },
+            },
+          },
+        },
+        runtime: {
+          ...summary.runtime,
+          webllmRuntimeState: {
+            ...summary.runtime.webllmRuntimeState,
+            model: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+          },
+        },
+      },
+      {
+        webllmModelOptions: [
+          {
+            value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+            label: "Qwen2.5 1.5B Instruct q4f16_1",
+            vram: 1629.75,
+            contextWindow: 4096,
+            lowResource: true,
+            family: "Qwen2.5",
+          },
+          {
+            value: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+            label: "DeepSeek R1 Distill Qwen 7B q4f16_1",
+            vram: 5106.67,
+            contextWindow: 4096,
+            lowResource: false,
+            family: "DeepSeek-R1-Distill-Qwen",
+          },
+        ],
+      },
+    );
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+
+    expect(webllmConfig?.webllmConnection?.models.map((item) => item.value)).not.toContain(
+      "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+    );
+  });
+
+  it("disables Gemini Nano when the browser AI support check is unsupported", () => {
+    const model = buildSettingsPageModel({
+      ...summary,
+      settings: {
+        ...summary.settings,
+        fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
+          providerConfigs: {
+            ...summary.settings.fallbackTranslation.providerConfigs,
+            webllm: {
+              ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+              model: "gemini-nano",
+            },
+          },
+        },
+      },
+      runtime: {
+        ...summary.runtime,
+        webllmRuntimeState: {
+          state: "unsupported",
+          model: "gemini-nano",
+          supported: false,
+          host: "none",
+          transport: "none",
+          lastError: "Chrome embedded Gemini Nano is not exposed in this browser context.",
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+    const geminiNano = webllmConfig?.webllmConnection?.models[0];
+
+    expect(webllmConfig?.fallbackProvider?.webllmModelLoad).toEqual(
+      expect.objectContaining({
+        model: "gemini-nano",
+        status: "unsupported",
+        ready: false,
+        action: null,
+      }),
+    );
+    expect(geminiNano).toEqual(
+      expect.objectContaining({
+        value: "gemini-nano",
+        selected: true,
+        selectable: false,
+        action: null,
+        disabledReason: "Chrome embedded Gemini Nano is not exposed in this browser context.",
+        disabledHelp:
+          "Enable chrome://flags/#optimization-guide-on-device-model and chrome://flags/#prompt-api-for-gemini-nano, restart Chrome, then refresh status. Chrome desktop with sufficient disk, RAM, or GPU resources is required.",
+      }),
+    );
   });
 
   it("omits the generic WebLLM model config field because Browser models handles selection", () => {

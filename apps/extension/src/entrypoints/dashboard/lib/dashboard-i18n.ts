@@ -344,7 +344,10 @@ const EN_MESSAGES = {
   "settings.provider.model": "Model",
   "settings.provider.modelPlaceholder": "Enter a model identifier",
   "settings.provider.prompt.placeholder":
-    "Translate the provided text and return only the translated result.",
+    "Translate the user-provided text only. Return only the translated result, with no explanation, labels, quotes, or repeated input.",
+  "settings.provider.webllmEffectivePrompt.title": "Effective system prompt",
+  "settings.provider.webllmEffectivePrompt.description":
+    "Read-only preview of the system prompt sent to WebLLM for fallback translations with the current language settings.",
   "settings.provider.notSelected": "Not selected",
   "settings.provider.notConfigured": "Not configured",
   "settings.provider.modelSummary": "Model: {model}",
@@ -420,6 +423,10 @@ const EN_MESSAGES = {
   "settings.provider.downloaded": "Downloaded",
   "settings.provider.cached": "Cached",
   "settings.provider.notLoaded": "Not loaded",
+  "settings.provider.geminiNanoUnsupported.reason":
+    "Gemini Nano is unavailable in this Chrome context.",
+  "settings.provider.geminiNanoUnsupported.help":
+    "Enable chrome://flags/#optimization-guide-on-device-model and chrome://flags/#prompt-api-for-gemini-nano, restart Chrome, then refresh status. Chrome desktop with sufficient disk, RAM, or GPU resources is required.",
   "settings.provider.connectWebllmCatalog": "Connect WebLLM to load the model catalog.",
   "settings.provider.cancel": "Cancel",
   "settings.provider.back": "Back",
@@ -822,7 +829,11 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.class": "类别",
   "settings.provider.model": "模型",
   "settings.provider.modelPlaceholder": "输入模型标识符",
-  "settings.provider.prompt.placeholder": "翻译提供的文本，只返回翻译结果。",
+  "settings.provider.prompt.placeholder":
+    "只翻译用户提供的文本。只返回翻译结果，不添加解释、标签、引号，也不要重复输入。",
+  "settings.provider.webllmEffectivePrompt.title": "实际 system prompt",
+  "settings.provider.webllmEffectivePrompt.description":
+    "根据当前语言设置生成的只读预览，WebLLM 兜底翻译会把这段 system prompt 发送给模型。",
   "settings.provider.notSelected": "未选择",
   "settings.provider.notConfigured": "未配置",
   "settings.provider.modelSummary": "模型：{model}",
@@ -889,6 +900,9 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.downloaded": "已下载",
   "settings.provider.cached": "已缓存",
   "settings.provider.notLoaded": "未加载",
+  "settings.provider.geminiNanoUnsupported.reason": "当前 Chrome 上下文不可用 Gemini Nano。",
+  "settings.provider.geminiNanoUnsupported.help":
+    "启用 chrome://flags/#optimization-guide-on-device-model 和 chrome://flags/#prompt-api-for-gemini-nano，重启 Chrome 后刷新状态。需要桌面版 Chrome，并满足磁盘、内存或 GPU 条件。",
   "settings.provider.connectWebllmCatalog": "连接 WebLLM 以加载模型目录。",
   "settings.provider.cancel": "取消",
   "settings.provider.back": "返回",

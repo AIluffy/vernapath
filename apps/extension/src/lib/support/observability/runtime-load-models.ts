@@ -193,6 +193,28 @@ export function createWebLlmRuntimeLoadModel(
   }
 
   if (model === GEMINI_NANO_WEBLLM_MODEL) {
+    const state = input.runtimeState;
+    if (
+      state?.model === GEMINI_NANO_WEBLLM_MODEL &&
+      (state.state === "unsupported" || state.supported === false)
+    ) {
+      return {
+        model,
+        runtimeModel: model,
+        status: "unsupported",
+        statusLabel: "Unsupported",
+        detail:
+          state.lastError ??
+          "Gemini Nano is unavailable in this Chrome context. Enable Chrome built-in AI flags, restart Chrome, then refresh status.",
+        cached: true,
+        ready: false,
+        busy: false,
+        progressPercent: 0,
+        elapsedLabel: "",
+        action: null,
+      };
+    }
+
     return {
       model,
       runtimeModel: model,

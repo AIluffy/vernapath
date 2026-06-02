@@ -141,7 +141,11 @@
   }
 
   async function selectWebLlmModel(model: WebLlmConnectionModelItem): Promise<boolean> {
-    if (!item || !model.selectable || isSelectedWebLlmModel(model)) {
+    if (!item || !model.selectable) {
+      return false;
+    }
+
+    if (isSelectedWebLlmModel(model)) {
       return true;
     }
 
@@ -638,6 +642,19 @@
                 <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
               </div>
 
+              <SettingRow
+                title={i18n.t("settings.provider.webllmEffectivePrompt.title")}
+                description={i18n.t("settings.provider.webllmEffectivePrompt.description")}
+                inset
+              >
+                <textarea
+                  class="settings-textarea webllm-effective-prompt"
+                  rows="8"
+                  readonly
+                  value={webllmConnection.effectiveSystemPrompt}
+                ></textarea>
+              </SettingRow>
+
               <section class="webllm-model-section">
                 <div class="webllm-model-section-header">
                   <span>{i18n.t("settings.provider.browserModels", { count: webllmConnection.models.length })}</span>
@@ -648,6 +665,7 @@
                       <article
                         class="webllm-model-row"
                         class:webllm-model-row-selected={isSelectedWebLlmModel(model)}
+                        class:webllm-model-row-disabled={!model.selectable}
                       >
                         <button
                           class="webllm-model-select"
@@ -658,6 +676,10 @@
                             busy ||
                             (load.busy && !model.browserEmbedded)}
                           aria-pressed={isSelectedWebLlmModel(model)}
+                          aria-describedby={model.disabledReason || model.disabledHelp
+                            ? `webllm-model-disabled-${model.value}`
+                            : undefined}
+                          title={model.disabledReason}
                           onclick={() => handleWebLlmModelSelect(model)}
                         >
                           <div class="webllm-model-icon">
@@ -682,6 +704,19 @@
                             </span>
                           {/if}
                         </button>
+                        {#if model.disabledReason || model.disabledHelp}
+                          <p
+                            class="webllm-model-disabled-help"
+                            id={`webllm-model-disabled-${model.value}`}
+                          >
+                            {#if model.disabledReason}
+                              <strong>{model.disabledReason}</strong>
+                            {/if}
+                            {#if model.disabledHelp}
+                              <span>{model.disabledHelp}</span>
+                            {/if}
+                          </p>
+                        {/if}
                         {#if isSelectedWebLlmModel(model) && model.action}
                           <button
                             class="settings-action-button webllm-model-action"

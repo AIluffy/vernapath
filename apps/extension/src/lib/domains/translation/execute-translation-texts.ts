@@ -108,6 +108,18 @@ function normalizeExecutionError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function resolveCandidateSourceLanguage(
+  plan: TranslationRoutePlan,
+  candidate: TranslationFallbackRouteCandidate,
+): string | undefined {
+  const candidateSourceLanguage = candidate.providerContext.sourceLanguage?.trim();
+  if (candidateSourceLanguage && candidateSourceLanguage !== "auto") {
+    return candidateSourceLanguage;
+  }
+
+  return plan.request.sourceLanguage;
+}
+
 function createFailedExecutionResult(
   plan: TranslationRoutePlan,
   attemptedProviders: LatestRouteTraceAttempt[],
@@ -186,6 +198,7 @@ async function executeCandidateTexts(
     throw new Error(`Missing translation provider ${candidate.providerId}`);
   }
 
+  const sourceLanguage = resolveCandidateSourceLanguage(plan, candidate);
   let executionResult: ExecutionDispatchResult | undefined;
   if (provider.translateBatch && pendingTexts.length > 1) {
     const providerStartedAt = nowMs();
@@ -194,7 +207,7 @@ async function executeCandidateTexts(
       executionResult = await dispatchExecutionTranslateBatch(
         {
           providerId: candidate.providerId,
-          sourceLanguage: plan.request.sourceLanguage,
+          sourceLanguage,
           targetLanguage: plan.request.targetLanguage,
           texts: pendingTexts,
         },
@@ -218,7 +231,7 @@ async function executeCandidateTexts(
         lastExecutionResult = await dispatchExecutionTranslate(
           {
             providerId: candidate.providerId,
-            sourceLanguage: plan.request.sourceLanguage,
+            sourceLanguage,
             targetLanguage: plan.request.targetLanguage,
             text,
           },

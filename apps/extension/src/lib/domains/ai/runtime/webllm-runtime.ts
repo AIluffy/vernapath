@@ -12,6 +12,10 @@ import {
   DEFAULT_WEBLLM_MODEL,
   DEFAULT_WEBLLM_TRANSLATION_PROMPT,
 } from "~/lib/domains/translation/provider-definitions";
+import {
+  createTranslationSystemPrompt,
+  createTranslationUserMessage,
+} from "~/lib/domains/ai/providers/translation-prompt";
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
 import {
   getStoredWebLlmRuntimeState,
@@ -394,14 +398,8 @@ export async function translateWithWebLlmRuntime(
 ): Promise<AiTranslateResult> {
   const result = await generateWithWebLlmRuntime(
     {
-      system: input.prompt ?? DEFAULT_WEBLLM_TRANSLATION_PROMPT,
-      prompt: [
-        `Target language: ${input.targetLang}`,
-        input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
-        input.text,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      system: createTranslationSystemPrompt(input, DEFAULT_WEBLLM_TRANSLATION_PROMPT),
+      prompt: createTranslationUserMessage(input),
       model: input.model ?? preferredModel,
     },
     input.model ?? preferredModel,

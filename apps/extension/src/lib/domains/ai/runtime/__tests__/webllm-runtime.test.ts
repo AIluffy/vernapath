@@ -58,4 +58,52 @@ describe("WebLLM background runtime state", () => {
 
     expect(storageMock.setStoredWebLlmRuntimeState).not.toHaveBeenCalled();
   });
+
+  it("keeps WebLLM translation metadata out of the user prompt", async () => {
+    const readyState = {
+      ...runtimeState,
+      state: "ready",
+      transport: "official-engine",
+    } satisfies StoredWebLlmRuntimeState;
+    storageMock.state = readyState;
+    offscreenMock.requestOffscreenTask.mockResolvedValue({
+      task: "webllm.generate",
+      state: readyState,
+      result: {
+        text: "Bonjour",
+        providerId: "webllm",
+        model: runtimeState.model,
+      },
+    });
+    const { translateWithWebLlmRuntime } = await import("../webllm-runtime");
+
+    await expect(
+      translateWithWebLlmRuntime({
+        sourceLang: "en",
+        targetLang: "fr",
+        text: "Hello",
+      }),
+    ).resolves.toEqual({
+      text: "Bonjour",
+      providerId: "webllm",
+      model: runtimeState.model,
+      raw: undefined,
+    });
+
+    expect(offscreenMock.requestOffscreenTask).toHaveBeenCalledWith({
+      task: "webllm.generate",
+      model: runtimeState.model,
+      input: expect.objectContaining({
+        system: expect.stringContaining("Target language: fr."),
+        prompt: "Hello",
+      }),
+    });
+    const task = offscreenMock.requestOffscreenTask.mock.calls[0]?.[0] as {
+      input?: { system?: string; prompt?: string };
+    };
+    expect(task.input?.system).toContain("Source language: en.");
+    expect(task.input?.system).toContain("Return only the translated text.");
+    expect(task.input?.prompt).not.toContain("Target language");
+    expect(task.input?.prompt).not.toContain("Source language");
+  });
 });

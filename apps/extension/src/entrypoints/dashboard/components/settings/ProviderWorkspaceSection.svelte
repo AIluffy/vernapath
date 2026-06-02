@@ -71,6 +71,11 @@
   }
 
   async function selectProvider(providerId: string) {
+    const card = value.cards.find((item) => item.providerId === providerId);
+    if (card?.selectable === false) {
+      return;
+    }
+
     selectedProviderOverride = providerId;
     await actions.onSelectedProviderChange(toFallbackProviderId(providerId));
   }
@@ -240,6 +245,8 @@
       modelSummary: getProviderModelSummary(card),
       connected: card.connected,
       inUse: card.isSelectedFallback,
+      selectable: card.selectable,
+      disabledReason: card.disabledReason,
       connectLabel: connectButtonLabel(card),
       connectDisabled: shouldDisableConnectButton(card),
     };

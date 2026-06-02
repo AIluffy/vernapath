@@ -5,7 +5,6 @@ import type {
 } from "~/lib/domains/language/types";
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
-import { matchLocaleLoose } from "~/lib/domains/language/normalization/locale-matcher";
 import {
   createWasmNmtRuntimeLoadModel,
   createWebLlmRuntimeLoadModel,
@@ -28,6 +27,10 @@ import {
   getTranslationProviderById,
   type TranslationProviderId,
 } from "~/lib/domains/translation/providers/base";
+import {
+  TARTU_NLP_PROVIDER_ID,
+  resolveTartuNlpPairSupport,
+} from "~/lib/domains/translation/providers/tartu-nlp-language-pairs";
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 
 export interface FloatingProviderOption {
@@ -83,21 +86,6 @@ interface FloatingProviderSettingsModelOptions {
   sourceLanguage?: string;
   targetLanguage?: string;
 }
-
-const TARTU_NLP_PROVIDER_ID: TranslationProviderId = "tartu-nlp";
-const TARTU_NLP_SUPPORTED_LANGUAGES = [
-  "en",
-  "et",
-  "de",
-  "lt",
-  "lv",
-  "fi",
-  "ru",
-  "no",
-  "hu",
-  "se",
-] as const;
-const TARTU_NLP_SUPPORTED_LANGUAGE_LABEL = TARTU_NLP_SUPPORTED_LANGUAGES.join(", ");
 
 const FLOATING_FALLBACK_PROVIDER_ORDER: readonly TranslationProviderId[] = [
   "ollama",
@@ -200,38 +188,17 @@ export function createFloatingProviderModelLoadPlan(
   };
 }
 
-function isTartuNlpLanguageSupported(language: string | undefined): boolean {
-  return Boolean(matchLocaleLoose(language, [...TARTU_NLP_SUPPORTED_LANGUAGES]));
-}
-
 function createTartuNlpCompatibility(
   sourceLanguage: string | undefined,
   targetLanguage: string | undefined,
 ): FloatingProviderCompatibility | undefined {
-  const normalizedSourceLanguage = sourceLanguage?.trim() || "auto";
-  const normalizedTargetLanguage = targetLanguage?.trim();
-  if (!normalizedTargetLanguage) {
-    return undefined;
-  }
-
-  const pairLabel = `${normalizedSourceLanguage} -> ${normalizedTargetLanguage}`;
-  const supportedDetail = `It supports only ${TARTU_NLP_SUPPORTED_LANGUAGE_LABEL} and requires a detected source language.`;
-
-  if (
-    normalizedSourceLanguage === "auto" ||
-    !isTartuNlpLanguageSupported(normalizedSourceLanguage) ||
-    !isTartuNlpLanguageSupported(normalizedTargetLanguage)
-  ) {
-    return {
-      compatible: false,
-      detail: `TartuNLP cannot translate ${pairLabel}. ${supportedDetail}`,
-    };
-  }
-
-  return {
-    compatible: true,
-    detail: `TartuNLP can translate ${pairLabel}.`,
-  };
+  const support = resolveTartuNlpPairSupport(sourceLanguage, targetLanguage);
+  return support
+    ? {
+        compatible: support.supported,
+        detail: support.reason,
+      }
+    : undefined;
 }
 
 function createSelectedProviderCompatibility(

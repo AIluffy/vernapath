@@ -37,4 +37,18 @@ describe("provider row click target", () => {
     expect(getCssRule(appStylesSource, ".provider-row-radio")).toContain("rounded-full");
     expect(getCssRule(appStylesSource, ".provider-row-connect")).toContain("z-10");
   });
+
+  it("supports disabled provider selection with a visible reason", () => {
+    expect(providerRowSource).toContain("selectable = true");
+    expect(providerRowSource).toContain("disabledReason");
+    expect(providerRowSource).toContain("disabled={!selectable}");
+    expect(providerRowSource).toContain("data-disabled={!selectable}");
+    expect(providerRowSource).toContain("provider-row-disabled-reason");
+    expect(providerRowSource).toContain("selectable && !selected");
+
+    expect(getCssRule(appStylesSource, '.provider-row[data-disabled="true"]')).toContain(
+      "opacity-70",
+    );
+    expect(getCssRule(appStylesSource, ".provider-row-disabled-reason")).toContain("col-span-full");
+  });
 });

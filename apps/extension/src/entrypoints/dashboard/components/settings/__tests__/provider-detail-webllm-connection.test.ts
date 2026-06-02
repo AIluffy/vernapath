@@ -55,8 +55,18 @@ describe("provider detail WebLLM connection panel", () => {
     expect(connectionSource).toContain("onclick={cancelWebLlmLoad}");
     expect(connectionSource).toContain('field.control === "textarea"');
     expect(connectionSource).toContain('class="settings-textarea"');
+    expect(connectionSource).toContain("webllmConnection.effectiveSystemPrompt");
+    expect(connectionSource).toContain("webllm-effective-prompt");
     expect(connectionSource).toContain('model.icon === "sparkles"');
     expect(connectionSource).toContain("<Sparkles");
+  });
+
+  it("does not render the internal WebLLM user prompt preview", () => {
+    const connectionSource = getConnectionAccordionSource();
+
+    expect(connectionSource).not.toContain("singleTranslationUserPrompt");
+    expect(connectionSource).not.toContain("webllmUserPrompt");
+    expect(connectionSource).not.toContain("webllm-user-prompt-preview");
   });
 
   it("keeps WebLLM model loading controls out of the connect dialog", () => {
@@ -92,6 +102,18 @@ describe("provider detail WebLLM connection panel", () => {
     expect(listStyles).toContain("max-height:");
     expect(listStyles).toContain("scrollbar-gutter: stable");
     expect(listStyles).toContain("@apply grid gap-2 overflow-auto");
+  });
+
+  it("renders disabled WebLLM model rows with setup guidance", () => {
+    const connectionSource = getConnectionAccordionSource();
+
+    expect(connectionSource).toContain("webllm-model-row-disabled");
+    expect(connectionSource).toContain("model.disabledReason");
+    expect(connectionSource).toContain("model.disabledHelp");
+    expect(connectionSource).toContain("webllm-model-disabled-help");
+    expect(connectionSource).toContain("aria-describedby=");
+    expect(appCssSource).toContain(".webllm-model-row-disabled");
+    expect(appCssSource).toContain(".webllm-model-disabled-help");
   });
 
   it("keeps WebLLM cancel and refresh controls clickable during model loading", () => {
