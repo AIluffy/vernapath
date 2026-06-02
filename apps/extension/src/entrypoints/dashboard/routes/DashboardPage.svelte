@@ -40,15 +40,37 @@
   type NoticeAction = DashboardNotice["actions"][number];
 
   const REFRESH_INTERVAL_MS = 8_000;
-  const relativeTimeFormat =
-    typeof Intl !== "undefined" && "RelativeTimeFormat" in Intl
-      ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
-      : null;
 
   let { navigate, i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
   let summary = $state<DashboardSummary | null>(null);
   let pendingAction = $state("");
   let updateMessage = $state("");
+  const relativeTimeFormat = $derived.by(() =>
+    typeof Intl !== "undefined" && "RelativeTimeFormat" in Intl
+      ? new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto" })
+      : null,
+  );
+  const overviewCards = $derived(summary ? buildOverviewCards(summary) : []);
+  const readyTone = $derived(summary ? getReadyTone(summary) : "neutral");
+  const dashboardStatusLabel = $derived(summary ? getDashboardStatusLabel(summary) : "");
+  const currentSiteLabel = $derived(
+    summary
+      ? summary.emptyState
+        ? i18n.t("dashboard.site.none")
+        : getCurrentSiteLabel(summary.topBar.targetUrl)
+      : "",
+  );
+  const targetLanguageLabel = $derived(
+    summary ? getLanguageLabel(summary.settings.defaultTargetLanguage) : "",
+  );
+  const heroTitle = $derived(summary ? getHeroTitle(summary) : "");
+  const heroCopy = $derived(summary ? getHeroCopy(summary) : "");
+  const routeSummary = $derived(summary ? getRouteSummary(summary) : "");
+  const primaryActionLabel = $derived(summary ? getPrimaryActionLabel(summary) : "");
+  const generatedAtTitle = $derived(summary ? formatTime(summary.generatedAt) : "");
+  const generatedAtRelativeTime = $derived(
+    summary ? formatRelativeTime(summary.generatedAt) : "",
+  );
 
   function formatTime(value?: string): string {
     if (!value) {
@@ -56,7 +78,7 @@
     }
 
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString(i18n.locale);
   }
 
   function formatRelativeTime(value?: string): string {
@@ -407,15 +429,52 @@
   onMount(() => {
     void loadSummary(true);
 
-    const interval = window.setInterval(() => {
-      void loadSummary();
-    }, REFRESH_INTERVAL_MS);
+    let interval: number | null = null;
 
-    const handleFocus = () => {
-      void loadSummary();
+    const shouldPoll = () =>
+      document.visibilityState === "visible" && document.hasFocus();
+
+    const startPolling = () => {
+      if (interval !== null || !shouldPoll()) {
+        return;
+      }
+
+      interval = window.setInterval(() => {
+        void loadSummary();
+      }, REFRESH_INTERVAL_MS);
     };
 
+    const stopPolling = () => {
+      if (interval === null) {
+        return;
+      }
+
+      window.clearInterval(interval);
+      interval = null;
+    };
+
+    const refreshAndStartPolling = () => {
+      void loadSummary();
+      startPolling();
+    };
+
+    const handleFocus = () => {
+      refreshAndStartPolling();
+    };
+
+    const handleVisibilityChange = () => {
+      if (shouldPoll()) {
+        refreshAndStartPolling();
+        return;
+      }
+
+      stopPolling();
+    };
+
+    startPolling();
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("blur", stopPolling);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown }>,
@@ -430,8 +489,10 @@
     const stopTabSync = registerDashboardTabSync(loadSummary);
 
     return () => {
-      window.clearInterval(interval);
+      stopPolling();
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("blur", stopPolling);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       browser.storage.onChanged.removeListener(handleStorageChange);
       stopTabSync();
     };
@@ -457,19 +518,19 @@
   <section class="current-page-hero">
     <div class="current-page-hero-main">
       <div class="current-page-hero-meta">
-        <StatusBadge label={getDashboardStatusLabel(summary)} tone={getReadyTone(summary)} />
-        <span>{summary.emptyState ? i18n.t("dashboard.site.none") : getCurrentSiteLabel(summary.topBar.targetUrl)}</span>
+        <StatusBadge label={dashboardStatusLabel} tone={readyTone} />
+        <span>{currentSiteLabel}</span>
       </div>
 
       <div>
-        <h2>{getHeroTitle(summary)}</h2>
-        <p>{getHeroCopy(summary)}</p>
+        <h2>{heroTitle}</h2>
+        <p>{heroCopy}</p>
       </div>
 
       <div class="current-page-route">
-        <span>{getRouteSummary(summary)}</span>
+        <span>{routeSummary}</span>
         <strong>
-          {summary.pageSummary.currentLanguage} -> {getLanguageLabel(summary.settings.defaultTargetLanguage)}
+          {summary.pageSummary.currentLanguage} -> {targetLanguageLabel}
         </strong>
       </div>
     </div>
@@ -481,7 +542,7 @@
         disabled={Boolean(pendingAction)}
         onclick={() => summary && runPrimaryAction(summary)}
       >
-        {getPrimaryActionLabel(summary)}
+        {primaryActionLabel}
       </button>
 
       <button
@@ -522,7 +583,7 @@
   {/if}
 
   <section class="dashboard-summary-grid" aria-label={i18n.t("dashboard.summary.aria")}>
-    {#each buildOverviewCards(summary) as card (card.title)}
+    {#each overviewCards as card (card.title)}
       <article class="dashboard-summary-card" data-tone={getCardClasses(card.tone)}>
         <p class="dashboard-summary-card-label">{card.title}</p>
         <p class="dashboard-summary-card-primary">{card.primary}</p>
@@ -544,10 +605,10 @@
           tone={summary.notices.length === 0 ? "success" : "warning"}
         />
       </div>
-      <p title={formatTime(summary.generatedAt)}>
+      <p title={generatedAtTitle}>
         {i18n.t("dashboard.diagnostics.versionLastChecked", {
           version: appConfig.version,
-          time: formatRelativeTime(summary.generatedAt),
+          time: generatedAtRelativeTime,
         })}
       </p>
     </div>
