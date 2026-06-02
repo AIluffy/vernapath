@@ -5,7 +5,11 @@ import type {
 } from "~/lib/domains/language/types";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
-import { clearTabSessionViaProxy, updateTabSessionViaProxy } from "~/lib/platform/storage/local";
+import {
+  clearTabSessionViaProxy,
+  shouldProxySharedStateMutation,
+  updateTabSessionViaProxy,
+} from "~/lib/platform/storage/local";
 import { getStoredTabSessionStates, setStoredTabSessionStates } from "~/lib/platform/storage/state";
 
 export interface TabRuntimeSessionState {
@@ -36,30 +40,6 @@ export interface TabRuntimeSessionState {
 
 const MAX_TAB_SESSIONS = 30;
 const tabSessions = new Map<number, TabRuntimeSessionState>();
-
-type RuntimeMessagingGlobal = typeof globalThis & {
-  browser?: Pick<typeof browser, "runtime">;
-  chrome?: {
-    runtime?: {
-      sendMessage?: unknown;
-    };
-  };
-};
-
-function getRuntimeMessagingGlobal(): RuntimeMessagingGlobal {
-  return globalThis as RuntimeMessagingGlobal;
-}
-
-function hasRuntimeSendMessage(): boolean {
-  const runtimeGlobal = getRuntimeMessagingGlobal();
-  return Boolean(
-    runtimeGlobal.browser?.runtime?.sendMessage || runtimeGlobal.chrome?.runtime?.sendMessage,
-  );
-}
-
-function shouldProxySharedStateMutation(): boolean {
-  return typeof document !== "undefined" && hasRuntimeSendMessage();
-}
 
 function sortSessionsByRecency(sessions: TabRuntimeSessionState[]): TabRuntimeSessionState[] {
   return [...sessions].sort((left, right) => right.lastUpdatedAt.localeCompare(left.lastUpdatedAt));

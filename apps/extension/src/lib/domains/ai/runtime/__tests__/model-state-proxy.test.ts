@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/platform/storage/local", () => ({
   sendStorageProxyMessage: mocks.sendStorageProxyMessage,
+  shouldProxySharedStateMutation: () => true,
   upsertAiProviderStateViaProxy: (state: unknown) =>
     mocks.sendStorageProxyMessage({
       type: "storage.local.proxy",

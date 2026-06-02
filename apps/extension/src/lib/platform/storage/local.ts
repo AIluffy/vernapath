@@ -43,8 +43,20 @@ interface ChromeApi {
   };
 }
 
+type BrowserRuntimeGlobal = typeof globalThis & {
+  browser?: Pick<typeof browser, "runtime">;
+};
+
 function getChromeApi(): ChromeApi | undefined {
   return (globalThis as typeof globalThis & { chrome?: ChromeApi }).chrome;
+}
+
+export function shouldProxySharedStateMutation(): boolean {
+  const browserApi = (globalThis as BrowserRuntimeGlobal).browser;
+  return (
+    typeof document !== "undefined" &&
+    (Boolean(browserApi?.runtime?.sendMessage) || Boolean(getChromeApi()?.runtime?.sendMessage))
+  );
 }
 
 function getDirectLocalStorage(): StorageAreaLike | null {

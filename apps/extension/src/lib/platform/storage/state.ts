@@ -17,6 +17,7 @@ import {
   storageLocalGet,
   storageLocalRemove,
   storageLocalSet,
+  shouldProxySharedStateMutation,
   updateExtensionStateViaProxy,
 } from "~/lib/platform/storage/local";
 
@@ -107,18 +108,6 @@ export async function getExtensionState(): Promise<ExtensionState> {
     ...DEFAULT_EXTENSION_STATE,
     ...(stored[STORAGE_KEYS.state] as Partial<ExtensionState> | undefined),
   };
-}
-
-function shouldProxySharedStateMutation(): boolean {
-  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  return (
-    typeof document !== "undefined" &&
-    (Boolean(browserApi?.runtime?.sendMessage) ||
-      Boolean(
-        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
-          .chrome?.runtime?.sendMessage,
-      ))
-  );
 }
 
 async function updateExtensionStateDirect(patch: Partial<ExtensionState>): Promise<ExtensionState> {

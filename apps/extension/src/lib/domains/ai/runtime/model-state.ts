@@ -1,23 +1,12 @@
 import type { AiProviderId, AiProviderState } from "~/lib/domains/ai/types";
 import {
   clearAiProviderStateViaProxy,
+  shouldProxySharedStateMutation,
   upsertAiProviderStateViaProxy,
 } from "~/lib/platform/storage/local";
 import { getExtensionState, updateExtensionState } from "~/lib/platform/storage/state";
 
 type StoredAiProviderStateMap = Partial<Record<AiProviderId, AiProviderState>>;
-
-function shouldProxySharedStateMutation(): boolean {
-  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  return (
-    typeof document !== "undefined" &&
-    (Boolean(browserApi?.runtime?.sendMessage) ||
-      Boolean(
-        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
-          .chrome?.runtime?.sendMessage,
-      ))
-  );
-}
 
 async function getStoredAiProviderStates(): Promise<StoredAiProviderStateMap> {
   return (await getExtensionState()).aiProviderStates ?? {};

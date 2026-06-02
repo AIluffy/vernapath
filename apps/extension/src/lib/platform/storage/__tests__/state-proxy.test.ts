@@ -12,6 +12,7 @@ vi.mock("~/lib/platform/storage/local", () => ({
   storageLocalSet: mocks.storageLocalSet,
   storageLocalRemove: mocks.storageLocalRemove,
   sendStorageProxyMessage: mocks.sendStorageProxyMessage,
+  shouldProxySharedStateMutation: () => true,
   updateExtensionStateViaProxy: (patch: unknown) =>
     mocks
       .sendStorageProxyMessage({

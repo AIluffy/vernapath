@@ -17,6 +17,7 @@ import { incrementMetric } from "~/lib/support/shared/metrics";
 import {
   clearRecipeCacheViaProxy,
   removeRecipeCacheViaProxy,
+  shouldProxySharedStateMutation,
   upsertRecipeCacheViaProxy,
 } from "~/lib/platform/storage/local";
 import { getStoredRecipeCache, setStoredRecipeCache } from "~/lib/platform/storage/state";
@@ -27,18 +28,6 @@ const DEFAULT_MIN_RECIPE_CONFIDENCE = 0.78;
 const VERIFIED_RECIPE_MIN_CONFIDENCE = 0.86;
 
 const recipeCache = new Map<string, SiteLanguageRecipe>();
-
-function shouldProxySharedStateMutation(): boolean {
-  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  return (
-    typeof document !== "undefined" &&
-    (Boolean(browserApi?.runtime?.sendMessage) ||
-      Boolean(
-        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
-          .chrome?.runtime?.sendMessage,
-      ))
-  );
-}
 
 export function createRecipePathPattern(pathname: string): string {
   const segments = pathname.split("/").filter(Boolean);

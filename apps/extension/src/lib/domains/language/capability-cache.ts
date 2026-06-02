@@ -2,6 +2,7 @@ import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/domains
 import {
   clearCapabilityCacheViaProxy,
   removeCapabilityCacheViaProxy,
+  shouldProxySharedStateMutation,
   upsertCapabilityCacheViaProxy,
 } from "~/lib/platform/storage/local";
 import { getStoredCapabilityCache, setStoredCapabilityCache } from "~/lib/platform/storage/state";
@@ -23,18 +24,6 @@ export interface CachedSiteCapabilityEntry {
 }
 
 const capabilityCache = new Map<string, CachedSiteCapabilityEntry>();
-
-function shouldProxySharedStateMutation(): boolean {
-  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  return (
-    typeof document !== "undefined" &&
-    (Boolean(browserApi?.runtime?.sendMessage) ||
-      Boolean(
-        (globalThis as typeof globalThis & { chrome?: { runtime?: { sendMessage?: unknown } } })
-          .chrome?.runtime?.sendMessage,
-      ))
-  );
-}
 
 function createPathnamePattern(pathname: string): string {
   const segments = pathname.split("/").filter(Boolean);
