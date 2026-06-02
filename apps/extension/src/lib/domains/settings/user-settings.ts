@@ -2,7 +2,7 @@ import appConfig from "~/app.config";
 import { resolveDefaultTargetLanguage } from "~/lib/domains/language/language-preferences";
 import type { ThemePreference, UserSettings } from "./types";
 
-export function normalizeThemePreference(value: string | undefined): ThemePreference {
+function normalizeThemePreference(value: string | undefined): ThemePreference {
   if (value === "light" || value === "dark") {
     return value;
   }

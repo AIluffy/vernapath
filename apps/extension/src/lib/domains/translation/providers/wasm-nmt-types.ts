@@ -49,7 +49,7 @@ export interface BergamotRuntimeOptions {
 
 export type BergamotProgressHandler = (patch: Partial<StoredWasmNmtRuntimeState>) => Promise<void>;
 
-export interface BergamotWorkerCallsite {
+interface BergamotWorkerCallsite {
   message: string;
   stack?: string;
 }

@@ -20,7 +20,7 @@ import {
   updateExtensionStateViaProxy,
 } from "~/lib/platform/storage/local";
 
-export interface ProviderStateSnapshot {
+interface ProviderStateSnapshot {
   id: string;
   state: ProviderState;
 }
@@ -53,7 +53,7 @@ export interface ExtensionState {
   runtimeModeState?: RuntimeModeState;
 }
 
-export const DEFAULT_EXTENSION_STATE: ExtensionState = {
+const DEFAULT_EXTENSION_STATE: ExtensionState = {
   lightweightMode: true,
 };
 
@@ -219,7 +219,7 @@ export async function getDismissedDashboardNoticeIds(scope: string): Promise<str
     .map((entry) => entry!.noticeId);
 }
 
-export async function setDismissedDashboardNoticeIds(
+async function setDismissedDashboardNoticeIds(
   dismissedDashboardNoticeIds: string[],
 ): Promise<ExtensionState> {
   return updateExtensionState({
@@ -245,55 +245,6 @@ export async function dismissDashboardNotice(
   }
 
   return setDismissedDashboardNoticeIds([...dismissed, dismissalKey]);
-}
-
-export async function restoreDashboardNotice(
-  noticeId: string,
-  scope: string,
-): Promise<ExtensionState> {
-  const dismissalKey = createDashboardNoticeDismissalKey(noticeId, scope);
-  if (!dismissalKey) {
-    return getExtensionState();
-  }
-
-  const dismissed = await getStoredDismissedDashboardNoticeKeys();
-
-  return setDismissedDashboardNoticeIds(dismissed.filter((value) => value !== dismissalKey));
-}
-
-export async function pruneDismissedDashboardNotices(
-  scope: string,
-  activeNoticeIds: string[],
-): Promise<ExtensionState> {
-  const normalizedScope = normalizeDashboardNoticeScope(scope);
-  if (!normalizedScope) {
-    return getExtensionState();
-  }
-
-  const activeNoticeIdSet = new Set(activeNoticeIds);
-  const dismissed = await getStoredDismissedDashboardNoticeKeys();
-  const nextDismissed = dismissed.filter((value) => {
-    const parsed = parseDashboardNoticeDismissalKey(value);
-
-    if (!parsed) {
-      return false;
-    }
-
-    if (parsed.scope !== normalizedScope) {
-      return true;
-    }
-
-    return activeNoticeIdSet.has(parsed.noticeId);
-  });
-
-  if (
-    nextDismissed.length === dismissed.length &&
-    nextDismissed.every((value, index) => value === dismissed[index])
-  ) {
-    return getExtensionState();
-  }
-
-  return setDismissedDashboardNoticeIds(nextDismissed);
 }
 
 export async function getStoredCapabilityCache(): Promise<

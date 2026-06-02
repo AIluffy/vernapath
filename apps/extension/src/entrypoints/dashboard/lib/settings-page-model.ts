@@ -1155,10 +1155,6 @@ function getProviderGroupMessageKey(
       label: "settings.provider.group.remoteLlm.label",
       description: "settings.provider.group.remoteLlm.description",
     },
-    developer: {
-      label: "settings.provider.group.developer.label",
-      description: "settings.provider.group.developer.description",
-    },
   };
 
   return keyByGroupId[groupId][field];

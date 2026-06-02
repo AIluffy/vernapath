@@ -40,9 +40,7 @@ export function isRecipeSiteDisabled(
   return Boolean(host && settings.disabledRecipeHosts.includes(host));
 }
 
-export async function setDisabledRecipeHosts(
-  disabledRecipeHosts: string[],
-): Promise<SettingsState> {
+async function setDisabledRecipeHosts(disabledRecipeHosts: string[]): Promise<SettingsState> {
   return updateSettings({
     disabledRecipeHosts: dedupe(disabledRecipeHosts.filter(Boolean)),
   });

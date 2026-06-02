@@ -1,24 +1,7 @@
 import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { LlmDetectorOutput } from "~/lib/support/shared/llm-detector-schema";
-import type {
-  RecipeCacheOptions,
-  SiteLanguageRecipe,
-  SiteRecipeSource,
-} from "~/lib/domains/language/recipe-types";
+import type { RecipeCacheOptions, SiteLanguageRecipe } from "~/lib/domains/language/recipe-types";
 import { setCachedRecipe } from "~/lib/domains/language/recipe-cache";
-
-export async function generateRecipeFromCapability(options: {
-  url: string;
-  capability: SiteLanguageCapability;
-  probes: DetectionProbeResult[];
-  source?: SiteRecipeSource;
-  cacheOptions?: RecipeCacheOptions;
-}): Promise<SiteLanguageRecipe | null> {
-  return setCachedRecipe(options.url, options.capability, options.probes, {
-    ...options.cacheOptions,
-    source: options.source,
-  });
-}
 
 export async function generateRecipeFromLlmResult(options: {
   url: string;

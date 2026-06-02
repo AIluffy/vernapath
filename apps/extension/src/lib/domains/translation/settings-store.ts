@@ -44,7 +44,7 @@ export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = {
   wasmNmtAutoInitialize: false,
 };
 
-export type FallbackTranslationPatch = Omit<
+type FallbackTranslationPatch = Omit<
   Partial<FallbackTranslationSettings>,
   "selection" | "providerConfigs"
 > & {
@@ -138,7 +138,7 @@ export async function getTranslationSettings(): Promise<TranslationSettings> {
   return normalizeTranslationSettings(await getSettingsDocument());
 }
 
-export async function updateTranslationSettings(
+async function updateTranslationSettings(
   patch: Partial<Omit<TranslationSettings, "fallbackTranslation">> & {
     fallbackTranslation?: FallbackTranslationPatch;
   },
@@ -162,24 +162,6 @@ export async function updateTranslationSettings(
       result: nextSettings,
     };
   });
-}
-
-export async function resetTranslationSettings(): Promise<TranslationSettings> {
-  return updateSettingsDocument((document) => {
-    const nextSettings = normalizeTranslationSettings(undefined);
-
-    return {
-      settings: {
-        ...document,
-        ...nextSettings,
-      },
-      result: nextSettings,
-    };
-  });
-}
-
-export async function getFallbackTranslationSettings(): Promise<FallbackTranslationSettings> {
-  return (await getTranslationSettings()).fallbackTranslation;
 }
 
 export function getProviderSettingsEntry(

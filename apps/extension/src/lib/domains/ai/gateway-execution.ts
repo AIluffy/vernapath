@@ -1,15 +1,7 @@
 import { isRetryableError, withTimeout } from "~/lib/domains/ai/execution-timeout";
 import { createAiModelRef } from "~/lib/domains/ai/model-ref";
 import { getFreshHealthSnapshot } from "~/lib/domains/ai/provider-health";
-import type {
-  AiGatewayExecutionResult,
-  AiProviderHealthSnapshot,
-  ResolvedAiExecutionConfig,
-} from "~/lib/domains/ai/types";
-
-export type GatewayExecutionCandidate = ResolvedAiExecutionConfig & {
-  health?: AiProviderHealthSnapshot | null;
-};
+import type { AiGatewayExecutionResult, ResolvedAiExecutionConfig } from "~/lib/domains/ai/types";
 
 export function createGatewayExecutionResult(
   fallbackModelId: string,
@@ -24,40 +16,6 @@ export function createGatewayExecutionResult(
     text: result.text,
     raw: result.raw,
   };
-}
-
-export async function executeWithGatewayFallback<T>(
-  candidates: GatewayExecutionCandidate[],
-  retryCount: number,
-  executeCandidate: (candidate: GatewayExecutionCandidate) => Promise<T>,
-): Promise<T> {
-  let lastError: unknown;
-
-  for (const candidate of candidates) {
-    const health = candidate.health ?? (await getFreshHealthSnapshot(candidate));
-    if (health.status !== "ready") {
-      lastError = new Error(
-        health.error ?? `${candidate.providerLabel} is not ready for ${candidate.modelRef}.`,
-      );
-      continue;
-    }
-
-    const attempts = Math.max(1, retryCount + 1);
-    for (let attemptIndex = 0; attemptIndex < attempts; attemptIndex += 1) {
-      try {
-        return await withTimeout(candidate.timeoutMs, () => executeCandidate(candidate));
-      } catch (error: unknown) {
-        lastError = error;
-        if (!isRetryableError(error) || attemptIndex >= attempts - 1) {
-          break;
-        }
-      }
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("No AI gateway candidate could complete the request.");
 }
 
 export async function executeResolvedProviderWithRetry<T>(

@@ -4,7 +4,7 @@ import type { TranslationProviderId } from "./base";
 
 export const TARTU_NLP_PROVIDER_ID: TranslationProviderId = "tartu-nlp";
 
-export const TARTU_NLP_SUPPORTED_LANGUAGES = [
+const TARTU_NLP_SUPPORTED_LANGUAGES = [
   "en",
   "et",
   "de",
@@ -17,7 +17,7 @@ export const TARTU_NLP_SUPPORTED_LANGUAGES = [
   "se",
 ] as const;
 
-export const TARTU_NLP_SUPPORTED_LANGUAGE_LABEL = TARTU_NLP_SUPPORTED_LANGUAGES.join(", ");
+const TARTU_NLP_SUPPORTED_LANGUAGE_LABEL = TARTU_NLP_SUPPORTED_LANGUAGES.join(", ");
 
 function isTartuNlpLanguageSupported(language: string | undefined): boolean {
   return Boolean(matchLocaleLoose(language, [...TARTU_NLP_SUPPORTED_LANGUAGES]));

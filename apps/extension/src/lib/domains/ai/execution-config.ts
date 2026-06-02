@@ -138,10 +138,6 @@ function getSyntheticProviderLabel(providerId: string): string {
     return "LM Studio";
   }
 
-  if (providerId === "mock") {
-    return "Mock AI";
-  }
-
   return providerId;
 }
 

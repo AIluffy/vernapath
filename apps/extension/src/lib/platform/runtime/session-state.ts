@@ -81,7 +81,7 @@ async function persistSessions(): Promise<void> {
   await setStoredTabSessionStates(pruneSessions(snapshot));
 }
 
-export async function hydrateTabSessionState(tabId?: number): Promise<void> {
+async function hydrateTabSessionState(tabId?: number): Promise<void> {
   const stored = await getStoredTabSessionStates();
 
   for (const session of Object.values(stored)) {
@@ -102,18 +102,6 @@ export async function getTabSessionState(tabId: number): Promise<TabRuntimeSessi
   }
 
   return tabSessions.get(tabId) ?? null;
-}
-
-export async function findTabSessionStateByUrl(
-  url: string,
-): Promise<TabRuntimeSessionState | null> {
-  if (tabSessions.size === 0) {
-    await hydrateTabSessionState();
-  }
-
-  const matched = Array.from(tabSessions.values()).find((session) => session.url === url);
-
-  return matched ?? null;
 }
 
 export async function listTabSessionStates(): Promise<TabRuntimeSessionState[]> {

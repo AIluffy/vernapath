@@ -1,5 +1,4 @@
 import {
-  dedupeAiProviderIds,
   DEFAULT_AI_PROVIDER_PRIORITY,
   getConfiguredAiProviderOrder,
 } from "~/lib/domains/ai/capabilities";
@@ -9,10 +8,7 @@ import {
   dispatchExecutionProviderTask,
   dispatchExecutionTranslate,
 } from "~/lib/support/execution-providers/dispatcher";
-import {
-  getExecutionProviderById,
-  listExecutionProvidersByCapability,
-} from "~/lib/support/execution-providers/registry";
+import { getExecutionProviderById } from "~/lib/support/execution-providers/registry";
 
 function normalizeProviderStatusError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -110,18 +106,8 @@ function toAiProvider(providerId: AiProviderId): AiProvider | null {
   };
 }
 
-export function registerAiProvider(_provider: AiProvider): void {
-  // AI providers now derive from the execution provider fact source.
-}
-
-export function getAiProviderById(providerId: AiProviderId): AiProvider | null {
+function getAiProviderById(providerId: AiProviderId): AiProvider | null {
   return toAiProvider(providerId);
-}
-
-export function getRegisteredAiProviders(): AiProvider[] {
-  return listExecutionProvidersByCapability("generate-text")
-    .map((provider) => toAiProvider(provider.id as AiProviderId))
-    .filter((provider): provider is AiProvider => provider !== null);
 }
 
 export async function getAiProviderStates(
@@ -140,27 +126,4 @@ export async function getAiProviderStates(
       ? result.value
       : createFailedProviderState(providers[index]!.id, result.reason),
   );
-}
-
-export async function getBestAvailableAiProvider(
-  preferredProviderIds: readonly AiProviderId[] = DEFAULT_AI_PROVIDER_PRIORITY,
-): Promise<AiProvider | null> {
-  const orderedProviderIds = dedupeAiProviderIds([
-    ...preferredProviderIds,
-    ...DEFAULT_AI_PROVIDER_PRIORITY,
-  ]);
-
-  for (const providerId of orderedProviderIds) {
-    const provider = getAiProviderById(providerId);
-    if (!provider) {
-      continue;
-    }
-
-    const state = await provider.getStatus();
-    if (state.available) {
-      return provider;
-    }
-  }
-
-  return null;
 }

@@ -10,9 +10,7 @@ import {
   type BrowserTargetCapabilities,
 } from "~/lib/platform/browser/target";
 import { getCapabilityCacheSnapshot } from "~/lib/domains/language/capability-cache";
-import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/domains/language/orchestrator";
 import { getRecipeCacheSnapshot } from "~/lib/domains/language/recipe-cache";
-import { getLocaleLabel } from "~/lib/domains/language/normalization/locale-matcher";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import {
   listTabSessionStates,
@@ -25,10 +23,7 @@ import {
   buildProviderSummaries,
   type ProviderSummary,
 } from "~/lib/support/observability/provider-summary";
-import {
-  getRegisteredTranslationProviders,
-  type TranslationProviderId,
-} from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import {
   getFallbackTranslationProviderIds,
   getSelectedFallbackProviderId,
@@ -44,7 +39,6 @@ import {
   storeRecentProviderSummary,
   type RecentProviderSummary,
 } from "~/lib/platform/storage/state";
-import { filterRuntimeProviderIds } from "~/lib/platform/runtime/feature-flags";
 import { getMetricsSnapshot, type MetricsSnapshot } from "~/lib/support/shared/metrics";
 import {
   buildReleaseChecklist,
@@ -61,7 +55,7 @@ import {
   type RuntimeTabCapabilityState,
 } from "~/lib/support/observability/runtime-tab-context";
 
-export type { ProviderId, ProviderSummary } from "~/lib/support/observability/provider-summary";
+export type { ProviderSummary } from "~/lib/support/observability/provider-summary";
 
 export interface RuntimeSummary {
   generatedAt: string;
@@ -156,23 +150,6 @@ export interface RuntimeSummary {
   } | null;
   recentProviderSummary?: RecentProviderSummary;
 }
-
-export const TARGET_LANGUAGE_OPTIONS = [...DEFAULT_FALLBACK_LANGUAGE_CODES].map((code) => ({
-  code,
-  label: getLocaleLabel(code),
-}));
-
-export const FALLBACK_PROVIDER_OPTIONS: Array<{
-  value: TranslationProviderId;
-  label: string;
-}> = getRegisteredTranslationProviders()
-  .filter((provider) => filterRuntimeProviderIds([provider.id]).length > 0)
-  .map((provider) => ({
-    value: provider.id,
-    label: provider.meta.label,
-  }));
-
-export const PROVIDER_PRIORITY_OPTIONS = FALLBACK_PROVIDER_OPTIONS.map((option) => option.value);
 
 function createNeutralPermissionSummary(): PermissionStatusSummary {
   return {

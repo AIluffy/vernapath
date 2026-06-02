@@ -20,7 +20,6 @@ import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { createLogger } from "~/lib/support/shared/logger";
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
-export const DEFAULT_OLLAMA_MODEL = "llama3.2:3b";
 
 const logger = createLogger("ollama-provider");
 
@@ -115,7 +114,7 @@ export function toOllamaApiEndpoint(baseUrl: string): string {
   return `${normalizeOllamaRootBaseUrl(baseUrl)}${OLLAMA_API_PATH_SUFFIX}`;
 }
 
-export function normalizeOllamaContextWindow(value: unknown): number | undefined {
+function normalizeOllamaContextWindow(value: unknown): number | undefined {
   const parsedValue =
     typeof value === "string" && value.trim()
       ? Number(value)
@@ -141,7 +140,7 @@ function trimFixedNumber(value: string): string {
   return value.replace(/\.0+$/, "").replace(/(\.\d*[1-9])0+$/, "$1");
 }
 
-export function formatOllamaModelSize(sizeBytes: number | undefined): string | undefined {
+function formatOllamaModelSize(sizeBytes: number | undefined): string | undefined {
   if (typeof sizeBytes !== "number") {
     return undefined;
   }
@@ -291,7 +290,7 @@ async function readOllamaModelList(
   return payload?.models ?? [];
 }
 
-export async function listOllamaDownloadedModels(baseUrl: string): Promise<OllamaModelMetadata[]> {
+async function listOllamaDownloadedModels(baseUrl: string): Promise<OllamaModelMetadata[]> {
   const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
   const models = await readOllamaModelList(normalizedBaseUrl, "/api/tags");
   return dedupeModelMetadata(
@@ -301,9 +300,7 @@ export async function listOllamaDownloadedModels(baseUrl: string): Promise<Ollam
   );
 }
 
-export async function listOllamaRunningModels(
-  baseUrl: string,
-): Promise<OllamaRunningModelMetadata[]> {
+async function listOllamaRunningModels(baseUrl: string): Promise<OllamaRunningModelMetadata[]> {
   const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
   const models = await readOllamaModelList(normalizedBaseUrl, "/api/ps");
   return dedupeModelMetadata(
@@ -321,7 +318,7 @@ async function listOllamaCompatibleModelNames(normalizedBaseUrl: string): Promis
   );
 }
 
-export async function listOllamaModels(baseUrl: string): Promise<string[]> {
+async function listOllamaModels(baseUrl: string): Promise<string[]> {
   const normalizedBaseUrl = normalizeOllamaRootBaseUrl(baseUrl);
   const models = new Set<string>();
 

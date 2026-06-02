@@ -13,7 +13,7 @@ import {
   type TranslationTransport,
 } from "~/lib/domains/translation-runtime";
 
-export const ANYLANG_PROVIDER_FAMILY = "anylang";
+const ANYLANG_PROVIDER_FAMILY = "anylang";
 export const TRANSLATION_PROVIDER_CAPABILITY_DEFAULT_ENABLED = "defaultEnabled";
 export const TRANSLATION_PROVIDER_CAPABILITY_EXPERIMENTAL = "experimental";
 export const TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL =

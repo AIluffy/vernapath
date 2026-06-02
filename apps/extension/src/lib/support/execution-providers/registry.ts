@@ -15,7 +15,7 @@ function ensureBuiltinExecutionProviders(): void {
   }
 }
 
-export function registerExecutionProvider(provider: ExecutionProvider): void {
+function registerExecutionProvider(provider: ExecutionProvider): void {
   providers.set(provider.id, provider);
 }
 
@@ -29,10 +29,6 @@ export function getExecutionProviderById(
 export function getRegisteredExecutionProviders(): ExecutionProvider[] {
   ensureBuiltinExecutionProviders();
   return Array.from(providers.values());
-}
-
-export function listExecutionProviderIds(): ExecutionProviderId[] {
-  return getRegisteredExecutionProviders().map((provider) => provider.id);
 }
 
 export function listExecutionProvidersByCapability(

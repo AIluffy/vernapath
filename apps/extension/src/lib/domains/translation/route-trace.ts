@@ -1,6 +1,6 @@
 import type { LatestRouteTrace, TranslationResult } from "~/lib/domains/translation/types";
 
-export interface RouteAttemptSummary {
+interface RouteAttemptSummary {
   providerId: string;
   providerLabel: string;
   reasonCode: string;
@@ -202,7 +202,7 @@ function cloneAttempt(trace: LatestRouteTrace["attempts"][number]) {
   return { ...trace };
 }
 
-export function cloneLatestRouteTrace(
+function cloneLatestRouteTrace(
   trace: LatestRouteTrace | undefined | null,
 ): LatestRouteTrace | undefined {
   if (!trace) {
@@ -215,7 +215,7 @@ export function cloneLatestRouteTrace(
   };
 }
 
-export function updateLatestRouteTrace(
+function updateLatestRouteTrace(
   trace: LatestRouteTrace | undefined | null,
   patch: Partial<LatestRouteTrace>,
 ): LatestRouteTrace | undefined {

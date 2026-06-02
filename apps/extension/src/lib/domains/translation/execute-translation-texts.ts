@@ -16,7 +16,7 @@ import type { TranslationRoutePlan } from "./plan-translation-route";
 
 const logger = createLogger("translation-execution");
 
-export interface PendingTranslationCacheWrite {
+interface PendingTranslationCacheWrite {
   originalText: string;
   translatedText: string;
   providerId: TranslationProviderId;

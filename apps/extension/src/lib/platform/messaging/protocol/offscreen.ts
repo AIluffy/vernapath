@@ -54,12 +54,12 @@ export type OffscreenTaskPayload =
       providerContext?: Partial<TranslationProviderContext>;
     };
 
-export interface OffscreenTaskMessage {
+interface OffscreenTaskMessage {
   type: "offscreen.task";
   payload: OffscreenTaskPayload;
 }
 
-export interface OffscreenTaskLocalMessage {
+interface OffscreenTaskLocalMessage {
   type: "offscreen.task.local";
   payload: OffscreenTaskPayload;
 }

@@ -100,7 +100,7 @@ const FLOATING_FALLBACK_PROVIDER_ORDER: readonly TranslationProviderId[] = [
   "libretranslate",
 ] as const;
 
-const FLOATING_EXCLUDED_PROVIDER_IDS = new Set<TranslationProviderId>(["gateway", "mock"]);
+const FLOATING_EXCLUDED_PROVIDER_IDS = new Set<TranslationProviderId>(["gateway"]);
 
 const FLOATING_FALLBACK_PROVIDER_COPY: Partial<
   Record<TranslationProviderId, Pick<FloatingProviderOption, "label" | "description">>

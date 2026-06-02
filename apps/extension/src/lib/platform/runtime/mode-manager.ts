@@ -36,7 +36,7 @@ function getFailureStreakKey(
   return `${kind}FailureStreak`;
 }
 
-export async function getRuntimeModeState(): Promise<RuntimeModeState> {
+async function getRuntimeModeState(): Promise<RuntimeModeState> {
   const state = await getExtensionState();
   return {
     ...DEFAULT_MODE_STATE,

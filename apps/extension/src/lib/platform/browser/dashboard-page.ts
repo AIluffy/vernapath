@@ -1,4 +1,4 @@
-export const DASHBOARD_PAGE_ROUTES = ["dashboard", "settings"] as const;
+const DASHBOARD_PAGE_ROUTES = ["dashboard", "settings"] as const;
 
 export type DashboardPageRoute = (typeof DASHBOARD_PAGE_ROUTES)[number];
 

@@ -1,9 +1,3 @@
-import type { AiProviderState } from "~/lib/domains/ai/types";
-import { toExecutionProviderStatusFromAiState } from "~/lib/support/execution-providers/catalog";
-import {
-  dispatchExecutionTranslate,
-  dispatchExecutionTranslateBatch,
-} from "~/lib/support/execution-providers/dispatcher";
 import {
   getExecutionProviderById,
   getRegisteredExecutionProviders,
@@ -18,7 +12,6 @@ import type {
   ExecutionProvider,
   ExecutionProviderContext,
   ExecutionProviderId,
-  ExecutionProviderKind,
   ExecutionProviderStatus,
 } from "~/lib/support/execution-providers/types";
 import {
@@ -26,16 +19,13 @@ import {
   resolveAnylangTransport,
 } from "~/lib/domains/translation/providers/anylang/base";
 import type {
-  TranslationBatchRequest,
   TranslationLanguagePair,
   TranslationPairSupportResult,
-  TranslationTaskKind,
   TranslationTransport,
 } from "~/lib/domains/translation-runtime/index.js";
 
 export type ProviderState = ExecutionProviderStatus["state"];
 export type TranslationProviderId = ExecutionProviderId;
-export type TranslationProviderKind = ExecutionProviderKind;
 export type TranslationProviderStatus = ExecutionProviderStatus;
 export type ProviderPairSupportResult = TranslationPairSupportResult;
 export type TranslationProviderContext = ExecutionProviderContext;
@@ -60,12 +50,6 @@ function isTranslationProvider(provider: ExecutionProvider): boolean {
 export function isManagedAiTranslationProviderId(providerId: TranslationProviderId): boolean {
   const provider = getTranslationProviderById(providerId);
   return provider ? hasExecutionCapability(provider, "generate-text") : false;
-}
-
-export function toTranslationProviderStatusFromAiState(
-  state: AiProviderState,
-): TranslationProviderStatus {
-  return toExecutionProviderStatusFromAiState(state);
 }
 
 export function normalizeRegisteredTranslationProviderId(
@@ -95,55 +79,10 @@ export function listRegisteredTranslationProviderIds(): TranslationProviderId[] 
   return getRegisteredTranslationProviders().map((provider) => provider.id);
 }
 
-export async function translateWithRegisteredTranslationProvider(
-  providerId: TranslationProviderId,
-  request: {
-    sourceLanguage?: string;
-    targetLanguage: string;
-    text: string;
-  },
-  context?: TranslationProviderContext,
-): Promise<string> {
-  const result = await dispatchExecutionTranslate(
-    {
-      providerId,
-      sourceLanguage: request.sourceLanguage,
-      targetLanguage: request.targetLanguage,
-      text: request.text,
-    },
-    context,
-  );
-
-  return result.texts[0] ?? request.text;
-}
-
-export async function translateBatchWithRegisteredTranslationProvider(
-  providerId: TranslationProviderId,
-  request: TranslationBatchRequest,
-  context?: TranslationProviderContext,
-): Promise<string[]> {
-  const result = await dispatchExecutionTranslateBatch(
-    {
-      providerId,
-      sourceLanguage: request.sourceLanguage,
-      targetLanguage: request.targetLanguage,
-      texts: request.texts,
-    },
-    context,
-  );
-
-  return result.texts;
-}
-
 export function getTranslationProviderSelectionLabel(
   providerId: TranslationProviderId,
 ): string | undefined {
   return getTranslationProviderById(providerId)?.meta.label;
-}
-
-export function isAnylangTranslationProvider(providerId: TranslationProviderId): boolean {
-  const provider = getTranslationProviderById(providerId);
-  return provider ? isAnylangProviderMeta(provider.meta) : false;
 }
 
 export function getTranslationProviderTransport(
@@ -229,4 +168,4 @@ export function getTranslationProviderVariant(
   return segments.join("|");
 }
 
-export type { TranslationLanguagePair, TranslationTaskKind };
+export type { TranslationLanguagePair };

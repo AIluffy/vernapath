@@ -1,4 +1,3 @@
-import { filterRuntimeProviderIds } from "~/lib/platform/runtime/feature-flags";
 import type { ExecutionProviderLoadPolicy } from "~/lib/support/execution-providers/types";
 import {
   getTranslationProviderDefinition,
@@ -22,7 +21,7 @@ export interface TranslationProviderUserConfig {
   registryUrl?: string;
 }
 
-export interface FallbackTranslationSelection {
+interface FallbackTranslationSelection {
   selectedProviderId: TranslationProviderId;
   selectedModel?: string;
 }
@@ -48,9 +47,9 @@ function normalizeContextWindow(value: number | undefined): number | undefined {
   return contextWindow >= 512 ? contextWindow : undefined;
 }
 
-export function getRuntimeTranslationProviderIds(): TranslationProviderId[] {
-  return filterRuntimeProviderIds(
-    listBuiltinTranslationProviderDefinitions().map((definition) => definition.id),
+function getRuntimeTranslationProviderIds(): TranslationProviderId[] {
+  return listBuiltinTranslationProviderDefinitions().map(
+    (definition) => definition.id,
   ) as TranslationProviderId[];
 }
 
@@ -84,7 +83,7 @@ function normalizeTransportSelection(
   return defaultConfig?.transport ?? supportedTransports[0];
 }
 
-export function getDefaultFallbackProviderConfig(
+function getDefaultFallbackProviderConfig(
   providerId: TranslationProviderId,
 ): TranslationProviderUserConfig {
   const definition = getTranslationProviderDefinition(providerId);
@@ -255,7 +254,7 @@ export function getFallbackProviderConfig(
   return normalized;
 }
 
-export function getEnabledFallbackProviderIds(
+function getEnabledFallbackProviderIds(
   settings: FallbackTranslationSettings,
 ): TranslationProviderId[] {
   return getRuntimeTranslationProviderIds().filter(

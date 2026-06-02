@@ -7,7 +7,7 @@ import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { getStoredMetrics, setStoredMetrics } from "~/lib/platform/storage/state";
 
-export interface DurationMetricSummary {
+interface DurationMetricSummary {
   count: number;
   totalMs: number;
   maxMs: number;
@@ -15,7 +15,7 @@ export interface DurationMetricSummary {
   avgMs: number;
 }
 
-export interface ProviderSelectionEvent {
+interface ProviderSelectionEvent {
   providerId: TranslationProviderId;
   reason: string;
   createdAt: string;
@@ -51,7 +51,7 @@ export interface TranslationPerformanceSample {
   failureReason?: string;
 }
 
-export interface TranslationPerformanceMetrics {
+interface TranslationPerformanceMetrics {
   recent: TranslationPerformanceSample[];
 }
 

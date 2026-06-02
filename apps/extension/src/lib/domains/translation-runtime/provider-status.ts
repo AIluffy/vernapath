@@ -86,16 +86,3 @@ export function createTranslationProviderStatus(
     capabilities: input.capabilities ?? meta.capabilities,
   };
 }
-
-export function createUnavailableTranslationProviderStatus(
-  meta: TranslationProviderMeta,
-  detail: string,
-  checkedAt?: string | Date,
-): TranslationProviderStatus {
-  return createTranslationProviderStatus(meta, {
-    state: "unavailable",
-    available: false,
-    detail,
-    checkedAt,
-  });
-}

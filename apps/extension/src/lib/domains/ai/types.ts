@@ -4,12 +4,10 @@ import type {
   TranslationTransport,
 } from "~/lib/domains/translation-runtime/index.js";
 import type { ExecutionProviderLoadPolicy } from "~/lib/support/execution-providers/types";
-
-export type BuiltinAiProviderId = "ollama" | "webllm" | "mock";
 export type AiProviderId = string;
 export type AiModelRef = `${string}/${string}`;
 
-export type AiProviderStatus =
+type AiProviderStatus =
   | "ready"
   | "checking"
   | "downloading"
@@ -32,8 +30,8 @@ export type WebLlmRuntimeStatus =
   | "ready"
   | "error";
 
-export type WebLlmRuntimeTransport = "none" | "official-engine" | "placeholder" | "external";
-export type WebLlmRuntimeHost = "none" | "offscreen";
+type WebLlmRuntimeTransport = "none" | "official-engine" | "placeholder" | "external";
+type WebLlmRuntimeHost = "none" | "offscreen";
 export type WebLlmRuntimeLoadSource = "cold-start" | "cache-reused" | "host-rebuild";
 
 export interface WebLlmRuntimeDiagnostics {
@@ -75,7 +73,7 @@ export interface AiMessage {
   content: string;
 }
 
-export type AiResponseFormat =
+type AiResponseFormat =
   | {
       type: "text";
     }
@@ -84,7 +82,7 @@ export type AiResponseFormat =
       schemaName?: string;
     };
 
-export interface AiGenerationTaskConfig {
+interface AiGenerationTaskConfig {
   kind: "general" | "translation" | "structured-detection";
   temperature?: number;
   topP?: number;
@@ -226,7 +224,7 @@ export interface AiDispatcherOptions {
   currentHost?: TranslationExecutionHost;
 }
 
-export interface AiModelOptions {
+interface AiModelOptions {
   temperature?: number;
   topP?: number;
   maxTokens?: number;
@@ -235,7 +233,7 @@ export interface AiModelOptions {
   disabled?: boolean;
 }
 
-export interface AiProviderOptions {
+interface AiProviderOptions {
   baseUrl?: string;
   timeoutMs?: number | false;
   chunkTimeoutMs?: number | false;

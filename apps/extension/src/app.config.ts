@@ -1,4 +1,4 @@
-export interface ExtensionAppConfig {
+interface ExtensionAppConfig {
   name: string;
   shortName: string;
   description: string;

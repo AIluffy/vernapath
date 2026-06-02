@@ -1,4 +1,4 @@
-export interface LocaleDefinition {
+interface LocaleDefinition {
   code: string;
   label: string;
   aliases: string[];
@@ -6,7 +6,7 @@ export interface LocaleDefinition {
   family: string;
 }
 
-export const LOCALE_DEFINITIONS: LocaleDefinition[] = [
+const LOCALE_DEFINITIONS: LocaleDefinition[] = [
   {
     code: "de",
     label: "German",

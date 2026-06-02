@@ -106,7 +106,7 @@ export async function getAiCredentialStore(): Promise<AiCredentialStore> {
   );
 }
 
-export async function updateAiCredentialStore(
+async function updateAiCredentialStore(
   patch: Partial<AiCredentialStore>,
 ): Promise<AiCredentialStore> {
   const nextStore = normalizeCredentialStore({

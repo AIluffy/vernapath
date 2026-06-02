@@ -18,7 +18,7 @@ export interface DashboardDiagnosticsInput {
   };
 }
 
-export interface DiagnosticsProviderSummary {
+interface DiagnosticsProviderSummary {
   id: ProviderSummary["id"];
   name: string;
   state: ProviderSummary["state"];
@@ -30,7 +30,7 @@ export interface DiagnosticsProviderSummary {
   configuration: ProviderSummary["configuration"];
 }
 
-export interface DashboardRuntimeDiagnostics {
+interface DashboardRuntimeDiagnostics {
   latestRoute: string;
   selectedProvider?: string;
   selectionReason?: string;

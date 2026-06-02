@@ -45,14 +45,6 @@ export type SwitchStatus = "success" | "partial" | "failed" | "unsupported";
 
 export type LanguageUiStatus = "idle" | "switching" | "success" | "fallback" | "failed";
 
-export type CanonicalLocaleCode = string;
-
-export interface DetectionContext {
-  documentRef: Document;
-  url: string;
-  windowRef: Window;
-}
-
 export interface LanguageAlternateLink {
   code: string;
   href: string;

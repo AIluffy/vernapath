@@ -250,7 +250,7 @@ function createCustomProviderCatalogEntry(
   });
 }
 
-export async function getStoredAiCatalogSnapshot(): Promise<StoredModelsDevCatalog | null> {
+async function getStoredAiCatalogSnapshot(): Promise<StoredModelsDevCatalog | null> {
   const stored = await storageLocalGet<StoredModelsDevCatalog>(STORAGE_KEYS.aiCatalog);
   const snapshot = stored[STORAGE_KEYS.aiCatalog] as StoredModelsDevCatalog | undefined;
   if (!snapshot?.providers || !snapshot?.updatedAt) {
@@ -275,7 +275,7 @@ function isCatalogFresh(updatedAt: string, maxAgeHours: number): boolean {
   return Date.now() - updatedAtMs < maxAgeHours * 60 * 60 * 1000;
 }
 
-export async function fetchModelsDevCatalogSnapshot(): Promise<StoredModelsDevCatalog> {
+async function fetchModelsDevCatalogSnapshot(): Promise<StoredModelsDevCatalog> {
   const response = await fetchWithTimeout(
     MODELS_DEV_CATALOG_URL,
     {

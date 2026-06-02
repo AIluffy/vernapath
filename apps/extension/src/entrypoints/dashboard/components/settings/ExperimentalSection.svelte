@@ -17,7 +17,6 @@
     i18n?: DashboardTranslator;
     providersValue?: ProvidersExperimentalModel;
     cacheValue?: CacheExperimentalModel;
-    mockTranslationEnabled?: boolean;
     onNativeFirstToggle?: (value: boolean) => void | Promise<void>;
     onOpenCurrentPageLauncherHint?: () => void | Promise<void>;
     onTestOllamaConnection?: () => void | Promise<void>;
@@ -27,7 +26,6 @@
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
-    onReselectMockProvider?: () => void | Promise<void>;
     onRefreshAiCatalog?: () => void | Promise<void>;
     onAiSmallModelChange?: (value: string) => void | Promise<void>;
     onAiEnabledProvidersChange?: (value: string) => void | Promise<void>;
@@ -65,7 +63,6 @@
     i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     providersValue,
     cacheValue,
-    mockTranslationEnabled = false,
     onNativeFirstToggle,
     onOpenCurrentPageLauncherHint,
     onTestOllamaConnection,
@@ -75,7 +72,6 @@
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
-    onReselectMockProvider,
     onRefreshAiCatalog,
     onAiSmallModelChange,
     onAiEnabledProvidersChange,
@@ -112,7 +108,6 @@
 {#if variant === "providers" && providersValue}
   <ProvidersExperimentalSection
     value={providersValue}
-    {mockTranslationEnabled}
     {onNativeFirstToggle}
     {onOpenCurrentPageLauncherHint}
     {onTestOllamaConnection}
@@ -122,7 +117,6 @@
     {onInitializeWasm}
     {onRetryWasm}
     {onClearWasmCaches}
-    {onReselectMockProvider}
     {onRefreshAiCatalog}
     {onAiSmallModelChange}
     {onAiEnabledProvidersChange}

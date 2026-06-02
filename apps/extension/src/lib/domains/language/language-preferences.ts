@@ -7,8 +7,8 @@ import {
 } from "~/lib/domains/language/normalization/locale-matcher";
 import { normalizeLocaleCode } from "~/lib/domains/language/normalization/locale-normalizer";
 
-export type LanguageSourceOrigin = "page" | "settings" | "auto";
-export type LanguageTargetOrigin = "settings" | "browser" | "default";
+type LanguageSourceOrigin = "page" | "settings" | "auto";
+type LanguageTargetOrigin = "settings" | "browser" | "default";
 
 export interface BrowserLanguagePreference {
   languages?: readonly string[];

@@ -2,7 +2,7 @@ export type TranslationProviderId = string;
 
 export type TranslationTransport = "local-runtime" | "browser-direct" | "http-api";
 
-export type TranslationTaskKind = "page-fallback" | "batch";
+type TranslationTaskKind = "page-fallback" | "batch";
 export type TranslationProviderState =
   | "checking"
   | "downloading"
@@ -27,7 +27,7 @@ export interface TranslationPairSupportResult {
   reason: string;
 }
 
-export type TranslationProviderCapabilityValue = string | number | boolean | null;
+type TranslationProviderCapabilityValue = string | number | boolean | null;
 
 export interface TranslationProviderCapabilityMap {
   [capability: string]: TranslationProviderCapabilityValue;
@@ -83,25 +83,6 @@ export interface TranslationExecutionProviderRef {
   host: TranslationExecutionHost;
   model?: string;
   baseUrl?: string;
-}
-
-export interface TranslationExecutionRequest {
-  provider: TranslationExecutionProviderRef;
-  sourceLanguage?: string;
-  targetLanguage: string;
-  text: string;
-}
-
-export interface TranslationBatchExecutionRequest {
-  provider: TranslationExecutionProviderRef;
-  sourceLanguage?: string;
-  targetLanguage: string;
-  texts: string[];
-}
-
-export interface TranslationExecutionResult {
-  provider: TranslationExecutionProviderRef;
-  text: string;
 }
 
 export interface TranslationTextRequest {

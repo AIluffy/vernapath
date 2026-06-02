@@ -135,7 +135,7 @@ function createPolicyBlockedProviderEvaluation(
   };
 }
 
-export async function resolveCurrentMode(
+async function resolveCurrentMode(
   settings: Pick<TranslationRouterSettings, "startupMode">,
 ): Promise<"lite" | "enhanced"> {
   const extensionState = await getExtensionState();

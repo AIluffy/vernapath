@@ -1,7 +1,7 @@
 import type { ExecutionProviderLoadPolicy } from "~/lib/support/execution-providers/types";
 import type { TranslationTransport } from "~/lib/domains/translation-runtime/index.js";
 
-export type TranslationProviderConfigFieldType =
+type TranslationProviderConfigFieldType =
   | "boolean"
   | "text"
   | "textarea"

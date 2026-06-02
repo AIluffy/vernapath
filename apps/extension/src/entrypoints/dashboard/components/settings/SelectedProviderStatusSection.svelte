@@ -6,7 +6,6 @@
 
   interface Props {
     value: ProvidersExperimentalModel;
-    mockTranslationEnabled?: boolean;
     onTestOllamaConnection?: () => void | Promise<void>;
     onRefreshOllamaModels?: () => void | Promise<void>;
     onInitializeWebLlm?: () => void | Promise<void>;
@@ -14,12 +13,10 @@
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
-    onReselectMockProvider?: () => void | Promise<void>;
   }
 
   let {
     value,
-    mockTranslationEnabled = false,
     onTestOllamaConnection,
     onRefreshOllamaModels,
     onInitializeWebLlm,
@@ -27,7 +24,6 @@
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
-    onReselectMockProvider,
   }: Props = $props();
 
   const selectedProvider = $derived(value.selectedFallbackProvider);
@@ -100,10 +96,6 @@
           </button>
           <button class="settings-action-button" type="button" onclick={() => onClearWasmCaches?.()}>
             Clear cache
-          </button>
-        {:else if mockTranslationEnabled && selectedProvider.id === "mock"}
-          <button class="settings-action-button" type="button" onclick={() => onReselectMockProvider?.()}>
-            Re-select provider
           </button>
         {/if}
       </div>

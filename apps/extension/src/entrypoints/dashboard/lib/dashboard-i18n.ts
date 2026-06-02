@@ -446,9 +446,6 @@ const EN_MESSAGES = {
   "settings.provider.group.remoteLlm.label": "Remote LLM",
   "settings.provider.group.remoteLlm.description":
     "Hosted LLM gateway providers configured by endpoint and model.",
-  "settings.provider.group.developer.label": "Developer",
-  "settings.provider.group.developer.description":
-    "Developer and test providers for validating fallback behavior.",
 
   "settings.option.theme.system": "System",
   "settings.option.theme.light": "Light",
@@ -880,8 +877,6 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.group.remoteApi.description": "托管翻译 API 和精选翻译服务。",
   "settings.provider.group.remoteLlm.label": "远程 LLM",
   "settings.provider.group.remoteLlm.description": "按端点和模型配置的托管 LLM 网关提供方。",
-  "settings.provider.group.developer.label": "开发者",
-  "settings.provider.group.developer.description": "用于验证备用行为的开发和测试提供方。",
   "settings.option.theme.system": "跟随系统",
   "settings.option.theme.light": "浅色",
   "settings.option.theme.dark": "深色",

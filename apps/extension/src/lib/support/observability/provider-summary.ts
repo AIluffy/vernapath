@@ -31,7 +31,7 @@ import {
 import type { TranslationProviderSetupRequirement } from "~/lib/domains/translation-runtime/index.js";
 import { reportSuppressedErrorOnce } from "~/lib/support/shared/errors";
 
-export type ProviderId = TranslationProviderId;
+type ProviderId = TranslationProviderId;
 
 export interface ProviderSummary {
   id: ProviderId;
@@ -323,8 +323,8 @@ function getPairSupport(
 
 function createNativeStatus(nativeSupported: boolean): TranslationProviderStatus {
   return {
-    id: "mock",
-    kind: "mock",
+    id: "native-site-switch",
+    kind: "native-site",
     label: "Native Site Switch",
     description: "",
     transport: "local-runtime",

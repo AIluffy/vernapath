@@ -22,14 +22,9 @@ import {
   TRANSLATION_PROVIDER_CAPABILITY_REQUIRES_CONFIGURED_BASE_URL,
 } from "~/lib/domains/translation/providers/anylang/base";
 
-export type TranslationProviderFamily = string;
-export type TranslationProviderExecutionHost = "background" | "offscreen";
-export type TranslationProviderGroupId =
-  | "local-llm"
-  | "offline"
-  | "remote-api"
-  | "remote-llm"
-  | "developer";
+type TranslationProviderFamily = string;
+type TranslationProviderExecutionHost = "background" | "offscreen";
+export type TranslationProviderGroupId = "local-llm" | "offline" | "remote-api" | "remote-llm";
 
 export interface TranslationProviderPresentation {
   groupId: TranslationProviderGroupId;
@@ -38,7 +33,7 @@ export interface TranslationProviderPresentation {
   sortOrder: number;
 }
 
-export interface TranslationProviderDefinitionDefaultConfig {
+interface TranslationProviderDefinitionDefaultConfig {
   enabled?: boolean;
   transport?: TranslationTransport;
   supportedTransports?: readonly TranslationTransport[];
@@ -78,7 +73,7 @@ export const DEFAULT_WEBLLM_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 export const GEMINI_NANO_WEBLLM_MODEL = "gemini-nano";
 export const DEFAULT_WEBLLM_TRANSLATION_PROMPT =
   "Translate the user-provided text only. Return only the translated result, with no explanation, labels, quotes, or repeated input.";
-export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
+const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
 
 export const TRANSLATION_PROVIDER_GROUPS: Record<
   TranslationProviderGroupId,
@@ -107,12 +102,6 @@ export const TRANSLATION_PROVIDER_GROUPS: Record<
     groupLabel: "Remote LLM",
     groupDescription: "Hosted LLM gateway providers configured by endpoint and model.",
     sortOrder: 40,
-  },
-  developer: {
-    groupId: "developer",
-    groupLabel: "Developer",
-    groupDescription: "Developer and test providers for validating fallback behavior.",
-    sortOrder: 50,
   },
 };
 
@@ -267,24 +256,6 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       requiresConfiguredModel: true,
     },
   },
-  mock: {
-    id: "mock",
-    family: "test",
-    kind: "mock",
-    defaultExecutionHost: "background",
-    defaultConfig: {
-      enabled: true,
-      transport: "local-runtime",
-      supportedTransports: ["local-runtime"],
-    },
-    configSchema: [TRANSPORT_CONFIG_FIELD],
-    summary: {
-      role: "Deterministic test fallback",
-      providerClass: "Provider",
-      level: 1,
-    },
-    presentation: createProviderPresentation("developer", 10),
-  },
 };
 
 for (const definition of CURATED_ANYLANG_PROVIDER_DEFINITIONS) {
@@ -381,10 +352,6 @@ export function listBuiltinTranslationProviderDefinitions(): TranslationProvider
 function inferProviderGroupId(
   definition: TranslationProviderDefinition,
 ): TranslationProviderGroupId {
-  if (definition.kind === "mock" || definition.family === "test") {
-    return "developer";
-  }
-
   if (definition.kind === "wasm-runtime" || definition.family === "nmt") {
     return "offline";
   }

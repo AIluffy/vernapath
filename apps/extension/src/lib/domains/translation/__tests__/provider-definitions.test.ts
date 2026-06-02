@@ -26,9 +26,7 @@ describe("translation provider definitions", () => {
     ).toBe("remote-api");
   });
 
-  it("falls back to Developer for mock providers", () => {
-    expect(
-      getTranslationProviderPresentation(getTranslationProviderDefinition("mock"))?.groupId,
-    ).toBe("developer");
+  it("does not expose a mock provider definition", () => {
+    expect(getTranslationProviderDefinition("mock")).toBeUndefined();
   });
 });

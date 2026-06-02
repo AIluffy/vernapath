@@ -59,11 +59,3 @@ export function normalizeAiModelRefs(values: readonly (string | undefined | null
         Boolean(value) && collection.indexOf(value) === index,
     );
 }
-
-export function getAiModelRefProviderId(modelRef: string | undefined | null): string | undefined {
-  return parseAiModelRef(modelRef)?.providerId;
-}
-
-export function getAiModelRefModelId(modelRef: string | undefined | null): string | undefined {
-  return parseAiModelRef(modelRef)?.modelId;
-}

@@ -20,12 +20,6 @@ function isInjectableUrl(url?: string): boolean {
   return /^(https?:|file:)/.test(url);
 }
 
-export async function hasHostAccess(origin = "<all_urls>"): Promise<boolean> {
-  return browser.permissions.contains({
-    origins: [origin],
-  });
-}
-
 export async function getPermissionStatusSummary(url?: string): Promise<PermissionStatusSummary> {
   const permissions = await browser.permissions.getAll();
   const permissionSet = new Set(permissions.permissions ?? []);

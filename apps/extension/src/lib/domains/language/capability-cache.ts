@@ -228,13 +228,3 @@ export async function getCapabilityCacheSnapshot(): Promise<{
     entries: Object.keys(storedCache).length,
   };
 }
-
-export async function getScopedCapabilityCacheEntryCount(url: string): Promise<number> {
-  const cacheKey = createCapabilityCacheKey(url);
-  if (!cacheKey) {
-    return 0;
-  }
-
-  const storedCache = pruneCapabilityEntries(await getStoredCapabilityCache());
-  return storedCache[cacheKey] ? 1 : 0;
-}

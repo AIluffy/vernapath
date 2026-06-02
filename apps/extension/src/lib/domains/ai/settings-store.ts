@@ -13,7 +13,7 @@ import type {
 
 const DEFAULT_AI_CATALOG_MAX_AGE_HOURS = 24;
 
-export function normalizeAiProviderIds(providerIds: readonly string[] | undefined): string[] {
+function normalizeAiProviderIds(providerIds: readonly string[] | undefined): string[] {
   return (
     providerIds?.filter(
       (providerId, index, collection) =>
@@ -22,7 +22,7 @@ export function normalizeAiProviderIds(providerIds: readonly string[] | undefine
   );
 }
 
-export function normalizeAiProviderOverride(
+function normalizeAiProviderOverride(
   providerOverride: AiProviderOverride | undefined,
 ): AiProviderOverride | undefined {
   if (!providerOverride) {
@@ -60,7 +60,7 @@ export function normalizeAiProviderOverride(
   return normalized;
 }
 
-export function normalizeCustomProviderConfig(
+function normalizeCustomProviderConfig(
   providerId: string,
   config: OpenAiCompatibleProviderConfig | undefined,
 ): OpenAiCompatibleProviderConfig | undefined {
@@ -132,7 +132,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   catalogMaxAgeHours: DEFAULT_AI_CATALOG_MAX_AGE_HOURS,
 };
 
-export function normalizeAiSettings(storedAi: Partial<AiSettings> | undefined): AiSettings {
+function normalizeAiSettings(storedAi: Partial<AiSettings> | undefined): AiSettings {
   return {
     smallModel: normalizeAiModelRef(storedAi?.smallModel) ?? DEFAULT_AI_SETTINGS.smallModel,
     enabledProviders: normalizeAiProviderIds(
@@ -181,20 +181,6 @@ async function updateAiSettings(patch: Partial<AiSettings>): Promise<AiSettings>
       ...currentAi,
       ...patch,
     });
-
-    return {
-      settings: {
-        ...document,
-        ai: nextAi,
-      },
-      result: nextAi,
-    };
-  });
-}
-
-export async function resetAiSettings(): Promise<AiSettings> {
-  return updateSettingsDocument((document) => {
-    const nextAi = normalizeAiSettings(undefined);
 
     return {
       settings: {

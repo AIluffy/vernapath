@@ -1,5 +1,4 @@
 import type {
-  DetectionProbeResult,
   LanguageUiStatus,
   NativeSwitchAttemptResult,
   ResolvedLanguageEntry,
@@ -15,7 +14,7 @@ export interface LanguageResolveMessage {
   };
 }
 
-export interface LanguageResolveLocalMessage {
+interface LanguageResolveLocalMessage {
   type: "language.resolve.local";
   payload?: {
     tabId?: number;
@@ -32,7 +31,7 @@ export interface LanguageSwitchMessage {
   };
 }
 
-export interface LanguageSwitchLocalMessage {
+interface LanguageSwitchLocalMessage {
   type: "language.switch.local";
   payload: {
     targetLanguage: string;
@@ -49,14 +48,14 @@ export interface LanguageStatusMessage {
   };
 }
 
-export interface DashboardOpenMessage {
+interface DashboardOpenMessage {
   type: "dashboard.open";
   payload: {
     route: DashboardPageRoute;
   };
 }
 
-export interface RecipePromoteLocalMessage {
+interface RecipePromoteLocalMessage {
   type: "recipe.promote.local";
 }
 
@@ -114,12 +113,3 @@ export type LanguageMessage =
   | LanguageStatusMessage
   | DashboardOpenMessage
   | RecipePromoteLocalMessage;
-
-export type LanguageResponse =
-  | LanguageResolveResponse
-  | LanguageSwitchResponse
-  | LanguageStatusResponse
-  | DashboardOpenResponse
-  | RecipePromoteLocalResponse;
-
-export type LanguageDetectionProbes = DetectionProbeResult[];

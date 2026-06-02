@@ -1,10 +1,8 @@
 import { createTranslationProviderMeta } from "~/lib/domains/translation-runtime/index.js";
 import type { TranslationProvider } from "~/lib/domains/translation-runtime/index.js";
 import type { AiProvider, AiProviderState } from "~/lib/domains/ai/types";
-import { MOCK_TRANSLATION_ENABLED } from "~/lib/platform/runtime/feature-flags";
 import { gatewayAiProvider } from "~/lib/domains/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/domains/ai/providers/lmstudio";
-import { mockAiProvider } from "~/lib/domains/ai/providers/mock";
 import { ollamaAiProvider } from "~/lib/domains/ai/providers/ollama";
 import { deeplTranslationProvider } from "~/lib/domains/translation/providers/anylang/deepl";
 import { FREE_ANYLANG_TRANSLATION_PROVIDERS } from "~/lib/domains/translation/providers/anylang/free";
@@ -39,20 +37,6 @@ async function loadWebLlmAiProvider(): Promise<LegacyAiProvider> {
 }
 
 const AI_EXECUTION_PROVIDER_META: Record<string, ExecutionProviderMetaDefinition> = {
-  mock: {
-    kind: "mock",
-    meta: createTranslationProviderMeta({
-      id: "mock",
-      label: "Mock Translation",
-      description:
-        "Simple local fallback that rewrites visible text so fallback behavior stays inspectable.",
-      transport: "local-runtime",
-      capabilities: {
-        deterministic: true,
-      },
-    }),
-    executionCapabilities: ["translate-text", "generate-text", "structured-detect"],
-  },
   ollama: {
     kind: "local-server",
     meta: createTranslationProviderMeta({
@@ -326,10 +310,7 @@ function createAiExecutionProvider(
     async supportsPair() {
       return {
         supported: true,
-        reason:
-          providerId === "mock"
-            ? "Mock translation accepts every language pair as a deterministic last resort."
-            : `${definition.meta.label} is treated as broadly capable when the provider is ready.`,
+        reason: `${definition.meta.label} is treated as broadly capable when the provider is ready.`,
       };
     },
     async translate(request, context) {
@@ -499,7 +480,4 @@ export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
   ]),
   createAiExecutionProvider("lmstudio", async () => lmStudioAiProvider),
   createAiExecutionProvider("gateway", async () => gatewayAiProvider),
-  ...(MOCK_TRANSLATION_ENABLED
-    ? [createAiExecutionProvider("mock", async () => mockAiProvider)]
-    : []),
 ];

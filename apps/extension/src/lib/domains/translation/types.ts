@@ -5,12 +5,6 @@ import type {
   TranslationTransport,
 } from "~/lib/domains/translation/providers/base";
 
-export interface TranslationTextRequest {
-  sourceLanguage?: string;
-  targetLanguage: string;
-  text: string;
-}
-
 export interface TranslationRequest {
   sourceLanguage?: string;
   targetLanguage: string;

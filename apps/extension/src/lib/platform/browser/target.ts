@@ -1,4 +1,4 @@
-export type BrowserFamily = "chromium" | "edge" | "firefox" | "unknown";
+type BrowserFamily = "chromium" | "edge" | "firefox" | "unknown";
 
 export interface BrowserTargetCapabilities {
   family: BrowserFamily;
@@ -10,7 +10,7 @@ export interface BrowserTargetCapabilities {
   webllmConstraintNote: string;
 }
 
-export function detectBrowserFamily(): BrowserFamily {
+function detectBrowserFamily(): BrowserFamily {
   const ua = navigator.userAgent;
   if (/Firefox/i.test(ua)) {
     return "firefox";
@@ -34,11 +34,11 @@ export function supportsOffscreen(): boolean {
   return Boolean(chromeApi?.offscreen);
 }
 
-export function supportsSidePanel(): boolean {
+function supportsSidePanel(): boolean {
   return Boolean((browser as typeof browser & { sidePanel?: unknown }).sidePanel);
 }
 
-export function supportsBuiltInAi(): boolean {
+function supportsBuiltInAi(): boolean {
   return Boolean((navigator as Navigator & { ai?: unknown }).ai);
 }
 

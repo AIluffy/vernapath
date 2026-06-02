@@ -61,25 +61,3 @@ export function createTranslationProviderMeta(
     capabilities: input.capabilities ? { ...input.capabilities } : undefined,
   };
 }
-
-export function withTranslationProviderCapabilities(
-  meta: TranslationProviderMeta,
-  capabilities: TranslationProviderCapabilityMap,
-): TranslationProviderMeta {
-  return {
-    ...meta,
-    capabilities: { ...meta.capabilities, ...capabilities },
-  };
-}
-
-export function withTranslationProviderSetupRequirements(
-  meta: TranslationProviderMeta,
-  setupRequirements: TranslationProviderSetupRequirement[],
-): TranslationProviderMeta {
-  return {
-    ...meta,
-    setupRequirements: setupRequirements.map((requirement) =>
-      createTranslationProviderSetupRequirement(requirement),
-    ),
-  };
-}

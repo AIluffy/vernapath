@@ -9,7 +9,6 @@
 
   interface Props {
     value: ProvidersExperimentalModel;
-    mockTranslationEnabled?: boolean;
     onNativeFirstToggle?: (value: boolean) => void | Promise<void>;
     onOpenCurrentPageLauncherHint?: () => void | Promise<void>;
     onTestOllamaConnection?: () => void | Promise<void>;
@@ -19,7 +18,6 @@
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
-    onReselectMockProvider?: () => void | Promise<void>;
     onRefreshAiCatalog?: () => void | Promise<void>;
     onAiSmallModelChange?: (value: string) => void | Promise<void>;
     onAiEnabledProvidersChange?: (value: string) => void | Promise<void>;
@@ -40,7 +38,6 @@
 
   let {
     value,
-    mockTranslationEnabled = false,
     onNativeFirstToggle,
     onOpenCurrentPageLauncherHint,
     onTestOllamaConnection,
@@ -50,7 +47,6 @@
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
-    onReselectMockProvider,
     onRefreshAiCatalog,
     onAiSmallModelChange,
     onAiEnabledProvidersChange,
@@ -78,7 +74,6 @@
 
 <SelectedProviderStatusSection
   {value}
-  {mockTranslationEnabled}
   {onTestOllamaConnection}
   {onRefreshOllamaModels}
   {onInitializeWebLlm}
@@ -86,7 +81,6 @@
   {onInitializeWasm}
   {onRetryWasm}
   {onClearWasmCaches}
-  {onReselectMockProvider}
 />
 
 <AiGatewaySettingsSection

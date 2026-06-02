@@ -3,7 +3,7 @@ import { clamp, uniqueBy } from "~/utils";
 import { LANGUAGE_SWITCH_PRIORITY } from "../normalization/locale-map";
 import { hasActionableLanguages } from "../probe-collection";
 
-export const DETECTOR_WEIGHTS: Record<string, number> = {
+const DETECTOR_WEIGHTS: Record<string, number> = {
   "html-lang": 1.2,
   "dom-language-menu": 1.1,
   hreflang: 0.95,
@@ -13,7 +13,7 @@ export const DETECTOR_WEIGHTS: Record<string, number> = {
   "llm-detector": 0.65,
 };
 
-export const PAGE_LANGUAGE_PRIORITY = [
+const PAGE_LANGUAGE_PRIORITY = [
   "text-sampling",
   "locale-url",
   "locale-query",

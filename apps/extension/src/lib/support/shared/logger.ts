@@ -58,7 +58,7 @@ function enqueueLogMutation(mutator: () => void): Promise<void> {
   return nextMutation;
 }
 
-export function pushRuntimeLog(
+function pushRuntimeLog(
   level: LogLevel,
   scope: string,
   message: string,

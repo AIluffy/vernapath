@@ -1,9 +1,4 @@
-import {
-  dispatchExecutionProviderTask,
-  dispatchExecutionTranslate,
-  dispatchExecutionTranslateBatch,
-} from "~/lib/support/execution-providers/dispatcher";
-import { isRuntimeProviderEnabled } from "~/lib/platform/runtime/feature-flags";
+import { dispatchExecutionProviderTask } from "~/lib/support/execution-providers/dispatcher";
 import type { SettingsState } from "~/lib/domains/settings/store";
 import {
   getProviderSettingsEntry,
@@ -16,8 +11,6 @@ import {
   type TranslationProviderId,
   type TranslationProviderStatus,
 } from "~/lib/domains/translation/providers/base";
-import type { TranslationTextRequest } from "~/lib/domains/translation/types";
-import type { TranslationBatchRequest } from "~/lib/domains/translation-runtime/index.js";
 
 type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsEntry> & {
   loadPolicy?: TranslationProviderContext["loadPolicy"];
@@ -32,10 +25,6 @@ export function getTranslationProviderEnabled(
   providerId: TranslationProviderId,
   settings: Pick<TranslationSettings, "fallbackTranslation">,
 ): boolean {
-  if (!isRuntimeProviderEnabled(providerId)) {
-    return false;
-  }
-
   const provider = getTranslationProviderById(providerId);
   const providerSettings = getProviderSettingsEntry(settings, providerId);
   if (typeof providerSettings.enabled === "boolean") {
@@ -171,63 +160,4 @@ export async function getPassiveTranslationProviderStatus(
   context: TranslationProviderContext,
 ): Promise<TranslationProviderStatus> {
   return getLiveTranslationProviderStatus(providerId, settings, context);
-}
-
-export async function runManagedTranslationProviderTask(
-  task: "provider.get-status" | "provider.initialize" | "provider.warmup",
-  providerId: TranslationProviderId,
-  settings: TranslationProviderSettings,
-  context: TranslationProviderContext,
-): Promise<TranslationProviderStatus> {
-  const provider = getTranslationProviderById(providerId);
-  if (!provider) {
-    throw new Error(`Missing translation provider ${providerId}`);
-  }
-
-  const resolvedContext = {
-    ...context,
-    enabled: resolveProviderEnabled(providerId, settings, context),
-  };
-  if (resolvedContext.enabled === false) {
-    return createDisabledTranslationProviderStatus(providerId, resolvedContext);
-  }
-
-  const result = await dispatchExecutionProviderTask(task, providerId, resolvedContext);
-  return result.status;
-}
-
-export async function translateWithManagedTranslationProvider(
-  providerId: TranslationProviderId,
-  request: TranslationTextRequest,
-  context?: TranslationProviderContext,
-): Promise<string> {
-  const result = await dispatchExecutionTranslate(
-    {
-      providerId,
-      sourceLanguage: request.sourceLanguage,
-      targetLanguage: request.targetLanguage,
-      text: request.text,
-    },
-    context,
-  );
-
-  return result.texts[0] ?? request.text;
-}
-
-export async function translateBatchWithManagedTranslationProvider(
-  providerId: TranslationProviderId,
-  request: TranslationBatchRequest,
-  context?: TranslationProviderContext,
-): Promise<string[]> {
-  const result = await dispatchExecutionTranslateBatch(
-    {
-      providerId,
-      sourceLanguage: request.sourceLanguage,
-      targetLanguage: request.targetLanguage,
-      texts: request.texts,
-    },
-    context,
-  );
-
-  return result.texts;
 }

@@ -3,10 +3,10 @@ import type { AiProviderCredentialEntry, AiProviderOAuthCredential } from "~/lib
 
 export const OPENAI_OAUTH_PROVIDER_ID = "openai";
 export const OPENAI_OAUTH_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
-export const OPENAI_OAUTH_AUTHORIZE_URL = "https://auth.openai.com/oauth/authorize";
-export const OPENAI_OAUTH_TOKEN_URL = "https://auth.openai.com/oauth/token";
-export const OPENAI_OAUTH_ISSUER = "https://auth.openai.com";
-export const OPENAI_OAUTH_SCOPE = "openid profile email offline_access";
+const OPENAI_OAUTH_AUTHORIZE_URL = "https://auth.openai.com/oauth/authorize";
+const OPENAI_OAUTH_TOKEN_URL = "https://auth.openai.com/oauth/token";
+const OPENAI_OAUTH_ISSUER = "https://auth.openai.com";
+const OPENAI_OAUTH_SCOPE = "openid profile email offline_access";
 export const OPENAI_CODEX_BASE_URL = "https://chatgpt.com/backend-api";
 export const OPENAI_CODEX_RESPONSES_PATH = "/codex/responses";
 export const OPENAI_CODEX_ORIGINATOR = "codex_cli_rs";
@@ -51,7 +51,7 @@ interface OpenAiDeviceTokenResponse {
   code_verifier?: string;
 }
 
-export class OpenAiOAuthPopupUnavailableError extends Error {
+class OpenAiOAuthPopupUnavailableError extends Error {
   constructor(message = "OpenAI OAuth popup could not complete with the extension redirect URL.") {
     super(message);
     this.name = "OpenAiOAuthPopupUnavailableError";
@@ -356,7 +356,7 @@ export async function completeOpenAiDeviceAuthorization(
   return oauth;
 }
 
-export function isOpenAiOAuthRefreshRequired(oauth: AiProviderOAuthCredential): boolean {
+function isOpenAiOAuthRefreshRequired(oauth: AiProviderOAuthCredential): boolean {
   if (!oauth.refreshToken) {
     return false;
   }
@@ -365,7 +365,7 @@ export function isOpenAiOAuthRefreshRequired(oauth: AiProviderOAuthCredential): 
   return !Number.isFinite(expiresAt) || expiresAt - Date.now() <= TOKEN_REFRESH_SKEW_MS;
 }
 
-export async function refreshOpenAiOAuthCredential(
+async function refreshOpenAiOAuthCredential(
   oauth: AiProviderOAuthCredential,
 ): Promise<AiProviderOAuthCredential> {
   if (!oauth.refreshToken) {

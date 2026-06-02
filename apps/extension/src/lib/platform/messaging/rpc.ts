@@ -8,11 +8,10 @@ import type {
   OffscreenTaskPayload,
   OffscreenTaskResult,
   ProviderModelsResponse,
-  TranslationRestoreResponse,
 } from "~/lib/platform/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
 
-export async function sendExtensionMessage(message: ExtensionMessage): Promise<ExtensionResponse> {
+async function sendExtensionMessage(message: ExtensionMessage): Promise<ExtensionResponse> {
   return (await browser.runtime.sendMessage(message)) as ExtensionResponse;
 }
 
@@ -51,26 +50,6 @@ export async function requestLanguageSwitch(
   });
   assertSuccess(response);
   return response.data as LanguageOperationPayload;
-}
-
-export async function requestTranslationFallback(payload: {
-  targetLanguage: string;
-  sourceLanguage?: string;
-}): Promise<LanguageOperationPayload> {
-  const response = await sendExtensionMessage({
-    type: "translation.fallback",
-    payload,
-  });
-  assertSuccess(response);
-  return response.data as LanguageOperationPayload;
-}
-
-export async function requestTranslationRestore(): Promise<TranslationRestoreResponse["data"]> {
-  const response = await sendExtensionMessage({
-    type: "translation.restore",
-  });
-  assertSuccess(response);
-  return response.data as TranslationRestoreResponse["data"];
 }
 
 export async function requestOpenDashboard(

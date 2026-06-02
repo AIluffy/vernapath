@@ -32,10 +32,6 @@ export async function getSettingsDocument(): Promise<SettingsDocument> {
   return (await getStoredSettings<SettingsDocument>()) ?? {};
 }
 
-export async function setSettingsDocument(settings: SettingsDocument): Promise<void> {
-  await setStoredSettings(scrubLegacySettingsDocument(settings));
-}
-
 export async function updateSettingsDocument<TResult>(
   updater: (
     currentDocument: SettingsDocument,

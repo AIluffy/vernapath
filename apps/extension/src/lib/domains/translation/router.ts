@@ -20,13 +20,8 @@ import type {
   TranslationRouterContext,
 } from "~/lib/domains/translation/router-types";
 export { clearTranslationRouteInspectionCache } from "~/lib/domains/translation/route-cache";
-export {
-  resolveNativeFirstRoute,
-  resolveSelectedFallbackProvider,
-} from "~/lib/domains/translation/route-policy";
-export type { NativeFirstRouteDecision } from "~/lib/domains/translation/route-policy";
+export { resolveNativeFirstRoute } from "~/lib/domains/translation/route-policy";
 export type {
-  ProviderAttemptTrace,
   TranslationRouteDecision,
   TranslationRouteInspection,
   TranslationRouterContext,
@@ -88,23 +83,6 @@ export async function resolveTranslationProviderRoute(
   );
 }
 
-export async function getFallbackProvider(
-  context?: TranslationRouterContext,
-): Promise<TranslationProviderId> {
-  const routeInput = {
-    sourceLanguage: context?.sourceLanguage,
-    targetLanguage: context?.targetLanguage ?? "en",
-  };
-  const { settings } = await buildResolvedProviderContext(routeInput, context);
-
-  return (
-    await resolveTranslationProviderRoute(routeInput, {
-      ...context,
-      settings,
-    })
-  ).providerId;
-}
-
 export async function getFallbackProviderStatuses(context?: TranslationRouterContext): Promise<
   Array<{
     providerId: TranslationProviderId;
@@ -152,10 +130,4 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
       available: false,
     };
   });
-}
-
-export async function getTranslationProvider(
-  context?: TranslationRouterContext,
-): Promise<TranslationProviderId> {
-  return getFallbackProvider(context);
 }

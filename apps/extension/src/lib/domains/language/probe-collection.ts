@@ -15,7 +15,7 @@ export function hasActionableLanguages(probe: DetectionProbeResult): boolean {
   );
 }
 
-export function normalizeProbeLanguages(probe: DetectionProbeResult): DetectionProbeResult {
+function normalizeProbeLanguages(probe: DetectionProbeResult): DetectionProbeResult {
   return {
     ...probe,
     languages: uniqueBy(

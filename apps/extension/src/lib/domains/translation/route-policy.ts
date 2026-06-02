@@ -195,7 +195,7 @@ export function getProviderAttemptReasonCode(
   return "selected";
 }
 
-export function canRouteWithOnDemandLoad(evaluation: ProviderCandidateEvaluation): boolean {
+function canRouteWithOnDemandLoad(evaluation: ProviderCandidateEvaluation): boolean {
   return (
     evaluation.status.kind === "wasm-runtime" &&
     evaluation.status.state === "download-required" &&

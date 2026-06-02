@@ -54,10 +54,6 @@ function createScope(url: string): string {
   }
 }
 
-export function createTranslationCacheScope(url: string): string {
-  return createScope(url);
-}
-
 function encodeDigestHex(digest: ArrayBuffer): string {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -240,32 +236,6 @@ export async function getCachedTranslationResults(
   return results;
 }
 
-export async function setCachedTranslationResult(
-  url: string,
-  text: string,
-  targetLanguage: string,
-  providerId: string,
-  providerVariant: string,
-  translatedText: string,
-  maxEntries = 200,
-): Promise<CachedTranslationResultEntry> {
-  const [entry] = await setCachedTranslationResults(
-    [
-      {
-        url,
-        text,
-        targetLanguage,
-        providerId,
-        providerVariant,
-        translatedText,
-      },
-    ],
-    maxEntries,
-  );
-
-  return entry!;
-}
-
 export async function setCachedTranslationResults(
   inputs: readonly TranslationCacheWriteInput[],
   maxEntries = 200,
@@ -296,15 +266,6 @@ export async function getTranslationCacheSnapshot(): Promise<{
   return {
     entries: Array.from(translationCache.values()).filter(isFreshEntry).length,
   };
-}
-
-export async function getTranslationCacheScopeEntryCount(url: string): Promise<number> {
-  await hydrateTranslationCache();
-  const scope = createScope(url);
-
-  return Array.from(translationCache.values()).filter(
-    (entry) => isFreshEntry(entry) && entry.scope === scope,
-  ).length;
 }
 
 export async function clearTranslationCache(): Promise<void> {

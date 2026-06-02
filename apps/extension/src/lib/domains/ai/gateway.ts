@@ -18,7 +18,6 @@ import {
 import {
   createGatewayExecutionResult,
   executeResolvedProviderWithRetry,
-  executeWithGatewayFallback,
 } from "~/lib/domains/ai/gateway-execution";
 import { getFreshHealthSnapshot } from "~/lib/domains/ai/provider-health";
 import type {
@@ -36,45 +35,6 @@ import { getAiSettings } from "~/lib/domains/ai/settings-store";
 export { refreshAiGatewayProviderHealth } from "~/lib/domains/ai/provider-health";
 
 const BACKGROUND_HOSTED_AI_PROVIDER_IDS = new Set(["gateway", "lmstudio", "ollama"]);
-
-export async function translateTextsWithAiGatewayCandidate(
-  candidate: AiGatewayCandidate,
-  input: {
-    sourceLanguage?: string;
-    targetLanguage: string;
-    texts: string[];
-  },
-  options: {
-    retryCount?: number;
-  } = {},
-): Promise<AiGatewayExecutionResult & { texts: string[] }> {
-  const retryCount = options.retryCount ?? 0;
-  const texts: string[] = [];
-
-  for (const text of input.texts) {
-    const result = await executeWithGatewayFallback(
-      [candidate],
-      retryCount,
-      async (resolvedCandidate) =>
-        executeResolvedTranslationCandidate(resolvedCandidate, {
-          sourceLang: input.sourceLanguage,
-          targetLang: input.targetLanguage,
-          text,
-          model: resolvedCandidate.modelId,
-        }),
-    );
-
-    texts.push(result.text);
-  }
-
-  return {
-    providerId: candidate.providerId,
-    modelRef: candidate.modelRef,
-    modelId: candidate.modelId,
-    text: texts[0] ?? "",
-    texts,
-  };
-}
 
 export async function inspectAiGatewayCandidates(options: {
   task: "translation" | "structured-detection" | "general";

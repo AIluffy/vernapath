@@ -9,7 +9,6 @@ import type {
   StorageLocalProxyResponse,
   StorageRemoveKeys,
 } from "~/lib/platform/messaging/protocol";
-import type { AiProviderState } from "~/lib/domains/ai/types";
 import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { RecipeCacheOptions, SiteRecipeSource } from "~/lib/domains/language/recipe-types";
 import type { TabRuntimeSessionState } from "~/lib/platform/runtime/session-state";
@@ -105,7 +104,7 @@ function getDirectLocalStorage(): StorageAreaLike | null {
   };
 }
 
-export async function sendStorageProxyMessage(
+async function sendStorageProxyMessage(
   message: StorageLocalProxyMessage,
 ): Promise<StorageLocalProxyResponse> {
   const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
@@ -293,5 +292,3 @@ export async function clearAiProviderStateViaProxy(): Promise<void> {
     operation: "ai-provider-state.clear",
   } satisfies AiProviderStateClearCommand);
 }
-
-export type { AiProviderState };

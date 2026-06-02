@@ -1,13 +1,5 @@
-export function noop(): void {
-  return undefined;
-}
-
 export function dedupe<T>(items: readonly T[]): T[] {
   return Array.from(new Set(items));
-}
-
-export function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
 }
 
 export function uniqueBy<T, TValue>(items: T[], getValue: (item: T) => TValue): T[] {

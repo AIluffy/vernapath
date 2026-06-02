@@ -270,11 +270,6 @@ export function createSettingsActionHandlers(
         clearWasmNmtCachesAction,
         "WASM NMT cached language pairs cleared.",
       ),
-      onReselectMockProvider: bindAction(
-        "Mock provider",
-        () => saveSelectedFallbackProviderValue("mock"),
-        "Mock provider selected.",
-      ),
       onRefreshAiCatalog: bindAction("AI catalog", refreshAiCatalogAction, "AI catalog refreshed."),
       onAiSmallModelChange: bindAction(
         "AI small model",

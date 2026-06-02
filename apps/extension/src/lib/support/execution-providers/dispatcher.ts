@@ -102,7 +102,7 @@ async function resolveExecutionContext(
   };
 }
 
-export function resolveExecutionHost(
+function resolveExecutionHost(
   providerId: ExecutionProviderId,
   providerMeta?: { capabilities?: Record<string, unknown> },
 ): ExecutionDispatchResult["executionHost"] {

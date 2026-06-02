@@ -19,15 +19,8 @@ function shouldProxySharedStateMutation(): boolean {
   );
 }
 
-export async function getStoredAiProviderStates(): Promise<StoredAiProviderStateMap> {
+async function getStoredAiProviderStates(): Promise<StoredAiProviderStateMap> {
   return (await getExtensionState()).aiProviderStates ?? {};
-}
-
-export async function getStoredAiProviderState(
-  providerId: AiProviderId,
-): Promise<AiProviderState | null> {
-  const states = await getStoredAiProviderStates();
-  return states[providerId] ?? null;
 }
 
 export async function setStoredAiProviderState(state: AiProviderState): Promise<void> {

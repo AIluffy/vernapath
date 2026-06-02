@@ -7,7 +7,7 @@ import {
 import { EXTENSION_UI_ROOT_SELECTOR, isInsideExtensionUi } from "~/lib/platform/dom/extension-ui";
 import { normalizeWhitespace } from "~/utils";
 
-export const PAGE_TRANSLATION_ALLOWED_ATTRIBUTES = [
+const PAGE_TRANSLATION_ALLOWED_ATTRIBUTES = [
   "title",
   "alt",
   "placeholder",
@@ -15,7 +15,7 @@ export const PAGE_TRANSLATION_ALLOWED_ATTRIBUTES = [
   "aria-label",
 ] as const;
 
-export const PAGE_TRANSLATION_IGNORED_SELECTORS = [
+const PAGE_TRANSLATION_IGNORED_SELECTORS = [
   "meta",
   "link",
   "script",

@@ -2,8 +2,8 @@ import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 
-export type ReleaseChecklistSeverity = "blocking" | "warning";
-export type ReleaseChecklistStatus = "ready" | "needs-review" | "blocked";
+type ReleaseChecklistSeverity = "blocking" | "warning";
+type ReleaseChecklistStatus = "ready" | "needs-review" | "blocked";
 
 export interface ReleaseChecklistItem {
   id: string;

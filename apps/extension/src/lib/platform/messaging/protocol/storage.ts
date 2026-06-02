@@ -8,72 +8,72 @@ export type StorageGetKeys = string | string[] | Record<string, unknown> | null 
 export type StorageRemoveKeys = string | string[];
 export type StorageItems = Record<string, unknown>;
 
-export interface StorageLocalGetCommand {
+interface StorageLocalGetCommand {
   operation: "get";
   keys?: StorageGetKeys;
 }
 
-export interface StorageLocalSetCommand {
+interface StorageLocalSetCommand {
   operation: "set";
   items: StorageItems;
 }
 
-export interface StorageLocalRemoveCommand {
+interface StorageLocalRemoveCommand {
   operation: "remove";
   keys: StorageRemoveKeys;
 }
 
-export interface ExtensionStatePatchCommand {
+interface ExtensionStatePatchCommand {
   operation: "extension-state.patch";
   patch: Partial<ExtensionState>;
 }
 
-export interface ExtensionStateUpdateCommand {
+interface ExtensionStateUpdateCommand {
   operation: "extension-state.update";
   patch: Partial<ExtensionState>;
 }
 
-export interface TabSessionPatchCommand {
+interface TabSessionPatchCommand {
   operation: "tab-session.patch";
   tabId: number;
   patch: Partial<TabRuntimeSessionState>;
 }
 
-export interface TabSessionUpdateCommand {
+interface TabSessionUpdateCommand {
   operation: "tab-session.update";
   tabId: number;
   patch: Partial<TabRuntimeSessionState>;
 }
 
-export interface TabSessionClearCommand {
+interface TabSessionClearCommand {
   operation: "tab-session.clear";
   tabId: number;
 }
 
-export interface CapabilityCacheSetCommand {
+interface CapabilityCacheSetCommand {
   operation: "capability-cache.set";
   url: string;
   capability: SiteLanguageCapability;
   probes?: DetectionProbeResult[];
 }
 
-export interface CapabilityCacheUpsertCommand {
+interface CapabilityCacheUpsertCommand {
   operation: "capability-cache.upsert";
   url: string;
   capability: SiteLanguageCapability;
   probes?: DetectionProbeResult[];
 }
 
-export interface CapabilityCacheRemoveCommand {
+interface CapabilityCacheRemoveCommand {
   operation: "capability-cache.remove";
   url: string;
 }
 
-export interface CapabilityCacheClearCommand {
+interface CapabilityCacheClearCommand {
   operation: "capability-cache.clear";
 }
 
-export interface RecipeCacheSetCommand {
+interface RecipeCacheSetCommand {
   operation: "recipe-cache.set";
   url: string;
   capability: SiteLanguageCapability;
@@ -81,7 +81,7 @@ export interface RecipeCacheSetCommand {
   options?: RecipeCacheOptions & { source?: SiteRecipeSource };
 }
 
-export interface RecipeCacheUpsertCommand {
+interface RecipeCacheUpsertCommand {
   operation: "recipe-cache.upsert";
   url: string;
   capability: SiteLanguageCapability;
@@ -89,21 +89,21 @@ export interface RecipeCacheUpsertCommand {
   options?: RecipeCacheOptions & { source?: SiteRecipeSource };
 }
 
-export interface RecipeCacheRemoveCommand {
+interface RecipeCacheRemoveCommand {
   operation: "recipe-cache.remove";
   url: string;
 }
 
-export interface RecipeCacheClearCommand {
+interface RecipeCacheClearCommand {
   operation: "recipe-cache.clear";
 }
 
-export interface AiProviderStateUpsertCompatCommand {
+interface AiProviderStateUpsertCompatCommand {
   operation: "extension-state.ai-provider.upsert";
   state: AiProviderState;
 }
 
-export interface AiProviderStateClearCompatCommand {
+interface AiProviderStateClearCompatCommand {
   operation: "extension-state.ai-provider.clear";
 }
 
@@ -116,7 +116,7 @@ export interface AiProviderStateClearCommand {
   operation: "ai-provider-state.clear";
 }
 
-export type StorageLocalProxyCompatibilityCommand =
+type StorageLocalProxyCompatibilityCommand =
   | StorageLocalGetCommand
   | StorageLocalSetCommand
   | StorageLocalRemoveCommand
@@ -127,7 +127,7 @@ export type StorageLocalProxyCompatibilityCommand =
   | AiProviderStateUpsertCompatCommand
   | AiProviderStateClearCompatCommand;
 
-export type StorageLocalProxySemanticCommand =
+type StorageLocalProxySemanticCommand =
   | ExtensionStateUpdateCommand
   | TabSessionUpdateCommand
   | TabSessionClearCommand

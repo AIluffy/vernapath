@@ -21,7 +21,7 @@ export type ExecutionCapability =
 export type ExecutionProviderLoadPolicy = "manual" | "on-select" | "eager";
 
 export type ExecutionProviderKind =
-  | "mock"
+  | "native-site"
   | "local-server"
   | "wasm-runtime"
   | "browser-runtime"

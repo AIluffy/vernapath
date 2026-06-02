@@ -62,7 +62,7 @@ export async function captureDashboardTargetTab(
   return targetState;
 }
 
-export async function clearDashboardTargetTab(): Promise<void> {
+async function clearDashboardTargetTab(): Promise<void> {
   await setDashboardTargetTabState(undefined);
 }
 

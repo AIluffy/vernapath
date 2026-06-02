@@ -1,4 +1,4 @@
-export interface LlmDetectorDomCandidateSummary {
+interface LlmDetectorDomCandidateSummary {
   label: string;
   code?: string;
   elementPath: string;
@@ -59,10 +59,6 @@ const VALID_SWITCH_MODES = new Set<LlmDetectorOutput["switchMode"]>([
   "hreflang",
   "unknown",
 ]);
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
 
 function normalizeString(value: unknown): string | undefined {
   if (typeof value !== "string") {
@@ -147,20 +143,4 @@ export function normalizeLlmDetectorOutput(value: unknown): Partial<LlmDetectorO
     confidence,
     reasoning,
   };
-}
-
-export function isLlmDetectorOutput(value: unknown): value is LlmDetectorOutput {
-  const candidate = normalizeLlmDetectorOutput(value);
-  if (!candidate) {
-    return false;
-  }
-
-  return (
-    typeof candidate.hasLanguageSwitcher === "boolean" &&
-    isStringArray(candidate.supportedLanguages) &&
-    typeof candidate.confidence === "number" &&
-    Array.isArray(candidate.reasoning) &&
-    typeof candidate.localeMap === "object" &&
-    candidate.localeMap !== null
-  );
 }

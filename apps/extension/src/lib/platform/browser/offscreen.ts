@@ -77,7 +77,7 @@ async function sendOffscreenTaskMessage(
   throw lastError;
 }
 
-export async function ensureOffscreenDocument(
+async function ensureOffscreenDocument(
   reasons: OffscreenReason[],
   justification: string,
 ): Promise<void> {
@@ -105,20 +105,6 @@ export async function ensureOffscreenDocument(
     reasons,
     justification,
   });
-}
-
-export async function closeOffscreenDocument(): Promise<void> {
-  const chromeApi = (
-    globalThis as typeof globalThis & {
-      chrome?: ChromeOffscreenApi;
-    }
-  ).chrome;
-
-  if (!supportsOffscreen() || !chromeApi?.offscreen) {
-    return;
-  }
-
-  await chromeApi.offscreen.closeDocument();
 }
 
 export async function runOffscreenTask(

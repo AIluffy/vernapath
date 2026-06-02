@@ -7,21 +7,21 @@ export interface TranslationFallbackLocalPayload extends TranslationRequest {
   resolvedCapability?: SiteLanguageCapability;
 }
 
-export interface TranslationFallbackMessage {
+interface TranslationFallbackMessage {
   type: "translation.fallback";
   payload: TranslationRequest;
 }
 
-export interface TranslationFallbackLocalMessage {
+interface TranslationFallbackLocalMessage {
   type: "translation.fallback.local";
   payload: TranslationFallbackLocalPayload;
 }
 
-export interface TranslationRestoreMessage {
+interface TranslationRestoreMessage {
   type: "translation.restore";
 }
 
-export interface TranslationRestoreLocalMessage {
+interface TranslationRestoreLocalMessage {
   type: "translation.restore.local";
 }
 

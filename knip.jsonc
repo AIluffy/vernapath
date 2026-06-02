@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/knip/schema-jsonc.json",
+  "workspaces": {
+    "apps/extension": {
+      "entry": ["src/entrypoints/**/*.{ts,svelte}", "src/**/*.test.ts"],
+      "project": ["src/**/*.{ts,svelte}"],
+      "paths": {
+        "~": ["src"],
+        "~/*": ["src/*"],
+        "~/components": ["src/components"],
+        "~/components/*": ["src/components/*"],
+        "~/hooks": ["src/hooks"],
+        "~/hooks/*": ["src/hooks/*"],
+        "~/lib": ["src/lib"],
+        "~/lib/*": ["src/lib/*"],
+      },
+      "ignoreDependencies": ["svelte-check"],
+      "svelte": true,
+      "vite": {
+        "config": ["vite.config.ts", "wxt.config.ts"],
+      },
+      "vitest": {
+        "config": "../../vite.config.ts",
+        "entry": "src/**/*.{test,spec}.ts",
+      },
+    },
+  },
+}

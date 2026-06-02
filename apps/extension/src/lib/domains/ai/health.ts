@@ -39,7 +39,7 @@ export async function getAiHealthStore(): Promise<AiHealthStore> {
   return normalizeHealthStore(stored[STORAGE_KEYS.aiHealth] as Partial<AiHealthStore> | undefined);
 }
 
-export async function updateAiHealthStore(patch: Partial<AiHealthStore>): Promise<AiHealthStore> {
+async function updateAiHealthStore(patch: Partial<AiHealthStore>): Promise<AiHealthStore> {
   const nextStore = normalizeHealthStore({
     ...(await getAiHealthStore()),
     ...patch,
