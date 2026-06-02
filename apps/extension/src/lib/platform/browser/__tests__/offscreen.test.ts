@@ -82,4 +82,44 @@ describe("offscreen browser bridge", () => {
       });
     },
   );
+
+  it("waits through delayed offscreen listener registration during extension startup", async () => {
+    const delayedRegistrationError = new Error(transientStartupChannelErrors[0]);
+
+    mocks.sendMessage
+      .mockRejectedValueOnce(delayedRegistrationError)
+      .mockRejectedValueOnce(delayedRegistrationError)
+      .mockRejectedValueOnce(delayedRegistrationError)
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          task: "webllm.get-state",
+          state: {
+            state: "download-required",
+            model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+            supported: true,
+            host: "offscreen",
+            transport: "none",
+            updatedAt: "2026-05-31T00:00:00.000Z",
+          },
+        },
+      });
+
+    const { runOffscreenTask } = await import("../offscreen");
+
+    const result = await runOffscreenTask({
+      task: "webllm.get-state",
+      model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    });
+
+    expect(mocks.createDocument).toHaveBeenCalledOnce();
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(4);
+    expect(result).toMatchObject({
+      task: "webllm.get-state",
+      state: {
+        state: "download-required",
+        model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+      },
+    });
+  });
 });

@@ -63,6 +63,7 @@ function toAiProviderState(
 function createExecutionContext(
   input: {
     model?: string;
+    prompt?: string;
     baseUrl?: string;
     transport?: TranslationExecutionProviderRef["transport"];
     registryUrl?: string;
@@ -71,6 +72,7 @@ function createExecutionContext(
 ) {
   return {
     model: input.model,
+    prompt: input.prompt,
     baseUrl: input.baseUrl,
     transport: input.transport,
     registryUrl: input.registryUrl,

@@ -262,12 +262,14 @@ describe("registerOffscreenHandlers", () => {
     });
 
     expect(mocks.dispatchExecutionProviderTask).not.toHaveBeenCalled();
-    expect(mocks.webLlmRunTask).toHaveBeenCalledWith({
-      task: "provider.initialize",
-      transport: "browser-direct",
-      model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-      currentHost: "offscreen",
-    });
+    expect(mocks.webLlmRunTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        task: "provider.initialize",
+        transport: "browser-direct",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        currentHost: "offscreen",
+      }),
+    );
     expect(sendResponse).toHaveBeenCalledWith({
       ok: true,
       type: "offscreen.task.local",
@@ -314,6 +316,7 @@ describe("registerOffscreenHandlers", () => {
           providerContext: {
             transport: "browser-direct",
             model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+            prompt: "Translate tersely.",
           },
         },
       },
@@ -326,14 +329,17 @@ describe("registerOffscreenHandlers", () => {
     });
 
     expect(mocks.dispatchExecutionTranslate).not.toHaveBeenCalled();
-    expect(mocks.webLlmTranslate).toHaveBeenCalledWith({
-      sourceLang: "en",
-      targetLang: "fr",
-      text: "hello",
-      transport: "browser-direct",
-      model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-      currentHost: "offscreen",
-    });
+    expect(mocks.webLlmTranslate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceLang: "en",
+        targetLang: "fr",
+        text: "hello",
+        transport: "browser-direct",
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        prompt: "Translate tersely.",
+        currentHost: "offscreen",
+      }),
+    );
     expect(sendResponse).toHaveBeenCalledWith({
       ok: true,
       type: "offscreen.task.local",

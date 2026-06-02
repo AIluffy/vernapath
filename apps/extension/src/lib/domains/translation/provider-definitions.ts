@@ -12,6 +12,7 @@ import {
   BASE_URL_CONFIG_FIELD,
   LOAD_POLICY_CONFIG_FIELD,
   MODEL_CONFIG_FIELD,
+  PROMPT_CONFIG_FIELD,
   REGISTRY_URL_CONFIG_FIELD,
   TRANSPORT_CONFIG_FIELD,
 } from "./provider-config-schema";
@@ -43,6 +44,7 @@ export interface TranslationProviderDefinitionDefaultConfig {
   supportedTransports?: readonly TranslationTransport[];
   baseUrl?: string;
   model?: string;
+  prompt?: string;
   contextWindow?: number;
   loadPolicy?: ExecutionProviderLoadPolicy;
   registryUrl?: string;
@@ -73,6 +75,9 @@ export interface TranslationProviderDefinition {
 export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/api/v1";
 export const DEFAULT_WEBLLM_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
+export const GEMINI_NANO_WEBLLM_MODEL = "gemini-nano";
+export const DEFAULT_WEBLLM_TRANSLATION_PROMPT =
+  "Translate the provided text and return only the translated result.";
 export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
 
 export const TRANSLATION_PROVIDER_GROUPS: Record<
@@ -162,9 +167,15 @@ const BUILTIN_TRANSLATION_PROVIDER_DEFINITIONS: Record<string, TranslationProvid
       transport: "browser-direct",
       supportedTransports: ["browser-direct"],
       model: DEFAULT_WEBLLM_MODEL,
+      prompt: DEFAULT_WEBLLM_TRANSLATION_PROMPT,
       loadPolicy: "manual",
     },
-    configSchema: [TRANSPORT_CONFIG_FIELD, MODEL_CONFIG_FIELD, LOAD_POLICY_CONFIG_FIELD],
+    configSchema: [
+      TRANSPORT_CONFIG_FIELD,
+      MODEL_CONFIG_FIELD,
+      LOAD_POLICY_CONFIG_FIELD,
+      PROMPT_CONFIG_FIELD,
+    ],
     summary: {
       role: "Browser runtime fallback",
       providerClass: "Browser Runtime",

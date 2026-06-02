@@ -168,6 +168,7 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
         await setFallbackProviderConfigField(providerId, fieldKey, value);
       });
     case "loadPolicy":
+    case "prompt":
     case "registryUrl":
     case "apiKeyRef":
     case "region":

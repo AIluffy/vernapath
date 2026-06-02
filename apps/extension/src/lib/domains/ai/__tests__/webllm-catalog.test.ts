@@ -48,6 +48,17 @@ describe("WebLLM catalog", () => {
   it("builds sorted translation-capable model options from WebLLM prebuiltAppConfig", async () => {
     await expect(getWebLlmModelOptions()).resolves.toEqual([
       {
+        value: "gemini-nano",
+        label: "Gemini Nano",
+        vram: 0,
+        contextWindow: 0,
+        lowResource: true,
+        family: "Chrome",
+        browserEmbedded: true,
+        pinned: true,
+        sourceLabel: "Chrome embedded model",
+      },
+      {
         value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
         label: "Qwen2.5 1.5B Instruct q4f16_1",
         vram: 1629.75,

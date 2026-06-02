@@ -169,8 +169,23 @@ function normalizeProviderVariantSegment(value: string | undefined): string | un
   return normalizedValue.replace(/\/+$/, "");
 }
 
+function normalizeProviderVariantPrompt(value: string | undefined): string | undefined {
+  const normalizedValue = value?.trim();
+  return normalizedValue ? normalizedValue : undefined;
+}
+
 function shouldIncludeModelVariant(provider: ExecutionProvider): boolean {
   return hasExecutionCapability(provider, "generate-text");
+}
+
+function hashProviderVariantSegment(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 export function getTranslationProviderVariant(
@@ -182,6 +197,7 @@ export function getTranslationProviderVariant(
     return "unknown";
   }
 
+  const definition = inferTranslationProviderDefinition(provider);
   const segments: string[] = [
     getTranslationProviderTransport(providerId, context) ?? provider.meta.transport,
   ];
@@ -189,8 +205,7 @@ export function getTranslationProviderVariant(
   const baseUrl = normalizeProviderVariantSegment(context?.baseUrl);
   if (
     baseUrl &&
-    (isAnylangProviderMeta(provider.meta) ||
-      providerSupportsConfigField(inferTranslationProviderDefinition(provider), "baseUrl"))
+    (isAnylangProviderMeta(provider.meta) || providerSupportsConfigField(definition, "baseUrl"))
   ) {
     segments.push(`base=${baseUrl}`);
   }
@@ -200,11 +215,14 @@ export function getTranslationProviderVariant(
     segments.push(`model=${model}`);
   }
 
+  const prompt = normalizeProviderVariantPrompt(context?.prompt);
+  const defaultPrompt = normalizeProviderVariantPrompt(definition.defaultConfig?.prompt);
+  if (prompt && prompt !== defaultPrompt && shouldIncludeModelVariant(provider)) {
+    segments.push(`prompt=${hashProviderVariantSegment(prompt)}`);
+  }
+
   const registryUrl = normalizeProviderVariantSegment(context?.registryUrl);
-  if (
-    registryUrl &&
-    providerSupportsConfigField(inferTranslationProviderDefinition(provider), "registryUrl")
-  ) {
+  if (registryUrl && providerSupportsConfigField(definition, "registryUrl")) {
     segments.push(`registry=${registryUrl}`);
   }
 

@@ -738,6 +738,30 @@
     @apply md:min-w-[260px] md:max-w-[320px];
   }
 
+  .provider-config-list .setting-row-control:has(.wasm-nmt-pair-control) {
+    @apply md:max-w-[360px];
+  }
+
+  .wasm-nmt-pair-control {
+    @apply grid w-full justify-items-end gap-2;
+  }
+
+  .wasm-nmt-pair-status {
+    @apply flex flex-wrap items-center justify-end gap-2 text-right;
+  }
+
+  .wasm-nmt-pair-progress {
+    @apply mt-0 w-full;
+  }
+
+  .wasm-nmt-pair-actions {
+    @apply mt-0 justify-end;
+  }
+
+  .wasm-nmt-pair-actions .settings-action-button {
+    @apply w-full md:w-auto;
+  }
+
   .provider-runtime-panel,
   .provider-model-inventory {
     @apply rounded-md border border-border/70 bg-background/40 p-3;
@@ -901,6 +925,10 @@
 
   .webllm-model-selected-label {
     @apply rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary;
+  }
+
+  .webllm-model-badge-stack {
+    @apply flex items-center justify-end gap-2;
   }
 
   .webllm-model-action {
@@ -1247,37 +1275,125 @@
     @apply mt-2 block text-lg font-semibold tracking-normal text-foreground;
   }
 
-  .translation-performance-history {
-    @apply grid gap-2;
+  .translation-performance-chart-card {
+    background-color: hsl(var(--panel-muted));
+    @apply grid gap-4 rounded-xl border border-border p-4;
   }
 
-  .translation-performance-history > p {
+  .translation-performance-chart-card > p {
     @apply text-sm leading-6 text-muted-foreground;
   }
 
-  .translation-performance-row {
-    @apply flex flex-col gap-3 rounded-xl border border-border px-4 py-3 md:flex-row md:items-center md:justify-between;
+  .translation-performance-chart-header {
+    @apply flex flex-col gap-3 md:flex-row md:items-start md:justify-between;
   }
 
-  .translation-performance-row-title {
-    @apply flex flex-wrap items-center gap-2;
+  .translation-performance-chart-header span {
+    @apply text-xs font-medium text-muted-foreground;
   }
 
-  .translation-performance-row-title strong {
-    @apply text-sm font-semibold text-foreground;
+  .translation-performance-chart-header strong {
+    @apply mt-1 block text-base font-semibold text-foreground;
   }
 
-  .translation-performance-row span {
-    @apply text-sm text-muted-foreground;
+  .translation-performance-chart-legend {
+    @apply flex flex-wrap gap-2;
   }
 
-  .translation-performance-row-values {
-    @apply flex flex-wrap gap-2 md:justify-end;
+  .translation-performance-chart-legend span {
+    background-color: hsl(var(--panel));
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground;
   }
 
-  .translation-performance-row-values span {
-    background-color: hsl(var(--panel-muted));
-    @apply rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground;
+  .translation-performance-chart-legend span::before {
+    content: "";
+    @apply size-2 rounded-sm;
+  }
+
+  .translation-performance-chart-legend span[data-kind="provider"]::before,
+  .translation-performance-chart-segment[data-kind="provider"] {
+    background-color: hsl(var(--primary));
+  }
+
+  .translation-performance-chart-legend span[data-kind="dom"]::before,
+  .translation-performance-chart-segment[data-kind="dom"] {
+    background-color: hsl(var(--success-soft));
+  }
+
+  .translation-performance-chart-legend span[data-kind="route"]::before,
+  .translation-performance-chart-segment[data-kind="route"] {
+    background-color: hsl(var(--warning-soft));
+  }
+
+  .translation-performance-chart-legend span[data-kind="other"]::before,
+  .translation-performance-chart-segment[data-kind="other"] {
+    background-color: hsl(var(--muted-foreground) / 0.36);
+  }
+
+  .translation-performance-chart {
+    @apply grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3;
+  }
+
+  .translation-performance-chart-scale {
+    height: 176px;
+    @apply flex flex-col justify-between text-right text-[11px] leading-none text-muted-foreground;
+  }
+
+  .translation-performance-chart-plot {
+    height: 176px;
+    background-color: hsl(var(--panel) / 0.7);
+    background-image:
+      linear-gradient(to top, hsl(var(--border)) 1px, transparent 1px),
+      linear-gradient(to top, hsl(var(--border) / 0.52) 1px, transparent 1px);
+    background-size:
+      100% 100%,
+      100% 50%;
+    @apply grid items-stretch gap-2 rounded-lg border border-border px-3 pb-2 pt-3;
+    grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+  }
+
+  .translation-performance-chart-item {
+    @apply grid min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-2;
+  }
+
+  .translation-performance-chart-track {
+    @apply flex min-h-0 items-end justify-center;
+  }
+
+  .translation-performance-chart-bar {
+    min-height: 4px;
+    background-color: hsl(var(--muted));
+    @apply flex w-full max-w-11 flex-col-reverse overflow-hidden rounded-md border border-border shadow-sm;
+  }
+
+  .translation-performance-chart-bar[data-status="failed"] {
+    border-color: hsl(var(--destructive) / 0.4);
+    @apply opacity-75;
+  }
+
+  .translation-performance-chart-segment {
+    @apply block w-full shrink-0;
+  }
+
+  .translation-performance-chart-label {
+    @apply grid gap-0.5 text-center;
+  }
+
+  .translation-performance-chart-label strong {
+    @apply truncate text-[11px] font-semibold text-foreground;
+  }
+
+  .translation-performance-chart-label span {
+    @apply truncate text-[10px] font-medium text-muted-foreground;
+  }
+
+  .translation-performance-chart-caption {
+    @apply flex flex-wrap gap-2 border-t border-border pt-3;
+  }
+
+  .translation-performance-chart-caption span {
+    background-color: hsl(var(--panel));
+    @apply rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground;
   }
 
   .diagnostics-card {

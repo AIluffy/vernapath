@@ -33,6 +33,7 @@ import {
 import { getLmStudioApiBaseUrl } from "~/lib/domains/ai/providers/lmstudio-models";
 import {
   DEFAULT_LM_STUDIO_BASE_URL,
+  GEMINI_NANO_WEBLLM_MODEL,
   getTranslationProviderDefinition,
   getTranslationProviderPresentation,
   TRANSLATION_PROVIDER_GROUPS,
@@ -123,7 +124,7 @@ export interface FallbackSettingsModel {
 
 export type FallbackProviderConfigFieldModel =
   AppSettingsSummary["fallbackProviderConfigFields"][number] & {
-    control: "input" | "select" | "switch";
+    control: "input" | "select" | "switch" | "textarea";
     hint: string;
     placeholder: string;
     selectOptions?: readonly { value: string; label: string }[];
@@ -296,6 +297,10 @@ export interface WebLlmConnectionModelItem {
   cached: boolean;
   selected: boolean;
   runtimeSelected: boolean;
+  browserEmbedded: boolean;
+  icon: "hard-drive" | "sparkles";
+  detailLabel: string;
+  statusLabel: string;
   selectable: boolean;
   action: "download" | "initialize" | "retry" | null;
   actionLabel?: string;
@@ -451,6 +456,10 @@ function getProviderConfigFieldPlaceholder(
     return i18n.t("settings.provider.modelPlaceholder");
   }
 
+  if (field.key === "prompt") {
+    return i18n.t("settings.provider.prompt.placeholder");
+  }
+
   return field.type === "url" ? "https://example.com" : "";
 }
 
@@ -529,6 +538,20 @@ function createWasmNmtFallbackModelLoad(
 }
 
 function createFallbackWebLlmModelOption(model: string): WebLlmModelOption {
+  if (model === GEMINI_NANO_WEBLLM_MODEL) {
+    return {
+      value: GEMINI_NANO_WEBLLM_MODEL,
+      label: "Gemini Nano",
+      vram: 0,
+      contextWindow: 0,
+      lowResource: true,
+      family: "Chrome",
+      browserEmbedded: true,
+      pinned: true,
+      sourceLabel: "Chrome embedded model",
+    };
+  }
+
   return {
     value: model,
     label: model,
@@ -580,6 +603,7 @@ function resolveWebLlmConnectionModelOptions(input: {
   options: BuildSettingsPageModelOptions;
 }): WebLlmModelOption[] {
   const modelMap = new Map<string, WebLlmModelOption>();
+  modelMap.set(GEMINI_NANO_WEBLLM_MODEL, createFallbackWebLlmModelOption(GEMINI_NANO_WEBLLM_MODEL));
 
   for (const option of input.options.webllmModelOptions ?? []) {
     modelMap.set(option.value, option);
@@ -643,9 +667,13 @@ function getProviderConfigFieldSelectOptions(
 function getProviderConfigFieldControl(
   field: ProviderConfigField,
   selectOptions: readonly { value: string; label: string }[] | undefined,
-): "input" | "select" | "switch" {
+): "input" | "select" | "switch" | "textarea" {
   if (field.type === "boolean") {
     return "switch";
+  }
+
+  if (field.type === "textarea") {
+    return "textarea";
   }
 
   return selectOptions?.length ? "select" : "input";
@@ -667,6 +695,8 @@ function getConfiguredProviderValue(
       return providerConfig?.baseUrl ?? "";
     case "model":
       return providerConfig?.model ?? "";
+    case "prompt":
+      return providerConfig?.prompt ?? "";
     case "contextWindow":
       return providerConfig?.contextWindow ?? "";
     case "loadPolicy":
@@ -864,6 +894,10 @@ function getWebLlmConnectionAction(
   option: WebLlmModelOption,
   runtimeLoad: WebLlmFallbackModelLoad | null,
 ): Pick<WebLlmConnectionModelItem, "action" | "actionLabel"> {
+  if (option.browserEmbedded) {
+    return { action: null };
+  }
+
   if (!runtimeLoad || runtimeLoad.model !== option.value || !runtimeLoad.action) {
     return { action: null };
   }
@@ -910,17 +944,39 @@ function createWebLlmConnectionModel(
     selectedModel,
     runtimeModel,
     discoverUrl: WEBLLM_DISCOVER_URL,
-    models: modelOptions.map((option) => ({
-      value: option.value,
-      label: option.label,
-      sizeLabel: formatWebLlmSizeLabel(option.vram, i18n),
-      contextLabel: formatWebLlmContextLabel(option.contextWindow, i18n),
-      cached: cachedModelSet.has(option.value),
-      selected: option.value === selectedModel,
-      runtimeSelected: option.value === runtimeModel,
-      selectable: runtimeLoad?.busy !== true,
-      ...getWebLlmConnectionAction(option, runtimeLoad),
-    })),
+    models: modelOptions.map((option) => {
+      const browserEmbedded = option.browserEmbedded === true;
+      const sizeLabel = browserEmbedded
+        ? (option.sourceLabel ?? i18n.t("settings.provider.browserEmbeddedModel"))
+        : formatWebLlmSizeLabel(option.vram, i18n);
+      const contextLabel = browserEmbedded
+        ? ""
+        : formatWebLlmContextLabel(option.contextWindow, i18n);
+      const cached = browserEmbedded || cachedModelSet.has(option.value);
+      const statusLabel = browserEmbedded
+        ? i18n.t("settings.provider.downloaded")
+        : cached
+          ? i18n.t("settings.provider.cached")
+          : i18n.t("settings.provider.notLoaded");
+
+      return {
+        value: option.value,
+        label: option.label,
+        sizeLabel,
+        contextLabel,
+        cached,
+        selected: option.value === selectedModel,
+        runtimeSelected: option.value === runtimeModel,
+        browserEmbedded,
+        icon: browserEmbedded ? "sparkles" : "hard-drive",
+        detailLabel: browserEmbedded
+          ? sizeLabel
+          : `${sizeLabel} · ${contextLabel} · ${statusLabel}`,
+        statusLabel,
+        selectable: browserEmbedded || runtimeLoad?.busy !== true,
+        ...getWebLlmConnectionAction(option, runtimeLoad),
+      };
+    }),
   };
 }
 

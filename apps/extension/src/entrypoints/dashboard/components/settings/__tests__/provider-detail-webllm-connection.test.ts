@@ -53,6 +53,10 @@ describe("provider detail WebLLM connection panel", () => {
     expect(connectionSource).toContain('i18n.t("settings.provider.browserModels"');
     expect(connectionSource).toContain("handleWebLlmModelAction(model, event)");
     expect(connectionSource).toContain("onclick={cancelWebLlmLoad}");
+    expect(connectionSource).toContain('field.control === "textarea"');
+    expect(connectionSource).toContain('class="settings-textarea"');
+    expect(connectionSource).toContain('model.icon === "sparkles"');
+    expect(connectionSource).toContain("<Sparkles");
   });
 
   it("keeps WebLLM model loading controls out of the connect dialog", () => {
@@ -69,6 +73,10 @@ describe("provider detail WebLLM connection panel", () => {
     expect(providerWorkspaceSectionSource).not.toContain(
       'card.providerId === "webllm" && card.connectKind === "runtime"',
     );
+  });
+
+  it("removes the WebLLM discover-more link from the browser model panel", () => {
+    expect(providerDetailSource).not.toContain("webllmConnection.discoverUrl");
   });
 
   it("keeps the WebLLM browser model list scrollable inside a bounded panel", () => {

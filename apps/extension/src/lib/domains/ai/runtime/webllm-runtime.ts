@@ -8,7 +8,10 @@ import type {
   StoredWebLlmRuntimeState,
   WebLlmRuntimeStatus,
 } from "~/lib/domains/ai/types";
-import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
+import {
+  DEFAULT_WEBLLM_MODEL,
+  DEFAULT_WEBLLM_TRANSLATION_PROMPT,
+} from "~/lib/domains/translation/provider-definitions";
 import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
 import {
   getStoredWebLlmRuntimeState,
@@ -391,7 +394,7 @@ export async function translateWithWebLlmRuntime(
 ): Promise<AiTranslateResult> {
   const result = await generateWithWebLlmRuntime(
     {
-      system: "Translate the provided text and return only the translated result.",
+      system: input.prompt ?? DEFAULT_WEBLLM_TRANSLATION_PROMPT,
       prompt: [
         `Target language: ${input.targetLang}`,
         input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,

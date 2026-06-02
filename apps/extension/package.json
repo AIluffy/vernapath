@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "catalog:",
+    "@browser-ai/core": "catalog:",
     "@browser-ai/web-llm": "catalog:",
     "@browsermt/bergamot-translator": "catalog:",
     "@internationalized/date": "catalog:",

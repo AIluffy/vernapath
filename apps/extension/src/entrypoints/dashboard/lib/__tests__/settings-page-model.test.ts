@@ -362,6 +362,15 @@ describe("settings page model", () => {
     );
     expect(webllmConfig?.webllmConnection?.models[0]).toEqual(
       expect.objectContaining({
+        value: "gemini-nano",
+        label: "Gemini Nano",
+        browserEmbedded: true,
+        detailLabel: "Chrome embedded model",
+        statusLabel: "已下载",
+      }),
+    );
+    expect(webllmConfig?.webllmConnection?.models[1]).toEqual(
+      expect.objectContaining({
         value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
         contextLabel: "4,096 token 上下文",
         sizeLabel: "376 MB",
@@ -432,7 +441,7 @@ describe("settings page model", () => {
 
     const webllm = localLlm?.providers.find((provider) => provider.id === "webllm");
     expect(webllm?.configFields.map((field) => field.key)).not.toContain("transport");
-    expect(webllm?.configFields.map((field) => field.key)).toEqual(["loadPolicy"]);
+    expect(webllm?.configFields.map((field) => field.key)).toEqual(["loadPolicy", "prompt"]);
     expect(webllm?.webllmModelLoad).toEqual(expect.objectContaining({ model: webllm?.model }));
     expect(
       offline?.providers
@@ -878,6 +887,15 @@ describe("settings page model", () => {
     );
     expect(webllmConfig?.webllmConnection?.models).toEqual([
       expect.objectContaining({
+        value: "gemini-nano",
+        label: "Gemini Nano",
+        browserEmbedded: true,
+        cached: true,
+        selected: false,
+        selectable: true,
+        action: null,
+      }),
+      expect.objectContaining({
         value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
         sizeLabel: "376 MB",
         contextLabel: "4,096 token context",
@@ -998,11 +1016,12 @@ describe("settings page model", () => {
     );
 
     expect(webllmConfig?.webllmConnection?.models.map((item) => item.value)).toEqual([
+      "gemini-nano",
       "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
       "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
       "Qwen2-0.5B-Instruct-q4f16_1-MLC",
     ]);
-    expect(webllmConfig?.webllmConnection?.models[1]).toEqual(
+    expect(webllmConfig?.webllmConnection?.models[2]).toEqual(
       expect.objectContaining({
         value: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
         selected: true,
@@ -1034,7 +1053,8 @@ describe("settings page model", () => {
       (item) => item.providerId === "webllm",
     );
 
-    expect(webllmConfig?.webllmConnection?.models[0]).toEqual(
+    const selectedModel = webllmConfig?.webllmConnection?.models.find((item) => item.selected);
+    expect(selectedModel).toEqual(
       expect.objectContaining({
         cached: false,
         selected: true,

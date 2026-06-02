@@ -1,5 +1,6 @@
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
+import { GEMINI_NANO_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import type { TranslationLanguagePair } from "~/lib/domains/translation-runtime/index.js";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 
@@ -189,6 +190,22 @@ export function createWebLlmRuntimeLoadModel(
   const model = input.model?.trim() ?? "";
   if (!model) {
     return null;
+  }
+
+  if (model === GEMINI_NANO_WEBLLM_MODEL) {
+    return {
+      model,
+      runtimeModel: model,
+      status: "ready",
+      statusLabel: "Downloaded",
+      detail: "Gemini Nano is available as a Chrome embedded browser model.",
+      cached: true,
+      ready: true,
+      busy: false,
+      progressPercent: 0,
+      elapsedLabel: "",
+      action: null,
+    };
   }
 
   const state =

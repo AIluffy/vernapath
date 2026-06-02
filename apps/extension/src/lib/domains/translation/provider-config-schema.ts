@@ -4,6 +4,7 @@ import type { TranslationTransport } from "~/lib/domains/translation-runtime/ind
 export type TranslationProviderConfigFieldType =
   | "boolean"
   | "text"
+  | "textarea"
   | "url"
   | "transport"
   | "model"
@@ -67,6 +68,13 @@ export const MODEL_CONFIG_FIELD = createConfigField({
   type: "model",
   label: "Model",
   description: "Model identifier used when this provider requires an explicit model selection.",
+});
+
+export const PROMPT_CONFIG_FIELD = createConfigField({
+  key: "prompt",
+  type: "textarea",
+  label: "Prompt",
+  description: "System prompt used when this provider generates fallback translations.",
 });
 
 export const LOAD_POLICY_CONFIG_FIELD = createConfigField({

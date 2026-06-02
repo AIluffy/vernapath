@@ -10,9 +10,15 @@ import type {
   AiTranslateResult,
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
+import {
+  DEFAULT_WEBLLM_TRANSLATION_PROMPT,
+  GEMINI_NANO_WEBLLM_MODEL,
+} from "~/lib/domains/translation/provider-definitions";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
 type WebLlmOffscreenHostModule = typeof import("~/lib/domains/ai/runtime/webllm-offscreen-host");
+type BrowserAiGeminiNanoRuntimeModule =
+  typeof import("~/lib/domains/ai/runtime/browser-ai-gemini-nano");
 
 async function getWebLlmTranslationSettings() {
   const { getTranslationSettings } = await import("~/lib/domains/translation/settings-store");
@@ -32,8 +38,38 @@ async function loadWebLlmOffscreenHost(): Promise<WebLlmOffscreenHostModule> {
   return import("~/lib/domains/ai/runtime/webllm-offscreen-host");
 }
 
+async function loadBrowserAiGeminiNanoRuntime(): Promise<BrowserAiGeminiNanoRuntimeModule> {
+  return import("~/lib/domains/ai/runtime/browser-ai-gemini-nano");
+}
+
 function isOffscreenHost(input?: AiProviderExecutionContext): boolean {
   return input?.currentHost === "offscreen";
+}
+
+function isGeminiNanoModel(model: string | undefined): boolean {
+  return model === GEMINI_NANO_WEBLLM_MODEL;
+}
+
+function createTranslationPrompt(input: AiTranslateInput): string {
+  return [
+    `Target language: ${input.targetLang}`,
+    input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
+    input.text,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+async function getGeminiNanoRuntimeState(model: string): Promise<StoredWebLlmRuntimeState> {
+  return (await loadBrowserAiGeminiNanoRuntime()).getBrowserAiGeminiNanoRuntimeState(model);
+}
+
+async function generateWithGeminiNano(input: AiGenerateInput): Promise<AiGenerateResult> {
+  return (await loadBrowserAiGeminiNanoRuntime()).generateWithBrowserAiGeminiNano(input);
+}
+
+async function translateWithGeminiNano(input: AiTranslateInput): Promise<AiTranslateResult> {
+  return (await loadBrowserAiGeminiNanoRuntime()).translateWithBrowserAiGeminiNano(input);
 }
 
 export type WebLlmOffscreenTaskInput =
@@ -83,6 +119,24 @@ async function toWebLlmProviderState(state: StoredWebLlmRuntimeState): Promise<A
 }
 
 async function getWebLlmProviderMessage(state: StoredWebLlmRuntimeState): Promise<string> {
+  if (isGeminiNanoModel(state.model)) {
+    if (state.state === "ready") {
+      return state.progressLabel ?? "Chrome embedded Gemini Nano is ready.";
+    }
+
+    if (state.state === "unsupported") {
+      return (
+        state.lastError ?? "Chrome embedded Gemini Nano is not available in this browser context."
+      );
+    }
+
+    if (state.state === "error") {
+      return state.lastError ?? "Chrome embedded Gemini Nano failed to initialize.";
+    }
+
+    return state.progressLabel ?? "Chrome embedded Gemini Nano is waiting for Chrome embedded AI.";
+  }
+
   const { getWebLlmRuntimeMessage } = await loadWebLlmRuntime();
   return getWebLlmRuntimeMessage(state);
 }
@@ -118,6 +172,10 @@ async function runOffscreenProviderTask(
   input: AiProviderTaskInput,
   model: string,
 ): Promise<StoredWebLlmRuntimeState> {
+  if (isGeminiNanoModel(model)) {
+    return getGeminiNanoRuntimeState(model);
+  }
+
   const { getWebLlmHostState, initializeWebLlmHost, warmupWebLlmHost } =
     await loadWebLlmOffscreenHost();
 
@@ -136,6 +194,10 @@ async function runBackgroundProviderTask(
   input: AiProviderTaskInput,
   model: string,
 ): Promise<StoredWebLlmRuntimeState> {
+  if (isGeminiNanoModel(model)) {
+    return getGeminiNanoRuntimeState(model);
+  }
+
   const { getWebLlmRuntimeState, ensureWebLlmInitialized, warmupWebLlmRuntime } =
     await loadWebLlmRuntime();
 
@@ -154,17 +216,15 @@ async function translateWithOffscreenHost(
   input: AiTranslateInput,
   model: string,
 ): Promise<AiTranslateResult> {
+  if (isGeminiNanoModel(model)) {
+    return translateWithGeminiNano(input);
+  }
+
   const { generateWithWebLlmHost } = await loadWebLlmOffscreenHost();
   const generated = await generateWithWebLlmHost(
     {
-      system: "Translate the provided text and return only the translated result.",
-      prompt: [
-        `Target language: ${input.targetLang}`,
-        input.sourceLang ? `Source language: ${input.sourceLang}` : undefined,
-        input.text,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      system: input.prompt ?? DEFAULT_WEBLLM_TRANSLATION_PROMPT,
+      prompt: createTranslationPrompt(input),
       model,
     },
     model,
@@ -264,6 +324,10 @@ export const webLlmAiProvider: AiProvider & {
       return state;
     }
 
+    if (isGeminiNanoModel(model)) {
+      return persistWebLlmProviderState(await getGeminiNanoRuntimeState(model));
+    }
+
     if (isOffscreenHost(input)) {
       return persistWebLlmProviderState(
         await (await loadWebLlmOffscreenHost()).getWebLlmHostState(model),
@@ -281,6 +345,16 @@ export const webLlmAiProvider: AiProvider & {
       throw new Error("WebLLM is disabled in settings.");
     }
 
+    if (isGeminiNanoModel(model)) {
+      const state = await getGeminiNanoRuntimeState(model);
+      if (state.state !== "ready") {
+        throw new Error(state.lastError ?? "Gemini Nano is not ready.");
+      }
+
+      await persistWebLlmProviderState(state);
+      return;
+    }
+
     const state = isOffscreenHost(input)
       ? await (await loadWebLlmOffscreenHost()).initializeWebLlmHost(model)
       : await (await loadWebLlmRuntime()).ensureWebLlmInitialized(model);
@@ -293,6 +367,10 @@ export const webLlmAiProvider: AiProvider & {
   },
   async unload(input) {
     const { model } = await resolveWebLlmConfig(input);
+    if (isGeminiNanoModel(model)) {
+      return;
+    }
+
     if (isOffscreenHost(input)) {
       await (await loadWebLlmOffscreenHost()).unloadWebLlmHost(model);
       return;
@@ -309,7 +387,9 @@ export const webLlmAiProvider: AiProvider & {
 
     if (isOffscreenHost(input)) {
       const host = await loadWebLlmOffscreenHost();
-      await host.unloadWebLlmHost(currentModel);
+      if (!isGeminiNanoModel(currentModel)) {
+        await host.unloadWebLlmHost(currentModel);
+      }
       await setPreferredWebLlmModelSetting(newModelId);
 
       if ((await getWebLlmTranslationSettings()).webllmAutoWarmup) {
@@ -317,12 +397,16 @@ export const webLlmAiProvider: AiProvider & {
         return;
       }
 
-      await host.unloadWebLlmHost(newModelId);
+      if (!isGeminiNanoModel(newModelId)) {
+        await host.unloadWebLlmHost(newModelId);
+      }
       return;
     }
 
     const runtime = await loadWebLlmRuntime();
-    await runtime.unloadWebLlmRuntime(currentModel);
+    if (!isGeminiNanoModel(currentModel)) {
+      await runtime.unloadWebLlmRuntime(currentModel);
+    }
     await setPreferredWebLlmModelSetting(newModelId);
 
     if ((await getWebLlmTranslationSettings()).webllmAutoWarmup) {
@@ -330,7 +414,9 @@ export const webLlmAiProvider: AiProvider & {
       return;
     }
 
-    await runtime.unloadWebLlmRuntime(newModelId);
+    if (!isGeminiNanoModel(newModelId)) {
+      await runtime.unloadWebLlmRuntime(newModelId);
+    }
   },
   async runTask(input) {
     const { enabled, model } = await resolveWebLlmConfig(input);
@@ -350,6 +436,10 @@ export const webLlmAiProvider: AiProvider & {
     const { enabled, model } = await resolveWebLlmConfig(input);
     if (!enabled) {
       throw new Error("WebLLM is disabled in settings.");
+    }
+
+    if (isGeminiNanoModel(model)) {
+      return generateWithGeminiNano(input);
     }
 
     if (isOffscreenHost(input)) {
@@ -372,6 +462,10 @@ export const webLlmAiProvider: AiProvider & {
     const { enabled, model } = await resolveWebLlmConfig(input);
     if (!enabled) {
       throw new Error("WebLLM is disabled in settings.");
+    }
+
+    if (isGeminiNanoModel(model)) {
+      return translateWithGeminiNano(input);
     }
 
     if (isOffscreenHost(input)) {

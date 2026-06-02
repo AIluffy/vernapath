@@ -14,6 +14,7 @@ export interface TranslationProviderUserConfig {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  prompt?: string;
   contextWindow?: number;
   apiKeyRef?: string;
   region?: string;
@@ -94,6 +95,7 @@ export function getDefaultFallbackProviderConfig(
     transport: normalizeTransportSelection(providerId, defaultConfig?.transport),
     baseUrl: defaultConfig?.baseUrl,
     model: defaultConfig?.model,
+    prompt: defaultConfig?.prompt,
     loadPolicy: defaultConfig?.loadPolicy,
     registryUrl: defaultConfig?.registryUrl,
   };
@@ -109,6 +111,7 @@ function normalizeProviderConfig(
     transport: normalizeTransportSelection(providerId, config?.transport ?? defaults.transport),
     baseUrl: normalizeConfiguredValue(config?.baseUrl) ?? defaults.baseUrl,
     model: normalizeConfiguredValue(config?.model) ?? defaults.model,
+    prompt: normalizeConfiguredValue(config?.prompt) ?? defaults.prompt,
     contextWindow: normalizeContextWindow(config?.contextWindow) ?? defaults.contextWindow,
     apiKeyRef: normalizeConfiguredValue(config?.apiKeyRef) ?? defaults.apiKeyRef,
     region: normalizeConfiguredValue(config?.region) ?? defaults.region,

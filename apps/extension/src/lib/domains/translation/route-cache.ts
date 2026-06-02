@@ -34,6 +34,7 @@ function createProviderInspectionCacheKey(
     context.transport ?? "",
     context.baseUrl ?? "",
     context.model ?? "",
+    context.prompt ?? "",
     context.registryUrl ?? "",
     String(context.enabled),
     context.currentMode ?? "",

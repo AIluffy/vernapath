@@ -22,6 +22,7 @@ import type { TranslationBatchRequest } from "~/lib/domains/translation-runtime/
 type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsEntry> & {
   loadPolicy?: TranslationProviderContext["loadPolicy"];
   registryUrl?: string;
+  prompt?: string;
 };
 
 export type TranslationProviderSettings = Pick<SettingsState, "startupMode"> &
@@ -59,6 +60,7 @@ export function buildTranslationProviderContext(
     transport: overrides.transport,
     baseUrl: overrides.baseUrl,
     model: overrides.model,
+    prompt: overrides.prompt,
     apiKeyRef: overrides.apiKeyRef,
     region: overrides.region,
     registryUrl: overrides.registryUrl,
@@ -90,6 +92,7 @@ export function buildProviderScopedTranslationProviderContext(
     transport: overrides.transport ?? providerSettings.transport,
     baseUrl: overrides.baseUrl ?? providerSettings.baseUrl,
     model: overrides.model ?? providerSettings.model,
+    prompt: overrides.prompt ?? providerSettings.prompt,
     apiKeyRef: overrides.apiKeyRef ?? providerSettings.apiKeyRef,
     region: overrides.region ?? providerSettings.region,
     registryUrl: overrides.registryUrl ?? providerSettings.registryUrl,

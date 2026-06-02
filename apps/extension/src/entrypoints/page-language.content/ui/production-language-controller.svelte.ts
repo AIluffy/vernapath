@@ -2,15 +2,21 @@ import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domain
 import { subscribeLanguageStatus } from "~/lib/platform/messaging/content-handlers";
 import { requestLanguageSwitch, requestOpenDashboard } from "~/lib/platform/messaging/rpc";
 import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+import { getStoredWasmNmtRuntimeState } from "~/lib/platform/storage/state";
 import {
   getAppSettingsSnapshot,
   type AppSettingsSnapshot,
 } from "~/lib/support/app-settings-snapshot";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
+import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   createProductionLanguageActionModel,
   createProductionLanguageToastModel,
 } from "./production-language-action-model";
+import {
+  createWasmNmtAutoLoadRequest,
+  requestWasmNmtProviderInitialize,
+} from "./wasm-nmt-auto-load";
 
 interface ProductionLanguageControllerInput {
   capability: SiteLanguageCapability;
@@ -38,6 +44,7 @@ export function createProductionLanguageController(
   let translationProgress = $state<TranslationProgress | null>(null);
   let isSheetOpen = $state(false);
   let isOpeningSettings = $state(false);
+  let wasmNmtAutoLoadInFlight = false;
 
   const model = $derived(
     createProductionLanguageActionModel({
@@ -69,6 +76,35 @@ export function createProductionLanguageController(
     targetLanguage = settings.defaultTargetLanguage;
     if (operationStatus === "checking") {
       operationStatus = "idle";
+    }
+    void maybeAutoLoadWasmNmtModel(settings);
+  }
+
+  async function maybeAutoLoadWasmNmtModel(settings: AppSettingsSnapshot): Promise<void> {
+    if (wasmNmtAutoLoadInFlight || !targetLanguage.trim()) {
+      return;
+    }
+
+    wasmNmtAutoLoadInFlight = true;
+    try {
+      const runtimeState = await getStoredWasmNmtRuntimeState();
+      const modelLoad = createWasmNmtAutoLoadRequest(settings, runtimeState, {
+        sourceLanguage: currentCapability.pageLang,
+        targetLanguage,
+      });
+      if (!modelLoad) {
+        return;
+      }
+
+      await requestWasmNmtProviderInitialize(modelLoad);
+    } catch (error: unknown) {
+      reportSuppressedError(
+        "production-language-controller",
+        "Failed to auto-load the selected WASM NMT pair.",
+        error,
+      );
+    } finally {
+      wasmNmtAutoLoadInFlight = false;
     }
   }
 

@@ -3,6 +3,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import {
@@ -434,7 +435,7 @@
               {/if}
             </div>
 
-            {#if item.fallbackProvider && item.fallbackProvider.configFields.length > 0}
+            {#if item.fallbackProvider && (item.fallbackProvider.configFields.length > 0 || item.fallbackProvider.wasmNmtModelLoad)}
               <div class="settings-list provider-config-list">
                 {#each item.fallbackProvider.configFields as field (field.key)}
                   <SettingRow title={field.label} description={field.hint} inset>
@@ -468,6 +469,19 @@
                           onToggle={(nextValue) => updateFallbackField(item, field.key, nextValue)}
                         />
                       </div>
+                    {:else if field.control === "textarea"}
+                      <textarea
+                        class="settings-textarea"
+                        rows="4"
+                        value={String(field.value ?? "")}
+                        placeholder={field.placeholder}
+                        onchange={(event) =>
+                          updateFallbackField(
+                            item,
+                            field.key,
+                            (event.currentTarget as HTMLTextAreaElement).value,
+                          )}
+                      ></textarea>
                     {:else}
                       <input
                         class="settings-input"
@@ -484,44 +498,47 @@
                     {/if}
                   </SettingRow>
                 {/each}
+
+                {#if item.fallbackProvider.wasmNmtModelLoad}
+                  {@const load = item.fallbackProvider.wasmNmtModelLoad}
+                  <SettingRow
+                    title={i18n.t("settings.provider.wasmPair")}
+                    description={load.pairLabel}
+                    inset
+                  >
+                    <div class="wasm-nmt-pair-control">
+                      <div class="wasm-nmt-pair-status">
+                        <StatusBadge label={load.statusLabel} tone={wasmNmtTone(load.status)} />
+                      </div>
+
+                      {#if load.busy}
+                        <div class="settings-progress wasm-nmt-pair-progress">
+                          <div class="settings-progress-header">
+                            <span>{load.progressLabel ?? load.detail}</span>
+                            <strong>{load.progressPercent}%</strong>
+                          </div>
+                          <div class="settings-progress-track" aria-hidden="true">
+                            <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
+                          </div>
+                        </div>
+                      {:else if load.action}
+                        <div class="settings-status-actions wasm-nmt-pair-actions">
+                          <button
+                            class="settings-action-button"
+                            type="button"
+                            disabled={busy}
+                            onclick={() => handleRuntimeAction(item.fallbackProvider!)}
+                          >
+                            <RefreshCw />
+                            {load.actionLabel}
+                          </button>
+                        </div>
+                      {/if}
+                    </div>
+                  </SettingRow>
+                {/if}
               </div>
             {/if}
-          {/if}
-
-          {#if item.fallbackProvider?.wasmNmtModelLoad}
-            {@const load = item.fallbackProvider.wasmNmtModelLoad}
-            <div class="provider-runtime-panel">
-              <div class="settings-status-header">
-                <div class="min-w-0">
-                  <p class="settings-status-title">{i18n.t("settings.provider.wasmPair")}</p>
-                  <p class="settings-status-copy">{load.pairLabel}</p>
-                </div>
-                <StatusBadge label={load.statusLabel} tone={wasmNmtTone(load.status)} />
-              </div>
-              {#if load.busy}
-                <div class="settings-progress">
-                  <div class="settings-progress-header">
-                    <span>{load.progressLabel ?? load.detail}</span>
-                    <strong>{load.progressPercent}%</strong>
-                  </div>
-                  <div class="settings-progress-track" aria-hidden="true">
-                    <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
-                  </div>
-                </div>
-              {:else if load.action}
-                <div class="settings-status-actions">
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    disabled={busy}
-                    onclick={() => handleRuntimeAction(item.fallbackProvider!)}
-                  >
-                    <RefreshCw />
-                    {load.actionLabel}
-                  </button>
-                </div>
-              {/if}
-            </div>
           {/if}
 
           {#if genericAiProviderConnection}
@@ -639,21 +656,30 @@
                             webLlmSelectionSubmitting ||
                             webLlmModelActionSubmitting ||
                             busy ||
-                            load.busy}
+                            (load.busy && !model.browserEmbedded)}
                           aria-pressed={isSelectedWebLlmModel(model)}
                           onclick={() => handleWebLlmModelSelect(model)}
                         >
-                          <div class="webllm-model-icon"><HardDrive /></div>
+                          <div class="webllm-model-icon">
+                            {#if model.icon === "sparkles"}
+                              <Sparkles />
+                            {:else}
+                              <HardDrive />
+                            {/if}
+                          </div>
                           <div class="webllm-model-copy">
                             <strong>{model.label}</strong>
-                            <span>
-                              {model.sizeLabel} · {model.contextLabel}{model.cached
-                                ? ` · ${i18n.t("settings.provider.cached")}`
-                                : ` · ${i18n.t("settings.provider.notLoaded")}`}
-                            </span>
+                            <span>{model.detailLabel}</span>
                           </div>
-                          {#if isSelectedWebLlmModel(model)}
-                            <span class="webllm-model-selected-label">{i18n.t("settings.provider.selected")}</span>
+                          {#if model.browserEmbedded || isSelectedWebLlmModel(model)}
+                            <span class="webllm-model-badge-stack">
+                              {#if model.browserEmbedded}
+                                <span class="webllm-model-selected-label">{model.statusLabel}</span>
+                              {/if}
+                              {#if isSelectedWebLlmModel(model)}
+                                <span class="webllm-model-selected-label">{i18n.t("settings.provider.selected")}</span>
+                              {/if}
+                            </span>
                           {/if}
                         </button>
                         {#if isSelectedWebLlmModel(model) && model.action}
@@ -716,15 +742,6 @@
                   <RefreshCw />
                   {i18n.t("settings.provider.refreshStatus")}
                 </button>
-                <a
-                  class="settings-action-button"
-                  href={webllmConnection.discoverUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink />
-                  {i18n.t("settings.provider.discoverModels")}
-                </a>
               </div>
             </div>
           {/if}

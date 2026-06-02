@@ -470,6 +470,10 @@ export async function setFallbackProviderConfigField(
       return setFallbackProviderConfig(providerId, {
         loadPolicy: (String(value) || undefined) as TranslationProviderUserConfig["loadPolicy"],
       });
+    case "prompt":
+      return setFallbackProviderConfig(providerId, {
+        prompt: normalizeProviderString(String(value)),
+      });
     case "registryUrl":
       return setFallbackProviderConfig(providerId, {
         registryUrl: normalizeProviderString(String(value)),

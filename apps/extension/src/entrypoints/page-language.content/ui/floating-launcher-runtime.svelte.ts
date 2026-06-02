@@ -19,8 +19,12 @@ import {
   createFloatingProviderSettingsModel,
   createFloatingWasmNmtModelLoad,
   createFloatingWebLlmModelLoad,
-  shouldAutoLoadFloatingWasmNmtModel,
+  type FloatingWasmNmtModelLoad,
 } from "./launcher-helpers";
+import {
+  createWasmNmtAutoLoadRequest,
+  requestWasmNmtProviderInitialize,
+} from "./wasm-nmt-auto-load";
 
 interface FloatingLauncherRuntimeOptions {
   getCurrentSettings: () => AppSettingsSnapshot | null;
@@ -63,15 +67,23 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
       ? createFloatingWebLlmModelLoad(currentSettings, webllmRuntimeState, webllmCachedModels)
       : null;
   });
+  function getCurrentWasmNmtLanguagePair() {
+    return {
+      sourceLanguage: options.getCurrentCapability().pageLang,
+      targetLanguage: options.getSelectedLanguage(),
+    };
+  }
+
   function createCurrentWasmNmtModelLoad(
     runtimeState: StoredWasmNmtRuntimeState | null = wasmNmtRuntimeState,
   ) {
     const currentSettings = options.getCurrentSettings();
     return currentSettings
-      ? createFloatingWasmNmtModelLoad(currentSettings, runtimeState, {
-          sourceLanguage: options.getCurrentCapability().pageLang,
-          targetLanguage: options.getSelectedLanguage(),
-        })
+      ? createFloatingWasmNmtModelLoad(
+          currentSettings,
+          runtimeState,
+          getCurrentWasmNmtLanguagePair(),
+        )
       : null;
   }
 
@@ -213,9 +225,7 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
     }
   }
 
-  async function runWasmNmtModelAction(
-    modelLoad: NonNullable<typeof wasmNmtModelLoad>,
-  ): Promise<void> {
+  async function runWasmNmtModelAction(modelLoad: FloatingWasmNmtModelLoad): Promise<void> {
     if (!modelLoad.action || wasmNmtActionLoading) {
       return;
     }
@@ -223,15 +233,7 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
     const action = modelLoad.action;
     wasmNmtActionLoading = action;
     try {
-      await requestOffscreenTask({
-        task: "execution.provider-task",
-        providerId: "wasm-nmt",
-        providerTask: "provider.initialize",
-        providerContext: {
-          sourceLanguage: modelLoad.sourceLanguage,
-          targetLanguage: modelLoad.targetLanguage,
-        },
-      });
+      await requestWasmNmtProviderInitialize(modelLoad);
       void loadWasmNmtState();
     } catch (error: unknown) {
       options.setStatusDetail(
@@ -253,13 +255,11 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
 
   async function maybeAutoLoadWasmNmtModel(): Promise<void> {
     const runtimeState = await loadWasmNmtState();
-    const modelLoad = createCurrentWasmNmtModelLoad(runtimeState);
     const currentSettings = options.getCurrentSettings();
-    if (
-      !modelLoad ||
-      !currentSettings ||
-      !shouldAutoLoadFloatingWasmNmtModel(currentSettings, modelLoad)
-    ) {
+    const modelLoad = currentSettings
+      ? createWasmNmtAutoLoadRequest(currentSettings, runtimeState, getCurrentWasmNmtLanguagePair())
+      : null;
+    if (!modelLoad) {
       return;
     }
 

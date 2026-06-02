@@ -72,6 +72,7 @@ async function resolveExecutionContext(
     apiKeyRef?: string;
     registryUrl?: string;
     region?: string;
+    prompt?: string;
     loadPolicy?: ExecutionProviderContext["loadPolicy"];
   };
 
@@ -83,6 +84,9 @@ async function resolveExecutionContext(
       normalizeConfiguredValue(providerSettings.baseUrl),
     model:
       normalizeConfiguredValue(context.model) ?? normalizeConfiguredValue(providerSettings.model),
+    prompt:
+      normalizeConfiguredValue(context.prompt) ??
+      normalizeConfiguredValue(extendedProviderSettings.prompt),
     contextWindow: context.contextWindow ?? providerSettings.contextWindow,
     apiKeyRef:
       normalizeConfiguredValue(context.apiKeyRef) ??

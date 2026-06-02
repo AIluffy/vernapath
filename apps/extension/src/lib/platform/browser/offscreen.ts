@@ -2,7 +2,7 @@ import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/m
 import { supportsOffscreen } from "~/lib/platform/browser/target";
 
 const OFFSCREEN_URL = "/offscreen.html";
-const OFFSCREEN_MESSAGE_RETRY_DELAYS_MS = [0, 25, 100] as const;
+const OFFSCREEN_MESSAGE_RETRY_DELAYS_MS = [0, 25, 100, 250, 500, 1_000] as const;
 
 type OffscreenReason =
   | "AUDIO_PLAYBACK"

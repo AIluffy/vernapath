@@ -19,14 +19,15 @@ function getProviderDetailHeaderSource(): string {
 
 function getWasmNmtModelPanelSource(): string {
   const connectionSource = getConnectionAccordionSource();
-  const start = connectionSource.indexOf("{#if item.fallbackProvider?.wasmNmtModelLoad}");
-  const end = connectionSource.indexOf("</AccordionContent>", start);
+  const controlIndex = connectionSource.indexOf("wasm-nmt-pair-control");
+  const start = connectionSource.lastIndexOf("<SettingRow", controlIndex);
+  const end = connectionSource.indexOf("</SettingRow>", controlIndex);
 
   if (start < 0 || end < 0) {
     throw new Error("WASM NMT model panel markup was not found.");
   }
 
-  return connectionSource.slice(start, end);
+  return connectionSource.slice(start, end + "</SettingRow>".length);
 }
 
 function getConnectionAccordionSource(): string {
@@ -90,6 +91,11 @@ describe("provider detail header", () => {
 
     expect(providerDetailSource).not.toContain("showModelSection");
     expect(wasmPanelSource).toContain('i18n.t("settings.provider.wasmPair")');
+    expect(wasmPanelSource).toContain("<SettingRow");
+    expect(wasmPanelSource).toContain("wasm-nmt-pair-control");
+    expect(wasmPanelSource).not.toContain("wasm-nmt-pair-detail");
+    expect(wasmPanelSource).not.toContain("{load.detail}</span>");
+    expect(wasmPanelSource).not.toContain('<div class="provider-runtime-panel">');
     expect(wasmPanelSource).toContain("{:else if load.action}");
     expect(wasmPanelSource).toContain("handleRuntimeAction(item.fallbackProvider!)");
     expect(wasmPanelSource).toContain("{load.actionLabel}");

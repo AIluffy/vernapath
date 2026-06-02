@@ -9,6 +9,9 @@ catalogs:
     '@ai-sdk/openai-compatible':
       specifier: ^2.0.41
       version: 2.0.41
+    '@browser-ai/core':
+      specifier: ^2.1.12
+      version: 2.1.12
     '@browser-ai/web-llm':
       specifier: ^2.1.7
       version: 2.1.7
@@ -89,7 +92,7 @@ catalogs:
       version: 0.1.14
 
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@latest
+  vite: npm:@voidzero-dev/vite-plus-core@0.1.22
   vitest: npm:@voidzero-dev/vite-plus-test@latest
 
 importers:
@@ -105,6 +108,9 @@ importers:
       '@ai-sdk/openai-compatible':
         specifier: 'catalog:'
         version: 2.0.41(zod@4.3.6)
+      '@browser-ai/core':
+        specifier: 'catalog:'
+        version: 2.1.12(ai@6.0.158(zod@4.3.6))
       '@browser-ai/web-llm':
         specifier: 'catalog:'
         version: 2.1.7(@mlc-ai/web-llm@0.2.82)(ai@6.0.158(zod@4.3.6))
@@ -280,6 +286,11 @@ packages:
   '@babel/types@7.29.0':
     resolution: {integrity: sha512-LwdZHpScM4Qz8Xw2iKSzS+cfglZzJGvofQICy7W7v4caru4EaAmyUuO6BGrbyQ2mYV11W0U8j5mBhd14dd3B0A==}
     engines: {node: '>=6.9.0'}
+
+  '@browser-ai/core@2.1.12':
+    resolution: {integrity: sha512-7WCcKx6J+cLvJ3egpHdnObJdeIlU6NafapvIrTiwjrHOAN8R4aYjQWcCu1N8KvBQRHW4VDVJyNIHEocAvDPoMg==}
+    peerDependencies:
+      ai: ^6.0.0
 
   '@browser-ai/web-llm@2.1.7':
     resolution: {integrity: sha512-e+3g+5PGbfDpkC1l43W8pKGEa8n7wto2igLi+yO71jZIAb4u0jwV40DH174km2L1ib3Z8pRVh41bu7mYV/uFfA==}
@@ -586,6 +597,9 @@ packages:
     resolution: {integrity: sha512-YytBKOUBGox7yWcykZnYxOkn5WpR5G1qYXLYXV/j1B79SOTTEKzB+s5yF5Rq9l9OkweDStNH2b4yTqfvhEhV8g==}
     peerDependencies:
       svelte: ^5
+
+  '@mediapipe/tasks-text@0.10.35':
+    resolution: {integrity: sha512-BlRWXZAHakqtAos8hNgSU0jy4mh60R9ewzwckS3q2nV7Q/7L65otCtoDrgslRBhlfbElfcHbHQXKRahlMRCf4Q==}
 
   '@melt-ui/svelte@0.76.2':
     resolution: {integrity: sha512-7SbOa11tXUS95T3fReL+dwDs5FyJtCEqrqG3inRziDws346SYLsxOQ6HmX+4BkIsQh1R8U3XNa+EMmdMt38lMA==}
@@ -4328,6 +4342,11 @@ snapshots:
       '@babel/helper-string-parser': 7.27.1
       '@babel/helper-validator-identifier': 7.28.5
 
+  '@browser-ai/core@2.1.12(ai@6.0.158(zod@4.3.6))':
+    dependencies:
+      '@mediapipe/tasks-text': 0.10.35
+      ai: 6.0.158(zod@4.3.6)
+
   '@browser-ai/web-llm@2.1.7(@mlc-ai/web-llm@0.2.82)(ai@6.0.158(zod@4.3.6))':
     dependencies:
       '@mlc-ai/web-llm': 0.2.82
@@ -4613,6 +4632,8 @@ snapshots:
   '@lucide/svelte@1.7.0(svelte@5.55.0)':
     dependencies:
       svelte: 5.55.0
+
+  '@mediapipe/tasks-text@0.10.35': {}
 
   '@melt-ui/svelte@0.76.2(svelte@5.55.0)':
     dependencies:

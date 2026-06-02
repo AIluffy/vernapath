@@ -187,6 +187,8 @@ function getConfigFieldValue(
       return providerConfig.baseUrl ?? "";
     case "model":
       return providerConfig.model ?? "";
+    case "prompt":
+      return providerConfig.prompt ?? "";
     case "contextWindow":
       return providerConfig.contextWindow ?? "";
     case "loadPolicy":

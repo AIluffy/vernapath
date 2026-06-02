@@ -67,6 +67,7 @@ export function createFloatingLauncherController(getInput: () => FloatingLaunche
     const settingsModel = createFloatingProviderSettingsModel(settings);
     selectedFallbackProvider = settingsModel.selectedProviderId;
     runtimeController.syncProviderModelSources(settings);
+    void runtimeController.maybeAutoLoadWasmNmtModel();
   }
 
   async function persistPanelSetting(key: string, action: () => Promise<unknown>): Promise<void> {

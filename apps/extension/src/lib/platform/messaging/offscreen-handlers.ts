@@ -99,6 +99,7 @@ async function runWebLlmTranslate(
     targetLang: payload.targetLanguage,
     text: payload.text,
     model: context.model,
+    prompt: context.prompt,
     baseUrl: context.baseUrl,
     transport: context.transport,
     currentHost: context.currentHost,

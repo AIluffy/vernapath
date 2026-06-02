@@ -272,6 +272,14 @@ describe("translation provider registry", () => {
     ).toBe("http-api|base=http://localhost:1234/v1|model=qwen2.5-7b-instruct");
 
     expect(
+      getTranslationProviderVariant("webllm", {
+        transport: "browser-direct",
+        model: "gemini-nano",
+        prompt: "Translate in a terse style.",
+      }),
+    ).toMatch(/^browser-direct\|model=gemini-nano\|prompt=[0-9a-f]{8}$/);
+
+    expect(
       getTranslationProviderVariant("wasm-nmt", {
         transport: "local-runtime",
         registryUrl: "https://cdn.example.com/registry.json/",

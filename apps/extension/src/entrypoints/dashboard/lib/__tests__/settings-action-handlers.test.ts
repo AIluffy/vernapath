@@ -203,6 +203,12 @@ describe("createSettingsActionHandlers", () => {
       "llama3.2",
       true,
     );
+    void handlers.providerWorkspace.onProviderConfigFieldChange(
+      "webllm",
+      "prompt",
+      "Translate directly.",
+      true,
+    );
 
     expect(capturedActions.map((action) => action.label)).toEqual([
       "deepl API key",
@@ -217,6 +223,7 @@ describe("createSettingsActionHandlers", () => {
       "WASM NMT connect",
       "lmstudio model",
       "ollama model",
+      "webllm prompt",
     ]);
     expect(capturedActions[1]?.successMessage).toBe("openai connected.");
     expect(capturedActions[3]?.successMessage).toBe("openai connected.");
@@ -245,6 +252,11 @@ describe("createSettingsActionHandlers", () => {
       "ollama",
       "model",
       "llama3.2",
+    );
+    expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
+      "webllm",
+      "prompt",
+      "Translate directly.",
     );
   });
 });

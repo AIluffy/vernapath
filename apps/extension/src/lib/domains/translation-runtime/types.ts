@@ -57,6 +57,7 @@ export interface TranslationProviderContext {
   transport?: TranslationTransport;
   baseUrl?: string;
   model?: string;
+  prompt?: string;
   contextWindow?: number;
   apiKeyRef?: string;
   region?: string;

@@ -1,3 +1,5 @@
+import { GEMINI_NANO_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
+
 export interface WebLlmModelOption {
   value: string;
   label: string;
@@ -5,6 +7,9 @@ export interface WebLlmModelOption {
   contextWindow: number;
   lowResource: boolean;
   family: string;
+  browserEmbedded?: boolean;
+  pinned?: boolean;
+  sourceLabel?: string;
 }
 
 interface WebLlmPrebuiltModelRecord {
@@ -35,6 +40,20 @@ const NON_TRANSLATION_MODEL_PATTERNS = [
   /(?:^|-)Base(?:-|$)/i,
   /(?:^|-)Coder(?:-|$)/i,
   /(?:^|-)Math(?:-|$)/i,
+];
+
+const PINNED_BROWSER_MODEL_OPTIONS: WebLlmModelOption[] = [
+  {
+    value: GEMINI_NANO_WEBLLM_MODEL,
+    label: "Gemini Nano",
+    vram: 0,
+    contextWindow: 0,
+    lowResource: true,
+    family: "Chrome",
+    browserEmbedded: true,
+    pinned: true,
+    sourceLabel: "Chrome embedded model",
+  },
 ];
 
 function formatModelLabel(modelId: string): string {
@@ -81,8 +100,16 @@ function compareWebLlmModelOptions(left: WebLlmModelOption, right: WebLlmModelOp
 
 export async function getWebLlmModelOptions(): Promise<WebLlmModelOption[]> {
   const models = await loadPrebuiltModelRecords();
-  return models
+  const webLlmOptions = models
     .filter((model) => isWebLlmTranslationModelId(model.model_id))
     .map(toWebLlmModelOption)
     .sort(compareWebLlmModelOptions);
+
+  return [
+    ...PINNED_BROWSER_MODEL_OPTIONS,
+    ...webLlmOptions.filter(
+      (option) =>
+        !PINNED_BROWSER_MODEL_OPTIONS.some((pinnedOption) => pinnedOption.value === option.value),
+    ),
+  ];
 }
