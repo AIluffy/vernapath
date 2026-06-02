@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   executeTranslationTexts: vi.fn(),
   applyDomTranslations: vi.fn(),
   assembleTranslationResult: vi.fn(),
+  recordTranslationPerformanceSample: vi.fn(),
 }));
 
 vi.mock("../plan-translation-route", () => ({
@@ -21,6 +22,10 @@ vi.mock("../apply-dom-translations", () => ({
 
 vi.mock("../assemble-translation-result", () => ({
   assembleTranslationResult: mocks.assembleTranslationResult,
+}));
+
+vi.mock("~/lib/support/shared/metrics", () => ({
+  recordTranslationPerformanceSample: mocks.recordTranslationPerformanceSample,
 }));
 
 import { runTranslationPipeline } from "../pipeline";
@@ -53,6 +58,7 @@ describe("runTranslationPipeline", () => {
         cacheEnabled: true,
         translationCacheEnabled: true,
         maxCacheEntries: 25,
+        performanceTracingEnabled: true,
       },
       primary: {
         providerId: "ollama",
@@ -135,6 +141,18 @@ describe("runTranslationPipeline", () => {
         onProgress,
       }),
     );
+    expect(mocks.assembleTranslationResult).toHaveBeenCalledWith(
+      routePlan,
+      executionResult,
+      domResult,
+      expect.objectContaining({
+        performance: expect.objectContaining({
+          routePlanningDurationMs: expect.any(Number),
+          domTranslationDurationMs: expect.any(Number),
+          totalDurationMs: expect.any(Number),
+        }),
+      }),
+    );
     expect(result).toEqual(assembledResult);
   });
 
@@ -148,6 +166,7 @@ describe("runTranslationPipeline", () => {
         cacheEnabled: true,
         translationCacheEnabled: true,
         maxCacheEntries: 25,
+        performanceTracingEnabled: true,
       },
       primary: {
         providerId: "ollama",
@@ -190,6 +209,17 @@ describe("runTranslationPipeline", () => {
       executionHost: "content" as const,
       executionMode: "provider-batch" as const,
       pendingCacheWrites: [],
+      performance: {
+        requestedTextCount: 1,
+        uniqueTextCount: 1,
+        providerTextCount: 0,
+        batchCount: 1,
+        providerCallCount: 0,
+        cacheHits: 1,
+        cacheMisses: 0,
+        providerDurationMs: 0,
+        cacheLookupDurationMs: 4,
+      },
     };
     const secondExecutionResult = {
       selectedCandidate: routePlan.primary,
@@ -217,6 +247,17 @@ describe("runTranslationPipeline", () => {
           providerVariant: "http-api|base=http://127.0.0.1:11434",
         },
       ],
+      performance: {
+        requestedTextCount: 1,
+        uniqueTextCount: 1,
+        providerTextCount: 1,
+        batchCount: 1,
+        providerCallCount: 1,
+        cacheHits: 0,
+        cacheMisses: 1,
+        providerDurationMs: 25,
+        cacheLookupDurationMs: 5,
+      },
     };
     const domResult = {
       translatedNodes: 2,
@@ -284,6 +325,123 @@ describe("runTranslationPipeline", () => {
         executionHost: "background",
         executionMode: "single",
         pendingCacheWrites: secondExecutionResult.pendingCacheWrites,
+        performance: expect.objectContaining({
+          requestedTextCount: 2,
+          uniqueTextCount: 2,
+          providerTextCount: 1,
+          batchCount: 2,
+          providerCallCount: 1,
+          cacheHits: 1,
+          cacheMisses: 1,
+          providerDurationMs: 25,
+          cacheLookupDurationMs: 9,
+        }),
+      }),
+      domResult,
+      expect.objectContaining({
+        performance: expect.objectContaining({
+          domTranslationDurationMs: expect.any(Number),
+          totalDurationMs: expect.any(Number),
+        }),
+      }),
+    );
+    expect(result).toEqual(assembledResult);
+  });
+
+  it("stops provider execution across later DOM batches after the selected provider fails", async () => {
+    const routePlan = {
+      request: {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      settings: {
+        cacheEnabled: true,
+        translationCacheEnabled: true,
+        maxCacheEntries: 25,
+        performanceTracingEnabled: true,
+      },
+      primary: {
+        providerId: "google-translate-free",
+        providerContext: {
+          transport: "browser-direct",
+        },
+        providerVariant: "browser-direct",
+        selectionReason: "Selected Google Translate Free.",
+        attempts: [
+          {
+            providerId: "google-translate-free",
+            transport: "browser-direct",
+            state: "ready",
+            available: true,
+            pairSupported: true,
+            reasonCode: "failed",
+            reason: "Provider execution failed.",
+          },
+        ],
+      },
+      fallbacks: [],
+      fallbackPolicy: {},
+    };
+    const failureReason =
+      "Google Translate Free stopped because the public endpoint failed or returned a block page.";
+    const failedExecutionResult = {
+      selectedCandidate: routePlan.primary,
+      translations: new Map<string, string>(),
+      cacheHits: 0,
+      cacheMisses: 1,
+      attemptedProviders: routePlan.primary.attempts,
+      selectionReason: "Selected Google Translate Free.",
+      fallbackTriggered: false,
+      primaryFailureReason: failureReason,
+      pendingCacheWrites: [],
+    };
+    const domResult = {
+      translatedNodes: 0,
+      mutations: [],
+    };
+    const assembledResult = {
+      status: "failed" as const,
+      provider: "google-translate-free" as const,
+      sourceLanguage: "en",
+      targetLanguage: "fr",
+      translatedNodes: 0,
+      mutations: [],
+    };
+
+    mocks.planTranslationRoute.mockResolvedValue(routePlan);
+    mocks.executeTranslationTexts.mockResolvedValueOnce(failedExecutionResult);
+    mocks.applyDomTranslations.mockImplementation(async (_root, resolver) => {
+      expect(await resolver(["First"])).toEqual(new Map());
+      expect(await resolver(["Second"])).toEqual(new Map());
+      return domResult;
+    });
+    mocks.assembleTranslationResult.mockResolvedValue(assembledResult);
+
+    const result = await runTranslationPipeline(
+      {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      {
+        body: {
+          tagName: "BODY",
+        },
+        documentElement: {
+          tagName: "HTML",
+        },
+      } as unknown as Document,
+    );
+
+    expect(mocks.executeTranslationTexts).toHaveBeenCalledTimes(1);
+    expect(mocks.executeTranslationTexts).toHaveBeenCalledWith(routePlan, ["First"], {
+      url: "https://example.test/page",
+      enabled: true,
+      maxEntries: 25,
+    });
+    expect(mocks.assembleTranslationResult).toHaveBeenCalledWith(
+      routePlan,
+      expect.objectContaining({
+        primaryFailureReason: failureReason,
       }),
       domResult,
       expect.any(Object),
@@ -301,6 +459,7 @@ describe("runTranslationPipeline", () => {
         cacheEnabled: true,
         translationCacheEnabled: true,
         maxCacheEntries: 25,
+        performanceTracingEnabled: true,
       },
       primary: {
         providerId: "ollama",
@@ -342,6 +501,19 @@ describe("runTranslationPipeline", () => {
 
     expect(mocks.applyDomTranslations).not.toHaveBeenCalled();
     expect(mocks.executeTranslationTexts).not.toHaveBeenCalled();
+    expect(mocks.recordTranslationPerformanceSample).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteHost: "example.test",
+        status: "failed",
+        providerId: "ollama",
+        translatedNodes: 0,
+        requestedTextCount: 0,
+        uniqueTextCount: 0,
+        providerTextCount: 0,
+        batchCount: 0,
+        providerCallCount: 0,
+      }),
+    );
     expect(result).toEqual({
       status: "failed",
       provider: "ollama",

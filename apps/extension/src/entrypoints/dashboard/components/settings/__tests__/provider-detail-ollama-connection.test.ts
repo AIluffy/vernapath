@@ -25,7 +25,7 @@ describe("provider detail local server connection panel", () => {
     expect(providerDetailSource).toContain("section.emptyWhenReachable");
     expect(providerDetailSource).toContain("section.emptyWhenUnavailable");
     expect(providerDetailSource).toContain(
-      '<span class="ollama-model-selected-label">Selected</span>',
+      '<span class="ollama-model-selected-label">{i18n.t("settings.provider.selected")}</span>',
     );
     expect(providerDetailSource).not.toContain("currently active");
     expect(providerDetailSource).not.toContain(

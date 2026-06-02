@@ -9,6 +9,10 @@
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type { ProviderWorkspaceConfigItemModel } from "../../lib/settings-page-model";
   import StatusBadge from "../StatusBadge.svelte";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
 
@@ -16,9 +20,10 @@
     item: ProviderWorkspaceConfigItemModel;
     actions: ProviderWorkspaceActions;
     onClose: () => void;
+    i18n?: DashboardTranslator;
   }
 
-  let { item, actions, onClose }: Props = $props();
+  let { item, actions, onClose, i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
 
   let apiKeyDraft = $state<string | null>(null);
   let baseUrlDraft = $state<string | null>(null);
@@ -44,7 +49,9 @@
   const baseUrlValue = $derived(baseUrlDraft ?? getInitialConfigFieldValue(item, "baseUrl"));
   const modelValue = $derived(modelDraft ?? getInitialConfigFieldValue(item, "model"));
   const runtimeTitle = $derived(
-    item.providerId === "wasm-nmt" ? "WASM NMT language pair" : "Browser local model",
+    item.providerId === "wasm-nmt"
+      ? i18n.t("settings.provider.runtime.wasmTitle")
+      : i18n.t("settings.provider.runtime.browserTitle"),
   );
   const runtimeSubject = $derived(
     item.fallbackProvider?.wasmNmtModelLoad?.pairLabel ??
@@ -62,26 +69,28 @@
   const showApiKeyForm = $derived(!supportsOpenAiOAuth || openAiAuthMethod === "api-key");
   const primaryLabel = $derived(
     openAiDeviceAuthorization
-      ? "I've completed sign in"
+      ? i18n.t("settings.provider.openAiCompleted")
       : supportsOpenAiOAuth && openAiAuthMethod === "oauth"
-        ? "Continue with OpenAI"
+        ? i18n.t("settings.provider.connect.openAi")
         : runtimeBusy && runtimeLoad
           ? runtimeLoad.statusLabel
           : item.connect.primaryLabel,
   );
   const localServerEndpoint = $derived(baseUrlValue || item.aiProvider?.baseUrl || "");
   const localServerStatusLabel = $derived(
-    item.connect.hasCredential ? "Server reachable" : "Server not detected",
+    item.connect.hasCredential
+      ? i18n.t("settings.provider.serverReachable")
+      : i18n.t("settings.provider.serverNotDetected"),
   );
   const localServerTone = $derived<"neutral" | "accent" | "success">(
     item.connect.hasCredential ? "success" : "neutral",
   );
   const localServerHelp = $derived(
     item.providerId === "lmstudio"
-      ? "Start LM Studio and enable its local server, then check the connection again."
+      ? i18n.t("settings.provider.connect.lmstudioHelp")
       : item.providerId === "ollama"
-        ? "Start Ollama locally, then check the connection again."
-        : "Start the local server, then check the connection again.",
+        ? i18n.t("settings.provider.connect.ollamaHelp")
+        : i18n.t("settings.provider.connect.localServerHelp"),
   );
 
   function getInitialApiKeyValue(nextItem: ProviderWorkspaceConfigItemModel): string {
@@ -167,7 +176,7 @@
       openAiOAuthError = "";
       openDeviceVerificationUrl(openAiDeviceAuthorization.verificationUrl);
     } catch (error) {
-      openAiOAuthError = describeError(error, "OpenAI device sign-in could not be started.");
+      openAiOAuthError = describeError(error, i18n.t("settings.provider.openAiDeviceError"));
     }
 
     return false;
@@ -248,11 +257,11 @@
     <div class="provider-connect-toolbar">
       <Button variant="ghost" size="icon-sm" type="button" onclick={onClose}>
         <ArrowLeft />
-        <span class="sr-only">Back</span>
+        <span class="sr-only">{i18n.t("settings.provider.back")}</span>
       </Button>
       <Button variant="ghost" size="icon-sm" type="button" onclick={onClose}>
         <X />
-        <span class="sr-only">Close</span>
+        <span class="sr-only">{i18n.t("settings.provider.close")}</span>
       </Button>
     </div>
 
@@ -272,18 +281,20 @@
       <div class="provider-connect-oauth">
         {#if item.connect.hasOAuthCredential}
           <p class="provider-connect-note">
-            OpenAI OAuth is connected{item.connect.oauthExpiresAt
-              ? ` until ${item.connect.oauthExpiresAt}`
-              : ""}.
+            {i18n.t("settings.provider.openAiConnected", {
+              expiry: item.connect.oauthExpiresAt
+                ? i18n.t("settings.provider.until", { date: item.connect.oauthExpiresAt })
+                : "",
+            })}
           </p>
         {/if}
         {#if openAiDeviceAuthorization}
           <div class="provider-connect-device">
-            <p>Open OpenAI sign-in and enter this one-time code.</p>
+            <p>{i18n.t("settings.provider.openAiDevice")}</p>
             <strong>{openAiDeviceAuthorization.userCode}</strong>
             <a href={openAiDeviceAuthorization.verificationUrl} target="_blank" rel="noreferrer">
               <ExternalLink />
-              Open OpenAI sign-in
+              {i18n.t("settings.provider.openAiSignIn")}
             </a>
           </div>
         {/if}
@@ -299,21 +310,25 @@
             openAiOAuthError = "";
           }}
         >
-          Use API key
+          {i18n.t("settings.provider.useApiKey")}
         </Button>
       </div>
     {/if}
 
     {#if (item.connect.kind === "ai-api-key" && showApiKeyForm) || item.connect.kind === "fallback-api-key"}
       {#if item.connect.credentialMasked}
-        <p class="provider-connect-note">Stored key: {item.connect.credentialMasked}</p>
+        <p class="provider-connect-note">
+          {i18n.t("settings.provider.storedKey", { key: item.connect.credentialMasked })}
+        </p>
       {/if}
       <label class="provider-connect-field">
         <span>{item.label} API key</span>
         <Input
           type="password"
           value={apiKeyValue}
-          placeholder={item.connect.hasCredential ? "Enter a new key to replace it" : "API key"}
+          placeholder={item.connect.hasCredential
+            ? i18n.t("settings.provider.newKeyPlaceholder")
+            : i18n.t("settings.provider.apiKey.title")}
           oninput={(event) => (apiKeyDraft = (event.currentTarget as HTMLInputElement).value)}
         />
       </label>
@@ -343,9 +358,11 @@
       <div class="provider-connect-local-server">
         <div class="settings-status-header">
           <div class="min-w-0">
-            <p class="settings-status-title">Local server</p>
+            <p class="settings-status-title">{i18n.t("settings.provider.localServer")}</p>
             <p class="settings-status-copy">
-              {localServerEndpoint ? `Endpoint: ${localServerEndpoint}` : item.label}
+              {localServerEndpoint
+                ? i18n.t("settings.provider.endpoint", { endpoint: localServerEndpoint })
+                : item.label}
             </p>
           </div>
           <StatusBadge label={localServerStatusLabel} tone={localServerTone} />
@@ -388,7 +405,9 @@
     {/if}
 
     <div class="provider-connect-actions">
-      <Button variant="outline" type="button" onclick={onClose}>Cancel</Button>
+      <Button variant="outline" type="button" onclick={onClose}>
+        {i18n.t("settings.provider.cancel")}
+      </Button>
       <Button type="button" disabled={submitDisabled} onclick={handleSubmit}>{primaryLabel}</Button>
     </div>
   </div>

@@ -77,9 +77,9 @@ describe("provider list groups", () => {
 
   it("renders more providers as a collapsible section", () => {
     expect(providerListSource).toContain("createProviderListGroups");
-    expect(providerListSource).toContain("Connected providers");
-    expect(providerListSource).toContain("Popular providers");
-    expect(providerListSource).toContain("More providers");
+    expect(providerListSource).toContain('i18n.t("settings.provider.connectedHeading")');
+    expect(providerListSource).toContain('i18n.t("settings.provider.popularHeading")');
+    expect(providerListSource).toContain('i18n.t("settings.provider.moreHeading")');
     expect(providerListSource).toContain('class="provider-more-heading"');
     expect(providerListSource).toContain('aria-controls="more-providers-list"');
     expect(providerListSource).toContain("aria-expanded={showAdditionalProviders}");

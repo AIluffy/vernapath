@@ -1204,6 +1204,82 @@
     @apply mt-2 text-sm leading-6 text-muted-foreground;
   }
 
+  .translation-performance-panel {
+    background-color: hsl(var(--panel));
+    @apply grid gap-5 rounded-2xl border border-border p-5 shadow-sm;
+  }
+
+  .translation-performance-header {
+    @apply flex flex-col gap-4 md:flex-row md:items-start md:justify-between;
+  }
+
+  .translation-performance-heading {
+    @apply flex items-start gap-3;
+  }
+
+  .translation-performance-icon {
+    background-color: hsl(var(--accent));
+    @apply flex size-9 shrink-0 items-center justify-center rounded-xl text-accent-foreground;
+  }
+
+  .translation-performance-heading h2 {
+    @apply text-xl font-semibold tracking-normal text-foreground;
+  }
+
+  .translation-performance-heading p {
+    @apply mt-1 text-sm text-muted-foreground;
+  }
+
+  .translation-performance-metrics {
+    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
+  }
+
+  .translation-performance-metrics div {
+    background-color: hsl(var(--panel-muted));
+    @apply rounded-xl border border-border px-4 py-3;
+  }
+
+  .translation-performance-metrics span {
+    @apply text-xs font-medium text-muted-foreground;
+  }
+
+  .translation-performance-metrics strong {
+    @apply mt-2 block text-lg font-semibold tracking-normal text-foreground;
+  }
+
+  .translation-performance-history {
+    @apply grid gap-2;
+  }
+
+  .translation-performance-history > p {
+    @apply text-sm leading-6 text-muted-foreground;
+  }
+
+  .translation-performance-row {
+    @apply flex flex-col gap-3 rounded-xl border border-border px-4 py-3 md:flex-row md:items-center md:justify-between;
+  }
+
+  .translation-performance-row-title {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
+  .translation-performance-row-title strong {
+    @apply text-sm font-semibold text-foreground;
+  }
+
+  .translation-performance-row span {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .translation-performance-row-values {
+    @apply flex flex-wrap gap-2 md:justify-end;
+  }
+
+  .translation-performance-row-values span {
+    background-color: hsl(var(--panel-muted));
+    @apply rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground;
+  }
+
   .diagnostics-card {
     @apply grid gap-5;
   }
@@ -1582,18 +1658,18 @@
   .workspace-shell[data-route="settings"] .workspace-content {
     max-width: none;
     height: 100%;
-    @apply flex-1 gap-0 overflow-hidden px-4 py-4 md:px-5 md:py-5 xl:px-6;
+    @apply flex-1 gap-0 overflow-hidden p-0;
   }
 
   .workspace-shell[data-route="settings"] .settings-shell {
     height: 100%;
     min-height: 0;
-    @apply w-full items-stretch gap-5;
+    @apply w-full items-stretch gap-0;
   }
 
   @media (min-width: 1200px) {
     .workspace-shell[data-route="settings"] .settings-shell {
-      grid-template-columns: clamp(210px, 14vw, 260px) minmax(0, 1fr);
+      grid-template-columns: clamp(240px, 16vw, 280px) minmax(0, 1fr);
     }
   }
 
@@ -1603,21 +1679,53 @@
   }
 
   .workspace-shell[data-route="settings"] .settings-sidebar {
-    @apply overflow-hidden;
+    position: static;
+    top: auto;
+    height: 100%;
+    border-width: 0 1px 0 0;
+    border-radius: 0;
+    background-color: hsl(var(--panel));
+    @apply flex flex-col self-stretch overflow-hidden;
+  }
+
+  .workspace-shell[data-route="settings"] .settings-sidebar-header {
+    @apply shrink-0 px-5 py-5;
+  }
+
+  .workspace-shell[data-route="settings"] .settings-nav {
+    scrollbar-gutter: stable;
+    @apply flex min-h-0 flex-1 flex-col gap-1 overflow-auto p-2.5;
+  }
+
+  .workspace-shell[data-route="settings"] .settings-nav-button {
+    min-height: 44px;
+    @apply gap-2.5 rounded-lg px-2.5 py-2;
+  }
+
+  .workspace-shell[data-route="settings"] .settings-nav-icon {
+    @apply size-7 rounded-lg;
+  }
+
+  .workspace-shell[data-route="settings"] .settings-nav-description {
+    @apply mt-0 text-[11px] leading-4;
   }
 
   .workspace-shell[data-route="settings"] .settings-editor {
     max-width: none;
     width: 100%;
-    @apply flex flex-col overflow-hidden;
+    @apply flex flex-col overflow-hidden rounded-none border-0;
   }
 
   .workspace-shell[data-route="settings"] .settings-editor-header {
-    @apply shrink-0;
+    @apply shrink-0 px-5 pt-5 md:px-6 md:pt-6;
+  }
+
+  .workspace-shell[data-route="settings"] .settings-editor-notice {
+    @apply mx-5 mt-5 md:mx-6;
   }
 
   .workspace-shell[data-route="settings"] .settings-editor-body {
-    @apply min-h-0 flex-1 overflow-auto;
+    @apply min-h-0 flex-1 overflow-auto px-5 pb-5 pt-5 md:px-6 md:pb-6;
   }
 
   .settings-shell[data-section="engines"] {
@@ -1704,11 +1812,16 @@
     }
 
     .workspace-shell[data-route="settings"] .settings-sidebar {
+      height: auto;
+      border-width: 1px;
+      border-radius: 1rem;
+      @apply flex-none;
       overflow: visible;
     }
 
     .workspace-shell[data-route="settings"] .settings-nav {
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      @apply grid overflow-visible;
     }
 
     .workspace-shell[data-route="settings"] .settings-editor {

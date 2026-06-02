@@ -260,5 +260,9 @@ describe("production language action model", () => {
         title: "Couldn't switch to Chinese",
       }),
     );
+    expect(createProductionLanguageToastModel(model)).toEqual({
+      kind: "error",
+      message: "The site menu changed before we could click it.",
+    });
   });
 });

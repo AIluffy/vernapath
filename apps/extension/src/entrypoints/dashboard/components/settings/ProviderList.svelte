@@ -9,6 +9,10 @@
     type ProviderFilter as ProviderFilterType,
     type ProviderListItem as ProviderListItemType,
   } from "./provider-list-groups";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   export type ProviderFilter = ProviderFilterType;
   export type ProviderListItem = ProviderListItemType;
@@ -18,6 +22,7 @@
     selectedProviderId: string;
     search: string;
     filter: ProviderFilter;
+    i18n?: DashboardTranslator;
     onSearchChange: (value: string) => void;
     onFilterChange: (value: ProviderFilter) => void;
     onSelect: (providerId: string) => void | Promise<void>;
@@ -25,18 +30,12 @@
     onAddProvider: () => void;
   }
 
-  const filters = [
-    { id: "all", label: "All" },
-    { id: "local", label: "Local" },
-    { id: "cloud", label: "Cloud" },
-    { id: "llm", label: "LLM" },
-  ] as const satisfies ReadonlyArray<{ id: ProviderFilter; label: string }>;
-
   let {
     items,
     selectedProviderId,
     search,
     filter,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onSearchChange,
     onFilterChange,
     onSelect,
@@ -45,6 +44,13 @@
   }: Props = $props();
 
   let showMoreProviders = $state(false);
+
+  const filters = $derived([
+    { id: "all", label: i18n.t("settings.provider.filter.all") },
+    { id: "local", label: i18n.t("settings.provider.filter.local") },
+    { id: "cloud", label: i18n.t("settings.provider.filter.cloud") },
+    { id: "llm", label: i18n.t("settings.provider.filter.llm") },
+  ] as const satisfies ReadonlyArray<{ id: ProviderFilter; label: string }>);
 
   const hasActiveProviderSearch = $derived(search.trim().length > 0);
   const showAdditionalProviders = $derived(showMoreProviders || hasActiveProviderSearch);
@@ -68,18 +74,18 @@
       <input
         type="search"
         value={search}
-        placeholder="Search providers"
+        placeholder={i18n.t("settings.provider.search.placeholder")}
         oninput={(event) => onSearchChange((event.currentTarget as HTMLInputElement).value)}
       />
     </div>
 
     <button class="settings-action-button provider-add-button" type="button" onclick={onAddProvider}>
       <Plus />
-      Add provider
+      {i18n.t("settings.provider.add")}
     </button>
   </header>
 
-  <div class="provider-filter-row" aria-label="Provider filters">
+  <div class="provider-filter-row" aria-label={i18n.t("settings.provider.filters.aria")}>
     {#each filters as item (item.id)}
       <button
         class="provider-filter-chip"
@@ -95,14 +101,14 @@
   <div class="provider-row-list">
     {#if items.length === 0}
       <div class="settings-summary-panel">
-        <p class="settings-summary-title">No providers found</p>
-        <p class="settings-summary-line">Try a different search or filter.</p>
+        <p class="settings-summary-title">{i18n.t("settings.provider.noFound.title")}</p>
+        <p class="settings-summary-line">{i18n.t("settings.provider.noFound.copy")}</p>
       </div>
     {:else}
       {#if providerGroups.connected.length > 0}
         <section class="provider-list-section" aria-labelledby="connected-providers-heading">
           <h3 id="connected-providers-heading" class="provider-list-heading">
-            Connected providers
+            {i18n.t("settings.provider.connectedHeading")}
           </h3>
           <div class="provider-section-list">
             {#each providerGroups.connected as item (item.providerId)}
@@ -111,6 +117,7 @@
                 selected={selectedProviderId === item.providerId}
                 onSelect={onSelect}
                 onConnect={onConnect}
+                {i18n}
               />
             {/each}
           </div>
@@ -119,7 +126,9 @@
 
       {#if providerGroups.popular.length > 0}
         <section class="provider-list-section" aria-labelledby="popular-providers-heading">
-          <h3 id="popular-providers-heading" class="provider-list-heading">Popular providers</h3>
+          <h3 id="popular-providers-heading" class="provider-list-heading">
+            {i18n.t("settings.provider.popularHeading")}
+          </h3>
           <div class="provider-section-list">
             {#each providerGroups.popular as item (item.providerId)}
               <ProviderRow
@@ -127,6 +136,7 @@
                 selected={selectedProviderId === item.providerId}
                 onSelect={onSelect}
                 onConnect={onConnect}
+                {i18n}
               />
             {/each}
           </div>
@@ -144,7 +154,7 @@
             onclick={toggleMoreProviders}
           >
             <span class="provider-more-heading-copy">
-              <span class="provider-list-heading">More providers</span>
+              <span class="provider-list-heading">{i18n.t("settings.provider.moreHeading")}</span>
               <span class="provider-more-count">{providerGroups.additional.length}</span>
             </span>
             {#if showAdditionalProviders}
@@ -162,6 +172,7 @@
                   selected={selectedProviderId === item.providerId}
                   onSelect={onSelect}
                   onConnect={onConnect}
+                  {i18n}
                 />
               {/each}
             </div>

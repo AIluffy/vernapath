@@ -61,12 +61,13 @@ export default defineConfig({
     chromiumArgs: ["https://doc.rust-lang.org/book/foreword.html"],
   },
   manifest: {
-    name: appConfig.name,
-    short_name: appConfig.shortName,
-    description: appConfig.description,
+    name: "__MSG_extName__",
+    short_name: "__MSG_extShortName__",
+    description: "__MSG_extDescription__",
+    default_locale: "en",
     version: appConfig.version,
     action: {
-      default_title: appConfig.shortName,
+      default_title: "__MSG_extActionTitle__",
     },
     permissions: REQUIRED_PERMISSIONS,
     optional_permissions: ["scripting"],

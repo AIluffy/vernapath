@@ -35,6 +35,7 @@ export interface TranslationExecutionTextsResult {
   executionHost?: ExecutionDispatchResult["executionHost"];
   executionMode?: ExecutionDispatchResult["executionMode"];
   pendingCacheWrites: PendingTranslationCacheWrite[];
+  performance: TranslationExecutionPerformance;
 }
 
 export interface TranslationExecutionCacheContext {
@@ -50,6 +51,41 @@ interface CandidateTextsExecutionResult {
   pendingCacheWrites: PendingTranslationCacheWrite[];
   executionHost?: ExecutionDispatchResult["executionHost"];
   executionMode?: ExecutionDispatchResult["executionMode"];
+}
+
+export interface TranslationExecutionPerformance {
+  requestedTextCount: number;
+  uniqueTextCount: number;
+  providerTextCount: number;
+  batchCount: number;
+  providerCallCount: number;
+  cacheHits: number;
+  cacheMisses: number;
+  providerDurationMs: number;
+  cacheLookupDurationMs: number;
+}
+
+function nowMs(): number {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function createExecutionPerformance(
+  requestedTextCount: number,
+  uniqueTextCount: number,
+): TranslationExecutionPerformance {
+  return {
+    requestedTextCount,
+    uniqueTextCount,
+    providerTextCount: 0,
+    batchCount: uniqueTextCount > 0 ? 1 : 0,
+    providerCallCount: 0,
+    cacheHits: 0,
+    cacheMisses: 0,
+    providerDurationMs: 0,
+    cacheLookupDurationMs: 0,
+  };
 }
 
 function markFailedAttempt(
@@ -78,6 +114,7 @@ function createFailedExecutionResult(
   failureReason: string,
   uniqueTextCount: number,
   fallbackTriggered: boolean,
+  performance: TranslationExecutionPerformance,
 ): TranslationExecutionTextsResult {
   return {
     selectedCandidate: plan.primary,
@@ -89,6 +126,7 @@ function createFailedExecutionResult(
     fallbackTriggered,
     primaryFailureReason: failureReason,
     pendingCacheWrites: [],
+    performance,
   };
 }
 
@@ -97,12 +135,14 @@ async function executeCandidateTexts(
   candidate: TranslationFallbackRouteCandidate,
   uniqueTexts: string[],
   cacheContext: TranslationExecutionCacheContext,
+  performance: TranslationExecutionPerformance,
 ): Promise<CandidateTextsExecutionResult> {
   const translations = new Map<string, string>();
   let cacheHits = 0;
   let cacheMisses = 0;
 
   if (cacheContext.enabled) {
+    const cacheLookupStartedAt = nowMs();
     const cachedResults = await getCachedTranslationResults(
       uniqueTexts.map((originalText) => ({
         url: cacheContext.url,
@@ -112,6 +152,7 @@ async function executeCandidateTexts(
         providerVariant: candidate.providerVariant,
       })),
     );
+    performance.cacheLookupDurationMs += nowMs() - cacheLookupStartedAt;
 
     for (const [index, originalText] of uniqueTexts.entries()) {
       const cached = cachedResults[index];
@@ -126,8 +167,11 @@ async function executeCandidateTexts(
   } else {
     cacheMisses = uniqueTexts.length;
   }
+  performance.cacheHits += cacheHits;
+  performance.cacheMisses += cacheMisses;
 
   const pendingTexts = uniqueTexts.filter((text) => !translations.has(text));
+  performance.providerTextCount += pendingTexts.length;
   if (pendingTexts.length === 0) {
     return {
       translations,
@@ -144,15 +188,21 @@ async function executeCandidateTexts(
 
   let executionResult: ExecutionDispatchResult | undefined;
   if (provider.translateBatch && pendingTexts.length > 1) {
-    executionResult = await dispatchExecutionTranslateBatch(
-      {
-        providerId: candidate.providerId,
-        sourceLanguage: plan.request.sourceLanguage,
-        targetLanguage: plan.request.targetLanguage,
-        texts: pendingTexts,
-      },
-      candidate.providerContext,
-    );
+    const providerStartedAt = nowMs();
+    performance.providerCallCount += 1;
+    try {
+      executionResult = await dispatchExecutionTranslateBatch(
+        {
+          providerId: candidate.providerId,
+          sourceLanguage: plan.request.sourceLanguage,
+          targetLanguage: plan.request.targetLanguage,
+          texts: pendingTexts,
+        },
+        candidate.providerContext,
+      );
+    } finally {
+      performance.providerDurationMs += nowMs() - providerStartedAt;
+    }
 
     pendingTexts.forEach((text, index) => {
       translations.set(text, executionResult!.texts[index] ?? text);
@@ -162,15 +212,21 @@ async function executeCandidateTexts(
     let lastExecutionResult: ExecutionDispatchResult | undefined;
 
     for (const text of pendingTexts) {
-      lastExecutionResult = await dispatchExecutionTranslate(
-        {
-          providerId: candidate.providerId,
-          sourceLanguage: plan.request.sourceLanguage,
-          targetLanguage: plan.request.targetLanguage,
-          text,
-        },
-        candidate.providerContext,
-      );
+      const providerStartedAt = nowMs();
+      performance.providerCallCount += 1;
+      try {
+        lastExecutionResult = await dispatchExecutionTranslate(
+          {
+            providerId: candidate.providerId,
+            sourceLanguage: plan.request.sourceLanguage,
+            targetLanguage: plan.request.targetLanguage,
+            text,
+          },
+          candidate.providerContext,
+        );
+      } finally {
+        performance.providerDurationMs += nowMs() - providerStartedAt;
+      }
       translatedTexts.push(lastExecutionResult.texts[0] ?? text);
     }
 
@@ -211,6 +267,7 @@ function createEmptyExecutionResult(plan: TranslationRoutePlan): TranslationExec
     selectionReason: plan.primary.selectionReason,
     fallbackTriggered: false,
     pendingCacheWrites: [],
+    performance: createExecutionPerformance(0, 0),
   };
 }
 
@@ -222,13 +279,23 @@ export async function executeTranslationTexts(
   const uniqueTexts = Array.from(
     new Set(texts.map((text) => normalizeWhitespace(text)).filter(Boolean)),
   );
+  const performance = createExecutionPerformance(texts.length, uniqueTexts.length);
   if (uniqueTexts.length === 0) {
-    return createEmptyExecutionResult(plan);
+    return {
+      ...createEmptyExecutionResult(plan),
+      performance,
+    };
   }
 
   let result: CandidateTextsExecutionResult;
   try {
-    result = await executeCandidateTexts(plan, plan.primary, uniqueTexts, cacheContext);
+    result = await executeCandidateTexts(
+      plan,
+      plan.primary,
+      uniqueTexts,
+      cacheContext,
+      performance,
+    );
   } catch (error: unknown) {
     const failureReason = normalizeExecutionError(error);
     logger.warn("Selected translation provider execution failed", {
@@ -242,6 +309,7 @@ export async function executeTranslationTexts(
       failureReason,
       uniqueTexts.length,
       false,
+      performance,
     );
   }
 
@@ -256,5 +324,6 @@ export async function executeTranslationTexts(
     executionHost: result.executionHost,
     executionMode: result.executionMode,
     pendingCacheWrites: result.pendingCacheWrites,
+    performance,
   };
 }

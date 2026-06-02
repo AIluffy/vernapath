@@ -386,7 +386,7 @@ export function createProductionLanguageToastModel(
   if (model.state === "failed") {
     return {
       kind: "error",
-      message: "Couldn't switch with the site menu",
+      message: model.description || "Couldn't switch with the site menu",
     };
   }
 

@@ -222,6 +222,104 @@ describe("switchLanguageForTab", () => {
     });
   });
 
+  it("notifies failed fallback translation with provider failure detail", async () => {
+    const providerFailureReason =
+      "Google Translate Free stopped because the public endpoint failed or returned a block page.";
+    const resolvedCapability = {
+      pageLang: "en",
+      supportedLanguages: [],
+      confidence: 0.9,
+      switchMode: "unknown",
+    };
+    mocks.sendTabMessage.mockImplementation(async (_tabId, message) => {
+      if (message.type === "language.status") {
+        return {
+          ok: true,
+          type: "language.status",
+          data: message.payload,
+        };
+      }
+
+      if (message.type === "language.resolve.local") {
+        return {
+          ok: true,
+          type: "language.resolve.local",
+          data: {
+            capability: resolvedCapability,
+            entries: [],
+          },
+        };
+      }
+
+      if (message.type === "translation.restore.local") {
+        return {
+          ok: true,
+          type: "translation.restore.local",
+          data: {
+            restored: false,
+          },
+        };
+      }
+
+      if (message.type === "translation.fallback.local") {
+        return {
+          ok: true,
+          type: "translation.fallback.local",
+          data: {
+            status: "failed",
+            targetLanguage: "fr",
+            capability: {
+              supportedLanguages: [],
+              confidence: 0.9,
+              switchMode: "unknown",
+            },
+            entries: [],
+            translationResult: {
+              status: "failed",
+              provider: "google-translate-free",
+              sourceLanguage: "en",
+              targetLanguage: "fr",
+              translatedNodes: 0,
+              mutations: [],
+              latestRouteTrace: {
+                requestedTargetLanguage: "fr",
+                selectedProvider: "google-translate-free",
+                selectionReason: "Selected Google Translate Free.",
+                attempts: [],
+                outcome: "translation-failed",
+                domTranslationState: "idle",
+                detail: "Fallback translation did not mutate any page nodes.",
+                primaryFailureReason: providerFailureReason,
+                updatedAt: "2026-06-01T00:00:00.000Z",
+              },
+            },
+          },
+        };
+      }
+
+      throw new Error(`Unexpected message ${message.type}`);
+    });
+
+    const result = await switchLanguageForTab(
+      {
+        tabId: 12,
+        url: "https://example.test/docs",
+        title: "Example",
+      },
+      "fr",
+    );
+
+    expect(result.status).toBe("failed");
+    expect(mocks.sendTabMessage).toHaveBeenCalledWith(12, {
+      type: "language.status",
+      payload: {
+        status: "failed",
+        targetLanguage: "fr",
+        detail: providerFailureReason,
+      },
+    });
+  });
+
   it("restores an active fallback before resolving capability for fallback translation", async () => {
     const resolvedCapability = {
       pageLang: "en",

@@ -3,8 +3,12 @@
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
   import { reportSuppressedError } from "~/lib/support/shared/errors";
-  import { COMMON_LANGUAGE_OPTIONS } from "../lib/app-settings-summary";
+  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../lib/dashboard-i18n";
   import {
     dismissDashboardNotice,
     getDashboardSummary,
@@ -17,9 +21,11 @@
   } from "../lib/dashboard-summary";
   import PageHeader from "../components/PageHeader.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
+  import TranslationPerformancePanel from "../components/TranslationPerformancePanel.svelte";
 
   interface Props {
     navigate: (route: DashboardPageRoute) => void;
+    i18n?: DashboardTranslator;
   }
 
   interface OverviewCard {
@@ -33,23 +39,19 @@
   type NoticeAction = DashboardNotice["actions"][number];
 
   const REFRESH_INTERVAL_MS = 8_000;
-  const languageDisplayNames =
-    typeof Intl !== "undefined" && "DisplayNames" in Intl
-      ? new Intl.DisplayNames(undefined, { type: "language" })
-      : null;
   const relativeTimeFormat =
     typeof Intl !== "undefined" && "RelativeTimeFormat" in Intl
       ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
       : null;
 
-  let { navigate }: Props = $props();
+  let { navigate, i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
   let summary = $state<DashboardSummary | null>(null);
   let pendingAction = $state("");
   let updateMessage = $state("");
 
   function formatTime(value?: string): string {
     if (!value) {
-      return "Not checked yet";
+      return i18n.t("dashboard.time.notCheckedTitle");
     }
 
     const date = new Date(value);
@@ -58,7 +60,7 @@
 
   function formatRelativeTime(value?: string): string {
     if (!value) {
-      return "not checked yet";
+      return i18n.t("dashboard.time.notChecked");
     }
 
     const date = new Date(value);
@@ -69,7 +71,7 @@
 
     const absDiffMs = Math.abs(diffMs);
     if (absDiffMs < 45_000) {
-      return "just now";
+      return i18n.t("dashboard.time.justNow");
     }
 
     if (absDiffMs < 3_600_000) {
@@ -89,25 +91,22 @@
       return relativeTimeFormat.format(rounded, unit);
     }
 
-    return rounded < 0 ? `${Math.abs(rounded)} ${unit}s ago` : `in ${rounded} ${unit}s`;
+    return rounded < 0
+      ? i18n.t("dashboard.time.ago", { value: Math.abs(rounded), unit })
+      : i18n.t("dashboard.time.in", { value: rounded, unit });
   }
 
   function getLanguageLabel(code: string): string {
     if (!code) {
-      return "Unknown";
+      return i18n.t("language.unknown");
     }
 
     if (code === "auto") {
-      return "Auto";
-    }
-
-    const commonOption = COMMON_LANGUAGE_OPTIONS.find((option) => option.code === code);
-    if (commonOption) {
-      return commonOption.label;
+      return i18n.t("language.auto");
     }
 
     try {
-      return languageDisplayNames?.of(code.replace(/_/g, "-")) ?? code.toUpperCase();
+      return i18n.languageLabel(code);
     } catch (error: unknown) {
       reportSuppressedError("dashboard-page", "Failed to resolve display language label.", error, {
         code,
@@ -122,26 +121,26 @@
 
   function getProviderStateLabel(provider?: DashboardProvider): string {
     if (!provider) {
-      return "Unavailable";
+      return i18n.t("provider.state.unavailable");
     }
 
     switch (provider.state) {
       case "ready":
-        return "Connected";
+        return i18n.t("provider.state.connected");
       case "checking":
-        return "Checking";
+        return i18n.t("provider.state.checking");
       case "initializing":
-        return "Initializing";
+        return i18n.t("provider.state.initializing");
       case "warming-up":
-        return "Warming up";
+        return i18n.t("provider.state.warming-up");
       case "unsupported":
-        return "Unsupported";
+        return i18n.t("provider.state.unsupported");
       case "not-installed":
-        return "Not installed";
+        return i18n.t("provider.state.not-installed");
       case "offline":
-        return "Offline";
+        return i18n.t("provider.state.offline");
       case "error":
-        return "Error";
+        return i18n.t("provider.state.error");
       default:
         return provider.state.replace(/-/g, " ");
     }
@@ -152,7 +151,7 @@
       return new URL(url).hostname.replace(/^www\./, "");
     } catch (error: unknown) {
       reportSuppressedError("dashboard-page", "Failed to parse current site URL.", error, { url });
-      return "No active site";
+      return i18n.t("dashboard.site.none");
     }
   }
 
@@ -166,38 +165,38 @@
 
   function getHeroTitle(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "Open a page to begin";
+      return i18n.t("dashboard.hero.empty.title");
     }
 
     if (nextSummary.notices.length > 0) {
-      return "Setup needs attention";
+      return i18n.t("dashboard.hero.attention.title");
     }
 
-    return "Ready to read this page";
+    return i18n.t("dashboard.hero.ready.title");
   }
 
   function getHeroCopy(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "Open a page with language controls and VernaPath will check whether it can switch language directly.";
+      return i18n.t("dashboard.hero.empty.copy");
     }
 
     if (nextSummary.settings.nativeFirst) {
-      return "Use site language when available. Translate locally only when needed.";
+      return i18n.t("dashboard.hero.native.copy");
     }
 
-    return "Site language lookup is off. VernaPath will use your saved translation setup when needed.";
+    return i18n.t("dashboard.hero.translation.copy");
   }
 
   function getDashboardStatusLabel(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "Idle";
+      return i18n.t("dashboard.status.idle");
     }
 
     if (nextSummary.notices.length > 0) {
-      return "Needs setup";
+      return i18n.t("dashboard.status.needsSetup");
     }
 
-    return "Ready";
+    return i18n.t("dashboard.status.ready");
   }
 
   function getRecommendedAction(nextSummary: DashboardSummary): DashboardQuickAction | undefined {
@@ -206,35 +205,37 @@
 
   function getRouteSummary(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "No active page";
+      return i18n.t("dashboard.route.noActivePage");
     }
 
     const routePrefix = nextSummary.settings.nativeFirst
-      ? "Site language"
+      ? i18n.t("dashboard.route.siteLanguage")
       : nextSummary.providerSummary.selectedFallbackProvider;
     const routeTarget =
       getRecommendedAction(nextSummary)?.mode === "translation"
-        ? "Local translation"
-        : "Local reading";
+        ? i18n.t("dashboard.route.localTranslation")
+        : i18n.t("dashboard.route.localReading");
 
     return `${routePrefix} -> ${routeTarget}`;
   }
 
   function getPrimaryActionLabel(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "Set up engine";
+      return i18n.t("dashboard.action.setupEngine");
     }
 
     if (nextSummary.notices.length > 0) {
-      return "Fix issue";
+      return i18n.t("dashboard.action.fixIssue");
     }
 
     const action = getRecommendedAction(nextSummary);
     if (action?.mode === "translation") {
-      return "Translate locally";
+      return i18n.t("dashboard.action.translateLocally");
     }
 
-    return `Switch to ${getLanguageLabel(nextSummary.settings.defaultTargetLanguage)}`;
+    return i18n.t("dashboard.action.switchTo", {
+      language: getLanguageLabel(nextSummary.settings.defaultTargetLanguage),
+    });
   }
 
   async function runPrimaryAction(nextSummary: DashboardSummary) {
@@ -257,26 +258,34 @@
     const action = getRecommendedAction(nextSummary);
     if (action?.code) {
       await runAction(
-        action.mode === "translation" ? "Translate" : "Switch",
+        action.mode === "translation"
+          ? i18n.t("dashboard.action.translateLocally")
+          : i18n.t("dashboard.action.switchTo", {
+              language: getLanguageLabel(action.code),
+            }),
         () => runQuickLanguageAction(action.code),
         action.mode === "translation"
-          ? "Local translation route requested."
-          : "Site language switch requested.",
+          ? i18n.t("dashboard.update.translationRouteRequested")
+          : i18n.t("dashboard.update.siteSwitchRequested"),
       );
       return;
     }
 
-    await runAction("Refresh", () => refreshCurrentPageAnalysis(), "Current page analysis refreshed.");
+    await runAction(
+      i18n.t("dashboard.action.refresh"),
+      () => refreshCurrentPageAnalysis(),
+      i18n.t("dashboard.update.analysisRefreshed"),
+    );
   }
 
   function getSwitcherLabel(nextSummary: DashboardSummary): string {
     if (nextSummary.emptyState) {
-      return "No page selected";
+      return i18n.t("dashboard.site.none");
     }
 
     return nextSummary.pageSummary.supportedLanguages.some((language) => language.available)
-      ? "Site language path found"
-      : "No site language path";
+      ? i18n.t("dashboard.card.sitePathFound")
+      : i18n.t("dashboard.card.noSitePath");
   }
 
   function buildOverviewCards(nextSummary: DashboardSummary): OverviewCard[] {
@@ -285,27 +294,39 @@
 
     return [
       {
-        title: "Current site",
+        title: i18n.t("dashboard.card.currentSite"),
         primary: getCurrentSiteLabel(nextSummary.topBar.targetUrl),
-        secondary: nextSummary.emptyState ? "No active site" : getSwitcherLabel(nextSummary),
+        secondary: nextSummary.emptyState ? i18n.t("dashboard.site.none") : getSwitcherLabel(nextSummary),
         tone: getReadyTone(nextSummary),
       },
       {
-        title: "Language route",
-        primary: nextSummary.settings.nativeFirst ? "Site language first" : "Translation first",
-        secondary: `Translation backup: ${nextSummary.providerSummary.selectedFallbackProvider}`,
+        title: i18n.t("dashboard.card.languageRoute"),
+        primary: nextSummary.settings.nativeFirst
+          ? i18n.t("dashboard.card.siteLanguageFirst")
+          : i18n.t("dashboard.card.translationFirst"),
+        secondary: i18n.t("dashboard.card.translationBackup", {
+          provider: nextSummary.providerSummary.selectedFallbackProvider,
+        }),
         tone: nextSummary.settings.nativeFirst ? "success" : "accent",
       },
       {
-        title: "Translation engine",
-        primary: `Local ${getProviderStateLabel(ollamaProvider)}`,
-        secondary: browserProvider?.state === "ready" ? "Browser assist available" : "Browser assist limited",
+        title: i18n.t("dashboard.card.translationEngine"),
+        primary: i18n.t("dashboard.card.localProvider", {
+          state: getProviderStateLabel(ollamaProvider),
+        }),
+        secondary: browserProvider?.state === "ready"
+          ? i18n.t("dashboard.card.browserAssistAvailable")
+          : i18n.t("dashboard.card.browserAssistLimited"),
         tone: ollamaProvider?.state === "ready" ? "success" : "neutral",
       },
       {
-        title: "Reading preferences",
-        primary: `Target: ${getLanguageLabel(nextSummary.settings.defaultTargetLanguage)}`,
-        secondary: nextSummary.settings.autoSwitchToDefaultLanguage ? "Auto switch enabled" : "Manual confirmation",
+        title: i18n.t("dashboard.card.readingPreferences"),
+        primary: i18n.t("dashboard.card.target", {
+          language: getLanguageLabel(nextSummary.settings.defaultTargetLanguage),
+        }),
+        secondary: nextSummary.settings.autoSwitchToDefaultLanguage
+          ? i18n.t("dashboard.card.autoSwitchEnabled")
+          : i18n.t("dashboard.card.manualConfirmation"),
         tone: "neutral",
       },
     ];
@@ -314,20 +335,22 @@
   function getDiagnosticsTitle(nextSummary: DashboardSummary): string {
     const issueCount = nextSummary.notices.length;
     if (issueCount === 0) {
-      return "No issues";
+      return i18n.t("dashboard.diagnostics.noIssues");
     }
 
-    return issueCount === 1 ? "1 issue needs attention" : `${issueCount} issues need attention`;
+    return issueCount === 1
+      ? i18n.t("dashboard.diagnostics.oneIssue")
+      : i18n.t("dashboard.diagnostics.manyIssues", { count: issueCount });
   }
 
   function getNoticeActionLabel(action: NoticeAction): string {
     switch (action) {
       case "retry-switch":
-        return "Retry switch";
+        return i18n.t("dashboard.notice.retrySwitch");
       case "open-settings":
-        return "Open settings";
+        return i18n.t("dashboard.notice.openSettings");
       case "dismiss":
-        return "Dismiss";
+        return i18n.t("dashboard.notice.dismiss");
     }
   }
 
@@ -349,9 +372,9 @@
 
     try {
       summary = await action();
-      updateMessage = successMessage ?? `${label} updated.`;
+      updateMessage = successMessage ?? i18n.t("dashboard.update.generic", { label });
     } catch (error) {
-      updateMessage = error instanceof Error ? error.message : "Something went wrong.";
+      updateMessage = error instanceof Error ? error.message : i18n.t("dashboard.error.generic");
       summary = await getDashboardSummary();
     } finally {
       pendingAction = "";
@@ -360,7 +383,11 @@
 
   async function handleNoticeAction(notice: DashboardNotice, action: NoticeAction) {
     if (action === "retry-switch") {
-      await runAction("Retry", () => rerunNativeSwitchTest(), "Latest switch path retried.");
+      await runAction(
+        i18n.t("dashboard.action.retry"),
+        () => rerunNativeSwitchTest(),
+        i18n.t("dashboard.update.latestSwitchRetried"),
+      );
       return;
     }
 
@@ -369,7 +396,11 @@
       return;
     }
 
-    await runAction("Dismiss", () => dismissDashboardNotice(notice.id), "Notice dismissed.");
+    await runAction(
+      i18n.t("dashboard.action.dismiss"),
+      () => dismissDashboardNotice(notice.id),
+      i18n.t("dashboard.update.noticeDismissed"),
+    );
   }
 
   onMount(() => {
@@ -385,25 +416,37 @@
 
     window.addEventListener("focus", handleFocus);
 
+    const handleStorageChange = (
+      changes: Record<string, { newValue?: unknown }>,
+      areaName: string,
+    ) => {
+      if (areaName === "local" && STORAGE_KEYS.settings in changes) {
+        void loadSummary(true);
+      }
+    };
+
+    browser.storage.onChanged.addListener(handleStorageChange);
+
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
+      browser.storage.onChanged.removeListener(handleStorageChange);
     };
   });
 </script>
 
 <PageHeader
-  title="Dashboard"
-  description="Current page language status and translation readiness."
+  title={i18n.t("dashboard.page.title")}
+  description={i18n.t("dashboard.page.description")}
 />
 
 {#if !summary}
   <section class="current-page-hero">
     <div class="current-page-hero-main">
-      <StatusBadge label="Loading" tone="accent" />
-      <h2>Preparing dashboard status</h2>
+      <StatusBadge label={i18n.t("dashboard.loading.badge")} tone="accent" />
+      <h2>{i18n.t("dashboard.loading.title")}</h2>
       <p>
-        Reading the selected page, site language options, local translation readiness, and language defaults.
+        {i18n.t("dashboard.loading.copy")}
       </p>
     </div>
   </section>
@@ -412,7 +455,7 @@
     <div class="current-page-hero-main">
       <div class="current-page-hero-meta">
         <StatusBadge label={getDashboardStatusLabel(summary)} tone={getReadyTone(summary)} />
-        <span>{summary.emptyState ? "No active site" : getCurrentSiteLabel(summary.topBar.targetUrl)}</span>
+        <span>{summary.emptyState ? i18n.t("dashboard.site.none") : getCurrentSiteLabel(summary.topBar.targetUrl)}</span>
       </div>
 
       <div>
@@ -441,30 +484,30 @@
       <button
         class="secondary-button"
         type="button"
-        disabled={pendingAction === "Retry" || Boolean(summary.emptyState)}
+        disabled={pendingAction === i18n.t("dashboard.action.retry") || Boolean(summary.emptyState)}
         onclick={() =>
           runAction(
-            "Retry",
+            i18n.t("dashboard.action.retry"),
             () => rerunNativeSwitchTest(),
-            "Site language path retried for the current page.",
+            i18n.t("dashboard.update.sitePathRetried"),
           )}
       >
-        Retry site language path
+        {i18n.t("dashboard.action.retrySitePath")}
       </button>
 
       <button
         class="secondary-button"
         type="button"
-        disabled={pendingAction === "Refresh"}
+        disabled={pendingAction === i18n.t("dashboard.action.refresh")}
         onclick={() =>
           runAction(
-            "Refresh",
+            i18n.t("dashboard.action.refresh"),
             () => refreshCurrentPageAnalysis(),
-            "Current page analysis refreshed.",
+            i18n.t("dashboard.update.analysisRefreshed"),
           )}
       >
-        <RefreshCw class={`size-4 ${pendingAction === "Refresh" ? "animate-spin" : ""}`} />
-        Refresh
+        <RefreshCw class={`size-4 ${pendingAction === i18n.t("dashboard.action.refresh") ? "animate-spin" : ""}`} />
+        {i18n.t("dashboard.action.refresh")}
       </button>
     </div>
   </section>
@@ -475,7 +518,7 @@
     </div>
   {/if}
 
-  <section class="dashboard-summary-grid" aria-label="Dashboard summary">
+  <section class="dashboard-summary-grid" aria-label={i18n.t("dashboard.summary.aria")}>
     {#each buildOverviewCards(summary) as card (card.title)}
       <article class="dashboard-summary-card" data-tone={getCardClasses(card.tone)}>
         <p class="dashboard-summary-card-label">{card.title}</p>
@@ -485,17 +528,24 @@
     {/each}
   </section>
 
+  <TranslationPerformancePanel value={summary.translationPerformance} {i18n} />
+
   <section class="diagnostics-card">
     <div>
       <div class="diagnostics-card-title-row">
         <h2>{getDiagnosticsTitle(summary)}</h2>
         <StatusBadge
-          label={summary.notices.length === 0 ? "Clear" : "Attention"}
+          label={summary.notices.length === 0
+            ? i18n.t("dashboard.diagnostics.clear")
+            : i18n.t("dashboard.diagnostics.attention")}
           tone={summary.notices.length === 0 ? "success" : "warning"}
         />
       </div>
       <p title={formatTime(summary.generatedAt)}>
-        Version {appConfig.version} · Last checked {formatRelativeTime(summary.generatedAt)}
+        {i18n.t("dashboard.diagnostics.versionLastChecked", {
+          version: appConfig.version,
+          time: formatRelativeTime(summary.generatedAt),
+        })}
       </p>
     </div>
 
@@ -520,7 +570,7 @@
         </div>
       </div>
     {:else}
-      <p class="diagnostics-card-copy">Dashboard signals look clean. No setup issue is blocking this page.</p>
+      <p class="diagnostics-card-copy">{i18n.t("dashboard.diagnostics.clean")}</p>
     {/if}
   </section>
 {/if}

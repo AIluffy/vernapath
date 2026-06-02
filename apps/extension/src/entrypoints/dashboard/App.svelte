@@ -14,29 +14,34 @@
     coerceThemePreference,
     resolveThemeMode,
   } from "./lib/theme";
+  import {
+    createDashboardTranslator,
+    resolveDashboardLocale,
+  } from "./lib/dashboard-i18n";
   import DashboardPage from "./routes/DashboardPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
   import AppShell from "./components/AppShell.svelte";
 
-  const routeTitleMap: Record<DashboardPageRoute, string> = {
-    dashboard: appConfig.pageTitles.dashboard,
-    settings: appConfig.pageTitles.settings,
-  };
-
   let route = $state<DashboardPageRoute>(DEFAULT_DASHBOARD_PAGE_ROUTE);
   let themePreference = $state<ThemePreference>("system");
+  let targetLanguage = $state(appConfig.defaultTargetLanguage);
   let prefersDark = $state(false);
 
-  const pageTitle = $derived(`${routeTitleMap[route]} | ${appConfig.shortName}`);
+  const dashboardLocale = $derived(resolveDashboardLocale(targetLanguage));
+  const i18n = $derived(createDashboardTranslator(dashboardLocale));
+  const pageTitle = $derived(
+    `${route === "dashboard" ? i18n.t("app.page.dashboardTitle") : i18n.t("app.page.settingsTitle")} | ${appConfig.shortName}`,
+  );
 
   function syncTheme(nextPreference: ThemePreference, nextPrefersDark = prefersDark) {
     themePreference = nextPreference;
     applyDocumentTheme(resolveThemeMode(nextPreference, nextPrefersDark));
   }
 
-  async function loadThemePreference() {
+  async function loadStoredSettings() {
     const settings = await getSettings();
     syncTheme(settings.themePreference, prefersDark);
+    targetLanguage = settings.defaultTargetLanguage;
   }
 
   function replaceHash(nextRoute: DashboardPageRoute) {
@@ -72,7 +77,7 @@
     syncRoute();
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     prefersDark = mediaQuery.matches;
-    void loadThemePreference();
+    void loadStoredSettings();
 
     const handleMediaQueryChange = (event: MediaQueryListEvent) => {
       prefersDark = event.matches;
@@ -88,7 +93,7 @@
       }
 
       const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
-        | { themePreference?: string }
+        | { defaultTargetLanguage?: string; themePreference?: string }
         | undefined;
 
       if (!nextSettings) {
@@ -96,6 +101,7 @@
       }
 
       syncTheme(coerceThemePreference(nextSettings.themePreference), prefersDark);
+      targetLanguage = nextSettings.defaultTargetLanguage ?? targetLanguage;
     };
 
     window.addEventListener("hashchange", syncRoute);
@@ -116,13 +122,14 @@
 
 <AppShell
   activeRoute={route}
+  {i18n}
   onNavigate={navigate}
   {themePreference}
   onThemePreferenceChange={handleThemePreferenceChange}
 >
   {#if route === "dashboard"}
-    <DashboardPage {navigate} />
+    <DashboardPage {navigate} {i18n} />
   {:else}
-    <SettingsPage />
+    <SettingsPage {i18n} />
   {/if}
 </AppShell>

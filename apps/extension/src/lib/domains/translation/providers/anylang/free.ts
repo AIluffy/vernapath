@@ -7,8 +7,10 @@ import type {
 } from "anylang/esm/translators/Translator";
 import { matchLocaleLoose } from "~/lib/domains/language/normalization/locale-matcher";
 import type {
+  TranslationBatchRequest,
   TranslationPairSupportResult,
   TranslationProvider,
+  TranslationProviderContext,
 } from "~/lib/domains/translation-runtime";
 import {
   createAnylangTranslationProvider,
@@ -25,12 +27,60 @@ interface CreateFreeAnylangProviderInput {
   translator: TranslatorConstructor;
   statusDetail: string;
   languageCoverageDetail?: string;
+  translateBatch?: (
+    translator: TranslatorInstanceMembers,
+    request: TranslationBatchRequest,
+    context?: TranslationProviderContext,
+  ) => Promise<string[]>;
 }
 
 type LanguageRole = "source" | "target";
 
+const GOOGLE_FREE_PUBLIC_ENDPOINT_FAILURE_MESSAGE =
+  "Google Translate Free stopped because the public endpoint failed or returned a block page.";
+
 function normalizeSourceLanguage(sourceLanguage: string | undefined): string {
   return sourceLanguage?.trim() || "auto";
+}
+
+function delay(ms: number): Promise<void> {
+  if (ms <= 0) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    globalThis.setTimeout(resolve, ms);
+  });
+}
+
+function createGoogleFreeBatchError(error: unknown): Error {
+  const reason = error instanceof Error ? error.message : String(error);
+  return new Error(
+    `${GOOGLE_FREE_PUBLIC_ENDPOINT_FAILURE_MESSAGE} Try again later or choose another provider. ${reason}`,
+  );
+}
+
+async function translateBatchSequentially(
+  translator: TranslatorInstanceMembers,
+  request: TranslationBatchRequest,
+): Promise<string[]> {
+  const sourceLanguage = normalizeSourceLanguage(request.sourceLanguage);
+  const requestDelayMs = Math.max(0, translator.getRequestsTimeout());
+  const translations: string[] = [];
+
+  for (const [index, text] of request.texts.entries()) {
+    if (index > 0) {
+      await delay(requestDelayMs);
+    }
+
+    try {
+      translations.push(await translator.translate(text, sourceLanguage, request.targetLanguage));
+    } catch (error: unknown) {
+      throw createGoogleFreeBatchError(error);
+    }
+  }
+
+  return translations;
 }
 
 function getUnsupportedPairReason(
@@ -188,6 +238,7 @@ function createFreeAnylangProvider(input: CreateFreeAnylangProviderInput): Trans
     async supportsPair(sourceLanguage, targetLanguage) {
       return resolveFreeAnylangPairSupport(input, sourceLanguage, targetLanguage);
     },
+    translateBatch: input.translateBatch,
   });
 }
 
@@ -199,6 +250,7 @@ export const googleTranslateFreeTranslationProvider = createFreeAnylangProvider(
   translator: GoogleTranslatorTokenFree,
   statusDetail:
     "Google Translate free public endpoint is ready. Requests leave the browser and may be rate-limited or blocked by the public service.",
+  translateBatch: translateBatchSequentially,
 });
 
 export const microsoftEdgeFreeTranslationProvider = createFreeAnylangProvider({

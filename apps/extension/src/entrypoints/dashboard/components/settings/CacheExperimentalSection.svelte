@@ -5,9 +5,14 @@
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { CacheExperimentalModel } from "../../lib/settings-page-model";
   import type { StartupMode } from "~/lib/domains/settings/store";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     value: CacheExperimentalModel;
+    i18n?: DashboardTranslator;
     onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -26,6 +31,7 @@
 
   let {
     value,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onStartupModeChange,
     onCacheEnabledChange,
     onRecipeCacheEnabledChange,
@@ -41,24 +47,29 @@
     onResetProviderStates,
     onResetAllSettings,
   }: Props = $props();
+
+  function getToggleAriaLabel(checked: boolean): string {
+    return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
+  }
 </script>
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Runtime Warmup"
-    description="Control how eagerly the extension prepares runtime work before translation is requested."
+    title={i18n.t("settings.cache.warmup.title")}
+    description={i18n.t("settings.cache.warmup.description")}
   />
 
   <div class="settings-list">
     <SettingRow
-      label="Startup behavior"
-      hint="Choose whether runtime work stays minimal, adapts as needed, or warms up eagerly."
+      label={i18n.t("settings.cache.startup.title")}
+      hint={i18n.t("settings.cache.startup.description")}
     >
       <SearchableSelect
         value={value.startupMode}
         options={value.startupBehaviorOptions}
-        placeholder="Choose startup behavior"
-        searchPlaceholder="Search startup behaviors"
+        placeholder={i18n.t("settings.select.startup.placeholder")}
+        searchPlaceholder={i18n.t("settings.select.startup.search")}
+        emptyLabel={i18n.t("settings.select.empty")}
         triggerClass="w-full"
         onSelect={(nextValue) => onStartupModeChange?.(nextValue as StartupMode)}
       />
@@ -68,30 +79,45 @@
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Cache Toggles"
-    description="Turn core cache layers and warmup behavior on or off without expanding into large card sections."
+    title={i18n.t("settings.cache.toggles.title")}
+    description={i18n.t("settings.cache.toggles.description")}
   />
 
   <div class="settings-list">
-    <SettingRow label="Capability cache" hint="Use storage-backed capability cache as the main page capability snapshot layer.">
+    <SettingRow
+      label={i18n.t("settings.cache.capability.title")}
+      hint={i18n.t("settings.cache.capability.description")}
+    >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.cacheEnabled} onToggle={(nextValue) => onCacheEnabledChange?.(nextValue)} />
+        <ToggleSwitch
+          checked={value.cacheEnabled}
+          ariaLabel={getToggleAriaLabel(value.cacheEnabled)}
+          onToggle={(nextValue) => onCacheEnabledChange?.(nextValue)}
+        />
       </div>
     </SettingRow>
 
-    <SettingRow label="Recipe cache" hint="Allow recipe hints to stay cached for future pages.">
+    <SettingRow
+      label={i18n.t("settings.cache.recipe.title")}
+      hint={i18n.t("settings.cache.recipe.description")}
+    >
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.recipeCacheEnabled}
+          ariaLabel={getToggleAriaLabel(value.recipeCacheEnabled)}
           onToggle={(nextValue) => onRecipeCacheEnabledChange?.(nextValue)}
         />
       </div>
     </SettingRow>
 
-    <SettingRow label="Translation cache" hint="Keep translation results available for repeated page segments.">
+    <SettingRow
+      label={i18n.t("settings.cache.translation.title")}
+      hint={i18n.t("settings.cache.translation.description")}
+    >
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.translationCacheEnabled}
+          ariaLabel={getToggleAriaLabel(value.translationCacheEnabled)}
           onToggle={(nextValue) => onTranslationCacheEnabledChange?.(nextValue)}
         />
       </div>
@@ -101,12 +127,15 @@
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Retention Limits"
-    description="Compact numeric inputs for cache retention, entry count, health checks, and offline baseline controls."
+    title={i18n.t("settings.cache.retention.title")}
+    description={i18n.t("settings.cache.retention.description")}
   />
 
   <div class="settings-list">
-    <SettingRow label="Cache TTL (hours)" hint="Current unified TTL input is wired to recipe cache retention.">
+    <SettingRow
+      label={i18n.t("settings.cache.ttl.title")}
+      hint={i18n.t("settings.cache.ttl.description")}
+    >
       <input
         class="settings-input"
         type="number"
@@ -117,7 +146,10 @@
       />
     </SettingRow>
 
-    <SettingRow label="Max entries" hint="Cap for recent cache persistence.">
+    <SettingRow
+      label={i18n.t("settings.cache.maxEntries.title")}
+      hint={i18n.t("settings.cache.maxEntries.description")}
+    >
       <input
         class="settings-input"
         type="number"
@@ -129,8 +161,8 @@
     </SettingRow>
 
     <SettingRow
-      label="Ollama health check interval (minutes)"
-      hint="Persistence only for now; available to future health workflows."
+      label={i18n.t("settings.cache.healthInterval.title")}
+      hint={i18n.t("settings.cache.healthInterval.description")}
     >
       <input
         class="settings-input"
@@ -143,19 +175,27 @@
       />
     </SettingRow>
 
-    <SettingRow label="WASM NMT enabled" hint="Enable or disable the offline baseline fallback provider.">
+    <SettingRow
+      label={i18n.t("settings.cache.wasmEnabled.title")}
+      hint={i18n.t("settings.cache.wasmEnabled.description")}
+    >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.wasmNmtEnabled} onToggle={(nextValue) => onWasmEnabledChange?.(nextValue)} />
+        <ToggleSwitch
+          checked={value.wasmNmtEnabled}
+          ariaLabel={getToggleAriaLabel(value.wasmNmtEnabled)}
+          onToggle={(nextValue) => onWasmEnabledChange?.(nextValue)}
+        />
       </div>
     </SettingRow>
 
     <SettingRow
-      label="WASM auto initialize"
-      hint="Initialize the offline baseline automatically when the runtime needs it."
+      label={i18n.t("settings.cache.wasmAuto.title")}
+      hint={i18n.t("settings.cache.wasmAuto.description")}
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.wasmNmtAutoInitialize}
+          ariaLabel={getToggleAriaLabel(value.wasmNmtAutoInitialize)}
           onToggle={(nextValue) => onWasmAutoInitializeChange?.(nextValue)}
         />
       </div>
@@ -165,26 +205,26 @@
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Reset Actions"
-    description="These actions clear caches, provider state, or the full settings record without changing layout context."
+    title={i18n.t("settings.cache.reset.title")}
+    description={i18n.t("settings.cache.reset.description")}
   />
 
   <div class="settings-summary-panel">
     <div class="settings-control-stack">
       <button class="settings-action-button" type="button" onclick={() => onResetCapabilityCache?.()}>
-        Reset capability cache
+        {i18n.t("settings.cache.reset.capability")}
       </button>
       <button class="settings-action-button" type="button" onclick={() => onResetRecipeCache?.()}>
-        Reset recipe cache
+        {i18n.t("settings.cache.reset.recipe")}
       </button>
       <button class="settings-action-button" type="button" onclick={() => onResetTranslationCache?.()}>
-        Reset translation cache
+        {i18n.t("settings.cache.reset.translation")}
       </button>
       <button class="settings-action-button" type="button" onclick={() => onResetProviderStates?.()}>
-        Reset provider states
+        {i18n.t("settings.cache.reset.providerStates")}
       </button>
       <button class="settings-action-button" type="button" onclick={() => onResetAllSettings?.()}>
-        Reset all settings
+        {i18n.t("settings.cache.reset.all")}
       </button>
     </div>
   </div>

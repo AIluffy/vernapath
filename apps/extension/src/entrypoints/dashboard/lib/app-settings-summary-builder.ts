@@ -6,8 +6,7 @@ import {
 import { getAiCredentialStore, getMaskedAiCredentialState } from "~/lib/domains/ai/credentials";
 import { getAiHealthStore } from "~/lib/domains/ai/health";
 import type { AiCatalogProvider } from "~/lib/domains/ai/types";
-import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
-import { inspectLmStudioEndpoint } from "~/lib/domains/ai/providers/lmstudio-models";
+import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { resolveRuntimePolicy } from "~/lib/support/runtime-policy";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
@@ -31,6 +30,14 @@ import {
   type AppSettingsSummary,
 } from "./app-settings-types";
 import { dedupeStrings, parseOllamaBaseUrl } from "./app-settings-parsers";
+import {
+  clearLocalServerInspectionCache,
+  getCachedLmStudioEndpointInspection,
+  getCachedOllamaEndpointInspection,
+  getLocalServerInspectionCacheTtlMs,
+} from "./app-settings-local-server-inspections";
+
+export { clearLocalServerInspectionCache };
 
 function resolveAiProviderBaseUrl(
   settings: AppSettingsSnapshot,
@@ -266,9 +273,16 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
   const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
   const ollamaBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
   const lmstudioSettings = getProviderSettingsEntry(settings, "lmstudio");
+  const localServerInspectionCacheTtlMs = getLocalServerInspectionCacheTtlMs(
+    settings.ollamaHealthCheckIntervalMinutes,
+  );
   const [ollamaInspection, lmstudioInspection] = await Promise.all([
-    inspectOllamaEndpoint(ollamaBaseUrl),
-    inspectLmStudioEndpoint(lmstudioSettings.baseUrl, null),
+    getCachedOllamaEndpointInspection(ollamaBaseUrl, {
+      cacheTtlMs: localServerInspectionCacheTtlMs,
+    }),
+    getCachedLmStudioEndpointInspection(lmstudioSettings.baseUrl, {
+      cacheTtlMs: localServerInspectionCacheTtlMs,
+    }),
   ]);
   const parsedBaseUrl = parseOllamaBaseUrl(ollamaBaseUrl);
   const providers = runtime.providers;

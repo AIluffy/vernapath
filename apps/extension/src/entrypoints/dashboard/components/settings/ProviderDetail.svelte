@@ -29,6 +29,10 @@
   import SettingRow from "../SettingRow.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
   type StatusTone = "neutral" | "accent" | "success";
@@ -38,6 +42,7 @@
     customProviders: ProvidersExperimentalModel["customProviders"];
     actions: ProviderWorkspaceActions;
     busy?: boolean;
+    i18n?: DashboardTranslator;
   }
 
   let {
@@ -45,6 +50,7 @@
     customProviders,
     actions,
     busy = false,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
   }: Props = $props();
 
   const defaultAccordionValue = ["overview", "connection"];
@@ -81,6 +87,10 @@
     }
 
     return status === "unsupported" || status === "error" ? "neutral" : "accent";
+  }
+
+  function getToggleAriaLabel(checked: boolean): string {
+    return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
   }
 
   async function handleRuntimeAction(provider: FallbackProviderCardModel) {
@@ -219,8 +229,8 @@
 
 {#if !item}
   <section class="provider-detail-empty">
-    <p class="settings-summary-title">No provider selected</p>
-    <p class="settings-summary-line">Choose a provider to review connection and model settings.</p>
+    <p class="settings-summary-title">{i18n.t("settings.provider.none.title")}</p>
+    <p class="settings-summary-line">{i18n.t("settings.provider.none.copy")}</p>
   </section>
 {:else}
   <section class="provider-detail">
@@ -233,25 +243,25 @@
 
     <Accordion type="multiple" value={defaultAccordionValue} class="provider-detail-accordion">
       <AccordionItem value="overview">
-        <AccordionTrigger>Overview</AccordionTrigger>
+        <AccordionTrigger>{i18n.t("settings.provider.overview")}</AccordionTrigger>
         <AccordionContent>
           <div class="settings-status-kv provider-config-kv">
             <div class="settings-status-kv-row">
-              <span>Status</span>
+              <span>{i18n.t("settings.provider.status")}</span>
               <strong>{item.statusLabel}</strong>
             </div>
             <div class="settings-status-kv-row">
-              <span>Connection</span>
-              <strong>{item.connect.hasCredential ? "Configured" : item.connect.title}</strong>
+              <span>{i18n.t("settings.provider.connection")}</span>
+              <strong>{item.connect.hasCredential ? i18n.t("provider.connection.configured") : item.connect.title}</strong>
             </div>
             {#if item.fallbackProvider}
               <div class="settings-status-kv-row">
-                <span>Class</span>
+                <span>{i18n.t("settings.provider.class")}</span>
                 <strong>{item.fallbackProvider.providerClass}</strong>
               </div>
               <div class="settings-status-kv-row">
-                <span>Model</span>
-                <strong>{item.fallbackProvider.model || "Not configured"}</strong>
+                <span>{i18n.t("settings.provider.model")}</span>
+                <strong>{item.fallbackProvider.model || i18n.t("settings.provider.notConfigured")}</strong>
               </div>
             {/if}
           </div>
@@ -260,14 +270,14 @@
       </AccordionItem>
 
       <AccordionItem value="connection">
-        <AccordionTrigger>Connection</AccordionTrigger>
+        <AccordionTrigger>{i18n.t("settings.provider.connection")}</AccordionTrigger>
         <AccordionContent>
           {#if localServerConnection}
             {@const localServer = localServerConnection}
             <div class="ollama-connection-panel">
               <div class="settings-list provider-config-list ollama-config-list">
                 <SettingRow
-                  title="Server API endpoint"
+                  title={i18n.t("settings.provider.serverEndpoint.title")}
                   description={localServer.apiEndpointDescription}
                   inset
                 >
@@ -286,18 +296,21 @@
                 </SettingRow>
 
                 <SettingRow
-                  title="Context window size"
-                  description={`Custom context window size in tokens. Minimum: ${localServer.contextWindowMin}.`}
+                  title={i18n.t("settings.provider.contextWindow.title")}
+                  description={i18n.t("settings.provider.contextWindow.description", {
+                    min: localServer.contextWindowMin,
+                  })}
                   inset
                 >
                   <div class="ollama-context-control">
                     <label class="ollama-context-toggle">
                       <ToggleSwitch
                         checked={localServer.contextWindowEnabled}
+                        ariaLabel={getToggleAriaLabel(localServer.contextWindowEnabled)}
                         onToggle={(nextValue) =>
                           updateFallbackField(item, "contextWindowEnabled", nextValue)}
                       />
-                      <span>Use custom context window</span>
+                      <span>{i18n.t("settings.provider.contextWindow.useCustom")}</span>
                     </label>
                     <input
                       class="settings-input"
@@ -318,9 +331,11 @@
 
               <div class="ollama-model-management">
                 <div class="provider-config-subtitle-row">
-                  <h4>Model management</h4>
+                  <h4>{i18n.t("settings.provider.modelManagement")}</h4>
                   <StatusBadge
-                    label={localServer.reachable ? "Server reachable" : "Server not detected"}
+                    label={localServer.reachable
+                      ? i18n.t("settings.provider.serverReachable")
+                      : i18n.t("settings.provider.serverNotDetected")}
                     tone={localServer.reachable ? "success" : "neutral"}
                   />
                 </div>
@@ -353,10 +368,10 @@
                               </div>
                               <div class="ollama-model-copy">
                                 <strong>{model.name}</strong>
-                                <span>{model.sizeVramLabel ?? model.sizeLabel ?? "Size unavailable"}</span>
+                                <span>{model.sizeVramLabel ?? model.sizeLabel ?? i18n.t("settings.provider.sizeUnavailable")}</span>
                               </div>
                               {#if model.selected}
-                                <span class="ollama-model-selected-label">Selected</span>
+                                <span class="ollama-model-selected-label">{i18n.t("settings.provider.selected")}</span>
                               {/if}
                             </button>
                             {#if section.showDeleteAction}
@@ -364,10 +379,10 @@
                                 class="settings-action-button ollama-model-delete"
                                 type="button"
                                 disabled={model.deleteDisabled}
-                                title="Model deletion is not enabled in this panel yet."
+                                title={i18n.t("settings.provider.deleteModelTitle")}
                               >
                                 <Trash2 />
-                                Delete
+                                {i18n.t("settings.provider.delete")}
                               </button>
                             {/if}
                           </article>
@@ -397,7 +412,7 @@
                     onclick={() => actions.onRefreshLocalServerModels(localServer.providerId)}
                   >
                     <RefreshCw />
-                    Refresh status
+                    {i18n.t("settings.provider.refreshStatus")}
                   </button>
                   <a
                     class="settings-action-button"
@@ -406,7 +421,7 @@
                     rel="noreferrer"
                   >
                     <ExternalLink />
-                    Discover more models
+                    {i18n.t("settings.provider.discoverModels")}
                   </a>
                 </div>
               </div>
@@ -415,7 +430,7 @@
             <div class="provider-detail-copy-block">
               <p>{item.connect.description}</p>
               {#if item.connect.hasCredential && item.connect.credentialMasked}
-                <span>Stored credential: {item.connect.credentialMasked}</span>
+                <span>{i18n.t("settings.provider.storedCredential", { credential: item.connect.credentialMasked })}</span>
               {/if}
             </div>
 
@@ -436,7 +451,7 @@
                       >
                         {#if !String(field.value ?? "")}
                           <option value="" disabled>
-                            {field.placeholder ?? `Select ${field.label}`}
+                            {field.placeholder ?? i18n.t("settings.provider.selectPlaceholder", { label: field.label })}
                           </option>
                         {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
                           <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
@@ -449,6 +464,7 @@
                       <div class="settings-toggle-cell">
                         <ToggleSwitch
                           checked={Boolean(field.value)}
+                          ariaLabel={getToggleAriaLabel(Boolean(field.value))}
                           onToggle={(nextValue) => updateFallbackField(item, field.key, nextValue)}
                         />
                       </div>
@@ -477,7 +493,7 @@
             <div class="provider-runtime-panel">
               <div class="settings-status-header">
                 <div class="min-w-0">
-                  <p class="settings-status-title">WASM NMT pair</p>
+                  <p class="settings-status-title">{i18n.t("settings.provider.wasmPair")}</p>
                   <p class="settings-status-copy">{load.pairLabel}</p>
                 </div>
                 <StatusBadge label={load.statusLabel} tone={wasmNmtTone(load.status)} />
@@ -513,13 +529,14 @@
             {@const customProvider = customProviders[aiProvider.id]}
             <div class="settings-list provider-config-list">
               <SettingRow
-                title="Allow provider"
-                description="Updates the gateway allow and deny lists without touching credentials."
+                title={i18n.t("settings.provider.allow.title")}
+                description={i18n.t("settings.provider.allow.description")}
                 inset
               >
                 <div class="settings-toggle-cell">
                   <ToggleSwitch
                     checked={aiProvider.enabled}
+                    ariaLabel={getToggleAriaLabel(aiProvider.enabled)}
                     onToggle={(nextValue) =>
                       actions.onAiProviderEnabledChange(aiProvider.id, nextValue)}
                   />
@@ -528,8 +545,8 @@
 
               {#if aiProvider.isCustom && customProvider}
                 <SettingRow
-                  title="Label"
-                  description="Display label for this custom OpenAI-compatible provider."
+                  title={i18n.t("settings.provider.label.title")}
+                  description={i18n.t("settings.provider.label.description")}
                   inset
                 >
                   <input
@@ -548,8 +565,8 @@
 
               {#if aiProvider.transport === "http-api"}
                 <SettingRow
-                  title="Base URL"
-                  description="Provider endpoint used by gateway execution and health checks."
+                  title={i18n.t("settings.provider.baseUrl.title")}
+                  description={i18n.t("settings.provider.baseUrl.description")}
                   inset
                 >
                   <input
@@ -570,16 +587,18 @@
                 </SettingRow>
 
                 <SettingRow
-                  title="API key"
-                  description="Secrets are stored separately from provider config. Enter a new key to replace the current one."
+                  title={i18n.t("settings.provider.apiKey.title")}
+                  description={i18n.t("settings.provider.apiKey.description")}
                   inset
                 >
                   <input
                     class="settings-input"
                     type="password"
                     placeholder={aiProvider.credential.hasApiKey
-                      ? `Stored (${aiProvider.credential.apiKeyMasked})`
-                      : "Enter API key"}
+                      ? i18n.t("settings.provider.apiKey.stored", {
+                          key: aiProvider.credential.apiKeyMasked,
+                        })
+                      : i18n.t("settings.provider.apiKey.enter")}
                     onchange={(event) =>
                       actions.onConnectAiProviderApiKey(
                         aiProvider.id,
@@ -596,7 +615,7 @@
             <div class="webllm-model-management">
               <div class="settings-status-header">
                 <div class="min-w-0">
-                  <p class="settings-status-title">Browser local model</p>
+                  <p class="settings-status-title">{i18n.t("settings.provider.browserModel")}</p>
                   <p class="settings-status-copy">{load.model}</p>
                 </div>
                 <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
@@ -604,7 +623,7 @@
 
               <section class="webllm-model-section">
                 <div class="webllm-model-section-header">
-                  <span>Browser models ({webllmConnection.models.length})</span>
+                  <span>{i18n.t("settings.provider.browserModels", { count: webllmConnection.models.length })}</span>
                 </div>
                 {#if webllmConnection.models.length > 0}
                   <div class="webllm-model-list">
@@ -629,12 +648,12 @@
                             <strong>{model.label}</strong>
                             <span>
                               {model.sizeLabel} · {model.contextLabel}{model.cached
-                                ? " · Cached"
-                                : " · Not loaded"}
+                                ? ` · ${i18n.t("settings.provider.cached")}`
+                                : ` · ${i18n.t("settings.provider.notLoaded")}`}
                             </span>
                           </div>
                           {#if isSelectedWebLlmModel(model)}
-                            <span class="webllm-model-selected-label">Selected</span>
+                            <span class="webllm-model-selected-label">{i18n.t("settings.provider.selected")}</span>
                           {/if}
                         </button>
                         {#if isSelectedWebLlmModel(model) && model.action}
@@ -657,7 +676,7 @@
                 {:else}
                   <div class="webllm-model-empty">
                     <HardDrive />
-                    <span>Connect WebLLM to load the model catalog.</span>
+                    <span>{i18n.t("settings.provider.connectWebllmCatalog")}</span>
                   </div>
                 {/if}
               </section>
@@ -680,7 +699,7 @@
                     onclick={cancelWebLlmLoad}
                   >
                     <X />
-                    Cancel
+                    {i18n.t("settings.provider.cancel")}
                   </button>
                 </div>
               {:else}
@@ -695,7 +714,7 @@
                   onclick={handleWebLlmStatusRefresh}
                 >
                   <RefreshCw />
-                  Refresh status
+                  {i18n.t("settings.provider.refreshStatus")}
                 </button>
                 <a
                   class="settings-action-button"
@@ -704,7 +723,7 @@
                   rel="noreferrer"
                 >
                   <ExternalLink />
-                  Discover more models
+                  {i18n.t("settings.provider.discoverModels")}
                 </a>
               </div>
             </div>

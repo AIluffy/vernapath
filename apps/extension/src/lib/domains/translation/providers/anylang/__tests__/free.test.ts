@@ -7,6 +7,7 @@ interface TranslatorMockInstance {
 
 const translatorMocks = vi.hoisted(() => {
   const instances: Record<string, TranslatorMockInstance[]> = {};
+  const failedTextsByTranslator: Record<string, string[]> = {};
 
   function createTranslatorClass(name: string, languages: string[], autoSource: boolean) {
     instances[name] = [];
@@ -21,6 +22,10 @@ const translatorMocks = vi.hoisted(() => {
       }
 
       translate = vi.fn(async (text: string, from: string, to: string) => {
+        if (failedTextsByTranslator[name]?.includes(text)) {
+          throw new SyntaxError("Unexpected token '<', \"<!DOCTYPE\" is not valid JSON");
+        }
+
         return `${name}:${from}->${to}:${text}`;
       });
 
@@ -47,6 +52,7 @@ const translatorMocks = vi.hoisted(() => {
   }
 
   return {
+    failedTextsByTranslator,
     instances,
     GoogleTranslatorTokenFree: createTranslatorClass("google-token-free", ["en", "fr", "zh"], true),
     MicrosoftTranslator: createTranslatorClass(
@@ -93,6 +99,9 @@ describe("free anylang translation providers", () => {
   beforeEach(() => {
     for (const providerInstances of Object.values(translatorMocks.instances)) {
       providerInstances.length = 0;
+    }
+    for (const translatorName of Object.keys(translatorMocks.failedTextsByTranslator)) {
+      delete translatorMocks.failedTextsByTranslator[translatorName];
     }
   });
 
@@ -176,9 +185,53 @@ describe("free anylang translation providers", () => {
       "en",
       "fr",
     );
+    expect(translatorMocks.instances["google-token-free"]?.[0]?.translate).toHaveBeenCalledTimes(2);
+    expect(translatorMocks.instances["google-token-free"]?.[0]?.translate).toHaveBeenNthCalledWith(
+      1,
+      "one",
+      "en",
+      "fr",
+    );
+    expect(translatorMocks.instances["google-token-free"]?.[0]?.translate).toHaveBeenNthCalledWith(
+      2,
+      "two",
+      "en",
+      "fr",
+    );
     expect(
       translatorMocks.instances["google-token-free"]?.[0]?.translateBatch,
-    ).toHaveBeenCalledWith(["one", "two"], "en", "fr");
+    ).not.toHaveBeenCalled();
+  });
+
+  it("stops Google free batch translation after the first public endpoint failure", async () => {
+    translatorMocks.failedTextsByTranslator["google-token-free"] = ["two"];
+
+    await expect(
+      googleTranslateFreeTranslationProvider.translateBatch?.({
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+        texts: ["one", "two", "three"],
+      }),
+    ).rejects.toThrow(
+      "Google Translate Free stopped because the public endpoint failed or returned a block page.",
+    );
+
+    expect(translatorMocks.instances["google-token-free"]?.[0]?.translate).toHaveBeenCalledTimes(2);
+    expect(translatorMocks.instances["google-token-free"]?.[0]?.translate).toHaveBeenNthCalledWith(
+      1,
+      "one",
+      "en",
+      "fr",
+    );
+    expect(translatorMocks.instances["google-token-free"]?.[0]?.translate).toHaveBeenNthCalledWith(
+      2,
+      "two",
+      "en",
+      "fr",
+    );
+    expect(
+      translatorMocks.instances["google-token-free"]?.[0]?.translateBatch,
+    ).not.toHaveBeenCalled();
   });
 
   it("normalizes loose locale matches before invoking the anylang translator", async () => {

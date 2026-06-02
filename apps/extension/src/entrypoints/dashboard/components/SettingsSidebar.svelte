@@ -1,6 +1,10 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import type { SettingsSectionId, SettingsSectionMeta } from "../settings-sections";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../lib/dashboard-i18n";
 
   type SidebarItem = SettingsSectionMeta & {
     icon: Component<{ class?: string }>;
@@ -9,20 +13,21 @@
   interface Props {
     items: SidebarItem[];
     activeId: SettingsSectionId;
+    i18n?: DashboardTranslator;
     onSelect: (id: SettingsSectionId) => void;
   }
 
-  let { items, activeId, onSelect }: Props = $props();
+  let { items, activeId, i18n = DEFAULT_DASHBOARD_TRANSLATOR, onSelect }: Props = $props();
 </script>
 
 <aside class="settings-sidebar">
   <div class="settings-sidebar-header">
-    <p class="eyebrow">Settings</p>
-    <h1 class="settings-sidebar-title">Preferences</h1>
-    <p class="settings-sidebar-description">Language behavior, translation engines, cache, and diagnostics.</p>
+    <p class="eyebrow">{i18n.t("settings.sidebar.eyebrow")}</p>
+    <h1 class="settings-sidebar-title">{i18n.t("settings.sidebar.title")}</h1>
+    <p class="settings-sidebar-description">{i18n.t("settings.sidebar.description")}</p>
   </div>
 
-  <nav class="settings-nav" aria-label="Settings categories">
+  <nav class="settings-nav" aria-label={i18n.t("settings.sidebar.aria")}>
     {#each items as item (item.id)}
       <button
         class="settings-nav-button"

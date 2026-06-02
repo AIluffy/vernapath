@@ -89,12 +89,12 @@ describe("provider detail header", () => {
     const modelAccordionSource = getStandaloneModelAccordionSource();
 
     expect(providerDetailSource).not.toContain("showModelSection");
-    expect(wasmPanelSource).toContain("WASM NMT pair");
+    expect(wasmPanelSource).toContain('i18n.t("settings.provider.wasmPair")');
     expect(wasmPanelSource).toContain("{:else if load.action}");
     expect(wasmPanelSource).toContain("handleRuntimeAction(item.fallbackProvider!)");
     expect(wasmPanelSource).toContain("{load.actionLabel}");
     expect(providerDetailSource).not.toContain('<AccordionItem value="model">');
     expect(modelAccordionSource).not.toContain("wasmNmtModelLoad");
-    expect(modelAccordionSource).not.toContain("WASM NMT pair");
+    expect(modelAccordionSource).not.toContain('i18n.t("settings.provider.wasmPair")');
   });
 });

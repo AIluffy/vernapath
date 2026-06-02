@@ -3,6 +3,7 @@ import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domain
 import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
 import type { DashboardTargetTabState } from "~/lib/platform/storage/state";
 import type { getTabSessionState } from "~/lib/platform/runtime/session-state";
+import type { TranslationPerformanceDashboardSummary } from "~/lib/support/shared/metrics";
 
 export type SiteClassification = "locale-driven" | "mixed" | "server-region-driven" | "unknown";
 export type NoticeAction = "retry-switch" | "open-settings" | "dismiss";
@@ -101,6 +102,7 @@ export interface DashboardSummary {
     activeProvider: string;
     siteRecipeDisabled: boolean;
   };
+  translationPerformance: TranslationPerformanceDashboardSummary;
   notices: DashboardNotice[];
 }
 

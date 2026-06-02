@@ -1,5 +1,4 @@
-import { inspectOllamaEndpoint, DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
-import { inspectLmStudioEndpoint } from "~/lib/domains/ai/providers/lmstudio-models";
+import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import {
   setAutoFallback,
   setAutoVerify,
@@ -7,6 +6,7 @@ import {
   setDebug,
   setDetectionStrictness,
   setDiagnosticsEnabled,
+  getSettings,
   setLlmRecipeAssistEnabled,
   setLocaleNormalizationStrategy,
   setMaxCacheEntries,
@@ -36,9 +36,13 @@ import {
   setWebllmEnabled,
 } from "~/lib/domains/translation/settings-store";
 import type { AppSettingsSummary } from "./app-settings-types";
+import {
+  getCachedLmStudioEndpointInspection,
+  getCachedOllamaEndpointInspection,
+  getLocalServerInspectionCacheTtlMs,
+} from "./app-settings-local-server-inspections";
 import { buildOllamaBaseUrl } from "./app-settings-parsers";
 import { refreshAfter } from "./app-settings-action-refresh";
-import { getAppSettingsSummary } from "./app-settings-summary-builder";
 
 export async function saveQualityStrategyValue(
   qualityStrategy: QualityStrategy,
@@ -238,7 +242,17 @@ export async function savePreferredWebllmModelValue(
 }
 
 export async function testOllamaConnection(): Promise<AppSettingsSummary> {
-  return getAppSettingsSummary();
+  return refreshAfter(async () => {
+    const [translationSettings, appSettings] = await Promise.all([
+      getTranslationSettings(),
+      getSettings(),
+    ]);
+    const ollamaSettings = getProviderSettingsEntry(translationSettings, "ollama");
+    await getCachedOllamaEndpointInspection(ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL, {
+      cacheTtlMs: getLocalServerInspectionCacheTtlMs(appSettings.ollamaHealthCheckIntervalMinutes),
+      forceRefresh: true,
+    });
+  });
 }
 
 export async function refreshOllamaModels(): Promise<AppSettingsSummary> {
@@ -249,12 +263,22 @@ export async function refreshLocalServerModels(
   providerId: "ollama" | "lmstudio",
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const settings = await getTranslationSettings();
+    const [translationSettings, appSettings] = await Promise.all([
+      getTranslationSettings(),
+      getSettings(),
+    ]);
+    const cacheTtlMs = getLocalServerInspectionCacheTtlMs(
+      appSettings.ollamaHealthCheckIntervalMinutes,
+    );
 
     if (providerId === "ollama") {
-      const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
-      const inspection = await inspectOllamaEndpoint(
+      const ollamaSettings = getProviderSettingsEntry(translationSettings, "ollama");
+      const inspection = await getCachedOllamaEndpointInspection(
         ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
+        {
+          cacheTtlMs,
+          forceRefresh: true,
+        },
       );
       const preferredModel = ollamaSettings.model || inspection.detectedModel;
       if (preferredModel) {
@@ -263,8 +287,11 @@ export async function refreshLocalServerModels(
       return;
     }
 
-    const lmstudioSettings = getProviderSettingsEntry(settings, "lmstudio");
-    const inspection = await inspectLmStudioEndpoint(lmstudioSettings.baseUrl, null);
+    const lmstudioSettings = getProviderSettingsEntry(translationSettings, "lmstudio");
+    const inspection = await getCachedLmStudioEndpointInspection(lmstudioSettings.baseUrl, {
+      cacheTtlMs,
+      forceRefresh: true,
+    });
     const preferredModel = lmstudioSettings.model || inspection.detectedModel;
     if (preferredModel) {
       await setProviderModel("lmstudio", preferredModel);

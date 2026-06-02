@@ -344,9 +344,19 @@ function createRuntimeSummary() {
   };
 }
 
+async function clearLocalServerInspectionCacheForTest(): Promise<void> {
+  const summaryBuilder = await import("../app-settings-summary-builder");
+  (
+    summaryBuilder as {
+      clearLocalServerInspectionCache?: () => void;
+    }
+  ).clearLocalServerInspectionCache?.();
+}
+
 describe("getAppSettingsSummary", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    await clearLocalServerInspectionCacheForTest();
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId = "ollama") => {
       if (providerId === "ollama") {
         return {
@@ -413,6 +423,28 @@ describe("getAppSettingsSummary", () => {
         },
       ],
     });
+  });
+
+  it("reuses local server inspections until the configured health interval expires", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"));
+
+    try {
+      await getAppSettingsSummary();
+      expect(mocks.inspectOllamaEndpoint).toHaveBeenCalledTimes(1);
+      expect(mocks.readJsonWithTimeout).toHaveBeenCalledTimes(1);
+
+      await getAppSettingsSummary();
+      expect(mocks.inspectOllamaEndpoint).toHaveBeenCalledTimes(1);
+      expect(mocks.readJsonWithTimeout).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date("2026-06-01T00:05:01.000Z"));
+      await getAppSettingsSummary();
+      expect(mocks.inspectOllamaEndpoint).toHaveBeenCalledTimes(2);
+      expect(mocks.readJsonWithTimeout).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("adds LM Studio model suggestions to selected fallback config fields", async () => {
@@ -483,8 +515,9 @@ describe("getAppSettingsSummary", () => {
 });
 
 describe("connectLocalServerProvider", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    await clearLocalServerInspectionCacheForTest();
     const settings = {
       ...createSettings(),
       fallbackTranslation: {
@@ -542,6 +575,32 @@ describe("connectLocalServerProvider", () => {
     await expect(connectLocalServerProvider("lmstudio")).rejects.toThrow(
       "Start LM Studio local server",
     );
+  });
+
+  it("forces a fresh local server inspection when connecting after a cached miss", async () => {
+    mocks.readJsonWithTimeout.mockResolvedValueOnce(null);
+
+    const unavailableSummary = await getAppSettingsSummary();
+    expect(unavailableSummary.lmstudio.reachable).toBe(false);
+
+    mocks.readJsonWithTimeout.mockResolvedValue({
+      models: [
+        {
+          type: "llm",
+          key: "qwen2.5-7b-instruct",
+        },
+      ],
+    });
+
+    await expect(connectLocalServerProvider("lmstudio")).resolves.toEqual(
+      expect.objectContaining({
+        lmstudio: expect.objectContaining({
+          reachable: true,
+          detectedModel: "qwen2.5-7b-instruct",
+        }),
+      }),
+    );
+    expect(mocks.readJsonWithTimeout).toHaveBeenCalledTimes(2);
   });
 });
 

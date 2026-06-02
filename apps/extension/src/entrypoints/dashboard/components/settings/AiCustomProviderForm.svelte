@@ -1,11 +1,19 @@
 <script lang="ts">
   import type { OpenAiCompatibleProviderConfig } from "~/lib/domains/ai/types";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     onAiCustomProviderChange?: (config: OpenAiCompatibleProviderConfig) => void | Promise<void>;
+    i18n?: DashboardTranslator;
   }
 
-  let { onAiCustomProviderChange }: Props = $props();
+  let {
+    onAiCustomProviderChange,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
+  }: Props = $props();
   let customProviderId = $state("");
   let customProviderLabel = $state("");
   let customProviderBaseUrl = $state("");
@@ -33,14 +41,26 @@
 </script>
 
 <div class="settings-summary-panel">
-  <p class="settings-summary-title">Add custom OpenAI-compatible provider</p>
+  <p class="settings-summary-title">{i18n.t("settings.provider.custom.title")}</p>
   <div class="settings-control-stack mt-4">
-    <input class="settings-input" bind:value={customProviderId} placeholder="Provider ID, for example my-gateway" />
-    <input class="settings-input" bind:value={customProviderLabel} placeholder="Display label" />
+    <input
+      class="settings-input"
+      bind:value={customProviderId}
+      placeholder={i18n.t("settings.provider.custom.idPlaceholder")}
+    />
+    <input
+      class="settings-input"
+      bind:value={customProviderLabel}
+      placeholder={i18n.t("settings.provider.custom.labelPlaceholder")}
+    />
     <input class="settings-input" bind:value={customProviderBaseUrl} placeholder="https://api.example.com/v1" />
-    <input class="settings-input" bind:value={customProviderDefaultModel} placeholder="Default model ID" />
+    <input
+      class="settings-input"
+      bind:value={customProviderDefaultModel}
+      placeholder={i18n.t("settings.provider.custom.defaultModelPlaceholder")}
+    />
     <button class="settings-action-button" type="button" onclick={handleAddCustomProvider}>
-      Save custom provider
+      {i18n.t("settings.provider.custom.save")}
     </button>
   </div>
 </div>

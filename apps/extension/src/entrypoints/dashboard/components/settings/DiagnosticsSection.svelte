@@ -4,9 +4,14 @@
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { DiagnosticsSettingsModel } from "../../lib/settings-page-model";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     value: DiagnosticsSettingsModel;
+    i18n?: DashboardTranslator;
     providerBadgeTone: (providerId: string) => "neutral" | "accent" | "success";
     diagnosticsStatusTone: (status: "blocked" | "needs-review" | "ready") => "neutral" | "accent" | "success";
     onDebugChange: (value: boolean) => void | Promise<void>;
@@ -17,6 +22,7 @@
 
   let {
     value,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     providerBadgeTone,
     diagnosticsStatusTone,
     onDebugChange,
@@ -24,45 +30,61 @@
     onPerformanceTracingChange,
     onMaxRecentLogsChange,
   }: Props = $props();
+
+  function getToggleAriaLabel(checked: boolean): string {
+    return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
+  }
 </script>
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Persistent Diagnostics"
-    description="Keep logging and trace controls in the same editor style as the rest of settings."
+    title={i18n.t("settings.diagnostics.persistent.title")}
+    description={i18n.t("settings.diagnostics.persistent.description")}
   />
 
   <div class="settings-list">
     <SettingRow
-      label="Enable debug logs"
-      hint="Write verbose runtime logs for diagnostics and recovery work."
+      label={i18n.t("settings.diagnostics.debug.title")}
+      hint={i18n.t("settings.diagnostics.debug.description")}
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.debug} onToggle={onDebugChange} />
+        <ToggleSwitch
+          checked={value.debug}
+          ariaLabel={getToggleAriaLabel(value.debug)}
+          onToggle={onDebugChange}
+        />
       </div>
     </SettingRow>
 
     <SettingRow
-      label="Enable diagnostics"
-      hint="Keep diagnostics-specific storage and surfaces enabled."
+      label={i18n.t("settings.diagnostics.enabled.title")}
+      hint={i18n.t("settings.diagnostics.enabled.description")}
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.diagnosticsEnabled} onToggle={onDiagnosticsEnabledChange} />
+        <ToggleSwitch
+          checked={value.diagnosticsEnabled}
+          ariaLabel={getToggleAriaLabel(value.diagnosticsEnabled)}
+          onToggle={onDiagnosticsEnabledChange}
+        />
       </div>
     </SettingRow>
 
     <SettingRow
-      label="Performance tracing"
-      hint="Persist more runtime timing information for deeper troubleshooting."
+      label={i18n.t("settings.diagnostics.tracing.title")}
+      hint={i18n.t("settings.diagnostics.tracing.description")}
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.performanceTracingEnabled} onToggle={onPerformanceTracingChange} />
+        <ToggleSwitch
+          checked={value.performanceTracingEnabled}
+          ariaLabel={getToggleAriaLabel(value.performanceTracingEnabled)}
+          onToggle={onPerformanceTracingChange}
+        />
       </div>
     </SettingRow>
 
     <SettingRow
-      label="Max recent logs"
-      hint="Controls how many recent log entries stay visible in summaries."
+      label={i18n.t("settings.diagnostics.maxLogs.title")}
+      hint={i18n.t("settings.diagnostics.maxLogs.description")}
     >
       <input
         class="settings-input"
@@ -78,15 +100,15 @@
 
 <div class="settings-group">
   <SettingsSectionHeader
-    title="Runtime Summaries"
-    description="Compact operational summaries stay visible as inset panels instead of large decorative cards."
+    title={i18n.t("settings.diagnostics.runtime.title")}
+    description={i18n.t("settings.diagnostics.runtime.description")}
   />
 
   <div class="settings-summary-grid">
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">Provider summary</p>
+      <p class="settings-summary-title">{i18n.t("settings.diagnostics.providerSummary")}</p>
       <p class="settings-summary-line">
-        Provider class, setup required, blocked by policy, unsupported here, and degraded states all come from the shared diagnostics contract.
+        {i18n.t("settings.diagnostics.providerSummary.copy")}
       </p>
       <div class="mt-4 space-y-3">
         {#each value.providerSummary as provider (provider.id)}
@@ -95,14 +117,14 @@
               <div>
                 <p class="text-sm font-semibold text-foreground">{provider.name}</p>
                 <p class="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  provider class
+                  {i18n.t("settings.diagnostics.providerClass")}
                 </p>
               </div>
               <StatusBadge tone={providerBadgeTone(provider.id)} label={provider.providerClass} />
             </div>
             <p class="mt-3 text-sm font-medium text-foreground">{provider.readinessSentence}</p>
             <p class="mt-2 text-sm text-muted-foreground">
-              <span class="font-medium text-foreground">Next action:</span>
+              <span class="font-medium text-foreground">{i18n.t("settings.diagnostics.nextAction")}</span>
               <span class="ml-2">{provider.nextAction}</span>
             </p>
             <p class="mt-2 text-sm text-muted-foreground">{provider.supportingDetail}</p>
@@ -112,43 +134,43 @@
     </div>
 
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">Runtime summary</p>
+      <p class="settings-summary-title">{i18n.t("settings.diagnostics.runtimeSummary")}</p>
       <div class="settings-summary-lines">
         <div class="settings-status-kv-row">
-          <span>Latest route</span>
+          <span>{i18n.t("settings.diagnostics.latestRoute")}</span>
           <strong>{value.runtimeSummary.latestRoute}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Selected provider</span>
-          <strong>{value.runtimeSummary.selectedProvider ?? "No provider selected yet"}</strong>
+          <span>{i18n.t("settings.diagnostics.selectedProvider")}</span>
+          <strong>{value.runtimeSummary.selectedProvider ?? i18n.t("settings.diagnostics.noProvider")}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Failure reason</span>
-          <strong>{value.runtimeSummary.failureReason ?? "No blocking failure reason recorded"}</strong>
+          <span>{i18n.t("settings.diagnostics.failureReason")}</span>
+          <strong>{value.runtimeSummary.failureReason ?? i18n.t("settings.diagnostics.noFailure")}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Runtime mode</span>
+          <span>{i18n.t("settings.diagnostics.runtimeMode")}</span>
           <strong>{value.runtimeSummary.runtimeMode}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Startup behavior</span>
+          <span>{i18n.t("settings.diagnostics.startupBehavior")}</span>
           <strong>{value.runtimeSummary.startupMode}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Browser family</span>
+          <span>{i18n.t("settings.diagnostics.browserFamily")}</span>
           <strong>{value.runtimeSummary.browserFamily}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Current page</span>
+          <span>{i18n.t("settings.diagnostics.currentPage")}</span>
           <strong>{value.runtimeSummary.currentPageUrl}</strong>
         </div>
         <div class="settings-status-kv-row">
-          <span>Permission status</span>
+          <span>{i18n.t("settings.diagnostics.permissionStatus")}</span>
           <strong>{value.runtimeSummary.permissionStatus}</strong>
         </div>
         {#if value.runtimeSummary.selectionReason}
           <p class="settings-summary-line">
-            <span class="font-medium text-foreground">Selection reason:</span>
+            <span class="font-medium text-foreground">{i18n.t("settings.diagnostics.selectionReason")}</span>
             <span class="ml-2">{value.runtimeSummary.selectionReason}</span>
           </p>
         {/if}
@@ -159,10 +181,10 @@
     </div>
 
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">Recent errors</p>
+      <p class="settings-summary-title">{i18n.t("settings.diagnostics.recentErrors")}</p>
       <div class="settings-error-list">
         {#if value.recentErrors.length === 0}
-          <p class="settings-summary-line">No recent warnings or errors recorded.</p>
+          <p class="settings-summary-line">{i18n.t("settings.diagnostics.noRecentErrors")}</p>
         {:else}
           {#each value.recentErrors as event (event.id)}
             <div class="settings-error-item">
@@ -178,7 +200,7 @@
     </div>
 
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">Cache stats</p>
+      <p class="settings-summary-title">{i18n.t("settings.diagnostics.cacheStats")}</p>
       <div class="settings-summary-lines">
         {#each value.cacheStats as stat (stat.key)}
           <div class="settings-status-kv-row">
@@ -190,13 +212,13 @@
     </div>
 
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">Blocking</p>
+      <p class="settings-summary-title">{i18n.t("settings.diagnostics.blocking")}</p>
       <p class="settings-summary-line">
-        Blocking release-readiness items stay separate from needs review so truthful expected blocks do not read like silent regressions.
+        {i18n.t("settings.diagnostics.blocking.copy")}
       </p>
       <div class="mt-4 space-y-3">
         {#if value.blockingChecklistItems.length === 0}
-          <p class="settings-summary-line">No blocking diagnostics are active right now.</p>
+          <p class="settings-summary-line">{i18n.t("settings.diagnostics.noBlocking")}</p>
         {:else}
           {#each value.blockingChecklistItems as item (item.id)}
             <div class="rounded-2xl border border-border/70 bg-accent/20 p-4">
@@ -213,13 +235,13 @@
     </div>
 
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">Needs review</p>
+      <p class="settings-summary-title">{i18n.t("settings.diagnostics.needsReview")}</p>
       <p class="settings-summary-line">
-        Degraded routing, setup required states, and expected policy blocks land here when fallback truth remains clear.
+        {i18n.t("settings.diagnostics.needsReview.copy")}
       </p>
       <div class="mt-4 space-y-3">
         {#if value.reviewChecklistItems.length === 0}
-          <p class="settings-summary-line">No diagnostics are waiting for review.</p>
+          <p class="settings-summary-line">{i18n.t("settings.diagnostics.noReview")}</p>
         {:else}
           {#each value.reviewChecklistItems as item (item.id)}
             <div class="rounded-2xl border border-border/70 bg-accent/20 p-4">

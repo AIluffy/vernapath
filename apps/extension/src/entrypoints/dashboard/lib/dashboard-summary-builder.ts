@@ -4,7 +4,10 @@ import { getCapabilityCacheSnapshot } from "~/lib/domains/language/capability-ca
 import { getRecipeCacheSnapshot } from "~/lib/domains/language/recipe-cache";
 import { resolveRuntimeMode } from "~/lib/platform/runtime/mode-manager";
 import { getRecentLogEvents } from "~/lib/support/shared/logger";
-import { getMetricsSnapshot } from "~/lib/support/shared/metrics";
+import {
+  buildTranslationPerformanceDashboardSummary,
+  getMetricsSnapshot,
+} from "~/lib/support/shared/metrics";
 import { buildProviderSummaries } from "~/lib/support/observability/provider-summary";
 import {
   getDismissedDashboardNoticeIds,
@@ -180,6 +183,10 @@ export async function getDashboardSummary(
         ),
       ),
     },
+    translationPerformance: buildTranslationPerformanceDashboardSummary(
+      metrics,
+      capabilitySnapshot.liveUrl ?? capabilitySnapshot.targetTab?.url,
+    ),
     notices,
   };
 }

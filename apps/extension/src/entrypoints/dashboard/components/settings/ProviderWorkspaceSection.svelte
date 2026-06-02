@@ -15,6 +15,10 @@
     type ProviderFilter,
     type ProviderListItem,
   } from "./ProviderList.svelte";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
 
@@ -23,9 +27,16 @@
     customProviders: ProvidersExperimentalModel["customProviders"];
     actions: ProviderWorkspaceActions;
     busy?: boolean;
+    i18n?: DashboardTranslator;
   }
 
-  let { value, customProviders, actions, busy = false }: Props = $props();
+  let {
+    value,
+    customProviders,
+    actions,
+    busy = false,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
+  }: Props = $props();
 
   let selectedProviderOverride = $state("");
   let search = $state("");
@@ -83,7 +94,7 @@
       return card.disconnectLabel;
     }
 
-    return card.connected ? card.connectLabel : "Connect";
+    return card.connected ? card.connectLabel : i18n.t("provider.connection.connect");
   }
 
   function shouldDisableConnectButton(card: ProviderWorkspaceCardModel): boolean {
@@ -131,32 +142,34 @@
     const fallbackProvider = item?.fallbackProvider;
 
     if (fallbackProvider?.id === "webllm") {
-      return "Browser local · WebGPU";
+      return i18n.t("settings.provider.localWebGpu");
     }
 
     if (fallbackProvider?.id === "wasm-nmt") {
-      return "Browser local · WASM";
+      return i18n.t("settings.provider.localWasm");
     }
 
     if (fallbackProvider?.groupId === "local-llm") {
-      return "Local server · HTTP API";
+      return i18n.t("settings.provider.localServerHttp");
     }
 
     if (fallbackProvider?.groupId === "remote-llm") {
-      return "Cloud LLM · HTTP API";
+      return i18n.t("settings.provider.cloudLlmHttp");
     }
 
     if (fallbackProvider?.isRemote) {
-      return "Cloud API";
+      return i18n.t("settings.provider.cloudApi");
     }
 
     if (item?.aiProvider) {
       return item.aiProvider.transport === "http-api"
-        ? "Cloud model · HTTP API"
-        : "Local model runtime";
+        ? i18n.t("settings.provider.cloudModelHttp")
+        : i18n.t("settings.provider.localModelRuntime");
     }
 
-    return card.hasFallbackConfig ? "Translation provider" : "Provider";
+    return card.hasFallbackConfig
+      ? i18n.t("settings.provider.translationProvider")
+      : i18n.t("settings.provider.generic");
   }
 
   function getProviderModelSummary(card: ProviderWorkspaceCardModel): string {
@@ -166,7 +179,9 @@
       item?.aiProvider?.defaultModel ||
       "";
 
-    return `Model: ${model || "Not configured"}`;
+    return i18n.t("settings.provider.modelSummary", {
+      model: model || i18n.t("settings.provider.notConfigured"),
+    });
   }
 
   function matchesProviderFilter(card: ProviderWorkspaceCardModel): boolean {
@@ -234,8 +249,8 @@
 <section class="provider-workspace-section">
   {#if value.cards.length === 0}
     <div class="settings-summary-panel">
-      <p class="settings-summary-title">No providers available</p>
-      <p class="settings-summary-line">No provider configuration is available in this runtime.</p>
+      <p class="settings-summary-title">{i18n.t("settings.provider.noneAvailable.title")}</p>
+      <p class="settings-summary-line">{i18n.t("settings.provider.noneAvailable.copy")}</p>
     </div>
   {:else}
     <div class="provider-workspace-grid">
@@ -249,6 +264,7 @@
         onSelect={selectProvider}
         onConnect={handleCardConnect}
         onAddProvider={() => (showCustomProviderForm = true)}
+        {i18n}
       />
 
       <ProviderDetail
@@ -256,6 +272,7 @@
         {customProviders}
         {actions}
         {busy}
+        {i18n}
       />
     </div>
   {/if}
@@ -267,6 +284,7 @@
       item={connectDialogItem}
       {actions}
       onClose={() => (connectDialogProviderId = "")}
+      {i18n}
     />
   {/key}
 {/if}
@@ -281,7 +299,7 @@
       class="provider-connect-dialog provider-custom-provider-dialog"
       role="dialog"
       aria-modal="true"
-      aria-label="Add custom OpenAI-compatible provider"
+      aria-label={i18n.t("settings.provider.add")}
       tabindex="-1"
       onclick={(event) => event.stopPropagation()}
       onkeydown={(event) => event.stopPropagation()}
@@ -294,10 +312,10 @@
           onclick={() => (showCustomProviderForm = false)}
         >
           <X />
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{i18n.t("settings.provider.close")}</span>
         </button>
       </div>
-      <AiCustomProviderForm onAiCustomProviderChange={handleCustomProviderChange} />
+      <AiCustomProviderForm onAiCustomProviderChange={handleCustomProviderChange} {i18n} />
     </div>
   </div>
 {/if}

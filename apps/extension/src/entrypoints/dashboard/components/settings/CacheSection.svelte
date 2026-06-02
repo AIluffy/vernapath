@@ -2,9 +2,14 @@
   import type { CacheExperimentalModel } from "../../lib/settings-page-model";
   import type { StartupMode } from "~/lib/domains/settings/store";
   import ExperimentalSection from "./ExperimentalSection.svelte";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     value: CacheExperimentalModel;
+    i18n?: DashboardTranslator;
     onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -23,6 +28,7 @@
 
   let {
     value,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onStartupModeChange,
     onCacheEnabledChange,
     onRecipeCacheEnabledChange,
@@ -43,6 +49,7 @@
 <ExperimentalSection
   variant="cache"
   cacheValue={value}
+  {i18n}
   {onStartupModeChange}
   {onCacheEnabledChange}
   {onRecipeCacheEnabledChange}

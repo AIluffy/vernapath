@@ -15,10 +15,15 @@
     DetectionStrictness,
     LocaleNormalizationStrategy,
   } from "~/lib/domains/settings/store";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     fallback: FallbackSettingsModel;
     language: LanguageBehaviorModel;
+    i18n?: DashboardTranslator;
     onNativeFirstChange: (value: boolean) => void | Promise<void>;
     onDefaultPageBehaviorChange: (value: DefaultPageBehavior) => void | Promise<void>;
     onDetectionStrictnessChange: (value: DetectionStrictness) => void | Promise<void>;
@@ -31,6 +36,7 @@
   let {
     fallback,
     language,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onNativeFirstChange,
     onDefaultPageBehaviorChange,
     onDetectionStrictnessChange,
@@ -39,52 +45,61 @@
     onLlmAssistChange,
     onOpenEngines,
   }: Props = $props();
+
+  function getToggleAriaLabel(checked: boolean): string {
+    return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
+  }
 </script>
 
 <SettingSection
-  title="Language Route"
-  description="Control how VernaPath decides between the site's own language path and a fallback translation engine."
+  title={i18n.t("settings.strategy.route.title")}
+  description={i18n.t("settings.strategy.route.description")}
 >
   <div class="settings-list">
     <SettingRow
-      title="Use site language when available"
-      description="Resolve site language controls before using a translation engine."
+      title={i18n.t("settings.strategy.nativeFirst.title")}
+      description={i18n.t("settings.strategy.nativeFirst.description")}
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={fallback.nativeFirst} onToggle={onNativeFirstChange} />
+        <ToggleSwitch
+          checked={fallback.nativeFirst}
+          ariaLabel={getToggleAriaLabel(fallback.nativeFirst)}
+          onToggle={onNativeFirstChange}
+        />
       </div>
     </SettingRow>
 
     <SettingRow
-      title="Active fallback"
-      description="Only this provider runs when page language switching is not available."
+      title={i18n.t("settings.strategy.activeFallback.title")}
+      description={i18n.t("settings.strategy.activeFallback.description")}
     >
       <div class="active-engine-summary">
         <div class="active-engine-mark" aria-hidden="true">
           <Plug />
         </div>
         <div class="active-engine-copy">
-          <span>Engine</span>
+          <span>{i18n.t("settings.strategy.activeFallback.engine")}</span>
           <strong>{fallback.selectedProviderName}</strong>
-          <small>Fallback translation provider</small>
+          <small>{i18n.t("settings.strategy.activeFallback.detail")}</small>
         </div>
-        <StatusBadge label="Active" tone="success" />
+        <StatusBadge label={i18n.t("settings.strategy.activeFallback.active")} tone="success" />
         <button class="settings-action-button active-engine-manage" type="button" onclick={onOpenEngines}>
           <SlidersHorizontal />
-          Manage
+          {i18n.t("settings.strategy.activeFallback.manage")}
         </button>
       </div>
     </SettingRow>
 
     <SettingRow
-      title="Default page behavior"
-      description="How aggressively the extension should switch when a page supports language controls."
+      title={i18n.t("settings.strategy.defaultBehavior.title")}
+      description={i18n.t("settings.strategy.defaultBehavior.description")}
     >
       <SearchableSelect
         value={language.defaultPageBehavior}
         options={language.defaultPageBehaviorOptions}
-        placeholder="Choose page behavior"
-        searchPlaceholder="Search behaviors"
+        placeholder={i18n.t("settings.select.pageBehavior.placeholder")}
+        searchPlaceholder={i18n.t("settings.select.pageBehavior.search")}
+        emptyLabel={i18n.t("settings.select.empty")}
         triggerClass="w-full"
         onSelect={(nextValue) => onDefaultPageBehaviorChange(nextValue as DefaultPageBehavior)}
       />
@@ -93,33 +108,35 @@
 </SettingSection>
 
 <SettingSection
-  title="Detection"
-  description="Tune the resolver only when pages are frequently misread or require stricter matching."
+  title={i18n.t("settings.strategy.detection.title")}
+  description={i18n.t("settings.strategy.detection.description")}
 >
   <div class="settings-list">
     <SettingRow
-      title="Detection strictness"
-      description="How conservative the resolver should be before acting."
+      title={i18n.t("settings.strategy.detectionStrictness.title")}
+      description={i18n.t("settings.strategy.detectionStrictness.description")}
     >
       <SearchableSelect
         value={language.detectionStrictness}
         options={language.detectionOptions}
-        placeholder="Choose detection strictness"
-        searchPlaceholder="Search strictness modes"
+        placeholder={i18n.t("settings.select.strictness.placeholder")}
+        searchPlaceholder={i18n.t("settings.select.strictness.search")}
+        emptyLabel={i18n.t("settings.select.empty")}
         triggerClass="w-full"
         onSelect={(nextValue) => onDetectionStrictnessChange(nextValue as DetectionStrictness)}
       />
     </SettingRow>
 
     <SettingRow
-      title="Locale normalization strategy"
-      description="How locale variants should be normalized before matching."
+      title={i18n.t("settings.strategy.normalization.title")}
+      description={i18n.t("settings.strategy.normalization.description")}
     >
       <SearchableSelect
         value={language.localeNormalizationStrategy}
         options={language.normalizationOptions}
-        placeholder="Choose a normalization strategy"
-        searchPlaceholder="Search normalization modes"
+        placeholder={i18n.t("settings.select.normalization.placeholder")}
+        searchPlaceholder={i18n.t("settings.select.normalization.search")}
+        emptyLabel={i18n.t("settings.select.empty")}
         triggerClass="w-full"
         onSelect={(nextValue) =>
           onLocaleNormalizationChange(nextValue as LocaleNormalizationStrategy)}
@@ -127,8 +144,8 @@
     </SettingRow>
 
     <SettingRow
-      title="Minimum confidence before skipping LLM"
-      description="Lower values make the resolver trust heuristics sooner."
+      title={i18n.t("settings.strategy.minConfidence.title")}
+      description={i18n.t("settings.strategy.minConfidence.description")}
     >
       <input
         class="settings-input"
@@ -143,11 +160,15 @@
     </SettingRow>
 
     <SettingRow
-      title="LLM-assisted detection"
-      description="Allow LLM assistance to supplement heuristic detection signals."
+      title={i18n.t("settings.strategy.llmAssist.title")}
+      description={i18n.t("settings.strategy.llmAssist.description")}
     >
       <div class="settings-toggle-cell">
-        <ToggleSwitch checked={language.llmRecipeAssistEnabled} onToggle={onLlmAssistChange} />
+        <ToggleSwitch
+          checked={language.llmRecipeAssistEnabled}
+          ariaLabel={getToggleAriaLabel(language.llmRecipeAssistEnabled)}
+          onToggle={onLlmAssistChange}
+        />
       </div>
     </SettingRow>
   </div>

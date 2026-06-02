@@ -17,6 +17,7 @@ vi.mock("../app-settings-summary", () => ({
   ],
 }));
 
+import { createDashboardTranslator } from "../dashboard-i18n";
 import { applySettingsSectionPatch, buildSettingsPageModel } from "../settings-page-model";
 
 describe("settings page model", () => {
@@ -292,7 +293,7 @@ describe("settings page model", () => {
     expect(model.basic.privacy.selectedTranslationEngineLabel).toBe("Ollama");
     expect(model.basic.privacy).not.toHaveProperty("nativeFirst");
     expect(model.basic.privacy).not.toHaveProperty("fallbackProvider");
-    expect(model.readinessLabel).toBe("1 environment issue need attention");
+    expect(model.readinessLabel).toBe("1 environment issue needs attention");
     expect(model.language.sourceLanguage).toBe("auto");
     expect(model.fallback.fallbackProviderDefinition?.id).toBe("ollama");
     expect(model.providersExperimental.customProviders.mygateway.baseUrl).toBe(
@@ -309,6 +310,69 @@ describe("settings page model", () => {
     expect(model.webllm.state.state).toBe("download-required");
     expect(model.webllm.enabled).toBe(true);
     expect(model.webllm.cachedModels).toContain("SmolLM2-360M-Instruct-q4f16_1-MLC");
+  });
+
+  it("localizes model-derived labels without changing stable provider ids", () => {
+    const model = buildSettingsPageModel(summary, {
+      i18n: createDashboardTranslator("zh-CN"),
+      webllmModelOptions: [
+        {
+          value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+          label: "SmolLM2 360M Instruct q4f16_1",
+          vram: 376.06,
+          contextWindow: 4096,
+          lowResource: true,
+          family: "SmolLM2",
+        },
+      ],
+    });
+
+    expect(model.readinessLabel).toBe("1 个环境问题需要处理");
+    expect(model.general.themeOptions.map((option) => option.label)).toEqual([
+      "跟随系统",
+      "浅色",
+      "深色",
+    ]);
+    expect(model.basic.language.targetLanguageOptions).toContainEqual({
+      code: "zh-CN",
+      label: "简体中文",
+    });
+    expect(model.fallback.fallbackProviderConfigFields[0]).toEqual(
+      expect.objectContaining({
+        key: "baseUrl",
+        hint: "HTTP endpoint 必填。",
+      }),
+    );
+
+    const localLlm = model.fallback.providerGroups.find((group) => group.id === "local-llm");
+    expect(localLlm).toEqual(
+      expect.objectContaining({
+        id: "local-llm",
+        label: "本地 LLM",
+      }),
+    );
+    expect(localLlm?.providers.map((provider) => provider.id)).toEqual([
+      "ollama",
+      "webllm",
+      "lmstudio",
+    ]);
+
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+    expect(webllmConfig?.webllmConnection?.models[0]).toEqual(
+      expect.objectContaining({
+        value: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        contextLabel: "4,096 token 上下文",
+        sizeLabel: "376 MB",
+      }),
+    );
+    expect(model.providerWorkspace.cards.find((card) => card.providerId === "webllm")).toEqual(
+      expect.objectContaining({
+        providerId: "webllm",
+        connectLabel: "连接",
+      }),
+    );
   });
 
   it("classifies experimental items into provider and cache groups", () => {
@@ -450,7 +514,7 @@ describe("settings page model", () => {
       expect.objectContaining({
         connected: true,
         connectLabel: "Connected",
-        statusLabel: "offline",
+        statusLabel: "Offline",
       }),
     );
   });
@@ -1055,7 +1119,7 @@ describe("settings page model", () => {
         connected: true,
         connectLabel: "Connected",
         badges: expect.arrayContaining(["OAuth"]),
-        statusLabel: "offline",
+        statusLabel: "Offline",
       }),
     );
     expect(openAiConfig?.connect).toEqual(

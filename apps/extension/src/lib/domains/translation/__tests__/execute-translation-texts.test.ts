@@ -144,6 +144,19 @@ describe("executeTranslationTexts", () => {
       ]),
     );
     expect(result.executionMode).toBe("provider-batch");
+    expect(result.performance).toEqual(
+      expect.objectContaining({
+        requestedTextCount: 2,
+        uniqueTextCount: 2,
+        providerTextCount: 2,
+        batchCount: 1,
+        providerCallCount: 1,
+        cacheHits: 0,
+        cacheMisses: 2,
+        providerDurationMs: expect.any(Number),
+        cacheLookupDurationMs: expect.any(Number),
+      }),
+    );
   });
 
   it("executes only the primary candidate even when fallbacks are present", async () => {
@@ -301,6 +314,18 @@ describe("executeTranslationTexts", () => {
       ]),
     );
     expect(result.executionMode).toBe("single");
+    expect(result.performance).toEqual(
+      expect.objectContaining({
+        requestedTextCount: 2,
+        uniqueTextCount: 2,
+        providerTextCount: 2,
+        batchCount: 1,
+        providerCallCount: 2,
+        cacheHits: 0,
+        cacheMisses: 2,
+        providerDurationMs: expect.any(Number),
+      }),
+    );
   });
 
   it("translates only cache misses after a batched cache lookup", async () => {
@@ -415,6 +440,106 @@ describe("executeTranslationTexts", () => {
         providerVariant: "http-api|model=openai/gpt-4.1-mini",
       },
     ]);
+    expect(result.performance).toEqual(
+      expect.objectContaining({
+        requestedTextCount: 3,
+        uniqueTextCount: 3,
+        providerTextCount: 2,
+        batchCount: 1,
+        providerCallCount: 1,
+        cacheHits: 1,
+        cacheMisses: 2,
+        providerDurationMs: expect.any(Number),
+      }),
+    );
+  });
+
+  it("records zero provider work when every text is served from cache", async () => {
+    mocks.getTranslationProviderById.mockImplementation((providerId: string) => ({
+      id: providerId,
+      translateBatch: vi.fn(),
+    }));
+    mocks.getCachedTranslationResults.mockResolvedValue([
+      {
+        hit: true,
+        entry: {
+          key: "cached-hello",
+          scope: "https://example.test/page",
+          sourceTextHash: "hello",
+          targetLanguage: "fr",
+          providerId: "gateway",
+          providerVariant: "http-api|model=openai/gpt-4.1-mini",
+          translatedText: "bonjour",
+          createdAt: "2026-05-21T00:00:00.000Z",
+          expiresAt: Date.now() + 60_000,
+        },
+      },
+      {
+        hit: true,
+        entry: {
+          key: "cached-world",
+          scope: "https://example.test/page",
+          sourceTextHash: "world",
+          targetLanguage: "fr",
+          providerId: "gateway",
+          providerVariant: "http-api|model=openai/gpt-4.1-mini",
+          translatedText: "monde",
+          createdAt: "2026-05-21T00:00:00.000Z",
+          expiresAt: Date.now() + 60_000,
+        },
+      },
+    ]);
+
+    const plan = {
+      request: {
+        sourceLanguage: "en",
+        targetLanguage: "fr",
+      },
+      settings: {
+        cacheEnabled: true,
+        translationCacheEnabled: true,
+        maxCacheEntries: 25,
+      },
+      primary: {
+        providerId: "gateway",
+        providerContext: {
+          transport: "http-api",
+          model: "openai/gpt-4.1-mini",
+        },
+        providerVariant: "http-api|model=openai/gpt-4.1-mini",
+        selectionReason: "Selected AI Gateway as the configured provider.",
+        attempts: [],
+      },
+      fallbacks: [],
+      fallbackPolicy: {},
+    };
+
+    const result = await executeTranslationTexts(plan as never, ["Hello", "World"], {
+      url: "https://example.test/page",
+      enabled: true,
+      maxEntries: 25,
+    });
+
+    expect(mocks.dispatchExecutionTranslateBatch).not.toHaveBeenCalled();
+    expect(mocks.dispatchExecutionTranslate).not.toHaveBeenCalled();
+    expect(result.translations).toEqual(
+      new Map([
+        ["Hello", "bonjour"],
+        ["World", "monde"],
+      ]),
+    );
+    expect(result.performance).toEqual(
+      expect.objectContaining({
+        requestedTextCount: 2,
+        uniqueTextCount: 2,
+        providerTextCount: 0,
+        batchCount: 1,
+        providerCallCount: 0,
+        cacheHits: 2,
+        cacheMisses: 0,
+        providerDurationMs: 0,
+      }),
+    );
   });
 
   it("returns a failed result when the selected provider becomes unreachable during execution", async () => {
@@ -470,6 +595,18 @@ describe("executeTranslationTexts", () => {
     expect(result.fallbackTriggered).toBe(false);
     expect(result.primaryFailureReason).toBe(
       "No reachable LM Studio server detected at http://localhost:1234/v1.",
+    );
+    expect(result.performance).toEqual(
+      expect.objectContaining({
+        requestedTextCount: 1,
+        uniqueTextCount: 1,
+        providerTextCount: 1,
+        batchCount: 1,
+        providerCallCount: 1,
+        cacheHits: 0,
+        cacheMisses: 1,
+        providerDurationMs: expect.any(Number),
+      }),
     );
     expect(result.attemptedProviders).toEqual([
       expect.objectContaining({

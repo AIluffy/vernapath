@@ -3,42 +3,56 @@
   import SettingRow from "../SettingRow.svelte";
   import SettingSection from "../SettingSection.svelte";
   import type { BasicLanguageSettingsModel } from "../../lib/settings-page-model";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     value: BasicLanguageSettingsModel;
+    i18n?: DashboardTranslator;
     onDefaultLanguageChange: (value: string) => void | Promise<void>;
     onSourceLanguageChange: (value: string) => void | Promise<void>;
   }
 
-  let { value, onDefaultLanguageChange, onSourceLanguageChange }: Props = $props();
+  let {
+    value,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
+    onDefaultLanguageChange,
+    onSourceLanguageChange,
+  }: Props = $props();
 </script>
 
 <SettingSection
-  title="Language"
-  description="Set the language you want pages to use and how the original page language should be read."
+  title={i18n.t("settings.basic.language.title")}
+  description={i18n.t("settings.basic.language.description")}
 >
   <div class="settings-list">
     <SettingRow
-      title="Default target language"
-      description="Pages and translations use this as your preferred reading language."
+      title={i18n.t("settings.basic.language.defaultTarget.title")}
+      description={i18n.t("settings.basic.language.defaultTarget.description")}
     >
       <LanguageSelector
         value={value.defaultTargetLanguage}
         options={value.targetLanguageOptions}
-        placeholder="Choose a target language"
+        placeholder={i18n.t("settings.basic.language.targetPlaceholder")}
+        searchPlaceholder={i18n.t("settings.select.language")}
+        emptyLabel={i18n.t("settings.select.language.empty")}
         triggerClass="w-full"
         onSelect={onDefaultLanguageChange}
       />
     </SettingRow>
 
     <SettingRow
-      title="Source language"
-      description="Auto detect works best for most pages. Choose a language only when pages are often misread."
+      title={i18n.t("settings.basic.language.source.title")}
+      description={i18n.t("settings.basic.language.source.description")}
     >
       <LanguageSelector
         value={value.sourceLanguage}
         options={value.sourceLanguageOptions}
-        placeholder="Auto detect"
+        placeholder={i18n.t("settings.basic.language.sourcePlaceholder")}
+        searchPlaceholder={i18n.t("settings.select.language")}
+        emptyLabel={i18n.t("settings.select.language.empty")}
         triggerClass="w-full"
         onSelect={onSourceLanguageChange}
       />

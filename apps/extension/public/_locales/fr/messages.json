@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "VernaPath"
+  },
+  "extShortName": {
+    "message": "VernaPath"
+  },
+  "extDescription": {
+    "message": "Utilise la langue native du site quand elle existe, puis traduit localement seulement si nécessaire."
+  },
+  "extActionTitle": {
+    "message": "VernaPath"
+  }
+}

@@ -14,6 +14,10 @@
   import ProviderWorkspaceSection from "../components/settings/ProviderWorkspaceSection.svelte";
   import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
   import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../lib/dashboard-i18n";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import {
     buildSettingsPageModel,
@@ -22,9 +26,13 @@
   import { createSettingsActionHandlers } from "../lib/settings-action-handlers";
   import {
     DEFAULT_SETTINGS_SECTION_ID,
-    SETTINGS_SECTIONS,
+    getSettingsSections,
     type SettingsSectionId,
   } from "../settings-sections";
+
+  interface Props {
+    i18n?: DashboardTranslator;
+  }
 
   type StorageChangeMap = Record<string, { oldValue?: unknown; newValue?: unknown }>;
   type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
@@ -38,6 +46,7 @@
     diagnostics: Activity,
   } satisfies Record<SettingsSectionId, typeof Route>;
 
+  let { i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
   let summary = $state<AppSettingsSummary | null>(null);
   let busyAction = $state("");
   let errorNotice = $state("");
@@ -47,20 +56,20 @@
   let webllmModelCatalogStatus = $state<WebLlmModelCatalogStatus>("idle");
 
   const sectionItems = $derived(
-    SETTINGS_SECTIONS.map((section) => ({
+    getSettingsSections(i18n).map((section) => ({
       ...section,
       icon: sectionIcons[section.id],
     })),
   );
   const activeSectionMeta = $derived(
-    SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0],
+    sectionItems.find((section) => section.id === activeSection) ?? sectionItems[0],
   );
   const activeSectionNumber = $derived(
-    Math.max(1, SETTINGS_SECTIONS.findIndex((section) => section.id === activeSection) + 1),
+    Math.max(1, sectionItems.findIndex((section) => section.id === activeSection) + 1),
   );
-  const activeSectionCount = $derived(SETTINGS_SECTIONS.length);
+  const activeSectionCount = $derived(sectionItems.length);
   const pageModel = $derived<SettingsPageModel | null>(
-    summary ? buildSettingsPageModel(summary, { webllmModelOptions }) : null,
+    summary ? buildSettingsPageModel(summary, { i18n, webllmModelOptions }) : null,
   );
 
   async function loadSummary() {
@@ -82,7 +91,7 @@
       errorNotice =
         error instanceof Error
           ? error.message
-          : "WebLLM model catalog could not be loaded.";
+          : i18n.t("settings.error.webllmCatalog");
     }
   }
 
@@ -161,12 +170,12 @@
       }
       return true;
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Something went wrong.";
+      const errorMessage = error instanceof Error ? error.message : i18n.t("settings.error.generic");
       errorNotice =
         shouldUseRawEngineError(label)
           ? errorMessage
           : activeSection === "engines"
-          ? "Provider settings could not be saved. Check the base URL, model, and transport, then try again. Leave the provider disabled until setup is complete."
+          ? i18n.t("settings.error.providerSave")
           : errorMessage;
       return false;
     } finally {
@@ -236,6 +245,7 @@
   <SettingsSidebar
     items={sectionItems}
     activeId={activeSection}
+    {i18n}
     onSelect={setActiveSection}
   />
 
@@ -248,20 +258,22 @@
     notice={errorNotice}
     {busyAction}
     readinessLabel={pageModel?.readinessLabel}
+    {i18n}
     wide={activeSection === "engines"}
   >
     {#if !summary || !pageModel}
       <div class="settings-summary-panel">
-        <p class="settings-summary-title">Loading</p>
+        <p class="settings-summary-title">{i18n.t("settings.loading.title")}</p>
         <div class="settings-summary-lines">
           <p class="settings-summary-line">
-            Collecting language preferences and saved settings.
+            {i18n.t("settings.loading.copy")}
           </p>
         </div>
       </div>
     {:else if activeSection === "general"}
       <BasicSettingsSection
         value={pageModel.basic}
+        {i18n}
         {...settingsActions.basic}
         onOpenAdvancedEngineSettings={() => setActiveSection("engines")}
       />
@@ -269,6 +281,7 @@
       <TranslationStrategySection
         fallback={pageModel.fallback}
         language={pageModel.language}
+        {i18n}
         onNativeFirstChange={settingsActions.fallback.onNativeFirstChange}
         onDefaultPageBehaviorChange={settingsActions.language.onDefaultPageBehaviorChange}
         onDetectionStrictnessChange={settingsActions.language.onDetectionStrictnessChange}
@@ -283,15 +296,18 @@
         customProviders={pageModel.providersExperimental.customProviders}
         actions={settingsActions.providerWorkspace}
         busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}
+        {i18n}
       />
     {:else if activeSection === "cache-runtime"}
       <CacheSection
         value={pageModel.cacheExperimental}
+        {i18n}
         {...settingsActions.cache}
       />
     {:else if activeSection === "diagnostics"}
       <DiagnosticsSection
         value={pageModel.diagnostics}
+        {i18n}
         {providerBadgeTone}
         {diagnosticsStatusTone}
         {...settingsActions.diagnostics}

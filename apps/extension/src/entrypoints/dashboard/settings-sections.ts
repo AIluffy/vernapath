@@ -1,57 +1,47 @@
-export const SETTINGS_SECTIONS = [
-  {
-    id: "general",
-    label: "General",
-    shortLabel: "General",
-    eyebrow: "Basics",
-    title: "General",
-    description: "Language defaults, page behavior, and privacy controls for everyday reading.",
-    sidebarBadge: undefined,
-  },
-  {
-    id: "translation-strategy",
-    label: "Translation Strategy",
-    shortLabel: "Strategy",
-    eyebrow: "Routing",
-    title: "Translation Strategy",
-    description:
-      "Decide how VernaPath reads a page, prefers site language support, and falls back to translation.",
-    sidebarBadge: undefined,
-  },
-  {
-    id: "engines",
-    label: "Engines",
-    shortLabel: "Engines",
-    eyebrow: "Providers",
-    title: "Engines",
-    description:
-      "Manage local and cloud providers used when site language switching is not enough.",
-    sidebarBadge: undefined,
-  },
-  {
-    id: "cache-runtime",
-    label: "Cache & Runtime",
-    shortLabel: "Cache",
-    eyebrow: "Storage",
-    title: "Cache & Runtime",
-    description: "Manage cache retention, runtime warmup, and one-click reset actions.",
-    sidebarBadge: undefined,
-  },
-  {
-    id: "diagnostics",
-    label: "Diagnostics",
-    shortLabel: "Diagnostics",
-    eyebrow: "Debug",
-    title: "Diagnostics",
-    description: "Keep troubleshooting controls and runtime summaries in one dedicated place.",
-    sidebarBadge: undefined,
-  },
-] as const satisfies ReadonlyArray<SettingsSectionMetaShape>;
+import {
+  DEFAULT_DASHBOARD_TRANSLATOR,
+  type DashboardMessageKey,
+  type DashboardTranslator,
+} from "./lib/dashboard-i18n";
 
-export const DEFAULT_SETTINGS_SECTION_ID = SETTINGS_SECTIONS[0].id satisfies SettingsSectionId;
+const SETTINGS_SECTION_IDS = [
+  "general",
+  "translation-strategy",
+  "engines",
+  "cache-runtime",
+  "diagnostics",
+] as const;
+
+const SETTINGS_SECTION_KEYS = {
+  general: "general",
+  "translation-strategy": "strategy",
+  engines: "engines",
+  "cache-runtime": "cache",
+  diagnostics: "diagnostics",
+} as const satisfies Record<(typeof SETTINGS_SECTION_IDS)[number], string>;
+
+export function getSettingsSections(i18n: DashboardTranslator = DEFAULT_DASHBOARD_TRANSLATOR) {
+  return SETTINGS_SECTION_IDS.map((id) => {
+    const key = SETTINGS_SECTION_KEYS[id];
+
+    return {
+      id,
+      label: i18n.t(`settings.section.${key}.label` as DashboardMessageKey),
+      shortLabel: i18n.t(`settings.section.${key}.shortLabel` as DashboardMessageKey),
+      eyebrow: i18n.t(`settings.section.${key}.eyebrow` as DashboardMessageKey),
+      title: i18n.t(`settings.section.${key}.title` as DashboardMessageKey),
+      description: i18n.t(`settings.section.${key}.description` as DashboardMessageKey),
+      sidebarBadge: undefined,
+    };
+  }) satisfies ReadonlyArray<SettingsSectionMetaShape>;
+}
+
+export const SETTINGS_SECTIONS = getSettingsSections();
+
+export const DEFAULT_SETTINGS_SECTION_ID = "general" satisfies SettingsSectionId;
 
 interface SettingsSectionMetaShape {
-  id: string;
+  id: SettingsSectionId;
   label: string;
   shortLabel: string;
   eyebrow: string;
@@ -60,5 +50,5 @@ interface SettingsSectionMetaShape {
   sidebarBadge?: "Beta";
 }
 
-export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
-export type SettingsSectionMeta = (typeof SETTINGS_SECTIONS)[number];
+export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];
+export type SettingsSectionMeta = ReturnType<typeof getSettingsSections>[number];

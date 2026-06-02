@@ -1,6 +1,10 @@
 <script lang="ts">
   import Plus from "@lucide/svelte/icons/plus";
   import type { ProviderWorkspaceTone } from "../../lib/settings-page-model";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     providerId: string;
@@ -16,6 +20,7 @@
     inUse: boolean;
     connectLabel: string;
     connectDisabled?: boolean;
+    i18n?: DashboardTranslator;
     onSelect: (providerId: string) => void | Promise<void>;
     onConnect: (providerId: string, event: MouseEvent) => void | Promise<void>;
   }
@@ -32,14 +37,20 @@
     inUse,
     connectLabel,
     connectDisabled = false,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onSelect,
     onConnect,
   }: Props = $props();
 
   const providerSelectLabel = $derived(
-    `Use ${name} provider. ${description}. ${typeLabel}. ${statusLabel}. ${modelSummary}${
-      inUse ? ". In use" : ""
-    }`,
+    i18n.t("settings.provider.selectAria", {
+      name,
+      description,
+      type: typeLabel,
+      status: statusLabel,
+      model: modelSummary,
+      inUse: inUse ? i18n.t("settings.provider.inUse") : "",
+    }),
   );
 
   function handleSelectChange() {
@@ -76,7 +87,7 @@
         disabled={connectDisabled}
         onclick={handleConnectClick}
       >
-        {#if !connected && connectLabel === "Connect"}
+        {#if !connected && connectLabel === i18n.t("provider.connection.connect")}
           <Plus />
         {/if}
         {connectLabel}

@@ -8,33 +8,39 @@
   import appConfig from "~/app.config";
   import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import type { ThemePreference } from "~/lib/domains/settings/store";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../lib/dashboard-i18n";
 
   interface Props {
     activeRoute: Extract<DashboardPageRoute, "dashboard" | "settings">;
+    i18n?: DashboardTranslator;
     themePreference: ThemePreference;
     onNavigate: (route: DashboardPageRoute) => void;
     onThemePreferenceChange: (themePreference: ThemePreference) => void | Promise<void>;
     children?: Snippet;
   }
 
-  const navItems = [
-    { route: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { route: "settings", label: "Settings", icon: Settings2 },
-  ] as const;
-
-  const themeItems = [
-    { value: "system", label: "System", icon: MonitorCog },
-    { value: "light", label: "Light", icon: SunMedium },
-    { value: "dark", label: "Dark", icon: MoonStar },
-  ] as const;
-
   let {
     activeRoute,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     themePreference,
     onNavigate,
     onThemePreferenceChange,
     children,
   }: Props = $props();
+
+  const navItems = $derived([
+    { route: "dashboard", label: i18n.t("app.nav.dashboard"), icon: LayoutDashboard },
+    { route: "settings", label: i18n.t("app.nav.settings"), icon: Settings2 },
+  ] as const);
+
+  const themeItems = $derived([
+    { value: "system", label: i18n.t("app.theme.system"), icon: MonitorCog },
+    { value: "light", label: i18n.t("app.theme.light"), icon: SunMedium },
+    { value: "dark", label: i18n.t("app.theme.dark"), icon: MoonStar },
+  ] as const);
 </script>
 
 <div class="workspace-shell" data-route={activeRoute}>
@@ -49,7 +55,7 @@
     </div>
 
     <div class="workspace-actions">
-      <div class="workspace-nav" aria-label="Primary navigation">
+      <div class="workspace-nav" aria-label={i18n.t("app.nav.primary")}>
         {#each navItems as item (item.route)}
           <button
             class="workspace-nav-button"
@@ -63,7 +69,7 @@
         {/each}
       </div>
 
-      <div class="workspace-nav" aria-label="Theme preference">
+      <div class="workspace-nav" aria-label={i18n.t("app.theme.preference")}>
         {#each themeItems as item (item.value)}
           <button
             class="workspace-nav-button px-2.5"

@@ -1,5 +1,9 @@
+import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
+import { getSettings } from "~/lib/domains/settings/store";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
   setExclusiveFallbackProvider,
   setFallbackProviderConfigField,
   setProviderBaseUrl,
@@ -13,6 +17,11 @@ import type { RuntimeSummary } from "~/lib/support/observability/runtime-summary
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";
 import { getAppSettingsSummary } from "./app-settings-summary-builder";
+import {
+  getCachedLmStudioEndpointInspection,
+  getCachedOllamaEndpointInspection,
+  getLocalServerInspectionCacheTtlMs,
+} from "./app-settings-local-server-inspections";
 
 type LocalServerProviderId = "ollama" | "lmstudio";
 
@@ -35,6 +44,31 @@ function getLocalServerReachability(
   return providerId === "ollama" ? summary.ollama : summary.lmstudio;
 }
 
+async function refreshLocalServerInspection(providerId: LocalServerProviderId): Promise<void> {
+  const [translationSettings, appSettings] = await Promise.all([
+    getTranslationSettings(),
+    getSettings(),
+  ]);
+  const cacheTtlMs = getLocalServerInspectionCacheTtlMs(
+    appSettings.ollamaHealthCheckIntervalMinutes,
+  );
+
+  if (providerId === "ollama") {
+    const ollamaSettings = getProviderSettingsEntry(translationSettings, "ollama");
+    await getCachedOllamaEndpointInspection(ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL, {
+      cacheTtlMs,
+      forceRefresh: true,
+    });
+    return;
+  }
+
+  const lmstudioSettings = getProviderSettingsEntry(translationSettings, "lmstudio");
+  await getCachedLmStudioEndpointInspection(lmstudioSettings.baseUrl, {
+    cacheTtlMs,
+    forceRefresh: true,
+  });
+}
+
 export async function saveSelectedFallbackProviderValue(
   providerId: TranslationProviderId,
 ): Promise<AppSettingsSummary> {
@@ -50,6 +84,7 @@ export async function connectLocalServerProvider(
     throw new Error(`${providerId} does not use a local server connection.`);
   }
 
+  await refreshLocalServerInspection(providerId);
   const summary = await getAppSettingsSummary();
   const reachability = getLocalServerReachability(summary, providerId);
   if (reachability.reachable) {

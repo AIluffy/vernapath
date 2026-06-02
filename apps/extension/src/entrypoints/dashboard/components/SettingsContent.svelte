@@ -1,5 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../lib/dashboard-i18n";
 
   interface Props {
     eyebrow: string;
@@ -10,6 +14,7 @@
     readinessLabel?: string;
     notice?: string;
     busyAction?: string;
+    i18n?: DashboardTranslator;
     wide?: boolean;
     children?: Snippet;
   }
@@ -23,6 +28,7 @@
     readinessLabel,
     notice = "",
     busyAction = "",
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     wide = false,
     children,
   }: Props = $props();
@@ -43,7 +49,7 @@
     <div class="settings-editor-meta">
       {#if sectionIndex && sectionCount}
         <p class="settings-editor-meta-label">
-          Section {sectionIndex} / {sectionCount}
+          {i18n.t("settings.content.sectionMeta", { index: sectionIndex, count: sectionCount })}
         </p>
       {/if}
       {#if readinessLabel}

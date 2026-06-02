@@ -7,9 +7,14 @@
   import type { StartupMode } from "~/lib/domains/settings/store";
   import CacheExperimentalSection from "./CacheExperimentalSection.svelte";
   import ProvidersExperimentalSection from "./ProvidersExperimentalSection.svelte";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     variant: "providers" | "cache";
+    i18n?: DashboardTranslator;
     providersValue?: ProvidersExperimentalModel;
     cacheValue?: CacheExperimentalModel;
     mockTranslationEnabled?: boolean;
@@ -57,6 +62,7 @@
 
   let {
     variant,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     providersValue,
     cacheValue,
     mockTranslationEnabled = false,
@@ -137,6 +143,7 @@
 {:else if variant === "cache" && cacheValue}
   <CacheExperimentalSection
     value={cacheValue}
+    {i18n}
     {onStartupModeChange}
     {onCacheEnabledChange}
     {onRecipeCacheEnabledChange}

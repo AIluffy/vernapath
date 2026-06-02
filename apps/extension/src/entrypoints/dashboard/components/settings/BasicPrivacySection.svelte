@@ -5,9 +5,14 @@
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { BasicPrivacySettingsModel } from "../../lib/settings-page-model";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     value: BasicPrivacySettingsModel;
+    i18n?: DashboardTranslator;
     onTranslationEngineChange: (value: TranslationProviderId) => void | Promise<void>;
     onAskBeforeRemoteProvidersChange: (autoFallback: boolean) => void | Promise<void>;
     onOpenAdvancedEngineSettings: () => void | Promise<void>;
@@ -15,6 +20,7 @@
 
   let {
     value,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onTranslationEngineChange,
     onAskBeforeRemoteProvidersChange,
     onOpenAdvancedEngineSettings,
@@ -37,33 +43,41 @@
   function handleAskBeforeRemoteProvidersChange(nextValue: boolean) {
     return onAskBeforeRemoteProvidersChange(!nextValue);
   }
+
+  function getToggleAriaLabel(checked: boolean): string {
+    return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
+  }
 </script>
 
 <SettingSection
-  title="Privacy & Local"
-  description="Choose when page text can leave the browser and where engine details should be managed."
+  title={i18n.t("settings.basic.privacy.title")}
+  description={i18n.t("settings.basic.privacy.description")}
 >
   <div class="settings-list">
     <SettingRow
-      title="Prefer local translation"
-      description={`Current translation engine: ${value.selectedTranslationEngineLabel}`}
+      title={i18n.t("settings.basic.privacy.preferLocal.title")}
+      description={i18n.t("settings.basic.privacy.currentEngine", {
+        engine: value.selectedTranslationEngineLabel,
+      })}
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.preferLocalTranslation}
           disabled={!canChangeLocalPreference}
+          ariaLabel={getToggleAriaLabel(value.preferLocalTranslation)}
           onToggle={handlePreferLocalTranslationChange}
         />
       </div>
     </SettingRow>
 
     <SettingRow
-      title="Ask before using remote providers"
-      description="Keep remote translation opt-in when local or site language options are not enough."
+      title={i18n.t("settings.basic.privacy.askRemote.title")}
+      description={i18n.t("settings.basic.privacy.askRemote.description")}
     >
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.askBeforeUsingRemoteProviders}
+          ariaLabel={getToggleAriaLabel(value.askBeforeUsingRemoteProviders)}
           onToggle={handleAskBeforeRemoteProvidersChange}
         />
       </div>
@@ -72,7 +86,7 @@
 
   <div class="settings-summary-panel basic-settings-action-panel">
     <p class="settings-summary-line">
-      Engine details, model downloads, and troubleshooting controls live in Engines.
+      {i18n.t("settings.basic.privacy.enginePanel")}
     </p>
     <button
       class="settings-action-button basic-settings-link"
@@ -80,7 +94,7 @@
       onclick={onOpenAdvancedEngineSettings}
     >
       <SlidersHorizontal class="size-4" />
-      <span>Open Engines</span>
+      <span>{i18n.t("settings.basic.privacy.openEngines")}</span>
     </button>
   </div>
 </SettingSection>

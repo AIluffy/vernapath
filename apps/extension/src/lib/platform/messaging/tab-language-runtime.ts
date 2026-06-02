@@ -174,6 +174,18 @@ async function restoreFallbackBeforePageOperation(
   await restoreFallbackInTab(target);
 }
 
+function getFallbackTranslationFailureDetail(
+  fallbackResult: TranslationFallbackResponse["data"],
+): string | undefined {
+  const translationResult = fallbackResult.translationResult;
+  return (
+    translationResult?.latestRouteTrace?.primaryFailureReason ??
+    translationResult?.latestRouteTrace?.detail ??
+    translationResult?.attemptedProviders?.find((attempt) => attempt.reasonCode === "failed")
+      ?.reason
+  );
+}
+
 async function finishFallbackSwitch(
   target: TargetTabContext,
   targetLanguage: string,
@@ -214,9 +226,11 @@ async function finishFallbackSwitch(
     targetLanguage,
     status: fallbackResult.translationResult?.status,
   });
+  const failureDetail = getFallbackTranslationFailureDetail(fallbackResult);
   await notifyStatus(target.tabId, {
     status: "failed",
     targetLanguage,
+    ...(failureDetail ? { detail: failureDetail } : {}),
   });
   incrementMetric("switch.end-to-end.failed", 1);
   await updateTabSessionState(target.tabId, {

@@ -1,5 +1,8 @@
 import type { DetectionProbeResult } from "~/lib/domains/language/types";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type {
+  TranslationProviderId,
+  TranslationTransport,
+} from "~/lib/domains/translation/providers/base";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { getStoredMetrics, setStoredMetrics } from "~/lib/platform/storage/state";
@@ -19,6 +22,52 @@ export interface ProviderSelectionEvent {
   latestRouteTrace?: LatestRouteTrace;
 }
 
+export interface TranslationPerformanceSample {
+  siteHost: string;
+  startedAt: string;
+  completedAt: string;
+  status: "success" | "failed";
+  sourceLanguage?: string;
+  targetLanguage: string;
+  providerId: TranslationProviderId;
+  providerVariant?: string;
+  transport?: TranslationTransport;
+  executionHost?: "content" | "background" | "offscreen";
+  executionMode?: "single" | "provider-batch";
+  translatedNodes: number;
+  requestedTextCount: number;
+  uniqueTextCount: number;
+  providerTextCount: number;
+  batchCount: number;
+  providerCallCount: number;
+  cacheHits: number;
+  cacheMisses: number;
+  totalDurationMs: number;
+  routePlanningDurationMs: number;
+  domTranslationDurationMs: number;
+  providerDurationMs: number;
+  cacheLookupDurationMs: number;
+  cacheWriteDurationMs: number;
+  failureReason?: string;
+}
+
+export interface TranslationPerformanceMetrics {
+  recent: TranslationPerformanceSample[];
+}
+
+export interface TranslationPerformanceDashboardSummary {
+  scope: "current-site" | "recent";
+  siteHost?: string;
+  hasSamples: boolean;
+  latest?: TranslationPerformanceSample;
+  recent: TranslationPerformanceSample[];
+  totalSamples: number;
+  averageProviderDurationMs: number;
+  averageTotalDurationMs: number;
+  cacheHitRate: number;
+  successRate: number;
+}
+
 export interface MetricsSnapshot {
   counters: Record<string, number>;
   durations: Record<string, DurationMetricSummary>;
@@ -31,6 +80,7 @@ export interface MetricsSnapshot {
   recentProviderSelections: ProviderSelectionEvent[];
   latestRouteTrace?: LatestRouteTrace;
   recentRouteTraces: LatestRouteTrace[];
+  translationPerformance: TranslationPerformanceMetrics;
   updatedAt: string;
 }
 
@@ -39,11 +89,16 @@ const DEFAULT_METRICS_SNAPSHOT: MetricsSnapshot = {
   durations: {},
   recentProviderSelections: [],
   recentRouteTraces: [],
+  translationPerformance: {
+    recent: [],
+  },
   updatedAt: new Date(0).toISOString(),
 };
 
 const MAX_RECENT_SELECTIONS = 20;
 const MAX_RECENT_ROUTE_TRACES = 10;
+const MAX_TRANSLATION_PERFORMANCE_PER_SITE = 20;
+const MAX_TRANSLATION_PERFORMANCE_GLOBAL = 200;
 
 function cloneLatestRouteTrace(trace: LatestRouteTrace | undefined): LatestRouteTrace | undefined {
   if (!trace) {
@@ -53,6 +108,20 @@ function cloneLatestRouteTrace(trace: LatestRouteTrace | undefined): LatestRoute
   return {
     ...trace,
     attempts: trace.attempts.map((attempt) => ({ ...attempt })),
+  };
+}
+
+function cloneTranslationPerformanceSample(
+  sample: TranslationPerformanceSample,
+): TranslationPerformanceSample {
+  return { ...sample };
+}
+
+function cloneTranslationPerformanceMetrics(
+  metrics: TranslationPerformanceMetrics | undefined,
+): TranslationPerformanceMetrics {
+  return {
+    recent: (metrics?.recent ?? []).map(cloneTranslationPerformanceSample),
   };
 }
 
@@ -74,8 +143,80 @@ function cloneSnapshot(snapshot: MetricsSnapshot): MetricsSnapshot {
     })),
     latestRouteTrace: cloneLatestRouteTrace(snapshot.latestRouteTrace),
     recentRouteTraces: snapshot.recentRouteTraces.map((trace) => cloneLatestRouteTrace(trace)!),
+    translationPerformance: cloneTranslationPerformanceMetrics(snapshot.translationPerformance),
     updatedAt: snapshot.updatedAt,
   };
+}
+
+function normalizeSiteHost(siteHost: string): string {
+  return siteHost.trim().toLowerCase();
+}
+
+function resolveSiteHost(activeUrl: string | undefined): string | undefined {
+  if (!activeUrl) {
+    return undefined;
+  }
+
+  try {
+    return normalizeSiteHost(new URL(activeUrl).host);
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeMetricNumber(value: number): number {
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function normalizeTranslationPerformanceSample(
+  sample: TranslationPerformanceSample,
+): TranslationPerformanceSample | null {
+  const siteHost = normalizeSiteHost(sample.siteHost);
+  if (!siteHost) {
+    return null;
+  }
+
+  return {
+    ...sample,
+    siteHost,
+    translatedNodes: normalizeMetricNumber(sample.translatedNodes),
+    requestedTextCount: normalizeMetricNumber(sample.requestedTextCount),
+    uniqueTextCount: normalizeMetricNumber(sample.uniqueTextCount),
+    providerTextCount: normalizeMetricNumber(sample.providerTextCount),
+    batchCount: normalizeMetricNumber(sample.batchCount),
+    providerCallCount: normalizeMetricNumber(sample.providerCallCount),
+    cacheHits: normalizeMetricNumber(sample.cacheHits),
+    cacheMisses: normalizeMetricNumber(sample.cacheMisses),
+    totalDurationMs: normalizeMetricNumber(sample.totalDurationMs),
+    routePlanningDurationMs: normalizeMetricNumber(sample.routePlanningDurationMs),
+    domTranslationDurationMs: normalizeMetricNumber(sample.domTranslationDurationMs),
+    providerDurationMs: normalizeMetricNumber(sample.providerDurationMs),
+    cacheLookupDurationMs: normalizeMetricNumber(sample.cacheLookupDurationMs),
+    cacheWriteDurationMs: normalizeMetricNumber(sample.cacheWriteDurationMs),
+  };
+}
+
+function trimTranslationPerformanceSamples(
+  samples: TranslationPerformanceSample[],
+): TranslationPerformanceSample[] {
+  const siteCounts = new Map<string, number>();
+  const trimmed: TranslationPerformanceSample[] = [];
+
+  for (const sample of samples) {
+    const siteCount = siteCounts.get(sample.siteHost) ?? 0;
+    if (siteCount >= MAX_TRANSLATION_PERFORMANCE_PER_SITE) {
+      continue;
+    }
+
+    siteCounts.set(sample.siteHost, siteCount + 1);
+    trimmed.push(sample);
+
+    if (trimmed.length >= MAX_TRANSLATION_PERFORMANCE_GLOBAL) {
+      break;
+    }
+  }
+
+  return trimmed;
 }
 
 async function hydrateMetrics(): Promise<void> {
@@ -206,6 +347,65 @@ export function recordLatestRouteTrace(trace: LatestRouteTrace): void {
       )
       .slice(0, MAX_RECENT_ROUTE_TRACES);
   });
+}
+
+export function recordTranslationPerformanceSample(sample: TranslationPerformanceSample): void {
+  const normalizedSample = normalizeTranslationPerformanceSample(sample);
+  if (!normalizedSample) {
+    return;
+  }
+
+  void enqueueMetricsMutation((snapshot) => {
+    snapshot.translationPerformance = {
+      recent: trimTranslationPerformanceSamples([
+        normalizedSample,
+        ...(snapshot.translationPerformance?.recent ?? []).map(cloneTranslationPerformanceSample),
+      ]),
+    };
+  });
+}
+
+function divideOrZero(numerator: number, denominator: number): number {
+  return denominator > 0 ? numerator / denominator : 0;
+}
+
+function average(values: number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+export function buildTranslationPerformanceDashboardSummary(
+  metrics: MetricsSnapshot,
+  activeUrl?: string,
+): TranslationPerformanceDashboardSummary {
+  const recentSamples = metrics.translationPerformance?.recent ?? [];
+  const activeHost = resolveSiteHost(activeUrl);
+  const currentSiteSamples = activeHost
+    ? recentSamples.filter((sample) => sample.siteHost === activeHost)
+    : [];
+  const selectedSamples = currentSiteSamples.length > 0 ? currentSiteSamples : recentSamples;
+  const cacheHits = selectedSamples.reduce((sum, sample) => sum + sample.cacheHits, 0);
+  const cacheMisses = selectedSamples.reduce((sum, sample) => sum + sample.cacheMisses, 0);
+  const providerSamples = selectedSamples.filter((sample) => sample.providerCallCount > 0);
+
+  return {
+    scope: currentSiteSamples.length > 0 ? "current-site" : "recent",
+    siteHost: currentSiteSamples.length > 0 ? activeHost : selectedSamples[0]?.siteHost,
+    hasSamples: selectedSamples.length > 0,
+    latest: selectedSamples[0] ? cloneTranslationPerformanceSample(selectedSamples[0]) : undefined,
+    recent: selectedSamples.slice(0, 5).map(cloneTranslationPerformanceSample),
+    totalSamples: selectedSamples.length,
+    averageProviderDurationMs: average(providerSamples.map((sample) => sample.providerDurationMs)),
+    averageTotalDurationMs: average(selectedSamples.map((sample) => sample.totalDurationMs)),
+    cacheHitRate: divideOrZero(cacheHits, cacheHits + cacheMisses),
+    successRate: divideOrZero(
+      selectedSamples.filter((sample) => sample.status === "success").length,
+      selectedSamples.length,
+    ),
+  };
 }
 
 export async function getMetricsSnapshot(): Promise<MetricsSnapshot> {

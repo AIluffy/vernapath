@@ -38,6 +38,11 @@ import {
   TRANSLATION_PROVIDER_GROUPS,
   type TranslationProviderGroupId,
 } from "~/lib/domains/translation/provider-definitions";
+import {
+  DEFAULT_DASHBOARD_TRANSLATOR,
+  type DashboardMessageKey,
+  type DashboardTranslator,
+} from "./dashboard-i18n";
 
 export interface SettingsPageModel {
   readinessLabel?: string;
@@ -358,6 +363,7 @@ export type SettingsLogicalSection =
 
 export interface BuildSettingsPageModelOptions {
   webllmModelOptions?: WebLlmModelOption[];
+  i18n?: DashboardTranslator;
 }
 
 type ProviderConfigField = AppSettingsSummary["fallbackProviderConfigFields"][number];
@@ -427,40 +433,61 @@ export function applySettingsSectionPatch(
   };
 }
 
-function getProviderConfigFieldHint(field: ProviderConfigField): string {
-  return field.required ? `${field.description} Required.` : field.description;
+function getProviderConfigFieldHint(field: ProviderConfigField, i18n: DashboardTranslator): string {
+  return field.required
+    ? i18n.t("settings.provider.fieldRequiredHint", { description: field.description })
+    : field.description;
 }
 
-function getProviderConfigFieldPlaceholder(field: ProviderConfigField): string {
+function getProviderConfigFieldPlaceholder(
+  field: ProviderConfigField,
+  i18n: DashboardTranslator,
+): string {
   if (field.placeholder) {
     return field.placeholder;
   }
 
   if (field.key === "model") {
-    return "Enter a model identifier";
+    return i18n.t("settings.provider.modelPlaceholder");
   }
 
   return field.type === "url" ? "https://example.com" : "";
 }
 
-function getReadinessLabel(summary: AppSettingsSummary): string | undefined {
+function getReadinessLabel(
+  summary: AppSettingsSummary,
+  i18n: DashboardTranslator,
+): string | undefined {
   const blockedCount = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "blocked",
   ).length;
   if (blockedCount > 0) {
-    return `${blockedCount} environment issue${blockedCount > 1 ? "s" : ""} need attention`;
+    return i18n.t(
+      blockedCount === 1
+        ? "settings.readiness.environmentIssue"
+        : "settings.readiness.environmentIssues",
+      { count: blockedCount },
+    );
   }
 
   const reviewCount = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "needs-review",
   ).length;
   if (reviewCount > 0) {
-    return `${reviewCount} runtime check${reviewCount > 1 ? "s" : ""} waiting for review`;
+    return i18n.t(
+      reviewCount === 1 ? "settings.readiness.runtimeCheck" : "settings.readiness.runtimeChecks",
+      { count: reviewCount },
+    );
   }
 
   const readyProviders = summary.providers.filter((provider) => provider.state === "ready").length;
   return readyProviders > 0
-    ? `${readyProviders} provider${readyProviders > 1 ? "s" : ""} ready`
+    ? i18n.t(
+        readyProviders === 1
+          ? "settings.readiness.providerReady"
+          : "settings.readiness.providersReady",
+        { count: readyProviders },
+      )
     : undefined;
 }
 
@@ -523,9 +550,9 @@ function resolveWebLlmModelOptions(
   return model ? [createFallbackWebLlmModelOption(model)] : [];
 }
 
-function formatWebLlmSizeLabel(vramMb: number): string {
+function formatWebLlmSizeLabel(vramMb: number, i18n: DashboardTranslator): string {
   if (!Number.isFinite(vramMb) || vramMb <= 0) {
-    return "Size unavailable";
+    return i18n.t("settings.provider.sizeUnavailable");
   }
 
   if (vramMb >= 1024) {
@@ -536,12 +563,14 @@ function formatWebLlmSizeLabel(vramMb: number): string {
   return `${Math.round(vramMb)} MB`;
 }
 
-function formatWebLlmContextLabel(contextWindow: number): string {
+function formatWebLlmContextLabel(contextWindow: number, i18n: DashboardTranslator): string {
   if (!Number.isFinite(contextWindow) || contextWindow <= 0) {
-    return "Context unavailable";
+    return i18n.t("settings.provider.contextUnavailable");
   }
 
-  return `${contextWindow.toLocaleString("en-US")} token context`;
+  return i18n.t("settings.provider.tokenContext", {
+    count: contextWindow.toLocaleString(i18n.locale),
+  });
 }
 
 function resolveWebLlmConnectionModelOptions(input: {
@@ -658,6 +687,7 @@ function createProviderConfigFieldModel(
   providerId: TranslationProviderId,
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
+  i18n: DashboardTranslator,
   selectedField?: ProviderConfigField,
 ): FallbackProviderConfigFieldModel {
   const value = selectedField?.value ?? getConfiguredProviderValue(summary, providerId, field.key);
@@ -676,8 +706,8 @@ function createProviderConfigFieldModel(
   return {
     ...fieldWithValue,
     control: getProviderConfigFieldControl(fieldWithValue, selectOptions),
-    hint: getProviderConfigFieldHint(fieldWithValue),
-    placeholder: getProviderConfigFieldPlaceholder(fieldWithValue),
+    hint: getProviderConfigFieldHint(fieldWithValue, i18n),
+    placeholder: getProviderConfigFieldPlaceholder(fieldWithValue, i18n),
     selectOptions,
   };
 }
@@ -686,6 +716,7 @@ function createProviderConfigFieldModels(
   providerId: TranslationProviderId,
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
+  i18n: DashboardTranslator,
 ): FallbackProviderConfigFieldModel[] {
   const definition = getTranslationProviderDefinition(providerId);
   const configSchema =
@@ -711,6 +742,7 @@ function createProviderConfigFieldModels(
         providerId,
         summary,
         options,
+        i18n,
         selectedFieldsByKey.get(field.key),
       ),
     );
@@ -753,9 +785,20 @@ function isRemoteTranslationEngine(provider: AppSettingsSummary["providers"][num
   return provider.kind === "provider" && provider.isRemote === true;
 }
 
+function getLocalizedCommonLanguageOptions(
+  i18n: DashboardTranslator,
+): Array<{ code: string; label: string }> {
+  return COMMON_LANGUAGE_OPTIONS.map((option) => ({
+    code: option.code,
+    label: i18n.languageLabel(option.code),
+  }));
+}
+
 function createBasicSettingsModel(
   summary: AppSettingsSummary,
   sourceLanguageOptions: Array<{ code: string; label: string }>,
+  targetLanguageOptions: Array<{ code: string; label: string }>,
+  i18n: DashboardTranslator,
 ): BasicSettingsModel {
   const selectedProviderId = summary.settings.fallbackTranslation.selection.selectedProviderId;
   const managedProviders = summary.providers.filter((provider) => provider.kind === "provider");
@@ -775,7 +818,7 @@ function createBasicSettingsModel(
     language: {
       defaultTargetLanguage: summary.settings.defaultTargetLanguage,
       sourceLanguage: summary.settings.sourceLanguage,
-      targetLanguageOptions: COMMON_LANGUAGE_OPTIONS,
+      targetLanguageOptions,
       sourceLanguageOptions,
     },
     behavior: {
@@ -788,7 +831,9 @@ function createBasicSettingsModel(
       preferLocalTranslation: !selectedProviderIsRemote,
       askBeforeUsingRemoteProviders: !summary.settings.autoFallback,
       selectedTranslationEngineLabel:
-        selectedProvider?.name ?? summary.fallbackProviderDefinition?.name ?? "Not selected",
+        selectedProvider?.name ??
+        summary.fallbackProviderDefinition?.name ??
+        i18n.t("settings.provider.notSelected"),
       localTranslationEngineId:
         (localTranslationEngine?.id as TranslationProviderId | undefined) ?? null,
       remoteTranslationEngineId:
@@ -838,6 +883,7 @@ function createWebLlmConnectionModel(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
   runtimeLoad: WebLlmFallbackModelLoad | null,
+  i18n: DashboardTranslator,
 ): WebLlmConnectionModel | undefined {
   if (providerId !== "webllm") {
     return undefined;
@@ -867,8 +913,8 @@ function createWebLlmConnectionModel(
     models: modelOptions.map((option) => ({
       value: option.value,
       label: option.label,
-      sizeLabel: formatWebLlmSizeLabel(option.vram),
-      contextLabel: formatWebLlmContextLabel(option.contextWindow),
+      sizeLabel: formatWebLlmSizeLabel(option.vram, i18n),
+      contextLabel: formatWebLlmContextLabel(option.contextWindow, i18n),
       cached: cachedModelSet.has(option.value),
       selected: option.value === selectedModel,
       runtimeSelected: option.value === runtimeModel,
@@ -901,6 +947,7 @@ function createFallbackProviderCardModel(
   provider: AppSettingsSummary["providers"][number],
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
+  i18n: DashboardTranslator,
 ): FallbackProviderCardModel | null {
   if (provider.kind !== "provider") {
     return null;
@@ -932,7 +979,7 @@ function createFallbackProviderCardModel(
     baseUrl: providerConfig?.baseUrl,
     model: providerConfig?.model,
     loadPolicy: providerConfig?.loadPolicy,
-    configFields: createProviderConfigFieldModels(providerId, summary, options),
+    configFields: createProviderConfigFieldModels(providerId, summary, options, i18n),
     webllmModelLoad: createProviderWebLlmModelLoad(providerId, summary),
     wasmNmtModelLoad: createProviderWasmNmtModelLoad(providerId, summary),
   };
@@ -941,9 +988,10 @@ function createFallbackProviderCardModel(
 function createFallbackProviderGroups(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
+  i18n: DashboardTranslator,
 ): FallbackProviderGroupModel[] {
   const providers = summary.providers
-    .map((provider) => createFallbackProviderCardModel(provider, summary, options))
+    .map((provider) => createFallbackProviderCardModel(provider, summary, options, i18n))
     .filter((provider): provider is FallbackProviderCardModel => Boolean(provider))
     .sort((left, right) => {
       const leftPresentation = getTranslationProviderPresentation(
@@ -967,11 +1015,44 @@ function createFallbackProviderGroups(
     .sort((left, right) => left.sortOrder - right.sortOrder)
     .map((group) => ({
       id: group.groupId,
-      label: group.groupLabel,
-      description: group.groupDescription,
+      label: i18n.t(getProviderGroupMessageKey(group.groupId, "label")),
+      description: i18n.t(getProviderGroupMessageKey(group.groupId, "description")),
       providers: groupsById.get(group.groupId) ?? [],
     }))
     .filter((group) => group.providers.length > 0);
+}
+
+function getProviderGroupMessageKey(
+  groupId: TranslationProviderGroupId,
+  field: "label" | "description",
+): DashboardMessageKey {
+  const keyByGroupId: Record<
+    TranslationProviderGroupId,
+    { label: DashboardMessageKey; description: DashboardMessageKey }
+  > = {
+    "local-llm": {
+      label: "settings.provider.group.localLlm.label",
+      description: "settings.provider.group.localLlm.description",
+    },
+    offline: {
+      label: "settings.provider.group.offline.label",
+      description: "settings.provider.group.offline.description",
+    },
+    "remote-api": {
+      label: "settings.provider.group.remoteApi.label",
+      description: "settings.provider.group.remoteApi.description",
+    },
+    "remote-llm": {
+      label: "settings.provider.group.remoteLlm.label",
+      description: "settings.provider.group.remoteLlm.description",
+    },
+    developer: {
+      label: "settings.provider.group.developer.label",
+      description: "settings.provider.group.developer.description",
+    },
+  };
+
+  return keyByGroupId[groupId][field];
 }
 
 function getProviderWorkspaceTone(
@@ -997,16 +1078,17 @@ function getProviderWorkspaceTone(
 function getProviderWorkspaceStatusLabel(
   fallbackProvider: FallbackProviderCardModel | null,
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null,
+  i18n: DashboardTranslator,
 ): string {
   if (fallbackProvider) {
-    return fallbackProvider.state.replace(/-/g, " ");
+    return i18n.statusLabel(fallbackProvider.state);
   }
 
   if (aiProvider) {
-    return aiProvider.healthStatus.replace(/-/g, " ");
+    return i18n.statusLabel(aiProvider.healthStatus);
   }
 
-  return "unknown";
+  return i18n.t("provider.state.unknown");
 }
 
 function getFallbackApiKeyField(
@@ -1120,6 +1202,7 @@ function normalizeLocalServerModelItem(
 function createOllamaConnectionModel(
   providerId: string,
   summary: AppSettingsSummary,
+  i18n: DashboardTranslator,
 ): OllamaConnectionModel | undefined {
   if (providerId !== "ollama") {
     return undefined;
@@ -1134,8 +1217,7 @@ function createOllamaConnectionModel(
     providerId: "ollama",
     providerLabel: "Ollama",
     apiEndpoint: toOllamaApiEndpoint(providerConfig?.baseUrl ?? summary.ollama.baseUrl),
-    apiEndpointDescription:
-      "Ollama server API endpoint. The extension stores the server root internally.",
+    apiEndpointDescription: i18n.t("settings.provider.ollamaEndpoint.description"),
     apiEndpointPlaceholder: "http://localhost:11434/api",
     rootBaseUrl: providerConfig?.baseUrl ?? summary.ollama.baseUrl,
     reachable: summary.ollama.reachable,
@@ -1153,24 +1235,24 @@ function createOllamaConnectionModel(
     modelSections: [
       {
         id: "running",
-        label: "Running models",
+        label: i18n.t("settings.provider.runningModels"),
         icon: "bot",
         models: summary.ollama.runningModels.map((model) =>
           normalizeOllamaConnectionItem(model, selectedModel, selectable),
         ),
-        emptyWhenReachable: "Ollama is connected, but no models are currently running.",
-        emptyWhenUnavailable: "Start Ollama and refresh status to inspect running models.",
+        emptyWhenReachable: i18n.t("settings.provider.ollamaRunningEmpty"),
+        emptyWhenUnavailable: i18n.t("settings.provider.ollamaRunningUnavailable"),
         showDeleteAction: false,
       },
       {
         id: "downloaded",
-        label: "Downloaded models",
+        label: i18n.t("settings.provider.downloadedModels"),
         icon: "hard-drive",
         models: summary.ollama.downloadedModels.map((model) =>
           normalizeOllamaConnectionItem(model, selectedModel, selectable),
         ),
-        emptyWhenReachable: "No downloaded models were reported by Ollama.",
-        emptyWhenUnavailable: "Start Ollama and refresh status to inspect downloaded models.",
+        emptyWhenReachable: i18n.t("settings.provider.ollamaDownloadedEmpty"),
+        emptyWhenUnavailable: i18n.t("settings.provider.ollamaDownloadedUnavailable"),
         showDeleteAction: true,
       },
     ],
@@ -1181,6 +1263,7 @@ function createOllamaConnectionModel(
 function createLmStudioConnectionModel(
   providerId: string,
   summary: AppSettingsSummary,
+  i18n: DashboardTranslator,
 ): LmStudioConnectionModel | undefined {
   if (providerId !== "lmstudio") {
     return undefined;
@@ -1199,8 +1282,7 @@ function createLmStudioConnectionModel(
     providerId: "lmstudio",
     providerLabel: "LM Studio",
     apiEndpoint: getLmStudioApiBaseUrl(rootBaseUrl),
-    apiEndpointDescription:
-      "LM Studio native v1 REST API endpoint. The extension stores the server root internally.",
+    apiEndpointDescription: i18n.t("settings.provider.lmstudioEndpoint.description"),
     apiEndpointPlaceholder: DEFAULT_LM_STUDIO_BASE_URL,
     rootBaseUrl,
     reachable: summary.lmstudio.reachable,
@@ -1214,12 +1296,11 @@ function createLmStudioConnectionModel(
     modelSections: [
       {
         id: "available",
-        label: "Available models",
+        label: i18n.t("settings.provider.availableModels"),
         icon: "hard-drive",
         models,
-        emptyWhenReachable: "LM Studio is connected, but no models were reported by the v1 API.",
-        emptyWhenUnavailable:
-          "Start LM Studio, enable the Local Server switch, and refresh status to inspect models.",
+        emptyWhenReachable: i18n.t("settings.provider.lmstudioModelsEmpty"),
+        emptyWhenUnavailable: i18n.t("settings.provider.lmstudioModelsUnavailable"),
         showDeleteAction: true,
       },
     ],
@@ -1234,6 +1315,7 @@ function createProviderWorkspaceConnectModel(input: {
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   runtimeConnected: boolean;
   localServerConnected: boolean;
+  i18n: DashboardTranslator;
 }): ProviderWorkspaceConnectModel {
   const fallbackApiKeyField = getFallbackApiKeyField(input.fallbackProvider);
   const fallbackApiKeyValue = String(fallbackApiKeyField?.value ?? "");
@@ -1241,9 +1323,11 @@ function createProviderWorkspaceConnectModel(input: {
   if (isLocalServerProvider(input.providerId) && hasConfigurableEndpoint(input.fallbackProvider)) {
     return {
       kind: "local-server",
-      title: `Connect ${input.label}`,
-      description: `${input.label} is connected by checking whether its local server is running. Start ${input.label} locally, then check again.`,
-      primaryLabel: "Check local server",
+      title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
+      description: input.i18n.t("settings.provider.connect.localServer.description", {
+        label: input.label,
+      }),
+      primaryLabel: input.i18n.t("settings.provider.connect.localServer.primary"),
       hasCredential: input.localServerConnected,
     };
   }
@@ -1253,11 +1337,13 @@ function createProviderWorkspaceConnectModel(input: {
     const supportsOAuth = input.aiProvider.id === "openai";
     return {
       kind: "ai-api-key",
-      title: `Connect ${input.label}`,
+      title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
       description: supportsOAuth
-        ? `${input.label} can connect with OpenAI OAuth or a provider-specific API key.`
-        : `${input.label} uses a provider-specific API key for model gateway requests.`,
-      primaryLabel: supportsOAuth ? "Continue with OpenAI" : "Continue",
+        ? input.i18n.t("settings.provider.connect.ai.description.oauth", { label: input.label })
+        : input.i18n.t("settings.provider.connect.ai.description", { label: input.label }),
+      primaryLabel: supportsOAuth
+        ? input.i18n.t("settings.provider.connect.openAi")
+        : input.i18n.t("settings.provider.connect.continue"),
       hasCredential: credential.hasApiKey || credential.hasOAuth,
       hasOAuthCredential: credential.hasOAuth,
       authMode: credential.authMode,
@@ -1269,9 +1355,11 @@ function createProviderWorkspaceConnectModel(input: {
   if (fallbackApiKeyField) {
     return {
       kind: "fallback-api-key",
-      title: `Connect ${input.label}`,
-      description: `${input.label} requires an API key before it can run as a translation provider.`,
-      primaryLabel: "Continue",
+      title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
+      description: input.i18n.t("settings.provider.connect.fallback.description", {
+        label: input.label,
+      }),
+      primaryLabel: input.i18n.t("settings.provider.connect.continue"),
       hasCredential: Boolean(fallbackApiKeyValue.trim()),
       fallbackApiKeyValue,
     };
@@ -1280,9 +1368,11 @@ function createProviderWorkspaceConnectModel(input: {
   if (input.fallbackProvider?.webllmModelLoad || input.fallbackProvider?.wasmNmtModelLoad) {
     return {
       kind: "runtime",
-      title: `Connect ${input.label}`,
-      description: `${input.label} loads its local runtime script when you connect it. Model download is available after the provider is connected.`,
-      primaryLabel: "Connect",
+      title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
+      description: input.i18n.t("settings.provider.connect.runtime.description", {
+        label: input.label,
+      }),
+      primaryLabel: input.i18n.t("provider.connection.connect"),
       hasCredential: input.runtimeConnected,
     };
   }
@@ -1290,9 +1380,11 @@ function createProviderWorkspaceConnectModel(input: {
   if (hasConfigurableEndpoint(input.fallbackProvider)) {
     return {
       kind: "endpoint",
-      title: `Connect ${input.label}`,
-      description: `${input.label} connects through endpoint and model settings in the provider configuration.`,
-      primaryLabel: "Continue",
+      title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
+      description: input.i18n.t("settings.provider.connect.endpoint.description", {
+        label: input.label,
+      }),
+      primaryLabel: input.i18n.t("settings.provider.connect.continue"),
       hasCredential: input.localServerConnected || input.fallbackProvider?.state === "ready",
     };
   }
@@ -1300,8 +1392,10 @@ function createProviderWorkspaceConnectModel(input: {
   return {
     kind: "none",
     title: input.label,
-    description: `${input.label} does not require a separate connection flow.`,
-    primaryLabel: "Continue",
+    description: input.i18n.t("settings.provider.connect.none.description", {
+      label: input.label,
+    }),
+    primaryLabel: input.i18n.t("settings.provider.connect.continue"),
     hasCredential: true,
   };
 }
@@ -1345,6 +1439,7 @@ function createProviderWorkspace(
   summary: AppSettingsSummary,
   fallbackProviderGroups: FallbackProviderGroupModel[],
   options: BuildSettingsPageModelOptions,
+  i18n: DashboardTranslator,
 ): ProviderWorkspaceModel {
   const fallbackProviders = fallbackProviderGroups.flatMap((group) => group.providers);
   const fallbackById = new Map(fallbackProviders.map((provider) => [provider.id, provider]));
@@ -1370,7 +1465,9 @@ function createProviderWorkspace(
     const label = fallbackProvider?.name ?? aiProvider?.label ?? providerId;
     const description =
       fallbackProvider?.description ??
-      (aiProvider ? `Catalog-backed provider ${aiProvider.label}.` : providerId);
+      (aiProvider
+        ? i18n.t("settings.provider.catalogBackedDescription", { label: aiProvider.label })
+        : providerId);
     const badges = [
       ...(fallbackProvider?.badges ?? []),
       aiProvider?.catalogSource,
@@ -1378,7 +1475,7 @@ function createProviderWorkspace(
       aiProvider?.credential.authMode === "oauth" || aiProvider?.credential.hasOAuth
         ? "OAuth"
         : undefined,
-      aiProvider?.credential.hasApiKey ? "API key" : undefined,
+      aiProvider?.credential.hasApiKey ? i18n.t("settings.provider.apiKeyBadge") : undefined,
     ].filter((badge, index, collection): badge is string =>
       Boolean(badge && collection.indexOf(badge) === index),
     );
@@ -1389,6 +1486,7 @@ function createProviderWorkspace(
       aiProvider,
       runtimeConnected: hasRuntimeConnection(providerId, summary),
       localServerConnected: hasLocalServerConnection(providerId, summary),
+      i18n,
     });
 
     return {
@@ -1396,18 +1494,19 @@ function createProviderWorkspace(
       label,
       description,
       badges,
-      statusLabel: getProviderWorkspaceStatusLabel(fallbackProvider, aiProvider),
+      statusLabel: getProviderWorkspaceStatusLabel(fallbackProvider, aiProvider, i18n),
       statusTone: getProviderWorkspaceTone(fallbackProvider, aiProvider),
       fallbackProvider,
       aiProvider,
       connect,
-      ollamaConnection: createOllamaConnectionModel(providerId, summary),
-      lmstudioConnection: createLmStudioConnectionModel(providerId, summary),
+      ollamaConnection: createOllamaConnectionModel(providerId, summary, i18n),
+      lmstudioConnection: createLmStudioConnectionModel(providerId, summary, i18n),
       webllmConnection: createWebLlmConnectionModel(
         providerId,
         summary,
         options,
         fallbackProvider?.webllmModelLoad ?? null,
+        i18n,
       ),
     } satisfies ProviderWorkspaceConfigItemModel;
   });
@@ -1426,8 +1525,10 @@ function createProviderWorkspace(
       badges: item.badges,
       statusLabel: item.statusLabel,
       statusTone: item.statusTone,
-      connectLabel: connected ? "Connected" : "Connect",
-      disconnectLabel: "Disconnect",
+      connectLabel: connected
+        ? i18n.t("provider.connection.connected")
+        : i18n.t("provider.connection.connect"),
+      disconnectLabel: i18n.t("provider.connection.disconnect"),
       connectKind: item.connect.kind,
       connected,
       isSelectedFallback: item.fallbackProvider?.isSelected ?? false,
@@ -1448,16 +1549,29 @@ export function buildSettingsPageModel(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions = {},
 ): SettingsPageModel {
+  const i18n = options.i18n ?? DEFAULT_DASHBOARD_TRANSLATOR;
   const themeOptions: SearchableSelectOption[] = THEME_OPTIONS.map((option) => ({
     value: option.value,
-    label: option.label,
+    label: i18n.t(
+      option.value === "system"
+        ? "settings.option.theme.system"
+        : option.value === "light"
+          ? "settings.option.theme.light"
+          : "settings.option.theme.dark",
+    ),
     keywords:
       option.value === "system" ? ["auto", "os", "appearance"] : [option.value, "appearance"],
   }));
 
   const startupBehaviorOptions: SearchableSelectOption[] = START_BEHAVIOR_OPTIONS.map((option) => ({
     value: option.value,
-    label: option.label,
+    label: i18n.t(
+      option.value === "lite"
+        ? "settings.option.startup.lite"
+        : option.value === "auto"
+          ? "settings.option.startup.auto"
+          : "settings.option.startup.enhanced",
+    ),
     keywords:
       option.value === "lite"
         ? ["minimal", "lightweight"]
@@ -1467,31 +1581,68 @@ export function buildSettingsPageModel(
   }));
 
   const detectionOptions: SearchableSelectOption[] = [
-    { value: "relaxed", label: "Relaxed", keywords: ["faster", "lenient"] },
-    { value: "balanced", label: "Balanced", keywords: ["default", "recommended"] },
-    { value: "strict", label: "Strict", keywords: ["conservative", "careful"] },
+    {
+      value: "relaxed",
+      label: i18n.t("settings.option.detection.relaxed"),
+      keywords: ["faster", "lenient"],
+    },
+    {
+      value: "balanced",
+      label: i18n.t("settings.option.detection.balanced"),
+      keywords: ["default", "recommended"],
+    },
+    {
+      value: "strict",
+      label: i18n.t("settings.option.detection.strict"),
+      keywords: ["conservative", "careful"],
+    },
   ];
 
   const normalizationOptions: SearchableSelectOption[] = [
-    { value: "smart", label: "Smart", keywords: ["recommended", "normalized"] },
-    { value: "exact", label: "Exact", keywords: ["strict", "full locale"] },
-    { value: "base-locale", label: "Base Locale", keywords: ["language only", "variants"] },
+    {
+      value: "smart",
+      label: i18n.t("settings.option.normalization.smart"),
+      keywords: ["recommended", "normalized"],
+    },
+    {
+      value: "exact",
+      label: i18n.t("settings.option.normalization.exact"),
+      keywords: ["strict", "full locale"],
+    },
+    {
+      value: "base-locale",
+      label: i18n.t("settings.option.normalization.base"),
+      keywords: ["language only", "variants"],
+    },
   ];
 
   const defaultPageBehaviorOptions: SearchableSelectOption[] = [
     {
       value: "unavailable-only",
-      label: "Unavailable only",
+      label: i18n.t("settings.option.behavior.unavailable"),
       keywords: ["recommended", "native-first"],
     },
-    { value: "ask-first", label: "Ask first", keywords: ["confirm", "prompt"] },
-    { value: "always-switch", label: "Always switch", keywords: ["automatic", "aggressive"] },
-    { value: "manual-only", label: "Manual only", keywords: ["never auto", "hands-on"] },
+    {
+      value: "ask-first",
+      label: i18n.t("settings.option.behavior.ask"),
+      keywords: ["confirm", "prompt"],
+    },
+    {
+      value: "always-switch",
+      label: i18n.t("settings.option.behavior.always"),
+      keywords: ["automatic", "aggressive"],
+    },
+    {
+      value: "manual-only",
+      label: i18n.t("settings.option.behavior.manual"),
+      keywords: ["never auto", "hands-on"],
+    },
   ];
 
+  const targetLanguageOptions = getLocalizedCommonLanguageOptions(i18n);
   const sourceLanguageOptions = [
-    { code: "auto", label: "Auto detect" },
-    ...COMMON_LANGUAGE_OPTIONS,
+    { code: "auto", label: i18n.t("language.auto") },
+    ...targetLanguageOptions,
   ];
   const systemProviders = summary.providers.filter((provider) => provider.kind === "system");
   const managedProviders = summary.providers.filter((provider) => provider.kind === "provider");
@@ -1505,8 +1656,8 @@ export function buildSettingsPageModel(
     label: provider.name,
     keywords: [provider.role, provider.providerClass, ...provider.badges],
   }));
-  const providerGroups = createFallbackProviderGroups(summary, options);
-  const providerWorkspace = createProviderWorkspace(summary, providerGroups, options);
+  const providerGroups = createFallbackProviderGroups(summary, options, i18n);
+  const providerWorkspace = createProviderWorkspace(summary, providerGroups, options, i18n);
   const blockingChecklistItems = summary.runtime.releaseChecklist.filter(
     (item) => item.status === "blocked",
   );
@@ -1524,15 +1675,15 @@ export function buildSettingsPageModel(
     return {
       ...field,
       control: getProviderConfigFieldControl(field, selectOptions),
-      hint: getProviderConfigFieldHint(field),
-      placeholder: getProviderConfigFieldPlaceholder(field),
+      hint: getProviderConfigFieldHint(field, i18n),
+      placeholder: getProviderConfigFieldPlaceholder(field, i18n),
       selectOptions,
     };
   });
 
   return {
-    readinessLabel: getReadinessLabel(summary),
-    basic: createBasicSettingsModel(summary, sourceLanguageOptions),
+    readinessLabel: getReadinessLabel(summary, i18n),
+    basic: createBasicSettingsModel(summary, sourceLanguageOptions, targetLanguageOptions, i18n),
     general: {
       defaultTargetLanguage: summary.settings.defaultTargetLanguage,
       themePreference: summary.settings.themePreference,
@@ -1541,7 +1692,7 @@ export function buildSettingsPageModel(
       autoSwitchToDefaultLanguage: summary.settings.autoSwitchToDefaultLanguage,
       themeOptions,
       startupBehaviorOptions,
-      languageOptions: COMMON_LANGUAGE_OPTIONS,
+      languageOptions: targetLanguageOptions,
     },
     language: {
       sourceLanguage: summary.settings.sourceLanguage,
@@ -1562,7 +1713,7 @@ export function buildSettingsPageModel(
       selectedProviderName:
         selectedFallbackProvider?.name ??
         summary.fallbackProviderDefinition?.name ??
-        "Not selected",
+        i18n.t("settings.provider.notSelected"),
       fallbackProviderOptions,
       providerGroups,
       fallbackProviderDefinition: summary.fallbackProviderDefinition,

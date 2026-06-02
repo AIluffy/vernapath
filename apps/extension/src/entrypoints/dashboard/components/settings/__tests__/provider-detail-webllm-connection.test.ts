@@ -50,7 +50,7 @@ describe("provider detail WebLLM connection panel", () => {
 
     expect(connectionSource).toContain("webllmConnection");
     expect(connectionSource).toContain("webllm-model-management");
-    expect(connectionSource).toContain("Browser models ({webllmConnection.models.length})");
+    expect(connectionSource).toContain('i18n.t("settings.provider.browserModels"');
     expect(connectionSource).toContain("handleWebLlmModelAction(model, event)");
     expect(connectionSource).toContain("onclick={cancelWebLlmLoad}");
   });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_SETTINGS_SECTION_ID, SETTINGS_SECTIONS } from "../../settings-sections";
+import { createDashboardTranslator } from "../dashboard-i18n";
+import {
+  DEFAULT_SETTINGS_SECTION_ID,
+  SETTINGS_SECTIONS,
+  getSettingsSections,
+} from "../../settings-sections";
 
 describe("settings section metadata", () => {
   it("defaults settings to the General product surface", () => {
@@ -23,6 +28,21 @@ describe("settings section metadata", () => {
       "Diagnostics",
     ]);
     expect(SETTINGS_SECTIONS.map((section) => section.id)).not.toContain("webllm");
+  });
+
+  it("keeps section ids stable while localizing visible metadata", () => {
+    const english = getSettingsSections(createDashboardTranslator("en"));
+    const chinese = getSettingsSections(createDashboardTranslator("zh-CN"));
+
+    expect(chinese.map((section) => section.id)).toEqual(english.map((section) => section.id));
+    expect(chinese[0]).toEqual(
+      expect.objectContaining({
+        id: "general",
+        label: "通用",
+        title: "通用",
+      }),
+    );
+    expect(chinese[0]?.description).not.toBe(english[0]?.description);
   });
 
   it("keeps General metadata free of implementation terminology", () => {
