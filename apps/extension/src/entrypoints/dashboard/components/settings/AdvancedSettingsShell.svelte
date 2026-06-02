@@ -14,10 +14,6 @@
     value: SettingsPageModel;
     busyAction: string;
     settingsActions: SettingsActions;
-    providerBadgeTone: (providerId: string) => "neutral" | "accent" | "success";
-    diagnosticsStatusTone: (
-      status: "blocked" | "needs-review" | "ready",
-    ) => "neutral" | "accent" | "success";
   }
 
   let {
@@ -25,8 +21,6 @@
     value,
     busyAction,
     settingsActions,
-    providerBadgeTone,
-    diagnosticsStatusTone,
   }: Props = $props();
 </script>
 
@@ -58,8 +52,6 @@
 {:else if activeSection === "diagnostics"}
   <DiagnosticsSection
     value={value.diagnostics}
-    {providerBadgeTone}
-    {diagnosticsStatusTone}
     {...settingsActions.diagnostics}
   />
 {/if}

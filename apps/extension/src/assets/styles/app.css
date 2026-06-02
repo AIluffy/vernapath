@@ -1872,6 +1872,52 @@
     @apply min-h-0 flex-1 overflow-auto px-5 pb-5 pt-5 md:px-6 md:pb-6;
   }
 
+  .settings-shell[data-section="diagnostics"] .settings-editor-header {
+    @apply pt-4 md:pt-5;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-editor-title {
+    @apply text-2xl;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-editor-description {
+    @apply leading-5;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-editor-body {
+    align-content: start;
+    @apply gap-0 pt-3 md:pt-4;
+  }
+
+  .settings-shell[data-section="diagnostics"] .diagnostics-settings-section {
+    @apply grid w-full gap-0;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-list--compact {
+    @apply w-full rounded-lg;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-list--compact .setting-row {
+    min-height: 0;
+    @apply gap-3 px-4 py-3 md:min-h-0 md:items-center md:gap-4 md:px-4 md:py-3;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-list--compact .setting-row-copy {
+    @apply space-y-0.5;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-list--compact .setting-row-hint {
+    @apply mt-0 text-[13px] leading-5;
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-list--compact .setting-row-control {
+    @apply md:min-w-[180px] md:max-w-[240px];
+  }
+
+  .settings-shell[data-section="diagnostics"] .settings-list--compact .settings-input {
+    @apply h-8 py-1.5;
+  }
+
   .settings-shell[data-section="engines"] {
     min-height: 0;
   }

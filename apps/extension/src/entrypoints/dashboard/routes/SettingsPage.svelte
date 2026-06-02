@@ -185,37 +185,6 @@
 
   const settingsActions = createSettingsActionHandlers(runAction);
 
-  function providerBadgeTone(providerId: string): "neutral" | "accent" | "success" {
-    const provider = summary?.providers.find((item) => item.id === providerId);
-    if (!provider) {
-      return "neutral";
-    }
-
-    if (provider.state === "ready") {
-      return "success";
-    }
-
-    if (
-      provider.state === "unsupported" ||
-      provider.state === "offline" ||
-      provider.state === "not-installed"
-    ) {
-      return "neutral";
-    }
-
-    return "accent";
-  }
-
-  function diagnosticsStatusTone(
-    status: "blocked" | "needs-review" | "ready",
-  ): "neutral" | "accent" | "success" {
-    if (status === "ready") {
-      return "success";
-    }
-
-    return status === "blocked" ? "accent" : "neutral";
-  }
-
   onMount(() => {
     void loadSummary();
 
@@ -308,8 +277,6 @@
       <DiagnosticsSection
         value={pageModel.diagnostics}
         {i18n}
-        {providerBadgeTone}
-        {diagnosticsStatusTone}
         {...settingsActions.diagnostics}
       />
     {/if}

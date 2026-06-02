@@ -326,12 +326,6 @@ export interface DiagnosticsSettingsModel {
   diagnosticsEnabled: boolean;
   performanceTracingEnabled: boolean;
   maxRecentLogs: number;
-  providerSummary: AppSettingsSummary["diagnostics"]["providerSummary"];
-  runtimeSummary: AppSettingsSummary["diagnostics"]["runtimeSummary"];
-  recentErrors: AppSettingsSummary["diagnostics"]["recentErrors"];
-  cacheStats: AppSettingsSummary["diagnostics"]["cacheStats"];
-  blockingChecklistItems: AppSettingsSummary["runtime"]["releaseChecklist"];
-  reviewChecklistItems: AppSettingsSummary["runtime"]["releaseChecklist"];
 }
 
 export interface WebLlmSettingsModel {
@@ -1801,12 +1795,6 @@ export function buildSettingsPageModel(
   }));
   const providerGroups = createFallbackProviderGroups(summary, options, i18n);
   const providerWorkspace = createProviderWorkspace(summary, providerGroups, options, i18n);
-  const blockingChecklistItems = summary.runtime.releaseChecklist.filter(
-    (item) => item.status === "blocked",
-  );
-  const reviewChecklistItems = summary.runtime.releaseChecklist.filter(
-    (item) => item.status === "needs-review",
-  );
   const fallbackProviderConfigFields = summary.fallbackProviderConfigFields.map((field) => {
     const selectOptions = getProviderConfigFieldSelectOptions(
       field,
@@ -1870,12 +1858,6 @@ export function buildSettingsPageModel(
       diagnosticsEnabled: summary.settings.diagnosticsEnabled,
       performanceTracingEnabled: summary.settings.performanceTracingEnabled,
       maxRecentLogs: summary.settings.maxRecentLogs,
-      providerSummary: summary.diagnostics.providerSummary,
-      runtimeSummary: summary.diagnostics.runtimeSummary,
-      recentErrors: summary.diagnostics.recentErrors,
-      cacheStats: summary.diagnostics.cacheStats,
-      blockingChecklistItems,
-      reviewChecklistItems,
     },
     providerWorkspace,
     providersExperimental: {
