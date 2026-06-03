@@ -1,7 +1,6 @@
 import type {
   AiProviderStateClearCommand,
   AiProviderStateUpsertCommand,
-  ExtensionResponse,
   StorageGetKeys,
   StorageItems,
   StorageLocalProxyMessage,
@@ -15,15 +14,13 @@ import type { TabRuntimeSessionState } from "~/lib/platform/runtime/session-stat
 import type { ExtensionState } from "~/lib/platform/storage/state";
 import { storage } from "wxt/utils/storage";
 import { createLocalStorageItemKey } from "~/lib/platform/storage/keys";
+import { sendExtensionProtocolMessage } from "~/lib/platform/messaging/core";
 
 interface ChromeRuntimeApi {
   lastError?: {
     message?: string;
   };
-  sendMessage?(
-    message: StorageLocalProxyMessage,
-    callback?: (response?: ExtensionResponse) => void,
-  ): void;
+  sendMessage?(...args: unknown[]): unknown;
 }
 
 interface ChromeApi {
@@ -73,40 +70,16 @@ async function sendStorageProxyMessage(
 ): Promise<StorageLocalProxyResponse> {
   const cloneableMessage = cloneStorageProxyValue(message, "message");
   const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  if (browserApi?.runtime?.sendMessage) {
-    const response = (await browserApi.runtime.sendMessage(cloneableMessage)) as ExtensionResponse;
-    if (!response.ok) {
-      throw new Error(response.error);
-    }
-    return cloneStorageProxyValue(response, "response") as StorageLocalProxyResponse;
-  }
-
   const chromeApi = getChromeApi();
-  if (!chromeApi?.runtime?.sendMessage) {
+  if (!browserApi?.runtime?.sendMessage && !chromeApi?.runtime?.sendMessage) {
     throw new Error("Extension runtime messaging is unavailable in this context.");
   }
 
-  return new Promise((resolve, reject) => {
-    chromeApi.runtime?.sendMessage?.(cloneableMessage, (response) => {
-      const runtimeError = chromeApi.runtime?.lastError?.message;
-      if (runtimeError) {
-        reject(new Error(runtimeError));
-        return;
-      }
-
-      if (!response) {
-        reject(new Error("Storage proxy did not return a response."));
-        return;
-      }
-
-      if (!response.ok) {
-        reject(new Error(response.error));
-        return;
-      }
-
-      resolve(cloneStorageProxyValue(response, "response") as StorageLocalProxyResponse);
-    });
-  });
+  const response = await sendExtensionProtocolMessage(cloneableMessage);
+  if (!response.ok) {
+    throw new Error(response.error);
+  }
+  return cloneStorageProxyValue(response, "response") as StorageLocalProxyResponse;
 }
 
 async function sendStorageCommand<T = unknown>(payload: StorageLocalProxyPayload): Promise<T> {

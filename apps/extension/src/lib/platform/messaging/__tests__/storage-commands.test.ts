@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   browserSendMessage: vi.fn(),
+  sendExtensionProtocolMessage: vi.fn(),
   storageGetItem: vi.fn(),
   storageSetItems: vi.fn(),
   storageRemoveItem: vi.fn(),
@@ -19,11 +20,15 @@ vi.mock("wxt/utils/storage", () => ({
   },
 }));
 
+vi.mock("~/lib/platform/messaging/core", () => ({
+  sendExtensionProtocolMessage: mocks.sendExtensionProtocolMessage,
+}));
+
 describe("storage semantic commands", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    mocks.browserSendMessage.mockResolvedValue({
+    mocks.sendExtensionProtocolMessage.mockResolvedValue({
       ok: true,
       type: "storage.local.proxy",
       data: {},
@@ -47,7 +52,7 @@ describe("storage semantic commands", () => {
 
     await updateTabSessionViaProxy(5, { url: "https://example.test" });
 
-    expect(mocks.browserSendMessage).toHaveBeenCalledWith({
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledWith({
       type: "storage.local.proxy",
       payload: {
         operation: "tab-session.update",
@@ -79,7 +84,7 @@ describe("storage semantic commands", () => {
       [],
     );
 
-    expect(mocks.browserSendMessage).toHaveBeenNthCalledWith(1, {
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenNthCalledWith(1, {
       type: "storage.local.proxy",
       payload: {
         operation: "capability-cache.upsert",
@@ -91,7 +96,7 @@ describe("storage semantic commands", () => {
         probes: [],
       },
     });
-    expect(mocks.browserSendMessage).toHaveBeenNthCalledWith(2, {
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenNthCalledWith(2, {
       type: "storage.local.proxy",
       payload: {
         operation: "recipe-cache.upsert",
@@ -102,6 +107,33 @@ describe("storage semantic commands", () => {
         }),
         probes: [],
         options: undefined,
+      },
+    });
+  });
+
+  it("uses the shared messaging envelope when only chrome runtime messaging is available", async () => {
+    vi.stubGlobal("browser", undefined);
+    vi.stubGlobal("chrome", {
+      runtime: {
+        sendMessage: mocks.browserSendMessage,
+      },
+      storage: {
+        local: {},
+      },
+    });
+    const { updateTabSessionViaProxy } = await import("~/lib/platform/storage/local");
+
+    await updateTabSessionViaProxy(8, { title: "Chrome only" });
+
+    expect(mocks.browserSendMessage).not.toHaveBeenCalled();
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledWith({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "tab-session.update",
+        tabId: 8,
+        patch: {
+          title: "Chrome only",
+        },
       },
     });
   });

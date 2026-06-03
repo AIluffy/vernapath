@@ -10,6 +10,11 @@ import type {
   OffscreenTaskPayload,
   OffscreenTaskResult,
 } from "~/lib/platform/messaging/protocol";
+import {
+  createExtensionMessage,
+  onMessage,
+  type ExtensionMessageResponse,
+} from "~/lib/platform/messaging/core";
 import type { TranslationProviderContext } from "~/lib/domains/translation/providers/base";
 import { createLogger } from "~/lib/support/shared/logger";
 
@@ -131,139 +136,138 @@ async function runWebLlmTranslate(
   };
 }
 
-export function registerOffscreenHandlers(): void {
-  browser.runtime.onMessage.addListener(
-    (message: ExtensionMessage, _sender, sendResponse: (response: ExtensionResponse) => void) => {
-      if (message.type !== "offscreen.task.local") {
-        return false;
+async function dispatchOffscreenMessage(
+  message: Extract<ExtensionMessage, { type: "offscreen.task.local" }>,
+): Promise<ExtensionMessageResponse<"offscreen.task.local">> {
+  try {
+    if (message.payload.task === "execution.provider-task") {
+      if (message.payload.providerId === WEBLLM_PROVIDER_ID) {
+        return {
+          ok: true,
+          type: "offscreen.task.local",
+          data: await runWebLlmProviderTask(message.payload),
+        };
       }
 
-      void (async () => {
-        try {
-          if (message.payload.task === "execution.provider-task") {
-            if (message.payload.providerId === WEBLLM_PROVIDER_ID) {
-              sendResponse({
-                ok: true,
-                type: "offscreen.task.local",
-                data: await runWebLlmProviderTask(message.payload),
-              });
-              return;
-            }
+      const result = await dispatchExecutionProviderTask(
+        message.payload.providerTask,
+        message.payload.providerId,
+        {
+          ...message.payload.providerContext,
+          currentHost: "offscreen",
+        },
+      );
 
-            const result = await dispatchExecutionProviderTask(
-              message.payload.providerTask,
-              message.payload.providerId,
-              {
-                ...message.payload.providerContext,
-                currentHost: "offscreen",
-              },
-            );
+      return {
+        ok: true,
+        type: "offscreen.task.local",
+        data: {
+          task: "execution.provider-task",
+          providerId: message.payload.providerId,
+          status: result.status,
+        },
+      };
+    }
 
-            sendResponse({
-              ok: true,
-              type: "offscreen.task.local",
-              data: {
-                task: "execution.provider-task",
-                providerId: message.payload.providerId,
-                status: result.status,
-              },
-            });
-            return;
-          }
+    if (message.payload.task === "execution.translate") {
+      if (message.payload.providerId === WEBLLM_PROVIDER_ID) {
+        return {
+          ok: true,
+          type: "offscreen.task.local",
+          data: await runWebLlmTranslate(message.payload),
+        };
+      }
 
-          if (message.payload.task === "execution.translate") {
-            if (message.payload.providerId === WEBLLM_PROVIDER_ID) {
-              sendResponse({
-                ok: true,
-                type: "offscreen.task.local",
-                data: await runWebLlmTranslate(message.payload),
-              });
-              return;
-            }
+      const result = await dispatchExecutionTranslate(
+        {
+          providerId: message.payload.providerId,
+          sourceLanguage: message.payload.sourceLanguage,
+          targetLanguage: message.payload.targetLanguage,
+          text: message.payload.text,
+        },
+        {
+          ...message.payload.providerContext,
+          currentHost: "offscreen",
+        },
+      );
 
-            const result = await dispatchExecutionTranslate(
-              {
-                providerId: message.payload.providerId,
-                sourceLanguage: message.payload.sourceLanguage,
-                targetLanguage: message.payload.targetLanguage,
-                text: message.payload.text,
-              },
-              {
-                ...message.payload.providerContext,
-                currentHost: "offscreen",
-              },
-            );
+      return {
+        ok: true,
+        type: "offscreen.task.local",
+        data: {
+          task: "execution.translate",
+          providerId: message.payload.providerId,
+          result,
+        },
+      };
+    }
 
-            sendResponse({
-              ok: true,
-              type: "offscreen.task.local",
-              data: {
-                task: "execution.translate",
-                providerId: message.payload.providerId,
-                result,
-              },
-            });
-            return;
-          }
+    if (message.payload.task === "execution.translate-batch") {
+      const result = await dispatchExecutionTranslateBatch(
+        {
+          providerId: message.payload.providerId,
+          sourceLanguage: message.payload.sourceLanguage,
+          targetLanguage: message.payload.targetLanguage,
+          texts: message.payload.texts,
+        },
+        {
+          ...message.payload.providerContext,
+          currentHost: "offscreen",
+        },
+      );
 
-          if (message.payload.task === "execution.translate-batch") {
-            const result = await dispatchExecutionTranslateBatch(
-              {
-                providerId: message.payload.providerId,
-                sourceLanguage: message.payload.sourceLanguage,
-                targetLanguage: message.payload.targetLanguage,
-                texts: message.payload.texts,
-              },
-              {
-                ...message.payload.providerContext,
-                currentHost: "offscreen",
-              },
-            );
+      return {
+        ok: true,
+        type: "offscreen.task.local",
+        data: {
+          task: "execution.translate-batch",
+          providerId: message.payload.providerId,
+          result,
+        },
+      };
+    }
 
-            sendResponse({
-              ok: true,
-              type: "offscreen.task.local",
-              data: {
-                task: "execution.translate-batch",
-                providerId: message.payload.providerId,
-                result,
-              },
-            });
-            return;
-          }
+    if (
+      message.payload.task === "webllm.get-state" ||
+      message.payload.task === "webllm.initialize" ||
+      message.payload.task === "webllm.warmup" ||
+      message.payload.task === "webllm.retry" ||
+      message.payload.task === "webllm.unload" ||
+      message.payload.task === "webllm.generate"
+    ) {
+      return {
+        ok: true,
+        type: "offscreen.task.local",
+        data: await runWebLlmTask(message.payload),
+      };
+    }
+  } catch (error: unknown) {
+    logger.error("Offscreen task failed", {
+      error: error instanceof Error ? error.message : String(error),
+      task: message.payload.task,
+    });
+    return {
+      ok: false,
+      type: message.type,
+      error: error instanceof Error ? error.message : "Offscreen task failed",
+    };
+  }
 
-          if (
-            message.payload.task === "webllm.get-state" ||
-            message.payload.task === "webllm.initialize" ||
-            message.payload.task === "webllm.warmup" ||
-            message.payload.task === "webllm.retry" ||
-            message.payload.task === "webllm.unload" ||
-            message.payload.task === "webllm.generate"
-          ) {
-            const data = await runWebLlmTask(message.payload);
+  return {
+    ok: false,
+    type: message.type,
+    error: `Unhandled offscreen task: ${message.payload.task}`,
+  };
+}
 
-            sendResponse({
-              ok: true,
-              type: "offscreen.task.local",
-              data,
-            });
-            return;
-          }
-        } catch (error: unknown) {
-          logger.error("Offscreen task failed", {
-            error: error instanceof Error ? error.message : String(error),
-            task: message.payload.task,
-          });
-          sendResponse({
-            ok: false,
-            type: message.type,
-            error: error instanceof Error ? error.message : "Offscreen task failed",
-          });
-        }
-      })();
-
-      return true;
-    },
+export function registerOffscreenHandlers(): void {
+  onMessage("offscreen.task.local", (message) =>
+    dispatchOffscreenMessage(
+      createExtensionMessage(message.type, message.data) as Extract<
+        ExtensionMessage,
+        { type: "offscreen.task.local" }
+      >,
+    ),
   );
 
   logger.debug("Offscreen handlers ready");

@@ -1,4 +1,10 @@
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
+import {
+  createExtensionMessage,
+  onMessage,
+  type ExtensionMessageResponse,
+  type ExtensionMessageType,
+} from "~/lib/platform/messaging/core";
 import { createLogger } from "~/lib/support/shared/logger";
 import { canHandleLanguageBackgroundMessage, handleLanguageBackgroundMessage } from "./language";
 import { canHandleOffscreenBackgroundMessage, handleOffscreenBackgroundMessage } from "./offscreen";
@@ -13,6 +19,17 @@ import {
 } from "./translation";
 
 const logger = createLogger("background-handlers");
+const BACKGROUND_MESSAGE_TYPES = [
+  "storage.local.proxy",
+  "offscreen.task",
+  "dashboard.open",
+  "language.resolve",
+  "language.switch",
+  "translation.fallback",
+  "translation.restore",
+  "provider.models",
+] as const satisfies readonly ExtensionMessageType[];
+
 type BackgroundSender = {
   tab?: {
     id?: number;
@@ -67,25 +84,30 @@ export async function dispatchBackgroundMessage(
 }
 
 export function registerBackgroundHandlers(): void {
-  browser.runtime.onMessage.addListener(
-    (message: ExtensionMessage, sender, sendResponse: (response: ExtensionResponse) => void) => {
-      if (!canHandleBackgroundMessage(message)) {
-        return false;
+  for (const type of BACKGROUND_MESSAGE_TYPES) {
+    onMessage(type, async (message) => {
+      const extensionMessage = createExtensionMessage(message.type, message.data as never);
+      if (!canHandleBackgroundMessage(extensionMessage)) {
+        return toErrorResponse(
+          extensionMessage.type,
+          `Unhandled background message: ${type}`,
+        ) as ExtensionMessageResponse<typeof type>;
       }
 
-      void dispatchBackgroundMessage(message, sender)
-        .then((response) => {
-          sendResponse(response);
-        })
-        .catch((error: unknown) => {
-          logger.error("Background message dispatch failed", {
-            error,
-            type: message.type,
-          });
-          sendResponse(toErrorResponse(message.type, error));
+      try {
+        return (await dispatchBackgroundMessage(
+          extensionMessage,
+          message.sender,
+        )) as ExtensionMessageResponse<typeof type>;
+      } catch (error: unknown) {
+        logger.error("Background message dispatch failed", {
+          error,
+          type: extensionMessage.type,
         });
-
-      return true;
-    },
-  );
+        return toErrorResponse(extensionMessage.type, error) as ExtensionMessageResponse<
+          typeof type
+        >;
+      }
+    });
+  }
 }

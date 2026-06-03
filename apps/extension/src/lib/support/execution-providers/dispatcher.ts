@@ -1,5 +1,6 @@
 import { runOffscreenTask } from "~/lib/platform/browser/offscreen";
 import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/messaging/protocol";
+import { sendExtensionProtocolMessage } from "~/lib/platform/messaging/core";
 import {
   getProviderSettingsEntry,
   getTranslationSettings,
@@ -54,7 +55,7 @@ function normalizeDeclaredExecutionHost(
 async function runBackgroundTask<TTaskResult extends OffscreenTaskResult>(
   payload: ProviderTaskPayload | TranslateTaskPayload | TranslateBatchTaskPayload,
 ): Promise<TTaskResult> {
-  const response = await browser.runtime.sendMessage({
+  const response = await sendExtensionProtocolMessage({
     type: "offscreen.task",
     payload,
   });

@@ -12,4 +12,7 @@ export default defineConfig({
       "~/lib": fileURLToPath(new URL("./src/lib", import.meta.url)),
     },
   },
+  test: {
+    setupFiles: ["./src/test/setup-browser-polyfill.ts"],
+  },
 });

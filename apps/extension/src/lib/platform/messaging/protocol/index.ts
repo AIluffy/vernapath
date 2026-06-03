@@ -24,7 +24,7 @@ export type ExtensionMessage =
   | ProviderModelsMessage
   | StorageLocalProxyMessage;
 
-interface MessageErrorResponse {
+export interface MessageErrorResponse {
   ok: false;
   type: ExtensionMessage["type"];
   error: string;

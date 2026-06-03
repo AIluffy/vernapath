@@ -24,6 +24,7 @@
     "@internationalized/date": "catalog:",
     "@lucide/svelte": "catalog:",
     "@mlc-ai/web-llm": "catalog:",
+    "@webext-core/messaging": "catalog:",
     "ai": "catalog:",
     "anylang": "catalog:",
     "bits-ui": "catalog:",

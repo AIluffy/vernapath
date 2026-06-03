@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   addListener: vi.fn(),
+  onMessage: vi.fn(),
+  messageHandlers: new Map<
+    string,
+    (message: { type: string; data: unknown; sender: unknown }) => unknown
+  >(),
   messageHandler: undefined as
     | ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean)
     | undefined,
@@ -13,6 +18,36 @@ const mocks = vi.hoisted(() => ({
   recipeCacheModuleLoaded: vi.fn(),
   resolveLanguagePreference: vi.fn(),
   resolveLanguageEntries: vi.fn(),
+}));
+
+vi.mock("~/lib/platform/messaging/core", () => ({
+  createExtensionMessage: (type: string, data: unknown) =>
+    data === undefined ? { type } : { type, payload: data },
+  onMessage: mocks.onMessage.mockImplementation(
+    (
+      type: string,
+      handler: (message: { type: string; data: unknown; sender: unknown }) => unknown,
+    ) => {
+      mocks.messageHandlers.set(type, handler);
+      mocks.messageHandler = (message: unknown, sender: unknown, sendResponse) => {
+        const extensionMessage = message as { type: string; payload?: unknown };
+        const registeredHandler = mocks.messageHandlers.get(extensionMessage.type);
+        if (!registeredHandler) {
+          return false;
+        }
+
+        void Promise.resolve(
+          registeredHandler({
+            type: extensionMessage.type,
+            data: extensionMessage.payload,
+            sender,
+          }),
+        ).then(sendResponse);
+        return true;
+      };
+      return vi.fn();
+    },
+  ),
 }));
 
 vi.mock("~/lib/support/runtime-policy", () => ({
@@ -59,6 +94,8 @@ describe("content handlers", () => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+    mocks.messageHandlers.clear();
+    mocks.messageHandler = undefined;
     mocks.addListener.mockImplementation((handler) => {
       mocks.messageHandler = handler;
     });

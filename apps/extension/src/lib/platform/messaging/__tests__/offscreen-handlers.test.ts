@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     | undefined;
 
   return {
+    onMessage: vi.fn(),
     dispatchExecutionProviderTask: vi.fn(),
     dispatchExecutionTranslate: vi.fn(),
     dispatchExecutionTranslateBatch: vi.fn(),
@@ -30,6 +31,9 @@ const mocks = vi.hoisted(() => {
       }),
     ),
     getListener: () => capturedListener,
+    setListener: (listener: typeof capturedListener) => {
+      capturedListener = listener;
+    },
     browser: {
       runtime: {
         onMessage: {
@@ -41,6 +45,33 @@ const mocks = vi.hoisted(() => {
     },
   };
 });
+
+vi.mock("~/lib/platform/messaging/core", () => ({
+  createExtensionMessage: (type: string, data: unknown) =>
+    data === undefined ? { type } : { type, payload: data },
+  onMessage: mocks.onMessage.mockImplementation(
+    (
+      type: string,
+      handler: (message: { type: string; data: unknown; sender: unknown }) => unknown,
+    ) => {
+      mocks.setListener((message, sender, sendResponse) => {
+        if (message.type !== type) {
+          return false;
+        }
+
+        void Promise.resolve(
+          handler({
+            type: message.type,
+            data: message.payload,
+            sender,
+          }),
+        ).then(sendResponse);
+        return true;
+      });
+      return vi.fn();
+    },
+  ),
+}));
 
 vi.mock("~/lib/support/execution-providers/dispatcher", () => ({
   dispatchExecutionProviderTask: mocks.dispatchExecutionProviderTask,
@@ -73,6 +104,7 @@ import { registerOffscreenHandlers } from "../offscreen-handlers";
 describe("registerOffscreenHandlers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.setListener(undefined);
     vi.stubGlobal("browser", mocks.browser);
   });
 

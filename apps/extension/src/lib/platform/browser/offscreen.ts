@@ -1,4 +1,5 @@
 import type { OffscreenTaskPayload, OffscreenTaskResult } from "~/lib/platform/messaging/protocol";
+import { sendExtensionProtocolMessage } from "~/lib/platform/messaging/core";
 import { supportsOffscreen } from "~/lib/platform/browser/target";
 
 const OFFSCREEN_URL = "/offscreen.html";
@@ -62,7 +63,7 @@ async function sendOffscreenTaskMessage(
     await waitForOffscreenRetry(delayMs);
 
     try {
-      return await browser.runtime.sendMessage({
+      return await sendExtensionProtocolMessage({
         type: "offscreen.task.local",
         payload,
       });

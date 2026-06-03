@@ -10,16 +10,17 @@ import type {
   ProviderModelsResponse,
 } from "~/lib/platform/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
+import { sendExtensionProtocolMessage } from "~/lib/platform/messaging/core";
 
 async function sendExtensionMessage(message: ExtensionMessage): Promise<ExtensionResponse> {
-  return (await browser.runtime.sendMessage(message)) as ExtensionResponse;
+  return sendExtensionProtocolMessage(message);
 }
 
 export async function sendTabMessage(
   tabId: number,
   message: ExtensionMessage,
 ): Promise<ExtensionResponse> {
-  return (await browser.tabs.sendMessage(tabId, message)) as ExtensionResponse;
+  return sendExtensionProtocolMessage(message, tabId);
 }
 
 function assertSuccess(

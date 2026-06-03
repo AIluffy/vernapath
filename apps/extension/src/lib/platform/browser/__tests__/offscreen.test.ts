@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   getContexts: vi.fn(),
   createDocument: vi.fn(),
   getURL: vi.fn((path: string) => `chrome-extension://test${path}`),
-  sendMessage: vi.fn(),
+  sendExtensionProtocolMessage: vi.fn(),
 }));
 
 const ASYNC_RESPONSE_CHANNEL_CLOSED_ERROR =
@@ -15,6 +15,10 @@ const transientStartupChannelErrors = [
   ASYNC_RESPONSE_CHANNEL_CLOSED_ERROR,
 ] as const;
 
+vi.mock("~/lib/platform/messaging/core", () => ({
+  sendExtensionProtocolMessage: mocks.sendExtensionProtocolMessage,
+}));
+
 describe("offscreen browser bridge", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -24,7 +28,7 @@ describe("offscreen browser bridge", () => {
     vi.stubGlobal("browser", {
       runtime: {
         getURL: mocks.getURL,
-        sendMessage: mocks.sendMessage,
+        sendMessage: vi.fn(),
       },
     });
     vi.stubGlobal("chrome", {
@@ -44,24 +48,26 @@ describe("offscreen browser bridge", () => {
   it.each(transientStartupChannelErrors)(
     "retries transient startup channel failures after creating the offscreen document",
     async (errorMessage) => {
-      mocks.sendMessage.mockRejectedValueOnce(new Error(errorMessage)).mockResolvedValueOnce({
-        ok: true,
-        data: {
-          task: "execution.provider-task",
-          providerId: "wasm-nmt",
-          status: {
-            id: "wasm-nmt",
-            kind: "wasm-runtime",
-            label: "WASM NMT",
-            description: "Offline provider.",
-            transport: "local-runtime",
-            state: "ready",
-            available: true,
-            detail: "Ready.",
-            checkedAt: "2026-05-31T00:00:00.000Z",
+      mocks.sendExtensionProtocolMessage
+        .mockRejectedValueOnce(new Error(errorMessage))
+        .mockResolvedValueOnce({
+          ok: true,
+          data: {
+            task: "execution.provider-task",
+            providerId: "wasm-nmt",
+            status: {
+              id: "wasm-nmt",
+              kind: "wasm-runtime",
+              label: "WASM NMT",
+              description: "Offline provider.",
+              transport: "local-runtime",
+              state: "ready",
+              available: true,
+              detail: "Ready.",
+              checkedAt: "2026-05-31T00:00:00.000Z",
+            },
           },
-        },
-      });
+        });
 
       const { runOffscreenTask } = await import("../offscreen");
 
@@ -75,7 +81,7 @@ describe("offscreen browser bridge", () => {
       });
 
       expect(mocks.createDocument).toHaveBeenCalledOnce();
-      expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+      expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledTimes(2);
       expect(result).toMatchObject({
         task: "execution.provider-task",
         providerId: "wasm-nmt",
@@ -86,7 +92,7 @@ describe("offscreen browser bridge", () => {
   it("waits through delayed offscreen listener registration during extension startup", async () => {
     const delayedRegistrationError = new Error(transientStartupChannelErrors[0]);
 
-    mocks.sendMessage
+    mocks.sendExtensionProtocolMessage
       .mockRejectedValueOnce(delayedRegistrationError)
       .mockRejectedValueOnce(delayedRegistrationError)
       .mockRejectedValueOnce(delayedRegistrationError)
@@ -113,7 +119,7 @@ describe("offscreen browser bridge", () => {
     });
 
     expect(mocks.createDocument).toHaveBeenCalledOnce();
-    expect(mocks.sendMessage).toHaveBeenCalledTimes(4);
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledTimes(4);
     expect(result).toMatchObject({
       task: "webllm.get-state",
       state: {

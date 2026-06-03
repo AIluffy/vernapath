@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
     definitions,
     getTranslationSettings: vi.fn(async () => ({})),
     runOffscreenTask: vi.fn(),
-    sendMessage: vi.fn(),
+    sendExtensionProtocolMessage: vi.fn(),
     getProviderSettingsEntry: vi.fn((_settings: unknown, providerId: string) => {
       return providerSettings[providerId] ?? {};
     }),
@@ -25,11 +25,6 @@ const mocks = vi.hoisted(() => {
       (provider: { executionCapabilities: string[] }, capability: string) =>
         provider.executionCapabilities.includes(capability),
     ),
-    browser: {
-      runtime: {
-        sendMessage: vi.fn((message: unknown) => mocks.sendMessage(message)),
-      },
-    },
     reset() {
       vi.clearAllMocks();
       for (const key of Object.keys(providers)) {
@@ -48,6 +43,10 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("~/lib/platform/browser/offscreen", () => ({
   runOffscreenTask: mocks.runOffscreenTask,
+}));
+
+vi.mock("~/lib/platform/messaging/core", () => ({
+  sendExtensionProtocolMessage: mocks.sendExtensionProtocolMessage,
 }));
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
@@ -109,7 +108,6 @@ function createProvider(overrides: Partial<Record<string, unknown>> = {}) {
 describe("execution dispatcher", () => {
   beforeEach(() => {
     mocks.reset();
-    vi.stubGlobal("browser", mocks.browser);
   });
 
   afterEach(() => {
@@ -137,7 +135,7 @@ describe("execution dispatcher", () => {
     mocks.definitions.ollama = {
       defaultExecutionHost: "background",
     };
-    mocks.sendMessage.mockResolvedValue({
+    mocks.sendExtensionProtocolMessage.mockResolvedValue({
       ok: true,
       data: {
         task: "execution.translate",
@@ -162,7 +160,7 @@ describe("execution dispatcher", () => {
     });
 
     expect(provider.translate).not.toHaveBeenCalled();
-    expect(mocks.sendMessage).toHaveBeenCalledWith({
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledWith({
       type: "offscreen.task",
       payload: {
         task: "execution.translate",
@@ -199,7 +197,7 @@ describe("execution dispatcher", () => {
     mocks.definitions.ollama = {
       defaultExecutionHost: "background",
     };
-    mocks.sendMessage.mockResolvedValue({
+    mocks.sendExtensionProtocolMessage.mockResolvedValue({
       ok: true,
       data: {
         task: "execution.provider-task",
@@ -220,7 +218,7 @@ describe("execution dispatcher", () => {
 
     const result = await dispatchExecutionProviderTask("provider.get-status", "ollama");
 
-    expect(mocks.sendMessage).toHaveBeenCalledWith({
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledWith({
       type: "offscreen.task",
       payload: {
         task: "execution.provider-task",
@@ -288,7 +286,7 @@ describe("execution dispatcher", () => {
         registryUrl: undefined,
       },
     );
-    expect(mocks.sendMessage).not.toHaveBeenCalled();
+    expect(mocks.sendExtensionProtocolMessage).not.toHaveBeenCalled();
     expect(result.texts).toEqual(["你好"]);
   });
 
@@ -306,7 +304,7 @@ describe("execution dispatcher", () => {
     mocks.definitions.gateway = {
       defaultExecutionHost: "background",
     };
-    mocks.sendMessage.mockResolvedValue({
+    mocks.sendExtensionProtocolMessage.mockResolvedValue({
       ok: true,
       data: {
         task: "execution.translate-batch",
@@ -330,7 +328,7 @@ describe("execution dispatcher", () => {
       texts: ["hello", "world"],
     });
 
-    expect(mocks.sendMessage).toHaveBeenCalledWith({
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledWith({
       type: "offscreen.task",
       payload: {
         task: "execution.translate-batch",
@@ -372,7 +370,7 @@ describe("execution dispatcher", () => {
     mocks.definitions["wasm-nmt"] = {
       defaultExecutionHost: "offscreen",
     };
-    mocks.sendMessage.mockResolvedValue({
+    mocks.sendExtensionProtocolMessage.mockResolvedValue({
       ok: true,
       data: {
         task: "execution.translate",
@@ -395,7 +393,7 @@ describe("execution dispatcher", () => {
       text: "hello",
     });
 
-    expect(mocks.sendMessage).toHaveBeenCalledWith({
+    expect(mocks.sendExtensionProtocolMessage).toHaveBeenCalledWith({
       type: "offscreen.task",
       payload: {
         task: "execution.translate",
@@ -481,7 +479,7 @@ describe("execution dispatcher", () => {
         currentHost: "background",
       },
     });
-    expect(mocks.sendMessage).not.toHaveBeenCalled();
+    expect(mocks.sendExtensionProtocolMessage).not.toHaveBeenCalled();
     expect(result.executionHost).toBe("offscreen");
   });
 });
