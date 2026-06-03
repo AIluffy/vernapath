@@ -17,11 +17,13 @@ const languageProgressToastPath = fileURLToPath(
   new URL("../LanguageProgressToast.svelte", import.meta.url),
 );
 const contentScriptPath = fileURLToPath(new URL("../../index.ts", import.meta.url));
+const uiManagerPath = fileURLToPath(new URL("../../ui-manager.ts", import.meta.url));
 
 const floatingLauncherSource = readFileSync(floatingLauncherPath, "utf8");
 const pageLanguageLauncherSource = readFileSync(pageLanguageLauncherPath, "utf8");
 const languageProgressToastSource = readFileSync(languageProgressToastPath, "utf8");
 const contentScriptSource = readFileSync(contentScriptPath, "utf8");
+const uiManagerSource = readFileSync(uiManagerPath, "utf8");
 
 function getCssRule(source: string, selector: string): string {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -32,13 +34,15 @@ function getCssRule(source: string, selector: string): string {
 
 describe("floating launcher overlay layers", () => {
   it("injects page translation progress through a root separate from the switcher", () => {
-    expect(contentScriptSource).toContain('name: "page-language-switcher-root"');
-    expect(contentScriptSource).toContain('name: "page-translation-progress-root"');
-    expect(contentScriptSource).toContain('import("./ui/PageTranslationProgress.svelte")');
-    expect(contentScriptSource).toContain("mountProgressUi");
+    expect(uiManagerSource).toContain('name: "page-language-switcher-root"');
+    expect(uiManagerSource).toContain('name: "page-translation-progress-root"');
+    expect(uiManagerSource).toContain('import("./ui/PageTranslationProgress.svelte")');
+    expect(uiManagerSource).toContain("mountProgressUi");
     expect(contentScriptSource).toContain("subscribeLanguageStatus((payload) =>");
     expect(contentScriptSource).toContain("if (payload.translationProgress)");
-    expect(contentScriptSource).toContain("void mountProgressUi(payload.translationProgress);");
+    expect(contentScriptSource).toContain(
+      "void uiManager.mountProgressUi(payload.translationProgress);",
+    );
   });
 
   it("keeps page translation progress pinned above page content", () => {
@@ -68,9 +72,9 @@ describe("floating launcher overlay layers", () => {
     expect(pageLanguageLauncherSource).not.toContain("./FloatingLauncher.svelte");
     expect(pageLanguageLauncherSource).not.toContain("<FloatingLauncher");
     expect(existsSync(debugFloatingLauncherPath)).toBe(true);
-    expect(contentScriptSource).toContain('import("./ui/DebugFloatingLauncher.svelte")');
-    expect(contentScriptSource).toContain("showDebugLauncher");
-    expect(contentScriptSource).toContain("mountDebugUi");
+    expect(uiManagerSource).toContain('import("./ui/DebugFloatingLauncher.svelte")');
+    expect(uiManagerSource).toContain("showDebugLauncher");
+    expect(uiManagerSource).toContain("mountDebugUi");
   });
 
   it("offsets progress below a sticky top navbar near the right edge", () => {
