@@ -10,7 +10,7 @@ const REQUIRED_PERMISSIONS = [
   "declarativeNetRequest",
   "identity",
 ];
-const EXPECTED_AI_RUNTIME_CHUNK_LIMIT_KB = 8192;
+const LAZY_AI_RUNTIME_CHUNK_LIMIT_KB = 8192;
 
 interface ViteLoggerLike {
   warn(message: string, options?: unknown): void;
@@ -43,12 +43,34 @@ function suppressKnownBrowserRuntimeWarnings() {
   };
 }
 
+function createManualChunks(id: string): string | undefined {
+  if (id.includes("@browsermt/bergamot-translator")) {
+    return "runtime-bergamot";
+  }
+
+  if (id.includes("@browser-ai/web-llm") || id.includes("@mlc-ai/web-llm")) {
+    return "runtime-webllm";
+  }
+
+  return undefined;
+}
+
+function canSplitEntrypointGroup(entrypoints: readonly { type: string }[]): boolean {
+  return entrypoints.every(
+    (entrypoint) =>
+      entrypoint.type !== "background" &&
+      entrypoint.type !== "content-script" &&
+      entrypoint.type !== "unlisted-script" &&
+      !entrypoint.type.endsWith("style"),
+  );
+}
+
 const extensionViteConfig = (): WxtViteConfig => ({
   plugins: [tailwindcss(), suppressKnownBrowserRuntimeWarnings()] as NonNullable<
     WxtViteConfig["plugins"]
   >,
   build: {
-    chunkSizeWarningLimit: EXPECTED_AI_RUNTIME_CHUNK_LIMIT_KB,
+    chunkSizeWarningLimit: LAZY_AI_RUNTIME_CHUNK_LIMIT_KB,
   },
 });
 
@@ -87,6 +109,25 @@ export default defineConfig({
     options_ui: {
       page: "options.html",
       open_in_tab: true,
+    },
+  },
+  hooks: {
+    "vite:build:extendConfig": (entrypoints, viteConfig) => {
+      if (!canSplitEntrypointGroup(entrypoints)) {
+        return;
+      }
+
+      const output = viteConfig.build?.rollupOptions?.output;
+      if (Array.isArray(output)) {
+        return;
+      }
+
+      viteConfig.build ??= {};
+      viteConfig.build.rollupOptions ??= {};
+      viteConfig.build.rollupOptions.output = {
+        ...(typeof output === "object" ? output : {}),
+        manualChunks: createManualChunks,
+      };
     },
   },
 });

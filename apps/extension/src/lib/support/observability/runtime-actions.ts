@@ -46,7 +46,7 @@ import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { TranslationProviderContext } from "~/lib/domains/translation-runtime/index.js";
 import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-actions";
-import { getRuntimeSummary, type RuntimeSummary } from "./runtime-summary";
+import { getRuntimeSummary, pickSummary, type RuntimeSummary } from "./runtime-summary";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
 type WasmNmtRuntimeModule = typeof import("~/lib/domains/translation/providers/wasm-nmt-runtime");
@@ -103,7 +103,7 @@ async function refreshRuntimeSummaryAfterProviderTask(
 async function getCurrentLanguagePairProviderContext(): Promise<
   Pick<TranslationProviderContext, "sourceLanguage" | "targetLanguage">
 > {
-  const summary = await getRuntimeSummary();
+  const summary = await pickSummary("currentLanguagePair");
   return {
     sourceLanguage: summary.currentLanguagePair.source,
     targetLanguage: summary.currentLanguagePair.target,

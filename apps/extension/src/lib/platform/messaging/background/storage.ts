@@ -20,11 +20,25 @@ import type {
 } from "~/lib/platform/messaging/protocol";
 import { updateExtensionState } from "~/lib/platform/storage/state";
 
+function cloneStorageResponseData<T>(data: T): T {
+  if (typeof structuredClone !== "function") {
+    return data;
+  }
+
+  try {
+    return structuredClone(data) as T;
+  } catch (error: unknown) {
+    const cloneError = new Error("Storage proxy response data must be structured-cloneable.");
+    (cloneError as Error & { cause?: unknown }).cause = error;
+    throw cloneError;
+  }
+}
+
 function createStorageResponse(data: unknown): StorageLocalProxyResponse {
   return {
     ok: true,
     type: "storage.local.proxy",
-    data,
+    data: cloneStorageResponseData(data),
   };
 }
 

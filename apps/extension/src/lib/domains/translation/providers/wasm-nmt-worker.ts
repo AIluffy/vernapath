@@ -1,4 +1,5 @@
 import { TranslatorBacking } from "@browsermt/bergamot-translator/translator.js";
+import { readCachedJson, writeCachedJson } from "~/lib/support/shared/json-resource-cache";
 import { deleteCachedBuffer, readCachedBuffer, writeCachedBuffer } from "./wasm-nmt-model-cache";
 import {
   dedupePairs,
@@ -28,6 +29,7 @@ const backingWorkerCallTimeouts = new WeakMap<object, number>();
 const backingRegistryTasks = new WeakMap<object, Promise<BergamotRegistryEntry[]>>();
 const backingProgressHandlers = new WeakMap<object, BergamotProgressHandler>();
 const DEFAULT_WORKER_CALL_TIMEOUT_MS = 30_000;
+const BERGAMOT_REGISTRY_CACHE_NAMESPACE = "translate:bergamot-registry:v1";
 
 function getBackingRegistryUrl(backing: TranslatorBacking): string {
   return backingRegistryUrls.get(backing) ?? backing.registryUrl ?? backing.options.registryUrl;
@@ -178,14 +180,19 @@ export class ExtensionBergamotBacking extends TranslatorBacking {
 
     const loadedRegistry = (async () => {
       const registryUrl = getBackingRegistryUrl(this);
-      const response = await fetch(registryUrl, {
-        credentials: "omit",
-      });
-      if (!response.ok) {
-        throw new Error(`Failed to load Bergamot registry from ${registryUrl}.`);
+      let payload = await readCachedJson<unknown>(BERGAMOT_REGISTRY_CACHE_NAMESPACE, registryUrl);
+      if (!payload) {
+        const response = await fetch(registryUrl, {
+          credentials: "omit",
+        });
+        if (!response.ok) {
+          throw new Error(`Failed to load Bergamot registry from ${registryUrl}.`);
+        }
+
+        payload = (await response.json()) as unknown;
+        await writeCachedJson(BERGAMOT_REGISTRY_CACHE_NAMESPACE, registryUrl, payload);
       }
 
-      const payload = (await response.json()) as unknown;
       const entries = dedupeRegistryEntries([
         ...resolveRegistryEntries(payload),
         ...getBuiltInSupplementalRegistryEntries(registryUrl),

@@ -15,6 +15,7 @@ export interface RuntimeLogEvent {
 
 const DEFAULT_MAX_LOGS = 20;
 let recentLogs: RuntimeLogEvent[] = [];
+let pendingLogEntries: Array<{ entry: RuntimeLogEvent; maxEntries: number }> = [];
 let logsHydrated = false;
 let logsHydrationPromise: Promise<void> | null = null;
 let logMutationQueue: Promise<void> = Promise.resolve();
@@ -38,6 +39,39 @@ async function hydrateLogs(): Promise<void> {
 
 async function persistLogs(): Promise<void> {
   await setStoredRecentLogs([...recentLogs]);
+}
+
+function prependRuntimeLog(entry: RuntimeLogEvent, maxEntries: number): void {
+  recentLogs.unshift(entry);
+
+  if (recentLogs.length > maxEntries) {
+    recentLogs.length = maxEntries;
+  }
+}
+
+function getRecentLogSnapshot(): RuntimeLogEvent[] {
+  const snapshot = recentLogs.slice();
+
+  for (const { entry, maxEntries } of pendingLogEntries) {
+    if (snapshot.some((log) => log.id === entry.id)) {
+      continue;
+    }
+
+    snapshot.unshift(entry);
+
+    if (snapshot.length > maxEntries) {
+      snapshot.length = maxEntries;
+    }
+  }
+
+  return snapshot;
+}
+
+function removePendingLogEntry(entryId: string): void {
+  const pendingIndex = pendingLogEntries.findIndex(({ entry }) => entry.id === entryId);
+  if (pendingIndex >= 0) {
+    pendingLogEntries.splice(pendingIndex, 1);
+  }
 }
 
 function enqueueLogMutation(mutator: () => void): Promise<void> {
@@ -74,20 +108,22 @@ function pushRuntimeLog(
     payload,
   };
 
+  pendingLogEntries.push({ entry: logEntry, maxEntries });
   void enqueueLogMutation(() => {
-    recentLogs = [logEntry, ...recentLogs].slice(0, maxEntries);
+    prependRuntimeLog(logEntry, maxEntries);
+    removePendingLogEntry(logEntry.id);
   });
 }
 
 export async function getRecentLogEvents(): Promise<RuntimeLogEvent[]> {
   await hydrateLogs();
-  await logMutationQueue;
-  return [...recentLogs];
+  return getRecentLogSnapshot();
 }
 
 export async function clearRecentLogEvents(): Promise<void> {
   await enqueueLogMutation(() => {
     recentLogs = [];
+    pendingLogEntries = [];
     logsHydrated = true;
   });
 }

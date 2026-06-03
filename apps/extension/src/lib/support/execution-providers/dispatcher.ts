@@ -35,6 +35,10 @@ type TranslateBatchTaskResult = {
   providerId: ExecutionProviderId;
   result: ExecutionDispatchResult;
 };
+type ExecutionHostTaskPayload =
+  | ProviderTaskPayload
+  | TranslateTaskPayload
+  | TranslateBatchTaskPayload;
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalized = value?.trim();
@@ -197,53 +201,57 @@ async function runTranslateBatchLocally(
 
 async function dispatchProviderTaskToExecutionHost(
   executionHost: ExecutionDispatchResult["executionHost"],
-  payload: ProviderTaskPayload,
   currentHost: ExecutionProviderContext["currentHost"],
+  buildPayload: () => ProviderTaskPayload,
 ): Promise<ProviderTaskResult | null> {
-  if (executionHost === "background" && currentHost !== "background") {
-    return runBackgroundTask<ProviderTaskResult>(payload);
-  }
-
-  if (executionHost === "offscreen" && currentHost !== "offscreen") {
-    return currentHost === "background"
-      ? ((await runOffscreenTask(payload)) as ProviderTaskResult)
-      : await runBackgroundTask<ProviderTaskResult>(payload);
-  }
-
-  return null;
+  return dispatchToExecutionHost<ProviderTaskPayload, ProviderTaskResult>(
+    executionHost,
+    currentHost,
+    buildPayload,
+  );
 }
 
 async function dispatchTranslateTaskToExecutionHost(
   executionHost: ExecutionDispatchResult["executionHost"],
-  payload: TranslateTaskPayload,
   currentHost: ExecutionProviderContext["currentHost"],
+  buildPayload: () => TranslateTaskPayload,
 ): Promise<TranslateTaskResult | null> {
-  if (executionHost === "background" && currentHost !== "background") {
-    return runBackgroundTask<TranslateTaskResult>(payload);
-  }
-
-  if (executionHost === "offscreen" && currentHost !== "offscreen") {
-    return currentHost === "background"
-      ? ((await runOffscreenTask(payload)) as TranslateTaskResult)
-      : await runBackgroundTask<TranslateTaskResult>(payload);
-  }
-
-  return null;
+  return dispatchToExecutionHost<TranslateTaskPayload, TranslateTaskResult>(
+    executionHost,
+    currentHost,
+    buildPayload,
+  );
 }
 
 async function dispatchTranslateBatchTaskToExecutionHost(
   executionHost: ExecutionDispatchResult["executionHost"],
-  payload: TranslateBatchTaskPayload,
   currentHost: ExecutionProviderContext["currentHost"],
+  buildPayload: () => TranslateBatchTaskPayload,
 ): Promise<TranslateBatchTaskResult | null> {
+  return dispatchToExecutionHost<TranslateBatchTaskPayload, TranslateBatchTaskResult>(
+    executionHost,
+    currentHost,
+    buildPayload,
+  );
+}
+
+async function dispatchToExecutionHost<
+  TPayload extends ExecutionHostTaskPayload,
+  TResult extends OffscreenTaskResult,
+>(
+  executionHost: ExecutionDispatchResult["executionHost"],
+  currentHost: ExecutionProviderContext["currentHost"],
+  buildPayload: () => TPayload,
+): Promise<TResult | null> {
   if (executionHost === "background" && currentHost !== "background") {
-    return runBackgroundTask<TranslateBatchTaskResult>(payload);
+    return runBackgroundTask<TResult>(buildPayload());
   }
 
   if (executionHost === "offscreen" && currentHost !== "offscreen") {
+    const payload = buildPayload();
     return currentHost === "background"
-      ? ((await runOffscreenTask(payload)) as TranslateBatchTaskResult)
-      : await runBackgroundTask<TranslateBatchTaskResult>(payload);
+      ? ((await runOffscreenTask(payload)) as TResult)
+      : await runBackgroundTask<TResult>(payload);
   }
 
   return null;
@@ -264,13 +272,13 @@ export async function dispatchExecutionProviderTask(
 
   const delegatedResult = await dispatchProviderTaskToExecutionHost(
     executionHost,
-    {
+    resolvedContext.currentHost,
+    () => ({
       task: "execution.provider-task",
       providerId,
       providerTask: task,
       providerContext: resolvedContext,
-    },
-    resolvedContext.currentHost,
+    }),
   );
 
   if (delegatedResult) {
@@ -328,15 +336,15 @@ export async function dispatchExecutionTranslate(
 
   const delegatedResult = await dispatchTranslateTaskToExecutionHost(
     executionHost,
-    {
+    resolvedContext.currentHost,
+    () => ({
       task: "execution.translate",
       providerId: input.providerId,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       text: input.text,
       providerContext: resolvedContext,
-    },
-    resolvedContext.currentHost,
+    }),
   );
 
   if (delegatedResult) {
@@ -379,15 +387,15 @@ export async function dispatchExecutionTranslateBatch(
 
   const delegatedResult = await dispatchTranslateBatchTaskToExecutionHost(
     executionHost,
-    {
+    resolvedContext.currentHost,
+    () => ({
       task: "execution.translate-batch",
       providerId: input.providerId,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       texts: input.texts,
       providerContext: resolvedContext,
-    },
-    resolvedContext.currentHost,
+    }),
   );
 
   if (delegatedResult) {

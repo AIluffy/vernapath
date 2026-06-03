@@ -32,11 +32,16 @@
   const pageTitle = $derived(
     `${route === "dashboard" ? i18n.t("app.page.dashboardTitle") : i18n.t("app.page.settingsTitle")} | ${appConfig.shortName}`,
   );
+  const themeMode = $derived(resolveThemeMode(themePreference, prefersDark));
 
   function syncTheme(nextPreference: ThemePreference, nextPrefersDark = prefersDark) {
     themePreference = nextPreference;
-    applyDocumentTheme(resolveThemeMode(nextPreference, nextPrefersDark));
+    prefersDark = nextPrefersDark;
   }
+
+  $effect(() => {
+    applyDocumentTheme(themeMode);
+  });
 
   async function loadStoredSettings() {
     const settings = await getSettings();
@@ -76,12 +81,11 @@
   onMount(() => {
     syncRoute();
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    prefersDark = mediaQuery.matches;
+    syncTheme(themePreference, mediaQuery.matches);
     void loadStoredSettings();
 
     const handleMediaQueryChange = (event: MediaQueryListEvent) => {
-      prefersDark = event.matches;
-      applyDocumentTheme(resolveThemeMode(themePreference, event.matches));
+      syncTheme(themePreference, event.matches);
     };
 
     const handleStorageChange = (

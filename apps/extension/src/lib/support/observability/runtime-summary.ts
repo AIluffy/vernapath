@@ -37,13 +37,11 @@ import {
   getStoredWebLlmRuntimeState,
   getStoredWasmNmtRuntimeState,
   storeRecentProviderSummary,
-  type RecentProviderSummary,
 } from "~/lib/platform/storage/state";
 import { getMetricsSnapshot, type MetricsSnapshot } from "~/lib/support/shared/metrics";
 import {
   buildReleaseChecklist,
   buildVerificationHighlights,
-  type ReleaseChecklistItem,
 } from "~/lib/support/observability/release-checklist";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import {
@@ -54,102 +52,21 @@ import {
   resolveCapabilityFromActiveTab,
   type RuntimeTabCapabilityState,
 } from "~/lib/support/observability/runtime-tab-context";
+import {
+  DEFAULT_RUNTIME_SUMMARY_LIMITS,
+  RUNTIME_SUMMARY_FIELDS,
+  type RuntimeSummary,
+  type RuntimeSummaryField,
+  type RuntimeSummaryLimits,
+} from "./runtime-summary-types";
 
 export type { ProviderSummary } from "~/lib/support/observability/provider-summary";
-
-export interface RuntimeSummary {
-  generatedAt: string;
-  currentTabTitle?: string;
-  currentTabUrl?: string;
-  capability: SiteLanguageCapability | null;
-  entries: RuntimeTabCapabilityState["entries"];
-  nativeSupported: boolean;
-  lightweightMode: boolean;
-  fallbackAvailable: boolean;
-  defaultTargetLanguage: string;
-  nativeFirst: boolean;
-  debug: boolean;
-  selectedFallbackProviderId: TranslationProviderId;
-  ollamaBaseUrl: string;
-  recipeCacheEnabled: boolean;
-  recipeCacheTtlHours: number;
-  llmRecipeAssistEnabled: boolean;
-  minConfidenceForSkippingLlm: number;
-  allowRecipeAutoPromote: boolean;
-  wasmNmtEnabled: boolean;
-  wasmNmtAutoInitialize: boolean;
-  webllmEnabled: boolean;
-  webllmAutoWarmup: boolean;
-  preferredWebllmModel: string;
-  startupMode: StartupMode;
-  currentMode: "lite" | "enhanced";
-  runtimeMode: RuntimeMode;
-  fallbackProviderOrder: TranslationProviderId[];
-  currentLanguagePair: {
-    source?: string;
-    target: string;
-  };
-  currentCapabilitySource: SiteLanguageCapability["capabilitySource"];
-  recipeMatched: boolean;
-  lastRecipeVerification: SiteLanguageCapability["lastRecipeVerification"];
-  diagnosticsEnabled: boolean;
-  performanceTracingEnabled: boolean;
-  cacheEnabled: boolean;
-  translationCacheEnabled: boolean;
-  maxRecentLogs: number;
-  maxCacheEntries: number;
-  browserTarget: BrowserTargetCapabilities;
-  permissionSummary: PermissionStatusSummary;
-  currentPageSummary: {
-    url?: string;
-    pageLanguage?: string;
-    capabilitySource?: SiteLanguageCapability["capabilitySource"];
-    switchMode?: SiteLanguageCapability["switchMode"];
-    activeProvider?: TabRuntimeSessionState["activeProvider"];
-    selectedProvider?: string;
-    providerSelectionReason?: string;
-    selectionReason?: string;
-    primaryFailureReason?: string;
-    failureReason?: string;
-    latestRoute?: RouteTraceSummary;
-    latestRouteTrace?: LatestRouteTrace;
-    uiStatus?: TabRuntimeSessionState["uiStatus"];
-  };
-  cacheSummary: {
-    capability: { hits: number; misses: number; entries: number };
-    recipe: { hits: number; misses: number; entries: number };
-    translation: { hits: number; misses: number; entries: number };
-  };
-  metrics: MetricsSnapshot;
-  recentLogs: RuntimeLogEvent[];
-  lastProviderSelection?: MetricsSnapshot["recentProviderSelections"][number];
-  latestRoute?: RouteTraceSummary;
-  latestRouteTrace?: LatestRouteTrace;
-  activeTabSession?: TabRuntimeSessionState | null;
-  recentTabSessions: TabRuntimeSessionState[];
-  releaseChecklist: ReleaseChecklistItem[];
-  verificationHighlights: string[];
-  providers: ProviderSummary[];
-  wasmNmtRuntimeState: StoredWasmNmtRuntimeState | null;
-  webllmRuntimeState: StoredWebLlmRuntimeState | null;
-  webllmRuntimeNote: string | null;
-  webllmCachedModels: string[];
-  webllmDiagnostics: {
-    model?: string;
-    state?: StoredWebLlmRuntimeState["state"];
-    host?: StoredWebLlmRuntimeState["host"];
-    transport?: StoredWebLlmRuntimeState["transport"];
-    loadSource?: StoredWebLlmRuntimeState["loadSource"];
-    hostCheckedAt?: string;
-    initializedAt?: string;
-    warmedUpAt?: string;
-    lastError?: string;
-    gpuVendor?: string;
-    maxStorageBufferBindingSize?: number;
-    browserConstraintNote: string;
-  } | null;
-  recentProviderSummary?: RecentProviderSummary;
-}
+export { DEFAULT_RUNTIME_SUMMARY_LIMITS, RUNTIME_SUMMARY_FIELDS } from "./runtime-summary-types";
+export type {
+  RuntimeSummary,
+  RuntimeSummaryField,
+  RuntimeSummaryLimits,
+} from "./runtime-summary-types";
 
 function createNeutralPermissionSummary(): PermissionStatusSummary {
   return {
@@ -229,167 +146,408 @@ function getWebLlmDiagnostics(
   };
 }
 
-export async function getRuntimeSummary(): Promise<RuntimeSummary> {
-  const settings = await getAppSettingsSnapshot();
-  const [
+export interface RuntimeSummaryOptions {
+  limits?: Partial<RuntimeSummaryLimits>;
+}
+
+type RuntimeSummarySlice<TFields extends readonly RuntimeSummaryField[]> = Pick<
+  RuntimeSummary,
+  TFields[number]
+>;
+
+function memoizeAsync<T>(load: () => Promise<T>): () => Promise<T> {
+  let promise: Promise<T> | undefined;
+  return () => {
+    promise ??= load();
+    return promise;
+  };
+}
+
+function memoizeValue<T>(load: () => T): () => T {
+  let loaded = false;
+  let value: T;
+  return () => {
+    if (!loaded) {
+      value = load();
+      loaded = true;
+    }
+
+    return value;
+  };
+}
+
+function normalizeLimit(value: number | undefined, fallback: number): number {
+  if (value === undefined || !Number.isFinite(value) || value < 0) {
+    return fallback;
+  }
+
+  return Math.floor(value);
+}
+
+function normalizeRuntimeSummaryLimits(
+  limits: Partial<RuntimeSummaryLimits> | undefined,
+): RuntimeSummaryLimits {
+  return {
+    recentLogs: normalizeLimit(limits?.recentLogs, DEFAULT_RUNTIME_SUMMARY_LIMITS.recentLogs),
+    recentTabSessions: normalizeLimit(
+      limits?.recentTabSessions,
+      DEFAULT_RUNTIME_SUMMARY_LIMITS.recentTabSessions,
+    ),
+    releaseChecklist: normalizeLimit(
+      limits?.releaseChecklist,
+      DEFAULT_RUNTIME_SUMMARY_LIMITS.releaseChecklist,
+    ),
+    verificationHighlights: normalizeLimit(
+      limits?.verificationHighlights,
+      DEFAULT_RUNTIME_SUMMARY_LIMITS.verificationHighlights,
+    ),
+  };
+}
+
+function limitList<T>(items: T[], limit: number): T[] {
+  return limit === 0 ? [] : items.slice(0, limit);
+}
+
+function hasNativeSupport(providers: ProviderSummary[]): boolean {
+  return providers.some(
+    (provider) => provider.id === "native-site-switch" && provider.state !== "unsupported",
+  );
+}
+
+function createRuntimeSummaryContext(options: RuntimeSummaryOptions = {}) {
+  const limits = normalizeRuntimeSummaryLimits(options.limits);
+  const generatedAt = new Date().toISOString();
+  const settings = memoizeAsync(getAppSettingsSnapshot);
+  const extensionState = memoizeAsync(getExtensionState);
+  const activeTabState = memoizeAsync(resolveCapabilityFromActiveTab);
+  const metrics = memoizeAsync(getMetricsSnapshot);
+  const recentSessions = memoizeAsync(listTabSessionStates);
+  const wasmNmtRuntimeState = memoizeAsync(getStoredWasmNmtRuntimeState);
+  const webllmRuntimeState = memoizeAsync(getStoredWebLlmRuntimeState);
+  const webllmCachedModels = memoizeAsync(getStoredWebLlmCachedModels);
+  const browserTarget = memoizeValue(getBrowserTargetCapabilities);
+  const runtimeModeState = memoizeAsync(async () => resolveRuntimeMode(await settings()));
+  const permissionSummary = memoizeAsync(async () => {
+    const activeTab = await activeTabState();
+    return activeTab.currentTabUrl && !isDashboardPageUrl(activeTab.currentTabUrl)
+      ? getPermissionStatusSummary(activeTab.currentTabUrl)
+      : createNeutralPermissionSummary();
+  });
+  const requestedMode = memoizeAsync(async () => {
+    const [extension, currentSettings] = await Promise.all([extensionState(), settings()]);
+    return extension.lightweightMode || currentSettings.startupMode === "lite"
+      ? "lite"
+      : "enhanced";
+  });
+  const providers = memoizeAsync(async () => {
+    const [activeTab, currentSettings, mode, permissions, webllmState] = await Promise.all([
+      activeTabState(),
+      settings(),
+      requestedMode(),
+      permissionSummary(),
+      webllmRuntimeState(),
+    ]);
+
+    return buildProviderSummaries(
+      activeTab.capability,
+      currentSettings,
+      mode,
+      browserTarget(),
+      permissions,
+      webllmState,
+    );
+  });
+  const currentMode = memoizeAsync(async () => {
+    const [mode, providerSummaries] = await Promise.all([requestedMode(), providers()]);
+    return mode === "enhanced" &&
+      providerSummaries.some((provider) => isReadyFallbackProvider(provider))
+      ? "enhanced"
+      : "lite";
+  });
+  const cacheSnapshots = memoizeAsync(async () => {
+    const [capability, recipe, translation] = await Promise.all([
+      getCapabilityCacheSnapshot(),
+      getRecipeCacheSnapshot(),
+      getTranslationCacheSnapshot(),
+    ]);
+    return { capability, recipe, translation };
+  });
+  const logs = memoizeAsync(getRecentLogEvents);
+  const latestRouteTrace = memoizeAsync(async () => {
+    const [activeTab, metricSnapshot] = await Promise.all([activeTabState(), metrics()]);
+    return activeTab.sessionState?.latestRouteTrace ?? metricSnapshot.latestRouteTrace;
+  });
+  const latestRoute = memoizeAsync(async () => buildPageRouteExplanation(await latestRouteTrace()));
+  const selectedFallbackProviderId = memoizeAsync(async () =>
+    getSelectedFallbackProviderId(await settings()),
+  );
+  const fallbackProviderOrder = memoizeAsync(async () =>
+    getFallbackTranslationProviderIds(await settings()),
+  );
+  const languagePreference = memoizeAsync(async () => {
+    const [activeTab, currentSettings] = await Promise.all([activeTabState(), settings()]);
+    return resolveLanguagePreference({
+      capability: activeTab.capability,
+      settings: currentSettings,
+    });
+  });
+
+  return {
+    limits,
+    generatedAt,
+    settings,
     extensionState,
     activeTabState,
     metrics,
     recentSessions,
+    wasmNmtRuntimeState,
+    webllmRuntimeState,
+    webllmCachedModels,
+    browserTarget,
     runtimeModeState,
-    wasmNmtRuntimeState,
-    webllmRuntimeState,
-    webllmCachedModels,
-  ] = await Promise.all([
-    getExtensionState(),
-    resolveCapabilityFromActiveTab(),
-    getMetricsSnapshot(),
-    listTabSessionStates(),
-    resolveRuntimeMode(settings),
-    getStoredWasmNmtRuntimeState(),
-    getStoredWebLlmRuntimeState(),
-    getStoredWebLlmCachedModels(),
-  ]);
-
-  const requestedMode =
-    extensionState.lightweightMode || settings.startupMode === "lite" ? "lite" : "enhanced";
-  const browserTarget = getBrowserTargetCapabilities();
-  const permissionSummary =
-    activeTabState.currentTabUrl && !isDashboardPageUrl(activeTabState.currentTabUrl)
-      ? await getPermissionStatusSummary(activeTabState.currentTabUrl)
-      : createNeutralPermissionSummary();
-  const providers = await buildProviderSummaries(
-    activeTabState.capability,
-    settings,
-    requestedMode,
-    browserTarget,
     permissionSummary,
-    webllmRuntimeState,
-  );
-  const enhancedProviderReady = providers.some((provider) => isReadyFallbackProvider(provider));
-  const currentMode = requestedMode === "enhanced" && enhancedProviderReady ? "enhanced" : "lite";
-  const [capabilityCache, recipeCache, translationCache, logs] = await Promise.all([
-    getCapabilityCacheSnapshot(),
-    getRecipeCacheSnapshot(),
-    getTranslationCacheSnapshot(),
-    getRecentLogEvents(),
-  ]);
-  const latestRouteTrace =
-    activeTabState.sessionState?.latestRouteTrace ?? metrics.latestRouteTrace;
-  const latestRoute = buildPageRouteExplanation(latestRouteTrace);
-  const selectedFallbackProviderId = getSelectedFallbackProviderId(settings);
-  const fallbackProviderOrder = getFallbackTranslationProviderIds(settings);
-  const languagePreference = resolveLanguagePreference({
-    capability: activeTabState.capability,
-    settings,
-  });
-
-  const summary: RuntimeSummary = {
-    generatedAt: new Date().toISOString(),
-    currentTabTitle: activeTabState.currentTabTitle,
-    currentTabUrl: activeTabState.currentTabUrl,
-    capability: activeTabState.capability,
-    entries: activeTabState.entries,
-    nativeSupported: providers.some(
-      (provider) => provider.id === "native-site-switch" && provider.state !== "unsupported",
-    ),
-    lightweightMode: extensionState.lightweightMode,
-    fallbackAvailable: providers.some((provider) => isReadyFallbackProvider(provider)),
-    defaultTargetLanguage: settings.defaultTargetLanguage,
-    nativeFirst: settings.nativeFirst,
-    debug: settings.debug,
-    selectedFallbackProviderId,
-    ollamaBaseUrl: settings.ollamaBaseUrl,
-    recipeCacheEnabled: settings.recipeCacheEnabled,
-    recipeCacheTtlHours: settings.recipeCacheTtlHours,
-    llmRecipeAssistEnabled: settings.llmRecipeAssistEnabled,
-    minConfidenceForSkippingLlm: settings.minConfidenceForSkippingLlm,
-    allowRecipeAutoPromote: settings.allowRecipeAutoPromote,
-    wasmNmtEnabled: settings.wasmNmtEnabled,
-    wasmNmtAutoInitialize: settings.wasmNmtAutoInitialize,
-    webllmEnabled: settings.webllmEnabled,
-    webllmAutoWarmup: settings.webllmAutoWarmup,
-    preferredWebllmModel: settings.preferredWebllmModel,
-    startupMode: settings.startupMode,
-    currentMode,
-    runtimeMode: runtimeModeState.currentMode,
-    fallbackProviderOrder,
-    currentLanguagePair: {
-      source: languagePreference.sourceLanguage,
-      target: languagePreference.targetLanguage,
-    },
-    currentCapabilitySource: activeTabState.capability?.capabilitySource,
-    recipeMatched: Boolean(activeTabState.capability?.recipeMatched),
-    lastRecipeVerification: activeTabState.capability?.lastRecipeVerification ?? "none",
-    diagnosticsEnabled: settings.diagnosticsEnabled,
-    performanceTracingEnabled: settings.performanceTracingEnabled,
-    cacheEnabled: settings.cacheEnabled,
-    translationCacheEnabled: settings.translationCacheEnabled,
-    maxRecentLogs: settings.maxRecentLogs,
-    maxCacheEntries: settings.maxCacheEntries,
-    browserTarget,
-    permissionSummary,
-    currentPageSummary: {
-      url: activeTabState.currentTabUrl,
-      pageLanguage: activeTabState.capability?.pageLang,
-      capabilitySource: activeTabState.capability?.capabilitySource,
-      switchMode: activeTabState.capability?.switchMode,
-      activeProvider: activeTabState.sessionState?.activeProvider,
-      providerSelectionReason: activeTabState.sessionState?.providerSelectionReason,
-      selectedProvider: latestRoute.selectedProvider,
-      selectionReason: latestRoute.selectionReason,
-      primaryFailureReason: latestRoute.primaryFailureReason,
-      failureReason: latestRoute.failureReason,
-      latestRoute,
-      latestRouteTrace: activeTabState.sessionState?.latestRouteTrace,
-      uiStatus: activeTabState.sessionState?.uiStatus,
-    },
-    cacheSummary: {
-      capability: {
-        hits: getCounter(metrics, "cache.capability.hit"),
-        misses: getCounter(metrics, "cache.capability.miss"),
-        entries: capabilityCache.entries,
-      },
-      recipe: {
-        hits: getCounter(metrics, "cache.recipe.hit"),
-        misses: getCounter(metrics, "cache.recipe.miss"),
-        entries: recipeCache.entries,
-      },
-      translation: {
-        hits: getCounter(metrics, "cache.translation.hit"),
-        misses: getCounter(metrics, "cache.translation.miss"),
-        entries: translationCache.entries,
-      },
-    },
-    metrics,
-    recentLogs: logs.slice(0, settings.maxRecentLogs),
-    lastProviderSelection: metrics.recentProviderSelections[0],
-    latestRoute,
-    latestRouteTrace,
-    activeTabSession: activeTabState.sessionState,
-    recentTabSessions: recentSessions.slice(0, 6),
-    releaseChecklist: buildReleaseChecklist({
-      nativeSupported: providers.some(
-        (provider) => provider.id === "native-site-switch" && provider.state !== "unsupported",
-      ),
-      providers,
-      latestRouteTrace,
-      fallbackTranslationState: activeTabState.sessionState?.fallbackTranslationState,
-    }),
-    verificationHighlights: buildVerificationHighlights({
-      latestRouteTrace,
-      providers,
-      fallbackTranslationState: activeTabState.sessionState?.fallbackTranslationState,
-      webllmRuntimeState,
-    }),
     providers,
-    wasmNmtRuntimeState,
-    webllmRuntimeState,
-    webllmRuntimeNote: getWebLlmRuntimeNote(webllmRuntimeState),
-    webllmCachedModels,
-    webllmDiagnostics: getWebLlmDiagnostics(webllmRuntimeState, browserTarget),
-    recentProviderSummary: extensionState.recentProviderSummary,
+    currentMode,
+    cacheSnapshots,
+    logs,
+    latestRouteTrace,
+    latestRoute,
+    selectedFallbackProviderId,
+    fallbackProviderOrder,
+    languagePreference,
   };
+}
+
+type RuntimeSummaryContext = ReturnType<typeof createRuntimeSummaryContext>;
+
+async function resolveRuntimeSummaryField(
+  context: RuntimeSummaryContext,
+  field: RuntimeSummaryField,
+): Promise<RuntimeSummary[RuntimeSummaryField]> {
+  switch (field) {
+    case "generatedAt":
+      return context.generatedAt;
+    case "currentTabTitle":
+      return (await context.activeTabState()).currentTabTitle;
+    case "currentTabUrl":
+      return (await context.activeTabState()).currentTabUrl;
+    case "capability":
+      return (await context.activeTabState()).capability;
+    case "entries":
+      return (await context.activeTabState()).entries;
+    case "nativeSupported":
+      return hasNativeSupport(await context.providers());
+    case "lightweightMode":
+      return (await context.extensionState()).lightweightMode;
+    case "fallbackAvailable":
+      return (await context.providers()).some((provider) => isReadyFallbackProvider(provider));
+    case "defaultTargetLanguage":
+      return (await context.settings()).defaultTargetLanguage;
+    case "nativeFirst":
+      return (await context.settings()).nativeFirst;
+    case "debug":
+      return (await context.settings()).debug;
+    case "selectedFallbackProviderId":
+      return context.selectedFallbackProviderId();
+    case "ollamaBaseUrl":
+      return (await context.settings()).ollamaBaseUrl;
+    case "recipeCacheEnabled":
+      return (await context.settings()).recipeCacheEnabled;
+    case "recipeCacheTtlHours":
+      return (await context.settings()).recipeCacheTtlHours;
+    case "llmRecipeAssistEnabled":
+      return (await context.settings()).llmRecipeAssistEnabled;
+    case "minConfidenceForSkippingLlm":
+      return (await context.settings()).minConfidenceForSkippingLlm;
+    case "allowRecipeAutoPromote":
+      return (await context.settings()).allowRecipeAutoPromote;
+    case "wasmNmtEnabled":
+      return (await context.settings()).wasmNmtEnabled;
+    case "wasmNmtAutoInitialize":
+      return (await context.settings()).wasmNmtAutoInitialize;
+    case "webllmEnabled":
+      return (await context.settings()).webllmEnabled;
+    case "webllmAutoWarmup":
+      return (await context.settings()).webllmAutoWarmup;
+    case "preferredWebllmModel":
+      return (await context.settings()).preferredWebllmModel;
+    case "startupMode":
+      return (await context.settings()).startupMode;
+    case "currentMode":
+      return context.currentMode();
+    case "runtimeMode":
+      return (await context.runtimeModeState()).currentMode;
+    case "fallbackProviderOrder":
+      return context.fallbackProviderOrder();
+    case "currentLanguagePair": {
+      const preference = await context.languagePreference();
+      return {
+        source: preference.sourceLanguage,
+        target: preference.targetLanguage,
+      };
+    }
+    case "currentCapabilitySource":
+      return (await context.activeTabState()).capability?.capabilitySource;
+    case "recipeMatched":
+      return Boolean((await context.activeTabState()).capability?.recipeMatched);
+    case "lastRecipeVerification":
+      return (await context.activeTabState()).capability?.lastRecipeVerification ?? "none";
+    case "diagnosticsEnabled":
+      return (await context.settings()).diagnosticsEnabled;
+    case "performanceTracingEnabled":
+      return (await context.settings()).performanceTracingEnabled;
+    case "cacheEnabled":
+      return (await context.settings()).cacheEnabled;
+    case "translationCacheEnabled":
+      return (await context.settings()).translationCacheEnabled;
+    case "maxRecentLogs":
+      return (await context.settings()).maxRecentLogs;
+    case "maxCacheEntries":
+      return (await context.settings()).maxCacheEntries;
+    case "browserTarget":
+      return context.browserTarget();
+    case "permissionSummary":
+      return context.permissionSummary();
+    case "currentPageSummary": {
+      const [activeTab, latestRoute] = await Promise.all([
+        context.activeTabState(),
+        context.latestRoute(),
+      ]);
+      return {
+        url: activeTab.currentTabUrl,
+        pageLanguage: activeTab.capability?.pageLang,
+        capabilitySource: activeTab.capability?.capabilitySource,
+        switchMode: activeTab.capability?.switchMode,
+        activeProvider: activeTab.sessionState?.activeProvider,
+        providerSelectionReason: activeTab.sessionState?.providerSelectionReason,
+        selectedProvider: latestRoute.selectedProvider,
+        selectionReason: latestRoute.selectionReason,
+        primaryFailureReason: latestRoute.primaryFailureReason,
+        failureReason: latestRoute.failureReason,
+        latestRoute,
+        latestRouteTrace: activeTab.sessionState?.latestRouteTrace,
+        uiStatus: activeTab.sessionState?.uiStatus,
+      };
+    }
+    case "cacheSummary": {
+      const [metricSnapshot, caches] = await Promise.all([
+        context.metrics(),
+        context.cacheSnapshots(),
+      ]);
+      return {
+        capability: {
+          hits: getCounter(metricSnapshot, "cache.capability.hit"),
+          misses: getCounter(metricSnapshot, "cache.capability.miss"),
+          entries: caches.capability.entries,
+        },
+        recipe: {
+          hits: getCounter(metricSnapshot, "cache.recipe.hit"),
+          misses: getCounter(metricSnapshot, "cache.recipe.miss"),
+          entries: caches.recipe.entries,
+        },
+        translation: {
+          hits: getCounter(metricSnapshot, "cache.translation.hit"),
+          misses: getCounter(metricSnapshot, "cache.translation.miss"),
+          entries: caches.translation.entries,
+        },
+      };
+    }
+    case "metrics":
+      return context.metrics();
+    case "recentLogs": {
+      const [recentLogs, currentSettings] = await Promise.all([context.logs(), context.settings()]);
+      return limitList(
+        recentLogs,
+        Math.min(context.limits.recentLogs, currentSettings.maxRecentLogs),
+      );
+    }
+    case "lastProviderSelection":
+      return (await context.metrics()).recentProviderSelections[0];
+    case "latestRoute":
+      return context.latestRoute();
+    case "latestRouteTrace":
+      return context.latestRouteTrace();
+    case "activeTabSession":
+      return (await context.activeTabState()).sessionState;
+    case "recentTabSessions":
+      return limitList(await context.recentSessions(), context.limits.recentTabSessions);
+    case "releaseChecklist": {
+      const [activeTab, providerSummaries, latestRouteTrace] = await Promise.all([
+        context.activeTabState(),
+        context.providers(),
+        context.latestRouteTrace(),
+      ]);
+      return limitList(
+        buildReleaseChecklist({
+          nativeSupported: hasNativeSupport(providerSummaries),
+          providers: providerSummaries,
+          latestRouteTrace,
+          fallbackTranslationState: activeTab.sessionState?.fallbackTranslationState,
+        }),
+        context.limits.releaseChecklist,
+      );
+    }
+    case "verificationHighlights": {
+      const [activeTab, providerSummaries, latestRouteTrace, webllmRuntimeState] =
+        await Promise.all([
+          context.activeTabState(),
+          context.providers(),
+          context.latestRouteTrace(),
+          context.webllmRuntimeState(),
+        ]);
+      return limitList(
+        buildVerificationHighlights({
+          latestRouteTrace,
+          providers: providerSummaries,
+          fallbackTranslationState: activeTab.sessionState?.fallbackTranslationState,
+          webllmRuntimeState,
+        }),
+        context.limits.verificationHighlights,
+      );
+    }
+    case "providers":
+      return context.providers();
+    case "wasmNmtRuntimeState":
+      return context.wasmNmtRuntimeState();
+    case "webllmRuntimeState":
+      return context.webllmRuntimeState();
+    case "webllmRuntimeNote":
+      return getWebLlmRuntimeNote(await context.webllmRuntimeState());
+    case "webllmCachedModels":
+      return context.webllmCachedModels();
+    case "webllmDiagnostics": {
+      const runtimeState = await context.webllmRuntimeState();
+      return getWebLlmDiagnostics(runtimeState, context.browserTarget());
+    }
+  }
+}
+
+export async function pickRuntimeSummary<const TFields extends readonly RuntimeSummaryField[]>(
+  fields: TFields,
+  options: RuntimeSummaryOptions = {},
+): Promise<RuntimeSummarySlice<TFields>> {
+  const context = createRuntimeSummaryContext(options);
+  const summary: Partial<RuntimeSummary> = {};
+  await Promise.all(
+    fields.map(async (field) => {
+      summary[field] = (await resolveRuntimeSummaryField(context, field)) as never;
+    }),
+  );
+
+  return summary as RuntimeSummarySlice<TFields>;
+}
+
+export function pickSummary<const TFields extends readonly RuntimeSummaryField[]>(
+  ...fields: TFields
+): Promise<RuntimeSummarySlice<TFields>> {
+  return pickRuntimeSummary(fields);
+}
+
+export async function getRuntimeSummary(
+  options: RuntimeSummaryOptions = {},
+): Promise<RuntimeSummary> {
+  const summary = await pickRuntimeSummary(RUNTIME_SUMMARY_FIELDS, options);
+  const providers = summary.providers;
 
   await storeRecentProviderSummary({
     generatedAt: summary.generatedAt,

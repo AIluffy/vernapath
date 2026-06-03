@@ -1128,7 +1128,11 @@ export function resolveDashboardLocale(targetLanguage: string | null | undefined
   return isDashboardLocale(baseLocale) ? baseLocale : "en";
 }
 
-function interpolate(message: string, values: MessageValues = {}): string {
+function interpolate(message: string, values?: MessageValues): string {
+  if (!values) {
+    return message;
+  }
+
   return message.replace(/\{([^}]+)\}/g, (match, key: string) => {
     const value = values[key];
     return value === undefined || value === null ? match : String(value);

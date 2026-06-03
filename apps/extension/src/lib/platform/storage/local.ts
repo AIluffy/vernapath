@@ -51,6 +51,20 @@ function getChromeApi(): ChromeApi | undefined {
   return (globalThis as typeof globalThis & { chrome?: ChromeApi }).chrome;
 }
 
+function cloneStorageProxyValue<T>(value: T, label: string): T {
+  if (typeof structuredClone !== "function") {
+    return value;
+  }
+
+  try {
+    return structuredClone(value) as T;
+  } catch (error: unknown) {
+    const cloneError = new Error(`Storage proxy ${label} must be structured-cloneable.`);
+    (cloneError as Error & { cause?: unknown }).cause = error;
+    throw cloneError;
+  }
+}
+
 export function shouldProxySharedStateMutation(): boolean {
   const browserApi = (globalThis as BrowserRuntimeGlobal).browser;
   return (
@@ -119,13 +133,14 @@ function getDirectLocalStorage(): StorageAreaLike | null {
 async function sendStorageProxyMessage(
   message: StorageLocalProxyMessage,
 ): Promise<StorageLocalProxyResponse> {
+  const cloneableMessage = cloneStorageProxyValue(message, "message");
   const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
   if (browserApi?.runtime?.sendMessage) {
-    const response = (await browserApi.runtime.sendMessage(message)) as ExtensionResponse;
+    const response = (await browserApi.runtime.sendMessage(cloneableMessage)) as ExtensionResponse;
     if (!response.ok) {
       throw new Error(response.error);
     }
-    return response as StorageLocalProxyResponse;
+    return cloneStorageProxyValue(response, "response") as StorageLocalProxyResponse;
   }
 
   const chromeApi = getChromeApi();
@@ -134,7 +149,7 @@ async function sendStorageProxyMessage(
   }
 
   return new Promise((resolve, reject) => {
-    chromeApi.runtime?.sendMessage?.(message, (response) => {
+    chromeApi.runtime?.sendMessage?.(cloneableMessage, (response) => {
       const runtimeError = chromeApi.runtime?.lastError?.message;
       if (runtimeError) {
         reject(new Error(runtimeError));
@@ -151,7 +166,7 @@ async function sendStorageProxyMessage(
         return;
       }
 
-      resolve(response as StorageLocalProxyResponse);
+      resolve(cloneStorageProxyValue(response, "response") as StorageLocalProxyResponse);
     });
   });
 }
@@ -212,10 +227,12 @@ export async function storageLocalRemove(keys: StorageRemoveKeys): Promise<void>
 export async function updateExtensionStateViaProxy(
   patch: Partial<ExtensionState>,
 ): Promise<ExtensionState> {
-  return sendStorageCommand<ExtensionState>({
+  const response = await sendStorageCommand<ExtensionState>({
     operation: "extension-state.update",
-    patch,
+    patch: cloneStorageProxyValue(patch, "extension state patch"),
   });
+
+  return cloneStorageProxyValue(response, "extension state response");
 }
 
 export async function updateTabSessionViaProxy(

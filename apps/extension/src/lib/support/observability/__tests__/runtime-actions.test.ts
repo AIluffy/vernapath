@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   clearRuntimeModeOverride: vi.fn(),
   getActiveTab: vi.fn(),
   getRuntimeSummary: vi.fn(),
+  pickSummary: vi.fn(),
   getTranslationSettings: vi.fn(),
   requestOffscreenTask: vi.fn(),
   resetRuntimeModeState: vi.fn(),
@@ -82,6 +83,7 @@ vi.mock("~/lib/platform/storage/state", () => ({
 
 vi.mock("~/lib/support/observability/runtime-summary", () => ({
   getRuntimeSummary: mocks.getRuntimeSummary,
+  pickSummary: mocks.pickSummary,
 }));
 
 vi.mock("~/lib/support/observability/webllm-actions", () => ({
@@ -99,6 +101,12 @@ describe("runtime connect actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getRuntimeSummary.mockResolvedValue({
+      currentLanguagePair: {
+        source: "en",
+        target: "zh-CN",
+      },
+    });
+    mocks.pickSummary.mockResolvedValue({
       currentLanguagePair: {
         source: "en",
         target: "zh-CN",
@@ -141,6 +149,8 @@ describe("runtime connect actions", () => {
   it("connects WASM NMT by selecting it and loading status without downloading a pair", async () => {
     await connectWasmNmt();
 
+    expect(mocks.pickSummary).toHaveBeenCalledWith("currentLanguagePair");
+    expect(mocks.getRuntimeSummary).toHaveBeenCalledOnce();
     expect(mocks.setSelectedFallbackProvider).toHaveBeenCalledWith("wasm-nmt");
     expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
       task: "execution.provider-task",

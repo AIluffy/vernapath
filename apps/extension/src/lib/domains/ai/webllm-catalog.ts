@@ -1,4 +1,5 @@
 import { GEMINI_NANO_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
+import { readCachedJson, writeCachedJson } from "~/lib/support/shared/json-resource-cache";
 import {
   isWebLlmTranslationModelId,
   isWebLlmTranslationModelSizeAllowed,
@@ -41,6 +42,10 @@ type WebLlmModule = {
 
 let prebuiltModelRecordsPromise: Promise<WebLlmPrebuiltModelRecord[]> | undefined;
 
+const WEBLLM_CATALOG_CACHE_NAMESPACE = "translate:webllm-catalog:v1";
+const WEBLLM_PREBUILT_MODELS_CACHE_KEY =
+  "https://vernapath.local/cache/webllm/prebuilt-models.json";
+
 const PINNED_BROWSER_MODEL_OPTIONS: WebLlmModelOption[] = [
   {
     value: GEMINI_NANO_WEBLLM_MODEL,
@@ -64,13 +69,40 @@ function extractFamily(modelId: string): string {
   return match?.[1] ?? "Other";
 }
 
+function isWebLlmPrebuiltModelRecord(value: unknown): value is WebLlmPrebuiltModelRecord {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    typeof (value as WebLlmPrebuiltModelRecord).model_id === "string",
+  );
+}
+
+function isWebLlmPrebuiltModelRecordList(value: unknown): value is WebLlmPrebuiltModelRecord[] {
+  return Array.isArray(value) && value.every(isWebLlmPrebuiltModelRecord);
+}
+
 async function loadPrebuiltModelRecords(): Promise<WebLlmPrebuiltModelRecord[]> {
-  prebuiltModelRecordsPromise ??= import("@mlc-ai/web-llm")
-    .then((module) => (module as WebLlmModule).prebuiltAppConfig.model_list)
-    .catch((error: unknown) => {
-      prebuiltModelRecordsPromise = undefined;
-      throw error;
-    });
+  prebuiltModelRecordsPromise ??= (async () => {
+    const cachedRecords = await readCachedJson<unknown>(
+      WEBLLM_CATALOG_CACHE_NAMESPACE,
+      WEBLLM_PREBUILT_MODELS_CACHE_KEY,
+    );
+    if (isWebLlmPrebuiltModelRecordList(cachedRecords)) {
+      return cachedRecords;
+    }
+
+    const module = (await import("@mlc-ai/web-llm")) as WebLlmModule;
+    const records = module.prebuiltAppConfig.model_list;
+    await writeCachedJson(
+      WEBLLM_CATALOG_CACHE_NAMESPACE,
+      WEBLLM_PREBUILT_MODELS_CACHE_KEY,
+      records,
+    );
+    return records;
+  })().catch((error: unknown) => {
+    prebuiltModelRecordsPromise = undefined;
+    throw error;
+  });
 
   return prebuiltModelRecordsPromise;
 }
