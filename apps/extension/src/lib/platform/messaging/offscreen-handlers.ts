@@ -25,8 +25,17 @@ type ExecutionProviderTaskPayload = Extract<
 >;
 type ExecutionTranslatePayload = Extract<OffscreenTaskPayload, { task: "execution.translate" }>;
 
-async function loadWebLlmProviderModule(): Promise<WebLlmProviderModule> {
-  return import("~/lib/domains/ai/providers/webllm");
+let webLlmProviderModulePromise: Promise<WebLlmProviderModule> | undefined;
+
+function loadWebLlmProviderModule(): Promise<WebLlmProviderModule> {
+  webLlmProviderModulePromise ??= import("~/lib/domains/ai/providers/webllm").catch(
+    (error: unknown) => {
+      webLlmProviderModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return webLlmProviderModulePromise;
 }
 
 async function runWebLlmTask(

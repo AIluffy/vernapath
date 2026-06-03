@@ -49,14 +49,34 @@ import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-
 import { getRuntimeSummary, type RuntimeSummary } from "./runtime-summary";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
+type WasmNmtRuntimeModule = typeof import("~/lib/domains/translation/providers/wasm-nmt-runtime");
 
-async function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
-  return import("~/lib/domains/ai/runtime/webllm-runtime");
+let webLlmRuntimeModulePromise: Promise<WebLlmRuntimeModule> | undefined;
+let wasmNmtRuntimeModulePromise: Promise<WasmNmtRuntimeModule> | undefined;
+
+function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
+  webLlmRuntimeModulePromise ??= import("~/lib/domains/ai/runtime/webllm-runtime").catch(
+    (error: unknown) => {
+      webLlmRuntimeModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return webLlmRuntimeModulePromise;
+}
+
+function loadWasmNmtRuntime(): Promise<WasmNmtRuntimeModule> {
+  wasmNmtRuntimeModulePromise ??=
+    import("~/lib/domains/translation/providers/wasm-nmt-runtime").catch((error: unknown) => {
+      wasmNmtRuntimeModulePromise = undefined;
+      throw error;
+    });
+
+  return wasmNmtRuntimeModulePromise;
 }
 
 async function clearWasmNmtRuntimeCaches(): Promise<void> {
-  const { clearRuntimeCaches } =
-    await import("~/lib/domains/translation/providers/wasm-nmt-runtime");
+  const { clearRuntimeCaches } = await loadWasmNmtRuntime();
   await clearRuntimeCaches();
 }
 

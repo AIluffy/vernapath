@@ -13,6 +13,10 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
+import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 
 function normalizeConfiguredValue(value?: string): string | undefined {
   const normalizedValue = value?.trim();
@@ -20,8 +24,6 @@ function normalizeConfiguredValue(value?: string): string | undefined {
 }
 
 async function getGatewayProviderSettings() {
-  const { getProviderSettingsEntry, getTranslationSettings } =
-    await import("~/lib/domains/translation/settings-store");
   return getProviderSettingsEntry(await getTranslationSettings(), "gateway");
 }
 

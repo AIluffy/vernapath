@@ -2,7 +2,6 @@ import type { TranslationProvider } from "~/lib/domains/translation-runtime/inde
 import type { AiProvider } from "~/lib/domains/ai/types";
 import { gatewayAiProvider } from "~/lib/domains/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/domains/ai/providers/lmstudio";
-import { ollamaAiProvider } from "~/lib/domains/ai/providers/ollama";
 import { deeplTranslationProvider } from "~/lib/domains/translation/providers/anylang/deepl";
 import { FREE_ANYLANG_TRANSLATION_PROVIDERS } from "~/lib/domains/translation/providers/anylang/free";
 import { libretranslateTranslationProvider } from "~/lib/domains/translation/providers/anylang/libretranslate";
@@ -13,14 +12,44 @@ import { getExecutionProviderDefinition, type ExecutionProviderDefinition } from
 
 type LegacyAiProvider = AiProvider;
 
+type OllamaProviderModule = typeof import("~/lib/domains/ai/providers/ollama");
+type WasmNmtProviderModule = typeof import("~/lib/domains/translation/providers/wasm-nmt");
+type WebLlmProviderModule = typeof import("~/lib/domains/ai/providers/webllm");
+
+let ollamaProviderModulePromise: Promise<OllamaProviderModule> | undefined;
+let wasmNmtProviderModulePromise: Promise<WasmNmtProviderModule> | undefined;
+let webLlmProviderModulePromise: Promise<WebLlmProviderModule> | undefined;
+
+async function loadOllamaAiProvider(): Promise<LegacyAiProvider> {
+  ollamaProviderModulePromise ??= import("~/lib/domains/ai/providers/ollama").catch(
+    (error: unknown) => {
+      ollamaProviderModulePromise = undefined;
+      throw error;
+    },
+  );
+  const { ollamaAiProvider } = await ollamaProviderModulePromise;
+  return ollamaAiProvider;
+}
+
 async function loadWasmNmtTranslationProvider(): Promise<ExecutionProvider> {
-  const { wasmNmtTranslationProvider } =
-    await import("~/lib/domains/translation/providers/wasm-nmt");
+  wasmNmtProviderModulePromise ??= import("~/lib/domains/translation/providers/wasm-nmt").catch(
+    (error: unknown) => {
+      wasmNmtProviderModulePromise = undefined;
+      throw error;
+    },
+  );
+  const { wasmNmtTranslationProvider } = await wasmNmtProviderModulePromise;
   return wasmNmtTranslationProvider;
 }
 
 async function loadWebLlmAiProvider(): Promise<LegacyAiProvider> {
-  const { webLlmAiProvider } = await import("~/lib/domains/ai/providers/webllm");
+  webLlmProviderModulePromise ??= import("~/lib/domains/ai/providers/webllm").catch(
+    (error: unknown) => {
+      webLlmProviderModulePromise = undefined;
+      throw error;
+    },
+  );
+  const { webLlmAiProvider } = await webLlmProviderModulePromise;
   return webLlmAiProvider;
 }
 
@@ -278,7 +307,7 @@ function createLazyTranslationExecutionProvider(
 }
 
 export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
-  createAiExecutionProvider("ollama", async () => ollamaAiProvider),
+  createAiExecutionProvider("ollama", loadOllamaAiProvider),
   createLazyTranslationExecutionProvider(
     requireExecutionProviderDefinition("wasm-nmt"),
     loadWasmNmtTranslationProvider,

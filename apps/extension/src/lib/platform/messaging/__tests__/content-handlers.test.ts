@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   getRuntimePolicySettings: vi.fn(),
   resolveSiteLanguageCapability: vi.fn(),
   runTranslationPipeline: vi.fn(),
+  promoteRecipeToVerified: vi.fn(),
+  pipelineModuleLoaded: vi.fn(),
+  recipeCacheModuleLoaded: vi.fn(),
   resolveLanguagePreference: vi.fn(),
   resolveLanguageEntries: vi.fn(),
 }));
@@ -20,9 +23,19 @@ vi.mock("~/lib/domains/language/resolver", () => ({
   resolveSiteLanguageCapability: mocks.resolveSiteLanguageCapability,
 }));
 
-vi.mock("~/lib/domains/translation/pipeline", () => ({
-  runTranslationPipeline: mocks.runTranslationPipeline,
-}));
+vi.mock("~/lib/domains/translation/pipeline", () => {
+  mocks.pipelineModuleLoaded();
+  return {
+    runTranslationPipeline: mocks.runTranslationPipeline,
+  };
+});
+
+vi.mock("~/lib/domains/language/recipe-cache", () => {
+  mocks.recipeCacheModuleLoaded();
+  return {
+    promoteRecipeToVerified: mocks.promoteRecipeToVerified,
+  };
+});
 
 vi.mock("~/lib/domains/language/language-preferences", () => ({
   resolveLanguagePreference: mocks.resolveLanguagePreference,
@@ -93,6 +106,43 @@ describe("content handlers", () => {
       documentElement: {},
       title: "Example",
     });
+  });
+
+  it("keeps fallback-only modules off the local resolve path", async () => {
+    const { registerContentHandlers } = await import("../content-handlers");
+    registerContentHandlers();
+
+    const handler = mocks.messageHandler;
+    expect(handler).toBeDefined();
+    const response = await new Promise((resolve) => {
+      handler?.(
+        {
+          type: "language.resolve.local",
+          payload: {
+            tabId: 12,
+          },
+        },
+        {},
+        resolve,
+      );
+    });
+
+    expect(response).toEqual(
+      expect.objectContaining({
+        ok: true,
+        type: "language.resolve.local",
+      }),
+    );
+    expect(mocks.resolveSiteLanguageCapability).toHaveBeenCalledWith(
+      document,
+      "https://example.test/docs",
+      expect.objectContaining({
+        tabId: 12,
+        useRecipeCache: true,
+      }),
+    );
+    expect(mocks.pipelineModuleLoaded).not.toHaveBeenCalled();
+    expect(mocks.recipeCacheModuleLoaded).not.toHaveBeenCalled();
   });
 
   it("resolves page source language when local fallback requests omit source", async () => {

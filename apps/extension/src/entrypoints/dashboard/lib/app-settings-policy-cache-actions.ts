@@ -35,6 +35,7 @@ import {
   setWebllmAutoWarmup,
   setWebllmEnabled,
 } from "~/lib/domains/translation/settings-store";
+import { switchPreferredWebllmModel } from "~/lib/support/observability/runtime-actions";
 import type { AppSettingsSummary } from "./app-settings-types";
 import {
   getCachedLmStudioEndpointInspection,
@@ -235,8 +236,6 @@ export async function savePreferredWebllmModelValue(
   preferredWebllmModel: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    const { switchPreferredWebllmModel } =
-      await import("~/lib/support/observability/runtime-actions");
     await switchPreferredWebllmModel(preferredWebllmModel);
   });
 }

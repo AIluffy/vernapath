@@ -16,6 +16,10 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
+import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 import { createLogger } from "~/lib/support/shared/logger";
 
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/api/v1";
@@ -28,8 +32,6 @@ function normalizeConfiguredValue(value?: string): string | undefined {
 }
 
 async function getLmStudioProviderSettings() {
-  const { getProviderSettingsEntry, getTranslationSettings } =
-    await import("~/lib/domains/translation/settings-store");
   return getProviderSettingsEntry(await getTranslationSettings(), "lmstudio");
 }
 

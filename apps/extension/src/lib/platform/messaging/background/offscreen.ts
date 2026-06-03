@@ -1,14 +1,24 @@
 import { runOffscreenTask } from "~/lib/platform/browser/offscreen";
-import {
-  dispatchExecutionProviderTask,
-  dispatchExecutionTranslate,
-  dispatchExecutionTranslateBatch,
-} from "~/lib/support/execution-providers/dispatcher";
 import { recordRuntimeFailure, recordRuntimeSuccess } from "~/lib/platform/runtime/mode-manager";
 import { createLogger } from "~/lib/support/shared/logger";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
 
 const logger = createLogger("background-offscreen");
+
+type ExecutionDispatcherModule = typeof import("~/lib/support/execution-providers/dispatcher");
+
+let executionDispatcherModulePromise: Promise<ExecutionDispatcherModule> | undefined;
+
+function loadExecutionDispatcher(): Promise<ExecutionDispatcherModule> {
+  executionDispatcherModulePromise ??= import("~/lib/support/execution-providers/dispatcher").catch(
+    (error: unknown) => {
+      executionDispatcherModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return executionDispatcherModulePromise;
+}
 
 export function canHandleOffscreenBackgroundMessage(
   message: ExtensionMessage,
@@ -29,6 +39,7 @@ export async function handleOffscreenBackgroundMessage(
             transport: message.payload.providerContext?.transport,
           });
         }
+        const { dispatchExecutionProviderTask } = await loadExecutionDispatcher();
         const result = await dispatchExecutionProviderTask(
           message.payload.providerTask,
           message.payload.providerId,
@@ -51,6 +62,7 @@ export async function handleOffscreenBackgroundMessage(
           targetLanguage: message.payload.targetLanguage,
           textLength: message.payload.text.length,
         });
+        const { dispatchExecutionTranslate } = await loadExecutionDispatcher();
         const result = await dispatchExecutionTranslate(
           {
             providerId: message.payload.providerId,
@@ -77,6 +89,7 @@ export async function handleOffscreenBackgroundMessage(
           targetLanguage: message.payload.targetLanguage,
           textCount: message.payload.texts.length,
         });
+        const { dispatchExecutionTranslateBatch } = await loadExecutionDispatcher();
         const result = await dispatchExecutionTranslateBatch(
           {
             providerId: message.payload.providerId,

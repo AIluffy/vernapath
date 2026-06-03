@@ -1,5 +1,4 @@
 import { getAiProviderCredentials } from "~/lib/domains/ai/credentials";
-import { inspectOllamaEndpoint } from "~/lib/domains/ai/providers/ollama";
 import { listLmStudioModels } from "~/lib/domains/ai/providers/lmstudio-models";
 import type { ExtensionMessage, ExtensionResponse } from "~/lib/platform/messaging/protocol";
 import {
@@ -8,6 +7,20 @@ import {
 } from "~/lib/domains/translation/settings-store";
 
 type ProviderModelsMessage = Extract<ExtensionMessage, { type: "provider.models" }>;
+type OllamaProviderModule = typeof import("~/lib/domains/ai/providers/ollama");
+
+let ollamaProviderModulePromise: Promise<OllamaProviderModule> | undefined;
+
+function loadOllamaProviderModule(): Promise<OllamaProviderModule> {
+  ollamaProviderModulePromise ??= import("~/lib/domains/ai/providers/ollama").catch(
+    (error: unknown) => {
+      ollamaProviderModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return ollamaProviderModulePromise;
+}
 
 export function canHandleProviderModelsBackgroundMessage(
   message: ExtensionMessage,
@@ -38,6 +51,7 @@ export async function handleProviderModelsBackgroundMessage(
   }
 
   const baseUrl = message.payload.baseUrl ?? settings.ollamaBaseUrl;
+  const { inspectOllamaEndpoint } = await loadOllamaProviderModule();
   const inspection = await inspectOllamaEndpoint(baseUrl);
 
   return {

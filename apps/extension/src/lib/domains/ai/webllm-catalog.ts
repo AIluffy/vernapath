@@ -39,6 +39,8 @@ type WebLlmModule = {
   prebuiltAppConfig: WebLlmPrebuiltAppConfig;
 };
 
+let prebuiltModelRecordsPromise: Promise<WebLlmPrebuiltModelRecord[]> | undefined;
+
 const PINNED_BROWSER_MODEL_OPTIONS: WebLlmModelOption[] = [
   {
     value: GEMINI_NANO_WEBLLM_MODEL,
@@ -63,8 +65,14 @@ function extractFamily(modelId: string): string {
 }
 
 async function loadPrebuiltModelRecords(): Promise<WebLlmPrebuiltModelRecord[]> {
-  const { prebuiltAppConfig } = (await import("@mlc-ai/web-llm")) as WebLlmModule;
-  return prebuiltAppConfig.model_list;
+  prebuiltModelRecordsPromise ??= import("@mlc-ai/web-llm")
+    .then((module) => (module as WebLlmModule).prebuiltAppConfig.model_list)
+    .catch((error: unknown) => {
+      prebuiltModelRecordsPromise = undefined;
+      throw error;
+    });
+
+  return prebuiltModelRecordsPromise;
 }
 
 function toWebLlmModelOption(model: WebLlmPrebuiltModelRecord): WebLlmModelOption {

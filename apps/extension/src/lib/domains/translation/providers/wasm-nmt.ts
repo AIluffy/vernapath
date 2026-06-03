@@ -17,8 +17,18 @@ if (!WASM_NMT_DEFINITION) {
 }
 const WASM_NMT_META = WASM_NMT_DEFINITION.meta;
 
-async function loadWasmNmtRuntime() {
-  return import("~/lib/domains/translation/providers/wasm-nmt-runtime");
+type WasmNmtRuntimeModule = typeof import("~/lib/domains/translation/providers/wasm-nmt-runtime");
+
+let wasmNmtRuntimeModulePromise: Promise<WasmNmtRuntimeModule> | undefined;
+
+function loadWasmNmtRuntime(): Promise<WasmNmtRuntimeModule> {
+  wasmNmtRuntimeModulePromise ??=
+    import("~/lib/domains/translation/providers/wasm-nmt-runtime").catch((error: unknown) => {
+      wasmNmtRuntimeModulePromise = undefined;
+      throw error;
+    });
+
+  return wasmNmtRuntimeModulePromise;
 }
 
 function getStatusDetail(state: StoredWasmNmtRuntimeState): string {

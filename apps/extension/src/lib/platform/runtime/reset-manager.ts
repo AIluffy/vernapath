@@ -13,14 +13,40 @@ import {
   clearStoredTabSessionStates,
 } from "~/lib/platform/storage/state";
 
+type WasmNmtRuntimeModule = typeof import("~/lib/domains/translation/providers/wasm-nmt-runtime");
+type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
+
+let wasmNmtRuntimeModulePromise: Promise<WasmNmtRuntimeModule> | undefined;
+let webLlmRuntimeModulePromise: Promise<WebLlmRuntimeModule> | undefined;
+
+function loadWasmNmtRuntime(): Promise<WasmNmtRuntimeModule> {
+  wasmNmtRuntimeModulePromise ??=
+    import("~/lib/domains/translation/providers/wasm-nmt-runtime").catch((error: unknown) => {
+      wasmNmtRuntimeModulePromise = undefined;
+      throw error;
+    });
+
+  return wasmNmtRuntimeModulePromise;
+}
+
+function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
+  webLlmRuntimeModulePromise ??= import("~/lib/domains/ai/runtime/webllm-runtime").catch(
+    (error: unknown) => {
+      webLlmRuntimeModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return webLlmRuntimeModulePromise;
+}
+
 async function clearWasmNmtRuntimeCaches(): Promise<void> {
-  const { clearRuntimeCaches } =
-    await import("~/lib/domains/translation/providers/wasm-nmt-runtime");
+  const { clearRuntimeCaches } = await loadWasmNmtRuntime();
   await clearRuntimeCaches();
 }
 
-async function unloadWebLlmRuntime(): Promise<void> {
-  const { unloadWebLlmRuntime } = await import("~/lib/domains/ai/runtime/webllm-runtime");
+async function unloadWebLlmProviderRuntime(): Promise<void> {
+  const { unloadWebLlmRuntime } = await loadWebLlmRuntime();
   await unloadWebLlmRuntime();
 }
 
@@ -48,7 +74,7 @@ export async function resetCaches(): Promise<void> {
 }
 
 export async function resetProviderStates(): Promise<void> {
-  await Promise.allSettled([unloadWebLlmRuntime(), clearWasmNmtRuntimeCaches()]);
+  await Promise.allSettled([unloadWebLlmProviderRuntime(), clearWasmNmtRuntimeCaches()]);
   await clearStoredProviderStates();
   await resetRuntimeModeState();
   await clearStoredTabSessionStates();

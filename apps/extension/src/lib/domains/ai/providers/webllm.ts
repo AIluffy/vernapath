@@ -14,6 +14,10 @@ import {
   DEFAULT_WEBLLM_TRANSLATION_PROMPT,
   GEMINI_NANO_WEBLLM_MODEL,
 } from "~/lib/domains/translation/provider-definitions";
+import {
+  getTranslationSettings,
+  setPreferredWebllmModel,
+} from "~/lib/domains/translation/settings-store";
 import { createTranslationSystemPrompt, createTranslationUserMessage } from "./translation-prompt";
 
 type WebLlmRuntimeModule = typeof import("~/lib/domains/ai/runtime/webllm-runtime");
@@ -21,26 +25,47 @@ type WebLlmOffscreenHostModule = typeof import("~/lib/domains/ai/runtime/webllm-
 type BrowserAiGeminiNanoRuntimeModule =
   typeof import("~/lib/domains/ai/runtime/browser-ai-gemini-nano");
 
+let webLlmRuntimeModulePromise: Promise<WebLlmRuntimeModule> | undefined;
+let webLlmOffscreenHostModulePromise: Promise<WebLlmOffscreenHostModule> | undefined;
+let browserAiGeminiNanoRuntimeModulePromise: Promise<BrowserAiGeminiNanoRuntimeModule> | undefined;
+
 async function getWebLlmTranslationSettings() {
-  const { getTranslationSettings } = await import("~/lib/domains/translation/settings-store");
   return getTranslationSettings();
 }
 
 async function setPreferredWebLlmModelSetting(model: string): Promise<void> {
-  const { setPreferredWebllmModel } = await import("~/lib/domains/translation/settings-store");
   await setPreferredWebllmModel(model);
 }
 
-async function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
-  return import("~/lib/domains/ai/runtime/webllm-runtime");
+function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
+  webLlmRuntimeModulePromise ??= import("~/lib/domains/ai/runtime/webllm-runtime").catch(
+    (error: unknown) => {
+      webLlmRuntimeModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return webLlmRuntimeModulePromise;
 }
 
-async function loadWebLlmOffscreenHost(): Promise<WebLlmOffscreenHostModule> {
-  return import("~/lib/domains/ai/runtime/webllm-offscreen-host");
+function loadWebLlmOffscreenHost(): Promise<WebLlmOffscreenHostModule> {
+  webLlmOffscreenHostModulePromise ??=
+    import("~/lib/domains/ai/runtime/webllm-offscreen-host").catch((error: unknown) => {
+      webLlmOffscreenHostModulePromise = undefined;
+      throw error;
+    });
+
+  return webLlmOffscreenHostModulePromise;
 }
 
-async function loadBrowserAiGeminiNanoRuntime(): Promise<BrowserAiGeminiNanoRuntimeModule> {
-  return import("~/lib/domains/ai/runtime/browser-ai-gemini-nano");
+function loadBrowserAiGeminiNanoRuntime(): Promise<BrowserAiGeminiNanoRuntimeModule> {
+  browserAiGeminiNanoRuntimeModulePromise ??=
+    import("~/lib/domains/ai/runtime/browser-ai-gemini-nano").catch((error: unknown) => {
+      browserAiGeminiNanoRuntimeModulePromise = undefined;
+      throw error;
+    });
+
+  return browserAiGeminiNanoRuntimeModulePromise;
 }
 
 function isOffscreenHost(input?: AiProviderExecutionContext): boolean {

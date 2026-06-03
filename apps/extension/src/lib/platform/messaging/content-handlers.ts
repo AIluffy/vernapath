@@ -1,7 +1,3 @@
-import {
-  DEFAULT_FALLBACK_LANGUAGE_CODES,
-  resolveLanguageEntries,
-} from "~/lib/domains/language/orchestrator";
 import { createLogger } from "~/lib/support/shared/logger";
 import { getRuntimePolicySettings } from "~/lib/support/runtime-policy";
 import type { PageTranslationDomSession } from "~/lib/domains/translation/dom/engine";
@@ -17,20 +13,57 @@ const statusListeners = new Set<(payload: LanguageStatusMessage["payload"]) => v
 let handlersRegistered = false;
 let activeTranslationSession: PageTranslationDomSession | null = null;
 
-async function loadLanguageOrchestrator() {
-  return import("~/lib/domains/language/orchestrator");
+type LanguageOrchestratorModule = typeof import("~/lib/domains/language/orchestrator");
+type LanguageResolverModule = typeof import("~/lib/domains/language/resolver");
+type RecipeCacheModule = typeof import("~/lib/domains/language/recipe-cache");
+type TranslationPipelineModule = typeof import("~/lib/domains/translation/pipeline");
+
+interface ContentHandlerModules {
+  languageOrchestrator: LanguageOrchestratorModule;
+  languageResolver: LanguageResolverModule;
 }
 
-async function loadLanguageResolver() {
-  return import("~/lib/domains/language/resolver");
+let contentHandlerModulesPromise: Promise<ContentHandlerModules> | undefined;
+let recipeCacheModulePromise: Promise<RecipeCacheModule> | undefined;
+let translationPipelineModulePromise: Promise<TranslationPipelineModule> | undefined;
+
+function loadContentHandlerModules(): Promise<ContentHandlerModules> {
+  contentHandlerModulesPromise ??= Promise.all([
+    import("~/lib/domains/language/orchestrator"),
+    import("~/lib/domains/language/resolver"),
+  ])
+    .then(([languageOrchestrator, languageResolver]) => ({
+      languageOrchestrator,
+      languageResolver,
+    }))
+    .catch((error: unknown) => {
+      contentHandlerModulesPromise = undefined;
+      throw error;
+    });
+
+  return contentHandlerModulesPromise;
 }
 
-async function loadRecipeCache() {
-  return import("~/lib/domains/language/recipe-cache");
+function loadRecipeCacheModule(): Promise<RecipeCacheModule> {
+  recipeCacheModulePromise ??= import("~/lib/domains/language/recipe-cache").catch(
+    (error: unknown) => {
+      recipeCacheModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return recipeCacheModulePromise;
 }
 
-async function loadTranslationPipeline() {
-  return import("~/lib/domains/translation/pipeline");
+function loadTranslationPipelineModule(): Promise<TranslationPipelineModule> {
+  translationPipelineModulePromise ??= import("~/lib/domains/translation/pipeline").catch(
+    (error: unknown) => {
+      translationPipelineModulePromise = undefined;
+      throw error;
+    },
+  );
+
+  return translationPipelineModulePromise;
 }
 
 export function subscribeLanguageStatus(
@@ -67,23 +100,30 @@ export function registerContentHandlers(): void {
       if (message.type === "language.resolve.local") {
         void getRuntimePolicySettings()
           .then(async (settings) => {
-            const { resolveSiteLanguageCapability } = await loadLanguageResolver();
+            const { languageOrchestrator, languageResolver } = await loadContentHandlerModules();
+            const { DEFAULT_FALLBACK_LANGUAGE_CODES, resolveLanguageEntries } =
+              languageOrchestrator;
+            const { resolveSiteLanguageCapability } = languageResolver;
 
-            return resolveSiteLanguageCapability(document, window.location.href, {
+            const capability = await resolveSiteLanguageCapability(document, window.location.href, {
               tabId: message.payload?.tabId,
               useRecipeCache: message.payload?.useRecipeCache ?? settings.recipeCacheEnabled,
               settings,
               forceFresh: message.payload?.forceFresh,
               suppressPersistence: message.payload?.suppressPersistence,
             });
+            return {
+              capability,
+              entries: resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
+            };
           })
-          .then((capability) => {
+          .then(({ capability, entries }) => {
             sendResponse({
               ok: true,
               type: "language.resolve.local",
               data: {
                 capability,
-                entries: resolveLanguageEntries(capability, [...DEFAULT_FALLBACK_LANGUAGE_CODES]),
+                entries,
               },
             });
           })
@@ -100,16 +140,22 @@ export function registerContentHandlers(): void {
       if (message.type === "language.switch.local") {
         void getRuntimePolicySettings()
           .then(async (settings) => {
-            const { switchPageLanguage } = await loadLanguageOrchestrator();
-            return switchPageLanguage(
+            const { languageOrchestrator } = await loadContentHandlerModules();
+            const nativeResult = await languageOrchestrator.switchPageLanguage(
               message.payload.targetLanguage,
               document,
               window.location.href,
               settings.recipeCacheEnabled,
               settings,
             );
+            return {
+              nativeResult,
+              entries: languageOrchestrator.resolveLanguageEntries(nativeResult.capability, [
+                ...languageOrchestrator.DEFAULT_FALLBACK_LANGUAGE_CODES,
+              ]),
+            };
           })
-          .then((nativeResult) => {
+          .then(({ nativeResult, entries }) => {
             sendResponse({
               ok: true,
               type: "language.switch.local",
@@ -120,9 +166,7 @@ export function registerContentHandlers(): void {
                     : "failed",
                 targetLanguage: nativeResult.targetLanguage,
                 capability: nativeResult.capability,
-                entries: resolveLanguageEntries(nativeResult.capability, [
-                  ...DEFAULT_FALLBACK_LANGUAGE_CODES,
-                ]),
+                entries,
                 nativeResult,
               },
             });
@@ -148,16 +192,17 @@ export function registerContentHandlers(): void {
               await restoreActiveTranslationSession();
             }
             const settings = await getRuntimePolicySettings();
-            const { runTranslationPipeline } = await loadTranslationPipeline();
+            const [{ languageOrchestrator, languageResolver }, { runTranslationPipeline }] =
+              await Promise.all([loadContentHandlerModules(), loadTranslationPipelineModule()]);
+            const { DEFAULT_FALLBACK_LANGUAGE_CODES, resolveLanguageEntries } =
+              languageOrchestrator;
+            const { resolveSiteLanguageCapability } = languageResolver;
             const capability =
               message.payload.resolvedCapability ??
-              (await (async () => {
-                const { resolveSiteLanguageCapability } = await loadLanguageResolver();
-                return resolveSiteLanguageCapability(document, window.location.href, {
-                  useRecipeCache: settings.recipeCacheEnabled,
-                  settings,
-                });
-              })());
+              (await resolveSiteLanguageCapability(document, window.location.href, {
+                useRecipeCache: settings.recipeCacheEnabled,
+                settings,
+              }));
             const sourceLanguage =
               message.payload.sourceLanguage ??
               resolveLanguagePreference({
@@ -243,9 +288,11 @@ export function registerContentHandlers(): void {
       if (message.type === "recipe.promote.local") {
         void getRuntimePolicySettings()
           .then(async (settings) => {
-            const { resolveSiteLanguageCapability, collectDetectionProbes } =
-              await loadLanguageResolver();
-            const { promoteRecipeToVerified } = await loadRecipeCache();
+            const [{ languageOrchestrator, languageResolver }, { promoteRecipeToVerified }] =
+              await Promise.all([loadContentHandlerModules(), loadRecipeCacheModule()]);
+            const { DEFAULT_FALLBACK_LANGUAGE_CODES, resolveLanguageEntries } =
+              languageOrchestrator;
+            const { resolveSiteLanguageCapability, collectDetectionProbes } = languageResolver;
             const capability = await resolveSiteLanguageCapability(document, window.location.href, {
               useRecipeCache: settings.recipeCacheEnabled,
               settings,
@@ -295,5 +342,8 @@ export function registerContentHandlers(): void {
   );
 
   handlersRegistered = true;
+  void loadContentHandlerModules().catch((error: unknown) => {
+    logger.warn("Failed to preload core content handler modules", { error });
+  });
   logger.debug("Content handlers ready");
 }

@@ -16,6 +16,7 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
+import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { createLogger } from "~/lib/support/shared/logger";
 
@@ -34,7 +35,6 @@ async function getOllamaTranslationSettings(): Promise<{
   preferredOllamaModel: string;
   contextWindow?: number;
 }> {
-  const { getTranslationSettings } = await import("~/lib/domains/translation/settings-store");
   const settings = await getTranslationSettings();
   return {
     ollamaBaseUrl: settings.ollamaBaseUrl,
