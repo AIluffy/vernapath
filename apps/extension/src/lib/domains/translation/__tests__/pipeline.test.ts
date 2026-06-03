@@ -28,6 +28,15 @@ vi.mock("~/lib/support/shared/metrics", () => ({
   recordTranslationPerformanceSample: mocks.recordTranslationPerformanceSample,
 }));
 
+vi.mock("~/lib/support/shared/logger", () => ({
+  createLogger: () => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  }),
+}));
+
 import { runTranslationPipeline } from "../pipeline";
 
 describe("runTranslationPipeline", () => {

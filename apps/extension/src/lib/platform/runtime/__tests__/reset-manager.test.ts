@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   clearStoredTabSessionStates: vi.fn(),
   clearWasmRuntimeCaches: vi.fn(),
   unloadWebLlmRuntime: vi.fn(),
-  storageLocalGet: vi.fn(),
-  storageLocalSet: vi.fn(),
+  settingsGetValue: vi.fn(),
+  settingsSetValue: vi.fn(),
 }));
 
 vi.mock("~/lib/domains/language/capability-cache", () => ({
@@ -58,14 +58,12 @@ vi.mock("~/lib/domains/ai/runtime/webllm-runtime", () => ({
   unloadWebLlmRuntime: mocks.unloadWebLlmRuntime,
 }));
 
-vi.mock("~/lib/platform/storage/local", () => ({
-  storageLocalGet: mocks.storageLocalGet,
-  storageLocalSet: mocks.storageLocalSet,
-}));
-
-vi.mock("~/lib/platform/storage/keys", () => ({
-  STORAGE_KEYS: {
-    settings: "settings",
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    settings: {
+      getValue: mocks.settingsGetValue,
+      setValue: mocks.settingsSetValue,
+    },
   },
 }));
 
@@ -115,12 +113,10 @@ describe("reset manager", () => {
         enabledProviders: ["gateway"],
       },
     };
-    mocks.storageLocalGet.mockImplementation(async () => ({ settings: storedSettings }));
-    mocks.storageLocalSet.mockImplementation(
-      async ({ settings }: { settings: Record<string, unknown> }) => {
-        storedSettings = settings;
-      },
-    );
+    mocks.settingsGetValue.mockImplementation(async () => storedSettings);
+    mocks.settingsSetValue.mockImplementation(async (settings: Record<string, unknown>) => {
+      storedSettings = settings;
+    });
   });
 
   it("resets base, translation, and ai settings stores", async () => {
@@ -139,6 +135,6 @@ describe("reset manager", () => {
       expectedTranslationSettings.fallbackTranslation,
     );
     expect(storedSettings.ai).toEqual(DEFAULT_AI_SETTINGS);
-    expect(mocks.storageLocalSet).toHaveBeenCalledTimes(1);
+    expect(mocks.settingsSetValue).toHaveBeenCalledTimes(1);
   });
 });

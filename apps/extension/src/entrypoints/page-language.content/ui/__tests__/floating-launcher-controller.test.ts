@@ -14,8 +14,8 @@ const mocks = vi.hoisted(() => ({
   setExclusiveFallbackProvider: vi.fn(),
   setFallbackProviderConfigField: vi.fn(),
   setNativeFirst: vi.fn(),
-  addStorageListener: vi.fn(),
-  removeStorageListener: vi.fn(),
+  watchSettings: vi.fn(() => vi.fn()),
+  watchState: vi.fn(() => vi.fn()),
 }));
 
 vi.mock("~/lib/support/app-settings-snapshot", () => ({
@@ -26,6 +26,17 @@ vi.mock("~/lib/platform/storage/state", () => ({
   getStoredWasmNmtRuntimeState: mocks.getStoredWasmNmtRuntimeState,
   getStoredWebLlmCachedModels: mocks.getStoredWebLlmCachedModels,
   getStoredWebLlmRuntimeState: mocks.getStoredWebLlmRuntimeState,
+}));
+
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    settings: {
+      watch: mocks.watchSettings,
+    },
+    state: {
+      watch: mocks.watchState,
+    },
+  },
 }));
 
 vi.mock("~/lib/platform/messaging/rpc", () => ({
@@ -103,12 +114,7 @@ describe("floating launcher controller", () => {
       },
     });
     vi.stubGlobal("browser", {
-      storage: {
-        onChanged: {
-          addListener: mocks.addStorageListener,
-          removeListener: mocks.removeStorageListener,
-        },
-      },
+      runtime: {},
     });
     vi.stubGlobal("$state", <T>(value: T) => value);
     vi.stubGlobal(
@@ -184,12 +190,7 @@ describe("production language controller", () => {
       },
     });
     vi.stubGlobal("browser", {
-      storage: {
-        onChanged: {
-          addListener: mocks.addStorageListener,
-          removeListener: mocks.removeStorageListener,
-        },
-      },
+      runtime: {},
     });
     vi.stubGlobal("$state", <T>(value: T) => value);
     vi.stubGlobal(

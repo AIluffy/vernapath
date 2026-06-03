@@ -11,8 +11,7 @@ import { getAiHealthStore } from "~/lib/domains/ai/health";
 import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import { fetchWithTimeout } from "~/lib/domains/ai/runtime/healthcheck";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 
 const MODELS_DEV_CATALOG_URL = "https://models.dev/api.json";
 const DEFAULT_CATALOG_MAX_AGE_HOURS = 24;
@@ -251,8 +250,7 @@ function createCustomProviderCatalogEntry(
 }
 
 async function getStoredAiCatalogSnapshot(): Promise<StoredModelsDevCatalog | null> {
-  const stored = await storageLocalGet<StoredModelsDevCatalog>(STORAGE_KEYS.aiCatalog);
-  const snapshot = stored[STORAGE_KEYS.aiCatalog] as StoredModelsDevCatalog | undefined;
+  const snapshot = await STORAGE_ITEMS.aiCatalog.getValue();
   if (!snapshot?.providers || !snapshot?.updatedAt) {
     return null;
   }
@@ -261,9 +259,7 @@ async function getStoredAiCatalogSnapshot(): Promise<StoredModelsDevCatalog | nu
 }
 
 async function setStoredAiCatalogSnapshot(snapshot: StoredModelsDevCatalog): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.aiCatalog]: snapshot,
-  });
+  await STORAGE_ITEMS.aiCatalog.setValue(snapshot);
 }
 
 function isCatalogFresh(updatedAt: string, maxAgeHours: number): boolean {

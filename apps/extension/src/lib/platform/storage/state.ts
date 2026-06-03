@@ -12,11 +12,8 @@ import type { MetricsSnapshot } from "~/lib/support/shared/metrics";
 import type { RuntimeLogEvent } from "~/lib/support/shared/logger";
 import type { TabRuntimeSessionState } from "~/lib/platform/runtime/session-state";
 import type { RuntimeModeState } from "~/lib/platform/runtime/mode-manager";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 import {
-  storageLocalGet,
-  storageLocalRemove,
-  storageLocalSet,
   shouldProxySharedStateMutation,
   updateExtensionStateViaProxy,
 } from "~/lib/platform/storage/local";
@@ -102,11 +99,11 @@ function normalizeStoredWebLlmRuntimeState(snapshot: unknown): StoredWebLlmRunti
 }
 
 export async function getExtensionState(): Promise<ExtensionState> {
-  const stored = await storageLocalGet<ExtensionState>(STORAGE_KEYS.state);
+  const stored = await STORAGE_ITEMS.state.getValue();
 
   return {
     ...DEFAULT_EXTENSION_STATE,
-    ...(stored[STORAGE_KEYS.state] as Partial<ExtensionState> | undefined),
+    ...(stored as Partial<ExtensionState> | undefined),
   };
 }
 
@@ -116,9 +113,7 @@ async function updateExtensionStateDirect(patch: Partial<ExtensionState>): Promi
     ...patch,
   };
 
-  await storageLocalSet({
-    [STORAGE_KEYS.state]: nextState,
-  });
+  await STORAGE_ITEMS.state.setValue(nextState);
 
   return nextState;
 }
@@ -239,37 +234,23 @@ export async function dismissDashboardNotice(
 export async function getStoredCapabilityCache(): Promise<
   Record<string, CachedSiteCapabilityEntry>
 > {
-  const stored = await storageLocalGet<Record<string, CachedSiteCapabilityEntry>>(
-    STORAGE_KEYS.capabilityCache,
-  );
-  return (
-    (stored[STORAGE_KEYS.capabilityCache] as
-      | Record<string, CachedSiteCapabilityEntry>
-      | undefined) ?? {}
-  );
+  return (await STORAGE_ITEMS.capabilityCache.getValue()) ?? {};
 }
 
 export async function setStoredCapabilityCache(
   capabilityCache: Record<string, CachedSiteCapabilityEntry>,
 ): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.capabilityCache]: capabilityCache,
-  });
+  await STORAGE_ITEMS.capabilityCache.setValue(capabilityCache);
 }
 
 export async function getStoredRecipeCache(): Promise<Record<string, SiteLanguageRecipe>> {
-  const stored = await storageLocalGet<Record<string, SiteLanguageRecipe>>(
-    STORAGE_KEYS.recipeCache,
-  );
-  return (stored[STORAGE_KEYS.recipeCache] as Record<string, SiteLanguageRecipe> | undefined) ?? {};
+  return (await STORAGE_ITEMS.recipeCache.getValue()) ?? {};
 }
 
 export async function setStoredRecipeCache(
   recipeCache: Record<string, SiteLanguageRecipe>,
 ): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.recipeCache]: recipeCache,
-  });
+  await STORAGE_ITEMS.recipeCache.setValue(recipeCache);
 }
 
 export async function getStoredWebLlmRuntimeState(): Promise<StoredWebLlmRuntimeState | null> {
@@ -314,66 +295,43 @@ export async function setStoredWasmNmtRuntimeState(
 export async function getStoredTranslationCache(): Promise<
   Record<string, CachedTranslationResultEntry>
 > {
-  const stored = await storageLocalGet<Record<string, CachedTranslationResultEntry>>(
-    STORAGE_KEYS.translationCache,
-  );
-  return (
-    (stored[STORAGE_KEYS.translationCache] as
-      | Record<string, CachedTranslationResultEntry>
-      | undefined) ?? {}
-  );
+  return (await STORAGE_ITEMS.translationCache.getValue()) ?? {};
 }
 
 export async function setStoredTranslationCache(
   translationCache: Record<string, CachedTranslationResultEntry>,
 ): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.translationCache]: translationCache,
-  });
+  await STORAGE_ITEMS.translationCache.setValue(translationCache);
 }
 
 export async function getStoredMetrics(): Promise<MetricsSnapshot | null> {
-  const stored = await storageLocalGet<MetricsSnapshot>(STORAGE_KEYS.metrics);
-  return (stored[STORAGE_KEYS.metrics] as MetricsSnapshot | undefined) ?? null;
+  return await STORAGE_ITEMS.metrics.getValue();
 }
 
 export async function setStoredMetrics(metrics: MetricsSnapshot): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.metrics]: metrics,
-  });
+  await STORAGE_ITEMS.metrics.setValue(metrics);
 }
 
 export async function getStoredRecentLogs(): Promise<RuntimeLogEvent[]> {
-  const stored = await storageLocalGet<RuntimeLogEvent[]>(STORAGE_KEYS.logs);
-  return (stored[STORAGE_KEYS.logs] as RuntimeLogEvent[] | undefined) ?? [];
+  return (await STORAGE_ITEMS.logs.getValue()) ?? [];
 }
 
 export async function setStoredRecentLogs(logs: RuntimeLogEvent[]): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.logs]: logs,
-  });
+  await STORAGE_ITEMS.logs.setValue(logs);
 }
 
 export async function getStoredTabSessionStates(): Promise<Record<string, TabRuntimeSessionState>> {
-  const stored = await storageLocalGet<Record<string, TabRuntimeSessionState>>(
-    STORAGE_KEYS.tabSessionState,
-  );
-  return (
-    (stored[STORAGE_KEYS.tabSessionState] as Record<string, TabRuntimeSessionState> | undefined) ??
-    {}
-  );
+  return (await STORAGE_ITEMS.tabSessionState.getValue()) ?? {};
 }
 
 export async function setStoredTabSessionStates(
   sessions: Record<string, TabRuntimeSessionState>,
 ): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.tabSessionState]: sessions,
-  });
+  await STORAGE_ITEMS.tabSessionState.setValue(sessions);
 }
 
 export async function clearStoredTabSessionStates(): Promise<void> {
-  await storageLocalRemove(STORAGE_KEYS.tabSessionState);
+  await STORAGE_ITEMS.tabSessionState.removeValue();
 }
 
 export async function clearStoredProviderStates(): Promise<ExtensionState> {

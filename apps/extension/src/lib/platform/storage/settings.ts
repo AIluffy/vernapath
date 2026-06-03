@@ -1,13 +1,9 @@
-import { STORAGE_KEYS } from "./keys";
-import { storageLocalGet, storageLocalSet } from "./local";
+import { STORAGE_ITEMS } from "./items";
 
 export async function getStoredSettings<TSettings>(): Promise<Partial<TSettings> | undefined> {
-  const stored = await storageLocalGet<Partial<TSettings>>(STORAGE_KEYS.settings);
-  return stored[STORAGE_KEYS.settings];
+  return ((await STORAGE_ITEMS.settings.getValue()) as Partial<TSettings> | null) ?? undefined;
 }
 
 export async function setStoredSettings<TSettings>(settings: TSettings): Promise<void> {
-  await storageLocalSet({
-    [STORAGE_KEYS.settings]: settings,
-  });
+  await STORAGE_ITEMS.settings.setValue(settings as Record<string, unknown>);
 }

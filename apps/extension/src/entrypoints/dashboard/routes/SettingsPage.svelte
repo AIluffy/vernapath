@@ -12,7 +12,7 @@
   import CacheSection from "../components/settings/CacheSection.svelte";
   import DiagnosticsSection from "../components/settings/DiagnosticsSection.svelte";
   import ProviderWorkspaceSection from "../components/settings/ProviderWorkspaceSection.svelte";
-  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
   import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
@@ -35,7 +35,6 @@
     i18n?: DashboardTranslator;
   }
 
-  type StorageChangeMap = Record<string, { oldValue?: unknown; newValue?: unknown }>;
   type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
   const WEBLLM_CONNECT_ACTION_LABEL = "WebLLM connect";
 
@@ -132,23 +131,6 @@
     });
   }
 
-  function hasSummaryStorageChange(changes: StorageChangeMap) {
-    if (
-      STORAGE_KEYS.settings in changes ||
-      STORAGE_KEYS.aiCatalog in changes ||
-      STORAGE_KEYS.aiCredentials in changes ||
-      STORAGE_KEYS.aiHealth in changes
-    ) {
-      return true;
-    }
-
-    const stateChange = changes[STORAGE_KEYS.state];
-    return (
-      getRuntimeStateFingerprint(stateChange?.oldValue) !==
-      getRuntimeStateFingerprint(stateChange?.newValue)
-    );
-  }
-
   function shouldUseRawEngineError(label: string): boolean {
     return (
       label.endsWith(" local server") ||
@@ -189,16 +171,15 @@
   onMount(() => {
     void loadSummary();
 
-    const handleStorageChange = (
-      changes: StorageChangeMap,
-      areaName: string,
-    ) => {
-      if (areaName === "local" && hasSummaryStorageChange(changes)) {
+    const unwatchSettings = STORAGE_ITEMS.settings.watch(() => scheduleSummaryLoad());
+    const unwatchAiCatalog = STORAGE_ITEMS.aiCatalog.watch(() => scheduleSummaryLoad());
+    const unwatchAiCredentials = STORAGE_ITEMS.aiCredentials.watch(() => scheduleSummaryLoad());
+    const unwatchAiHealth = STORAGE_ITEMS.aiHealth.watch(() => scheduleSummaryLoad());
+    const unwatchState = STORAGE_ITEMS.state.watch((newValue, oldValue) => {
+      if (getRuntimeStateFingerprint(oldValue) !== getRuntimeStateFingerprint(newValue)) {
         scheduleSummaryLoad();
       }
-    };
-
-    browser.storage.onChanged.addListener(handleStorageChange);
+    });
     const stopTabSync = registerDashboardTabSync(() => loadSummary());
 
     return () => {
@@ -206,7 +187,11 @@
         window.clearTimeout(summaryRefreshTimer);
       }
 
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      unwatchSettings();
+      unwatchAiCatalog();
+      unwatchAiCredentials();
+      unwatchAiHealth();
+      unwatchState();
       stopTabSync();
     };
   });

@@ -12,7 +12,7 @@ import { requestLanguageResolve } from "~/lib/platform/messaging/rpc";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createLogger } from "~/lib/support/shared/logger";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 import { getSettings, type SettingsState } from "~/lib/domains/settings/store";
 import { resolveContentUiPlan } from "./content-ui-plan";
 import "./style.css";
@@ -301,15 +301,8 @@ export default defineContentScript({
       await syncUi();
     }
 
-    const handleStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
-      areaName: string,
-    ) => {
-      if (areaName !== "local" || !(STORAGE_KEYS.settings in changes)) {
-        return;
-      }
-
-      if (!changes[STORAGE_KEYS.settings]?.newValue) {
+    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
+      if (!newValue) {
         return;
       }
 
@@ -330,11 +323,10 @@ export default defineContentScript({
           void syncUi();
         }
       });
-    };
+    });
 
-    browser.storage.onChanged.addListener(handleStorageChange);
     ctx.onInvalidated(() => {
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      unwatchSettings();
       unsubscribeProgressLazyMount();
       if (mounted) {
         ui.remove();

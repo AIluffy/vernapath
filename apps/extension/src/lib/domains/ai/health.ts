@@ -1,6 +1,5 @@
 import type { AiHealthStore, AiProviderHealthSnapshot } from "~/lib/domains/ai/types";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 
 function normalizeHealthSnapshot(
   snapshot: AiProviderHealthSnapshot | undefined,
@@ -35,8 +34,7 @@ function normalizeHealthStore(store: Partial<AiHealthStore> | undefined): AiHeal
 }
 
 export async function getAiHealthStore(): Promise<AiHealthStore> {
-  const stored = await storageLocalGet<AiHealthStore>(STORAGE_KEYS.aiHealth);
-  return normalizeHealthStore(stored[STORAGE_KEYS.aiHealth] as Partial<AiHealthStore> | undefined);
+  return normalizeHealthStore((await STORAGE_ITEMS.aiHealth.getValue()) ?? undefined);
 }
 
 async function updateAiHealthStore(patch: Partial<AiHealthStore>): Promise<AiHealthStore> {
@@ -45,9 +43,7 @@ async function updateAiHealthStore(patch: Partial<AiHealthStore>): Promise<AiHea
     ...patch,
   });
 
-  await storageLocalSet({
-    [STORAGE_KEYS.aiHealth]: nextStore,
-  });
+  await STORAGE_ITEMS.aiHealth.setValue(nextStore);
 
   return nextStore;
 }

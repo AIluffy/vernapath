@@ -1,6 +1,5 @@
 import type { AiCredentialStore, AiProviderCredentialEntry } from "~/lib/domains/ai/types";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
-import { storageLocalGet, storageLocalSet } from "~/lib/platform/storage/local";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 
 function normalizeHeaders(
   headers: Record<string, string> | undefined,
@@ -100,10 +99,7 @@ function normalizeCredentialStore(
 }
 
 export async function getAiCredentialStore(): Promise<AiCredentialStore> {
-  const stored = await storageLocalGet<AiCredentialStore>(STORAGE_KEYS.aiCredentials);
-  return normalizeCredentialStore(
-    stored[STORAGE_KEYS.aiCredentials] as Partial<AiCredentialStore> | undefined,
-  );
+  return normalizeCredentialStore((await STORAGE_ITEMS.aiCredentials.getValue()) ?? undefined);
 }
 
 async function updateAiCredentialStore(
@@ -114,9 +110,7 @@ async function updateAiCredentialStore(
     ...patch,
   });
 
-  await storageLocalSet({
-    [STORAGE_KEYS.aiCredentials]: nextStore,
-  });
+  await STORAGE_ITEMS.aiCredentials.setValue(nextStore);
 
   return nextStore;
 }

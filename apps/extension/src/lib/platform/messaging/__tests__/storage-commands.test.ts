@@ -2,6 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   browserSendMessage: vi.fn(),
+  storageGetItem: vi.fn(),
+  storageSetItems: vi.fn(),
+  storageRemoveItem: vi.fn(),
+  storageRemoveItems: vi.fn(),
+}));
+
+vi.mock("wxt/utils/storage", () => ({
+  storage: {
+    getItem: mocks.storageGetItem,
+    setItems: mocks.storageSetItems,
+    removeItem: mocks.storageRemoveItem,
+    removeItems: mocks.storageRemoveItems,
+    snapshot: vi.fn(),
+    getItems: vi.fn(),
+  },
 }));
 
 describe("storage semantic commands", () => {
@@ -17,7 +32,14 @@ describe("storage semantic commands", () => {
       runtime: {
         sendMessage: mocks.browserSendMessage,
       },
+      storage: {
+        local: {},
+      },
     });
+    mocks.storageGetItem.mockResolvedValue(undefined);
+    mocks.storageSetItems.mockResolvedValue(undefined);
+    mocks.storageRemoveItem.mockResolvedValue(undefined);
+    mocks.storageRemoveItems.mockResolvedValue(undefined);
   });
 
   it("sends tab session updates through semantic commands", async () => {
@@ -84,29 +106,64 @@ describe("storage semantic commands", () => {
     });
   });
 
-  it("keeps primitive compatibility commands available", async () => {
-    const { storageLocalSet, storageLocalRemove } = await import("~/lib/platform/storage/local");
+  it("keeps primitive compatibility helpers on WXT local storage", async () => {
+    const { storageLocalGet, storageLocalSet, storageLocalRemove } =
+      await import("~/lib/platform/storage/local");
+
+    mocks.storageGetItem.mockResolvedValue({ lightweightMode: true });
 
     await storageLocalSet({ state: { lightweightMode: true } });
+    await expect(storageLocalGet("state")).resolves.toEqual({
+      state: {
+        lightweightMode: true,
+      },
+    });
     await storageLocalRemove("state");
 
-    expect(mocks.browserSendMessage).toHaveBeenNthCalledWith(1, {
-      type: "storage.local.proxy",
-      payload: {
-        operation: "set",
-        items: {
-          state: {
-            lightweightMode: true,
-          },
+    expect(mocks.storageSetItems).toHaveBeenCalledWith([
+      {
+        key: "local:state",
+        value: {
+          lightweightMode: true,
         },
       },
-    });
-    expect(mocks.browserSendMessage).toHaveBeenNthCalledWith(2, {
-      type: "storage.local.proxy",
-      payload: {
-        operation: "remove",
-        keys: "state",
+    ]);
+    expect(mocks.storageGetItem).toHaveBeenCalledWith("local:state");
+    expect(mocks.storageRemoveItem).toHaveBeenCalledWith("local:state");
+    expect(mocks.browserSendMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          operation: "set",
+        }),
+      }),
+    );
+  });
+
+  it("uses local-prefixed WXT keys while preserving raw storage keys", async () => {
+    const { storageLocalSet, storageLocalRemove } = await import("~/lib/platform/storage/local");
+
+    await storageLocalSet({
+      "page-language-switcher:state": {
+        lightweightMode: true,
       },
+      "page-language-switcher:logs": null,
     });
+    await storageLocalRemove(["page-language-switcher:state", "page-language-switcher:logs"]);
+
+    expect(mocks.storageSetItems).toHaveBeenCalledWith([
+      {
+        key: "local:page-language-switcher:state",
+        value: {
+          lightweightMode: true,
+        },
+      },
+    ]);
+    expect(mocks.storageRemoveItems).toHaveBeenNthCalledWith(1, [
+      "local:page-language-switcher:logs",
+    ]);
+    expect(mocks.storageRemoveItems).toHaveBeenNthCalledWith(2, [
+      "local:page-language-switcher:state",
+      "local:page-language-switcher:logs",
+    ]);
   });
 });

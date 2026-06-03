@@ -1,18 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  storageLocalGet: vi.fn(),
-  storageLocalSet: vi.fn(),
+  aiCredentialsGetValue: vi.fn(),
+  aiCredentialsSetValue: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/local", () => ({
-  storageLocalGet: mocks.storageLocalGet,
-  storageLocalSet: mocks.storageLocalSet,
-}));
-
-vi.mock("~/lib/platform/storage/keys", () => ({
-  STORAGE_KEYS: {
-    aiCredentials: "aiCredentials",
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    aiCredentials: {
+      getValue: mocks.aiCredentialsGetValue,
+      setValue: mocks.aiCredentialsSetValue,
+    },
   },
 }));
 
@@ -38,8 +36,8 @@ describe("OpenAI OAuth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
-    mocks.storageLocalGet.mockResolvedValue({});
-    mocks.storageLocalSet.mockResolvedValue(undefined);
+    mocks.aiCredentialsGetValue.mockResolvedValue(null);
+    mocks.aiCredentialsSetValue.mockResolvedValue(undefined);
   });
 
   it("creates a PKCE verifier and S256 challenge", async () => {
@@ -97,18 +95,16 @@ describe("OpenAI OAuth", () => {
 
     const request = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[1];
     expect(String(request.body)).toContain(`client_id=${OPENAI_OAUTH_CLIENT_ID}`);
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      aiCredentials: {
-        providers: {
-          openai: expect.objectContaining({
-            oauth: expect.objectContaining({
-              accessToken,
-              refreshToken: "refresh-token",
-              accountId: "account-123",
-            }),
-            authMode: "oauth",
+    expect(mocks.aiCredentialsSetValue).toHaveBeenCalledWith({
+      providers: {
+        openai: expect.objectContaining({
+          oauth: expect.objectContaining({
+            accessToken,
+            refreshToken: "refresh-token",
+            accountId: "account-123",
           }),
-        },
+          authMode: "oauth",
+        }),
       },
     });
   });
@@ -174,16 +170,14 @@ describe("OpenAI OAuth", () => {
         accountId: "account-refreshed",
       }),
     );
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      aiCredentials: {
-        providers: {
-          openai: expect.objectContaining({
-            oauth: expect.objectContaining({
-              accessToken: refreshedToken,
-            }),
-            authMode: "oauth",
+    expect(mocks.aiCredentialsSetValue).toHaveBeenCalledWith({
+      providers: {
+        openai: expect.objectContaining({
+          oauth: expect.objectContaining({
+            accessToken: refreshedToken,
           }),
-        },
+          authMode: "oauth",
+        }),
       },
     });
   });

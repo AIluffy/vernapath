@@ -7,7 +7,7 @@
     resolveDashboardPageRouteFromHash,
     type DashboardPageRoute,
   } from "~/lib/platform/browser/dashboard-page";
-  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
   import { getSettings, setThemePreference, type ThemePreference } from "~/lib/domains/settings/store";
   import {
     applyDocumentTheme,
@@ -88,17 +88,10 @@
       syncTheme(themePreference, event.matches);
     };
 
-    const handleStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
-      areaName: string,
-    ) => {
-      if (areaName !== "local" || !(STORAGE_KEYS.settings in changes)) {
-        return;
-      }
-
-      const nextSettings = changes[STORAGE_KEYS.settings]?.newValue as
+    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
+      const nextSettings = newValue as
         | { defaultTargetLanguage?: string; themePreference?: string }
-        | undefined;
+        | null;
 
       if (!nextSettings) {
         return;
@@ -106,16 +99,15 @@
 
       syncTheme(coerceThemePreference(nextSettings.themePreference), prefersDark);
       targetLanguage = nextSettings.defaultTargetLanguage ?? targetLanguage;
-    };
+    });
 
     window.addEventListener("hashchange", syncRoute);
     mediaQuery.addEventListener("change", handleMediaQueryChange);
-    browser.storage.onChanged.addListener(handleStorageChange);
 
     return () => {
       window.removeEventListener("hashchange", syncRoute);
       mediaQuery.removeEventListener("change", handleMediaQueryChange);
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      unwatchSettings();
     };
   });
 </script>

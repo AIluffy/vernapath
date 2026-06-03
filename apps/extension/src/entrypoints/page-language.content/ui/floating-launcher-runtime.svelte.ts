@@ -3,7 +3,7 @@ import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import { requestOffscreenTask, requestProviderModels } from "~/lib/platform/messaging/rpc";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import {
   getStoredWebLlmCachedModels,
@@ -270,29 +270,16 @@ export function createFloatingLauncherRuntimeController(options: FloatingLaunche
     void loadWebLlmState();
     void loadWasmNmtState();
 
-    const handleStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
-      areaName: string,
-    ) => {
-      if (areaName !== "local") {
-        return;
+    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
+      if (newValue) {
+        void getAppSettingsSnapshot().then(options.onSettingsChanged);
       }
-
-      if (STORAGE_KEYS.settings in changes) {
-        if (changes[STORAGE_KEYS.settings]?.newValue) {
-          void getAppSettingsSnapshot().then(options.onSettingsChanged);
-        }
-      }
-
-      if (STORAGE_KEYS.state in changes) {
-        scheduleRuntimeStateReload();
-      }
-    };
-
-    browser.storage.onChanged.addListener(handleStorageChange);
+    });
+    const unwatchState = STORAGE_ITEMS.state.watch(() => scheduleRuntimeStateReload());
 
     return () => {
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      unwatchSettings();
+      unwatchState();
       if (runtimeStateReloadTimer) {
         clearTimeout(runtimeStateReloadTimer);
         runtimeStateReloadTimer = null;

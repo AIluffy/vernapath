@@ -1,3 +1,5 @@
+import type { StorageItemKey } from "wxt/utils/storage";
+
 const STORAGE_NAMESPACE = "page-language-switcher";
 
 export const STORAGE_KEYS = {
@@ -14,3 +16,7 @@ export const STORAGE_KEYS = {
   logs: `${STORAGE_NAMESPACE}:logs`,
   tabSessionState: `${STORAGE_NAMESPACE}:tab-session-state`,
 } as const;
+
+export function createLocalStorageItemKey(key: string): StorageItemKey {
+  return `local:${key}` as StorageItemKey;
+}

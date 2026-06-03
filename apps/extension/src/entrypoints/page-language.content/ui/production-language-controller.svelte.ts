@@ -1,7 +1,7 @@
 import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
 import { subscribeLanguageStatus } from "~/lib/platform/messaging/content-handlers";
 import { requestLanguageSwitch, requestOpenDashboard } from "~/lib/platform/messaging/rpc";
-import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
 import { getStoredWasmNmtRuntimeState } from "~/lib/platform/storage/state";
 import {
   getAppSettingsSnapshot,
@@ -203,24 +203,15 @@ export function createProductionLanguageController(
 
     void getAppSettingsSnapshot().then(syncSettings);
 
-    const handleStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
-      areaName: string,
-    ) => {
-      if (areaName !== "local" || !(STORAGE_KEYS.settings in changes)) {
-        return;
-      }
-
-      if (changes[STORAGE_KEYS.settings]?.newValue) {
+    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
+      if (newValue) {
         void getAppSettingsSnapshot().then(syncSettings);
       }
-    };
-
-    browser.storage.onChanged.addListener(handleStorageChange);
+    });
 
     return () => {
       unsubscribeStatus();
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      unwatchSettings();
     };
   }
 

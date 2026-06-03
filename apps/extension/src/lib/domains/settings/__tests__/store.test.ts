@@ -1,13 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  storageLocalGet: vi.fn(),
-  storageLocalSet: vi.fn(),
-}));
-
-vi.mock("~/lib/platform/storage/local", () => ({
-  storageLocalGet: mocks.storageLocalGet,
-  storageLocalSet: mocks.storageLocalSet,
+  settingsGetValue: vi.fn(),
+  settingsSetValue: vi.fn(),
 }));
 
 vi.mock("~/app.config", () => ({
@@ -17,9 +12,12 @@ vi.mock("~/app.config", () => ({
   },
 }));
 
-vi.mock("~/lib/platform/storage/keys", () => ({
-  STORAGE_KEYS: {
-    settings: "settings",
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    settings: {
+      getValue: mocks.settingsGetValue,
+      setValue: mocks.settingsSetValue,
+    },
   },
 }));
 
@@ -29,8 +27,8 @@ describe("settings store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
-    mocks.storageLocalGet.mockResolvedValue({});
-    mocks.storageLocalSet.mockResolvedValue(undefined);
+    mocks.settingsGetValue.mockResolvedValue(null);
+    mocks.settingsSetValue.mockResolvedValue(undefined);
   });
 
   it("falls back to the app target language with native-first enabled", async () => {
@@ -61,10 +59,8 @@ describe("settings store", () => {
       languages: ["fr-CA", "en-US"],
       language: "fr-CA",
     });
-    mocks.storageLocalGet.mockResolvedValue({
-      settings: {
-        defaultTargetLanguage: "ja",
-      },
+    mocks.settingsGetValue.mockResolvedValue({
+      defaultTargetLanguage: "ja",
     });
 
     const settings = await getSettings();
@@ -73,15 +69,13 @@ describe("settings store", () => {
   });
 
   it("updates settings-owned fields and scrubs legacy mode fields", async () => {
-    mocks.storageLocalGet.mockResolvedValue({
-      settings: {
-        defaultTargetLanguage: "ja",
-        defaultMode: "balanced",
-        fallbackTranslation: {
-          mode: "auto-fallback",
-          selection: {
-            selectedProviderId: "webllm",
-          },
+    mocks.settingsGetValue.mockResolvedValue({
+      defaultTargetLanguage: "ja",
+      defaultMode: "balanced",
+      fallbackTranslation: {
+        mode: "auto-fallback",
+        selection: {
+          selectedProviderId: "webllm",
         },
       },
     });
@@ -90,7 +84,7 @@ describe("settings store", () => {
       nativeFirst: true,
     });
 
-    const storedSettings = mocks.storageLocalSet.mock.calls[0]?.[0]?.settings;
+    const storedSettings = mocks.settingsSetValue.mock.calls[0]?.[0];
     expect(storedSettings).toEqual(
       expect.objectContaining({
         defaultTargetLanguage: "ja",

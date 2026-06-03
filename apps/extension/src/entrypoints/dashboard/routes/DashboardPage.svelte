@@ -3,7 +3,7 @@
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
   import { reportSuppressedError } from "~/lib/support/shared/errors";
-  import { STORAGE_KEYS } from "~/lib/platform/storage/keys";
+  import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
   import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
@@ -553,16 +553,12 @@
     window.addEventListener("blur", stopPolling);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    const handleStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
-      areaName: string,
-    ) => {
-      if (areaName === "local" && STORAGE_KEYS.settings in changes) {
+    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
+      if (newValue) {
         void refreshSummary(true);
       }
-    };
+    });
 
-    browser.storage.onChanged.addListener(handleStorageChange);
     const stopTabSync = registerDashboardTabSync(refreshSummary);
 
     return () => {
@@ -570,7 +566,7 @@
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("blur", stopPolling);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      unwatchSettings();
       stopTabSync();
     };
   });

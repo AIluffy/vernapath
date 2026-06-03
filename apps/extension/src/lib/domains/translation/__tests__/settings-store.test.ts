@@ -1,18 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  storageLocalGet: vi.fn(),
-  storageLocalSet: vi.fn(),
+  settingsGetValue: vi.fn(),
+  settingsSetValue: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/local", () => ({
-  storageLocalGet: mocks.storageLocalGet,
-  storageLocalSet: mocks.storageLocalSet,
-}));
-
-vi.mock("~/lib/platform/storage/keys", () => ({
-  STORAGE_KEYS: {
-    settings: "settings",
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    settings: {
+      getValue: mocks.settingsGetValue,
+      setValue: mocks.settingsSetValue,
+    },
   },
 }));
 
@@ -27,8 +25,8 @@ import {
 describe("translation settings store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.storageLocalGet.mockResolvedValue({});
-    mocks.storageLocalSet.mockResolvedValue(undefined);
+    mocks.settingsGetValue.mockResolvedValue(null);
+    mocks.settingsSetValue.mockResolvedValue(undefined);
   });
 
   it("includes fallback translation defaults", async () => {
@@ -42,29 +40,29 @@ describe("translation settings store", () => {
   it("sets selectedProviderId", async () => {
     await setSelectedFallbackProvider("webllm");
 
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      settings: expect.objectContaining({
+    expect(mocks.settingsSetValue).toHaveBeenCalledWith(
+      expect.objectContaining({
         fallbackTranslation: expect.objectContaining({
           selection: expect.objectContaining({
             selectedProviderId: "webllm",
           }),
         }),
       }),
-    });
+    );
   });
 
   it("sets selectedModel", async () => {
     await setSelectedFallbackModel("llama3.2:latest");
 
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      settings: expect.objectContaining({
+    expect(mocks.settingsSetValue).toHaveBeenCalledWith(
+      expect.objectContaining({
         fallbackTranslation: expect.objectContaining({
           selection: expect.objectContaining({
             selectedModel: "llama3.2:latest",
           }),
         }),
       }),
-    });
+    );
   });
 
   it("sets provider config", async () => {
@@ -74,8 +72,8 @@ describe("translation settings store", () => {
       model: "gpt-4.1-mini",
     });
 
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      settings: expect.objectContaining({
+    expect(mocks.settingsSetValue).toHaveBeenCalledWith(
+      expect.objectContaining({
         fallbackTranslation: expect.objectContaining({
           providerConfigs: expect.objectContaining({
             gateway: expect.objectContaining({
@@ -85,6 +83,6 @@ describe("translation settings store", () => {
           }),
         }),
       }),
-    });
+    );
   });
 });

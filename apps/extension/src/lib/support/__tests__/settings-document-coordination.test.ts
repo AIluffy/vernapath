@@ -1,18 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  storageLocalGet: vi.fn(),
-  storageLocalSet: vi.fn(),
+  settingsGetValue: vi.fn(),
+  settingsSetValue: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/local", () => ({
-  storageLocalGet: mocks.storageLocalGet,
-  storageLocalSet: mocks.storageLocalSet,
-}));
-
-vi.mock("~/lib/platform/storage/keys", () => ({
-  STORAGE_KEYS: {
-    settings: "settings",
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    settings: {
+      getValue: mocks.settingsGetValue,
+      setValue: mocks.settingsSetValue,
+    },
   },
 }));
 
@@ -38,12 +36,10 @@ describe("settings document coordination", () => {
       ai: DEFAULT_AI_SETTINGS,
       ...normalizeTranslationSettings(undefined),
     };
-    mocks.storageLocalGet.mockImplementation(async () => ({ settings: storedSettings }));
-    mocks.storageLocalSet.mockImplementation(
-      async ({ settings }: { settings: Record<string, unknown> }) => {
-        storedSettings = settings;
-      },
-    );
+    mocks.settingsGetValue.mockImplementation(async () => storedSettings);
+    mocks.settingsSetValue.mockImplementation(async (settings: Record<string, unknown>) => {
+      storedSettings = settings;
+    });
   });
 
   it("preserves updates from independent settings slices that share one storage document", async () => {

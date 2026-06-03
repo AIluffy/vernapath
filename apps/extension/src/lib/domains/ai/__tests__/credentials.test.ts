@@ -1,18 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  storageLocalGet: vi.fn(),
-  storageLocalSet: vi.fn(),
+  aiCredentialsGetValue: vi.fn(),
+  aiCredentialsSetValue: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/storage/local", () => ({
-  storageLocalGet: mocks.storageLocalGet,
-  storageLocalSet: mocks.storageLocalSet,
-}));
-
-vi.mock("~/lib/platform/storage/keys", () => ({
-  STORAGE_KEYS: {
-    aiCredentials: "aiCredentials",
+vi.mock("~/lib/platform/storage/items", () => ({
+  STORAGE_ITEMS: {
+    aiCredentials: {
+      getValue: mocks.aiCredentialsGetValue,
+      setValue: mocks.aiCredentialsSetValue,
+    },
   },
 }));
 
@@ -25,25 +23,23 @@ import {
 describe("AI credentials", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.storageLocalGet.mockResolvedValue({});
-    mocks.storageLocalSet.mockResolvedValue(undefined);
+    mocks.aiCredentialsGetValue.mockResolvedValue(null);
+    mocks.aiCredentialsSetValue.mockResolvedValue(undefined);
   });
 
   it("normalizes OAuth credentials while preserving existing API key fields", async () => {
-    mocks.storageLocalGet.mockResolvedValue({
-      aiCredentials: {
-        providers: {
-          openai: {
-            apiKey: " sk-test ",
-            oauth: {
-              provider: "openai",
-              accessToken: " access-token ",
-              refreshToken: " refresh-token ",
-              expiresAt: "2026-05-31T00:00:00.000Z",
-              accountId: " account-id ",
-            },
-            authMode: "oauth",
+    mocks.aiCredentialsGetValue.mockResolvedValue({
+      providers: {
+        openai: {
+          apiKey: " sk-test ",
+          oauth: {
+            provider: "openai",
+            accessToken: " access-token ",
+            refreshToken: " refresh-token ",
+            expiresAt: "2026-05-31T00:00:00.000Z",
+            accountId: " account-id ",
           },
+          authMode: "oauth",
         },
       },
     });
@@ -67,22 +63,20 @@ describe("AI credentials", () => {
   });
 
   it("falls back to API key auth mode when stored OAuth is removed", async () => {
-    mocks.storageLocalGet.mockResolvedValue({});
+    mocks.aiCredentialsGetValue.mockResolvedValue(null);
 
     await setAiProviderCredentials("openai", {
       apiKey: "sk-test",
       authMode: "oauth",
     });
 
-    expect(mocks.storageLocalSet).toHaveBeenCalledWith({
-      aiCredentials: {
-        providers: {
-          openai: {
-            apiKey: "sk-test",
-            headers: undefined,
-            oauth: undefined,
-            authMode: "api-key",
-          },
+    expect(mocks.aiCredentialsSetValue).toHaveBeenCalledWith({
+      providers: {
+        openai: {
+          apiKey: "sk-test",
+          headers: undefined,
+          oauth: undefined,
+          authMode: "api-key",
         },
       },
     });

@@ -18,6 +18,7 @@ import type {
   StorageLocalProxyMessage,
   StorageLocalProxyResponse,
 } from "~/lib/platform/messaging/protocol";
+import { storageLocalGet, storageLocalRemove, storageLocalSet } from "~/lib/platform/storage/local";
 import { updateExtensionState } from "~/lib/platform/storage/state";
 
 function cloneStorageResponseData<T>(data: T): T {
@@ -53,12 +54,12 @@ export async function handleStorageBackgroundMessage(
 ): Promise<ExtensionResponse> {
   switch (message.payload.operation) {
     case "get":
-      return createStorageResponse(await browser.storage.local.get(message.payload.keys ?? null));
+      return createStorageResponse(await storageLocalGet(message.payload.keys ?? null));
     case "set":
-      await browser.storage.local.set(message.payload.items);
+      await storageLocalSet(message.payload.items);
       return createStorageResponse({});
     case "remove":
-      await browser.storage.local.remove(message.payload.keys);
+      await storageLocalRemove(message.payload.keys);
       return createStorageResponse({});
     case "extension-state.patch":
     case "extension-state.update":

@@ -13,18 +13,8 @@ import type { DetectionProbeResult, SiteLanguageCapability } from "~/lib/domains
 import type { RecipeCacheOptions, SiteRecipeSource } from "~/lib/domains/language/recipe-types";
 import type { TabRuntimeSessionState } from "~/lib/platform/runtime/session-state";
 import type { ExtensionState } from "~/lib/platform/storage/state";
-
-interface StorageAreaLike {
-  get(keys?: StorageGetKeys): Promise<Record<string, unknown>>;
-  set(items: StorageItems): Promise<void>;
-  remove(keys: StorageRemoveKeys): Promise<void>;
-}
-
-interface ChromeStorageArea {
-  get(keys: StorageGetKeys, callback: (items: Record<string, unknown>) => void): void;
-  set(items: StorageItems, callback?: () => void): void;
-  remove(keys: StorageRemoveKeys, callback?: () => void): void;
-}
+import { storage } from "wxt/utils/storage";
+import { createLocalStorageItemKey } from "~/lib/platform/storage/keys";
 
 interface ChromeRuntimeApi {
   lastError?: {
@@ -39,12 +29,12 @@ interface ChromeRuntimeApi {
 interface ChromeApi {
   runtime?: ChromeRuntimeApi;
   storage?: {
-    local?: ChromeStorageArea;
+    local?: unknown;
   };
 }
 
 type BrowserRuntimeGlobal = typeof globalThis & {
-  browser?: Pick<typeof browser, "runtime">;
+  browser?: Pick<typeof browser, "runtime" | "storage">;
 };
 
 function getChromeApi(): ChromeApi | undefined {
@@ -73,61 +63,9 @@ export function shouldProxySharedStateMutation(): boolean {
   );
 }
 
-function getDirectLocalStorage(): StorageAreaLike | null {
-  const browserApi = (globalThis as typeof globalThis & { browser?: typeof browser }).browser;
-  if (browserApi?.storage?.local) {
-    return browserApi.storage.local as StorageAreaLike;
-  }
-
-  const chromeApi = getChromeApi();
-  const chromeStorage = chromeApi?.storage?.local;
-  if (!chromeStorage) {
-    return null;
-  }
-
-  const readLastError = (): Error | null => {
-    const message = chromeApi?.runtime?.lastError?.message;
-    return message ? new Error(message) : null;
-  };
-
-  return {
-    get(keys) {
-      return new Promise((resolve, reject) => {
-        chromeStorage.get(keys, (items) => {
-          const error = readLastError();
-          if (error) {
-            reject(error);
-            return;
-          }
-          resolve(items);
-        });
-      });
-    },
-    set(items) {
-      return new Promise((resolve, reject) => {
-        chromeStorage.set(items, () => {
-          const error = readLastError();
-          if (error) {
-            reject(error);
-            return;
-          }
-          resolve();
-        });
-      });
-    },
-    remove(keys) {
-      return new Promise((resolve, reject) => {
-        chromeStorage.remove(keys, () => {
-          const error = readLastError();
-          if (error) {
-            reject(error);
-            return;
-          }
-          resolve();
-        });
-      });
-    },
-  };
+function hasDirectLocalStorage(): boolean {
+  const browserApi = (globalThis as BrowserRuntimeGlobal).browser;
+  return Boolean(browserApi?.storage?.local || getChromeApi()?.storage?.local);
 }
 
 async function sendStorageProxyMessage(
@@ -183,45 +121,84 @@ async function sendStorageCommand<T = unknown>(payload: StorageLocalProxyPayload
 export async function storageLocalGet<T = unknown>(
   keys?: StorageGetKeys,
 ): Promise<Record<string, T | undefined>> {
-  const storage = getDirectLocalStorage();
-  if (storage) {
-    return (await storage.get(keys)) as Record<string, T | undefined>;
+  if (!hasDirectLocalStorage()) {
+    const response = await sendStorageProxyMessage({
+      type: "storage.local.proxy",
+      payload: {
+        operation: "get",
+        keys: keys ?? null,
+      },
+    });
+    return response.data as Record<string, T | undefined>;
   }
 
-  const response = await sendStorageProxyMessage({
-    type: "storage.local.proxy",
-    payload: {
-      operation: "get",
-      keys: keys ?? null,
-    },
-  });
-  return response.data as Record<string, T | undefined>;
+  if (keys == null) {
+    return (await storage.snapshot("local")) as Record<string, T | undefined>;
+  }
+
+  if (typeof keys === "string") {
+    const value = await storage.getItem<T>(createLocalStorageItemKey(keys));
+    return value == null ? {} : { [keys]: value };
+  }
+
+  const defaultValues = Array.isArray(keys) ? null : keys;
+  const storageKeys = Array.isArray(keys) ? keys : Object.keys(keys);
+  const values = await storage.getItems(storageKeys.map((key) => createLocalStorageItemKey(key)));
+
+  return Object.fromEntries(
+    values
+      .map(({ key, value }) => {
+        const rawKey = key.slice("local:".length);
+        return [rawKey, value ?? defaultValues?.[rawKey]] as const;
+      })
+      .filter(([, value]) => value !== undefined && value !== null),
+  ) as Record<string, T | undefined>;
 }
 
 export async function storageLocalSet(items: StorageItems): Promise<void> {
-  const storage = getDirectLocalStorage();
-  if (storage) {
-    await storage.set(items);
+  if (!hasDirectLocalStorage()) {
+    await sendStorageCommand({
+      operation: "set",
+      items,
+    });
     return;
   }
 
-  await sendStorageCommand({
-    operation: "set",
-    items,
-  });
+  const entries = Object.entries(items);
+  const valuesToSet = entries
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => ({
+      key: createLocalStorageItemKey(key),
+      value,
+    }));
+  const keysToRemove = entries
+    .filter(([, value]) => value === undefined || value === null)
+    .map(([key]) => createLocalStorageItemKey(key));
+
+  if (valuesToSet.length > 0) {
+    await storage.setItems(valuesToSet);
+  }
+
+  if (keysToRemove.length > 0) {
+    await storage.removeItems(keysToRemove);
+  }
 }
 
 export async function storageLocalRemove(keys: StorageRemoveKeys): Promise<void> {
-  const storage = getDirectLocalStorage();
-  if (storage) {
-    await storage.remove(keys);
+  if (!hasDirectLocalStorage()) {
+    await sendStorageCommand({
+      operation: "remove",
+      keys,
+    });
     return;
   }
 
-  await sendStorageCommand({
-    operation: "remove",
-    keys,
-  });
+  if (Array.isArray(keys)) {
+    await storage.removeItems(keys.map((key) => createLocalStorageItemKey(key)));
+    return;
+  }
+
+  await storage.removeItem(createLocalStorageItemKey(keys));
 }
 
 export async function updateExtensionStateViaProxy(

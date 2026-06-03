@@ -30,6 +30,7 @@ vi.mock("~/lib/platform/storage/keys", () => ({
     state: "state",
     tabSessionState: "tab-session-state",
   },
+  createLocalStorageItemKey: (key: string) => `local:${key}`,
 }));
 
 describe("shared state mutation proxying", () => {
