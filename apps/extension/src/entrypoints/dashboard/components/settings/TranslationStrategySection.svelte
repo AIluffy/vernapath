@@ -55,11 +55,11 @@
   title={i18n.t("settings.strategy.route.title")}
   description={i18n.t("settings.strategy.route.description")}
 >
-  <div class="settings-list">
-    <SettingRow
-      title={i18n.t("settings.strategy.nativeFirst.title")}
-      description={i18n.t("settings.strategy.nativeFirst.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.strategy.nativeFirst.title")}
+    description={i18n.t("settings.strategy.nativeFirst.description")}
+  >
+    {#snippet control()}
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={fallback.nativeFirst}
@@ -67,12 +67,36 @@
           onToggle={onNativeFirstChange}
         />
       </div>
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.strategy.activeFallback.title")}
-      description={i18n.t("settings.strategy.activeFallback.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.strategy.defaultBehavior.title")}
+    description={i18n.t("settings.strategy.defaultBehavior.description")}
+  >
+    {#snippet control()}
+      <SearchableSelect
+        value={language.defaultPageBehavior}
+        options={language.defaultPageBehaviorOptions}
+        placeholder={i18n.t("settings.select.pageBehavior.placeholder")}
+        searchPlaceholder={i18n.t("settings.select.pageBehavior.search")}
+        emptyLabel={i18n.t("settings.select.empty")}
+        triggerClass="w-full"
+        onSelect={(nextValue) => onDefaultPageBehaviorChange(nextValue as DefaultPageBehavior)}
+      />
+    {/snippet}
+  </SettingRow>
+</SettingSection>
+
+<SettingSection
+  title={i18n.t("settings.strategy.backup.title")}
+  description={i18n.t("settings.strategy.backup.description")}
+>
+  <SettingRow
+    title={i18n.t("settings.strategy.activeFallback.title")}
+    description={i18n.t("settings.strategy.activeFallback.description")}
+  >
+    {#snippet control()}
       <div class="active-engine-summary">
         <div class="active-engine-mark" aria-hidden="true">
           <Plug />
@@ -83,39 +107,30 @@
           <small>{i18n.t("settings.strategy.activeFallback.detail")}</small>
         </div>
         <StatusBadge label={i18n.t("settings.strategy.activeFallback.active")} tone="success" />
-        <button class="settings-action-button active-engine-manage" type="button" onclick={onOpenEngines}>
+        <button
+          class="settings-action-button settings-action-button--secondary active-engine-manage"
+          type="button"
+          onclick={onOpenEngines}
+        >
           <SlidersHorizontal />
           {i18n.t("settings.strategy.activeFallback.manage")}
         </button>
       </div>
-    </SettingRow>
-
-    <SettingRow
-      title={i18n.t("settings.strategy.defaultBehavior.title")}
-      description={i18n.t("settings.strategy.defaultBehavior.description")}
-    >
-      <SearchableSelect
-        value={language.defaultPageBehavior}
-        options={language.defaultPageBehaviorOptions}
-        placeholder={i18n.t("settings.select.pageBehavior.placeholder")}
-        searchPlaceholder={i18n.t("settings.select.pageBehavior.search")}
-        emptyLabel={i18n.t("settings.select.empty")}
-        triggerClass="w-full"
-        onSelect={(nextValue) => onDefaultPageBehaviorChange(nextValue as DefaultPageBehavior)}
-      />
-    </SettingRow>
-  </div>
+    {/snippet}
+  </SettingRow>
 </SettingSection>
 
 <SettingSection
   title={i18n.t("settings.strategy.detection.title")}
   description={i18n.t("settings.strategy.detection.description")}
+  collapsible
+  defaultCollapsed
 >
-  <div class="settings-list">
-    <SettingRow
-      title={i18n.t("settings.strategy.detectionStrictness.title")}
-      description={i18n.t("settings.strategy.detectionStrictness.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.strategy.detectionStrictness.title")}
+    description={i18n.t("settings.strategy.detectionStrictness.description")}
+  >
+    {#snippet control()}
       <SearchableSelect
         value={language.detectionStrictness}
         options={language.detectionOptions}
@@ -125,12 +140,14 @@
         triggerClass="w-full"
         onSelect={(nextValue) => onDetectionStrictnessChange(nextValue as DetectionStrictness)}
       />
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.strategy.normalization.title")}
-      description={i18n.t("settings.strategy.normalization.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.strategy.normalization.title")}
+    description={i18n.t("settings.strategy.normalization.description")}
+  >
+    {#snippet control()}
       <SearchableSelect
         value={language.localeNormalizationStrategy}
         options={language.normalizationOptions}
@@ -141,12 +158,14 @@
         onSelect={(nextValue) =>
           onLocaleNormalizationChange(nextValue as LocaleNormalizationStrategy)}
       />
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.strategy.minConfidence.title")}
-      description={i18n.t("settings.strategy.minConfidence.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.strategy.minConfidence.title")}
+    description={i18n.t("settings.strategy.minConfidence.description")}
+  >
+    {#snippet control()}
       <input
         class="settings-input"
         type="number"
@@ -157,12 +176,14 @@
         onchange={(event) =>
           onMinConfidenceChange(Number((event.currentTarget as HTMLInputElement).value))}
       />
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.strategy.llmAssist.title")}
-      description={i18n.t("settings.strategy.llmAssist.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.strategy.llmAssist.title")}
+    description={i18n.t("settings.strategy.llmAssist.description")}
+  >
+    {#snippet control()}
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={language.llmRecipeAssistEnabled}
@@ -170,6 +191,6 @@
           onToggle={onLlmAssistChange}
         />
       </div>
-    </SettingRow>
-  </div>
+    {/snippet}
+  </SettingRow>
 </SettingSection>

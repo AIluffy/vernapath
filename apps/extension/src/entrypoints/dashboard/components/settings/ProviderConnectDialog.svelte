@@ -13,6 +13,7 @@
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../../lib/dashboard-i18n";
+  import { getRuntimeStatusLabel, getRuntimeStatusTone } from "../../lib/status-display";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
 
@@ -58,9 +59,7 @@
       item.fallbackProvider?.webllmModelLoad?.model ??
       item.label,
   );
-  const runtimeTone = $derived<"neutral" | "accent" | "success">(
-    runtimeLoad?.ready ? "success" : runtimeLoad?.busy ? "accent" : "neutral",
-  );
+  const runtimeTone = $derived(getRuntimeStatusTone(runtimeLoad?.status));
   const runtimeBusy = $derived(Boolean(item.connect.kind === "runtime" && runtimeLoad?.busy));
   const submitDisabled = $derived(submitting || runtimeBusy);
   const supportsOpenAiOAuth = $derived(
@@ -73,7 +72,7 @@
       : supportsOpenAiOAuth && openAiAuthMethod === "oauth"
         ? i18n.t("settings.provider.connect.openAi")
         : runtimeBusy && runtimeLoad
-          ? runtimeLoad.statusLabel
+          ? getRuntimeStatusLabel(runtimeLoad.status, i18n)
           : item.connect.primaryLabel,
   );
   const localServerEndpoint = $derived(baseUrlValue || item.aiProvider?.baseUrl || "");
@@ -255,11 +254,23 @@
     onkeydown={(event) => event.stopPropagation()}
   >
     <div class="provider-connect-toolbar">
-      <Button variant="ghost" size="icon-sm" type="button" onclick={onClose}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        type="button"
+        aria-label={i18n.t("settings.provider.back")}
+        onclick={onClose}
+      >
         <ArrowLeft />
         <span class="sr-only">{i18n.t("settings.provider.back")}</span>
       </Button>
-      <Button variant="ghost" size="icon-sm" type="button" onclick={onClose}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        type="button"
+        aria-label={i18n.t("settings.provider.close")}
+        onclick={onClose}
+      >
         <X />
         <span class="sr-only">{i18n.t("settings.provider.close")}</span>
       </Button>
@@ -380,7 +391,10 @@
               <p class="settings-status-title">{runtimeTitle}</p>
               <p class="settings-status-copy">{runtimeSubject}</p>
             </div>
-            <StatusBadge label={runtimeLoad.statusLabel} tone={runtimeTone} />
+            <StatusBadge
+              label={getRuntimeStatusLabel(runtimeLoad.status, i18n)}
+              tone={runtimeTone}
+            />
           </div>
           {#if runtimeLoad.busy}
             <div class="settings-progress">

@@ -1,21 +1,24 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { AlertMessage } from "../lib/error-display";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../lib/dashboard-i18n";
+  import ErrorBanner from "./ErrorBanner.svelte";
+  import PageHeader from "./PageHeader.svelte";
 
   interface Props {
     eyebrow: string;
     title: string;
     description: string;
-    sectionIndex?: number;
-    sectionCount?: number;
-    readinessLabel?: string;
-    notice?: string;
-    busyAction?: string;
-    i18n?: DashboardTranslator;
+    issueCount?: number;
+    issueLabel?: string;
+    onIssueClick?: () => void;
+    notice?: AlertMessage | null;
+    onNoticeDismiss?: () => void;
     wide?: boolean;
+    i18n?: DashboardTranslator;
     children?: Snippet;
   }
 
@@ -23,44 +26,40 @@
     eyebrow,
     title,
     description,
-    sectionIndex,
-    sectionCount,
-    readinessLabel,
-    notice = "",
-    busyAction = "",
-    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
+    issueCount,
+    issueLabel,
+    onIssueClick,
+    notice = null,
+    onNoticeDismiss,
     wide = false,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     children,
   }: Props = $props();
-
-  const noticeLabel = $derived(busyAction ? `${busyAction}: ${notice}` : notice);
 </script>
 
 <section class="settings-editor" data-wide={wide}>
   <header class="settings-editor-header">
-    <div class="min-w-0 space-y-2">
-      <p class="eyebrow">{eyebrow}</p>
-      <div class="space-y-2">
-        <h2 class="settings-editor-title">{title}</h2>
-        <p class="settings-editor-description">{description}</p>
-      </div>
-    </div>
-
-    <div class="settings-editor-meta">
-      {#if sectionIndex && sectionCount}
-        <p class="settings-editor-meta-label">
-          {i18n.t("settings.content.sectionMeta", { index: sectionIndex, count: sectionCount })}
-        </p>
-      {/if}
-      {#if readinessLabel}
-        <p class="text-xs text-muted-foreground">{readinessLabel}</p>
-      {/if}
-    </div>
+    <PageHeader
+      {eyebrow}
+      {title}
+      {description}
+      {issueCount}
+      {issueLabel}
+      {onIssueClick}
+    />
   </header>
 
   {#if notice}
     <div class="settings-editor-notice">
-      {noticeLabel}
+      <ErrorBanner
+        variant={notice.variant}
+        title={notice.title}
+        description={notice.description}
+        actions={notice.actions}
+        dismissible={notice.dismissible}
+        dismissLabel={i18n.t("alert.dismiss")}
+        onDismiss={onNoticeDismiss}
+      />
     </div>
   {/if}
 

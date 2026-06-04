@@ -9,6 +9,8 @@
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../lib/dashboard-i18n";
+  import type { AlertAction, AlertMessage } from "../lib/error-display";
+  import { formatRuntimeError } from "../lib/error-display";
   import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
   import {
     dismissDashboardNotice,
@@ -20,6 +22,8 @@
     type DashboardQuickAction,
     type DashboardSummary,
   } from "../lib/dashboard-summary";
+  import { getProviderStatusLabel } from "../lib/status-display";
+  import ErrorBanner from "../components/ErrorBanner.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
   import TranslationPerformancePanel from "../components/TranslationPerformancePanel.svelte";
@@ -44,7 +48,7 @@
   let { navigate, i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
   let summary = $state<DashboardSummary | null>(null);
   let pendingAction = $state("");
-  let updateMessage = $state("");
+  let updateNotice = $state<AlertMessage | null>(null);
   const actionText = $derived.by(() => ({
     setupEngine: i18n.t("dashboard.action.setupEngine"),
     fixIssue: i18n.t("dashboard.action.fixIssue"),
@@ -74,15 +78,6 @@
     timeJustNow: i18n.t("dashboard.time.justNow"),
     languageUnknown: i18n.t("language.unknown"),
     languageAuto: i18n.t("language.auto"),
-    providerUnavailable: i18n.t("provider.state.unavailable"),
-    providerConnected: i18n.t("provider.state.connected"),
-    providerChecking: i18n.t("provider.state.checking"),
-    providerInitializing: i18n.t("provider.state.initializing"),
-    providerWarmingUp: i18n.t("provider.state.warming-up"),
-    providerUnsupported: i18n.t("provider.state.unsupported"),
-    providerNotInstalled: i18n.t("provider.state.not-installed"),
-    providerOffline: i18n.t("provider.state.offline"),
-    providerError: i18n.t("provider.state.error"),
     heroEmptyTitle: i18n.t("dashboard.hero.empty.title"),
     heroAttentionTitle: i18n.t("dashboard.hero.attention.title"),
     heroReadyTitle: i18n.t("dashboard.hero.ready.title"),
@@ -108,6 +103,10 @@
     cardBrowserAssistLimited: i18n.t("dashboard.card.browserAssistLimited"),
     cardAutoSwitchEnabled: i18n.t("dashboard.card.autoSwitchEnabled"),
     cardManualConfirmation: i18n.t("dashboard.card.manualConfirmation"),
+    factCurrentSite: i18n.t("dashboard.fact.currentSite"),
+    factPageLanguage: i18n.t("dashboard.fact.pageLanguage"),
+    factTargetLanguage: i18n.t("dashboard.fact.targetLanguage"),
+    factCurrentStrategy: i18n.t("dashboard.fact.currentStrategy"),
     summaryAria: i18n.t("dashboard.summary.aria"),
     diagnosticsNoIssues: i18n.t("dashboard.diagnostics.noIssues"),
     diagnosticsOneIssue: i18n.t("dashboard.diagnostics.oneIssue"),
@@ -139,6 +138,8 @@
   const heroTitle = $derived(summary ? getHeroTitle(summary) : "");
   const heroCopy = $derived(summary ? getHeroCopy(summary) : "");
   const routeSummary = $derived(summary ? getRouteSummary(summary) : "");
+  const pageLanguageLabel = $derived(summary ? getPageLanguageLabel(summary) : "");
+  const strategyLabel = $derived(summary ? getStrategyLabel(summary) : "");
   const primaryActionLabel = $derived(summary ? getPrimaryActionLabel(summary) : "");
   const generatedAtTitle = $derived(summary ? formatTime(summary.generatedAt) : "");
   const generatedAtRelativeTime = $derived(
@@ -217,29 +218,10 @@
 
   function getProviderStateLabel(provider?: DashboardProvider): string {
     if (!provider) {
-      return staticText.providerUnavailable;
+      return getProviderStatusLabel("unavailable", i18n);
     }
 
-    switch (provider.state) {
-      case "ready":
-        return staticText.providerConnected;
-      case "checking":
-        return staticText.providerChecking;
-      case "initializing":
-        return staticText.providerInitializing;
-      case "warming-up":
-        return staticText.providerWarmingUp;
-      case "unsupported":
-        return staticText.providerUnsupported;
-      case "not-installed":
-        return staticText.providerNotInstalled;
-      case "offline":
-        return staticText.providerOffline;
-      case "error":
-        return staticText.providerError;
-      default:
-        return provider.state.replace(/-/g, " ");
-    }
+    return getProviderStatusLabel(provider.state, i18n);
   }
 
   function getCurrentSiteLabel(url: string): string {
@@ -313,6 +295,22 @@
         : staticText.routeLocalReading;
 
     return `${routePrefix} -> ${routeTarget}`;
+  }
+
+  function getPageLanguageLabel(nextSummary: DashboardSummary): string {
+    if (nextSummary.emptyState) {
+      return staticText.languageUnknown;
+    }
+
+    return getLanguageLabel(
+      nextSummary.pageSummary.currentLanguage || nextSummary.pageSummary.pageLanguage,
+    );
+  }
+
+  function getStrategyLabel(nextSummary: DashboardSummary): string {
+    return nextSummary.settings.nativeFirst
+      ? staticText.cardSiteLanguageFirst
+      : staticText.cardTranslationFirst;
   }
 
   function getPrimaryActionLabel(nextSummary: DashboardSummary): string {
@@ -439,6 +437,10 @@
       : i18n.t("dashboard.diagnostics.manyIssues", { count: issueCount });
   }
 
+  function getDiagnosticsTone(nextSummary: DashboardSummary) {
+    return nextSummary.notices.length === 0 ? "success" : "warning";
+  }
+
   function getNoticeActionLabel(action: NoticeAction): string {
     switch (action) {
       case "retry-switch":
@@ -452,6 +454,44 @@
 
   function getCardClasses(tone: OverviewCard["tone"]): string {
     return tone;
+  }
+
+  function createRetryAction(retry: () => void | Promise<void>): AlertAction {
+    return {
+      label: i18n.t("alert.action.retry"),
+      onClick: retry,
+      disabled: Boolean(pendingAction),
+    };
+  }
+
+  function createDiagnosticsAction(): AlertAction {
+    return {
+      label: i18n.t("alert.action.viewDiagnostics"),
+      onClick: () =>
+        document.getElementById("dashboard-diagnostics")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        }),
+    };
+  }
+
+  function createSuccessNotice(description: string): AlertMessage {
+    return {
+      variant: "success",
+      title: i18n.t("alert.success.title"),
+      description,
+      dismissible: true,
+    };
+  }
+
+  function createErrorNotice(
+    error: unknown,
+    retry: () => void | Promise<void>,
+  ): AlertMessage {
+    return {
+      ...formatRuntimeError(error, i18n),
+      actions: [createRetryAction(retry), createDiagnosticsAction()],
+    };
   }
 
   async function loadSummary(forceFresh = false) {
@@ -468,13 +508,15 @@
     successMessage?: string,
   ) {
     pendingAction = label;
-    updateMessage = "";
+    updateNotice = null;
 
     try {
       summary = await action();
-      updateMessage = successMessage ?? i18n.t("dashboard.update.generic", { label });
+      updateNotice = createSuccessNotice(
+        successMessage ?? i18n.t("dashboard.update.generic", { label }),
+      );
     } catch (error) {
-      updateMessage = error instanceof Error ? error.message : i18n.t("dashboard.error.generic");
+      updateNotice = createErrorNotice(error, () => runAction(label, action, successMessage));
       summary = await getDashboardSummary();
     } finally {
       pendingAction = "";
@@ -572,6 +614,52 @@
   });
 </script>
 
+{#snippet diagnosticsCard(nextSummary: DashboardSummary)}
+  <section class="diagnostics-card" id="dashboard-diagnostics">
+    <div>
+      <div class="diagnostics-card-title-row">
+        <h2>{getDiagnosticsTitle(nextSummary)}</h2>
+        <StatusBadge
+          label={nextSummary.notices.length === 0
+            ? staticText.diagnosticsClear
+            : staticText.diagnosticsAttention}
+          tone={getDiagnosticsTone(nextSummary)}
+        />
+      </div>
+      <p title={generatedAtTitle}>
+        {i18n.t("dashboard.diagnostics.versionLastChecked", {
+          version: appConfig.version,
+          time: generatedAtRelativeTime,
+        })}
+      </p>
+    </div>
+
+    {#if nextSummary.notices[0]}
+      {@const activeNotice = nextSummary.notices[0]}
+      <div class="diagnostics-card-issue">
+        <div>
+          <p>{activeNotice.title}</p>
+          <span>{activeNotice.detail}</span>
+        </div>
+        <div class="diagnostics-card-actions">
+          {#each activeNotice.actions as action (action)}
+            <button
+              class="ghost-button"
+              type="button"
+              disabled={Boolean(pendingAction)}
+              onclick={() => handleNoticeAction(activeNotice, action)}
+            >
+              {getNoticeActionLabel(action)}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {:else}
+      <p class="diagnostics-card-copy">{staticText.diagnosticsClean}</p>
+    {/if}
+  </section>
+{/snippet}
+
 <PageHeader
   title={staticText.pageTitle}
   description={staticText.pageDescription}
@@ -603,8 +691,27 @@
       <div class="current-page-route">
         <span>{routeSummary}</span>
         <strong>
-          {summary.pageSummary.currentLanguage} -> {targetLanguageLabel}
+          {pageLanguageLabel} -> {targetLanguageLabel}
         </strong>
+      </div>
+
+      <div class="current-page-facts" aria-label={i18n.t("dashboard.fact.aria")}>
+        <div>
+          <span>{staticText.factCurrentSite}</span>
+          <strong>{currentSiteLabel}</strong>
+        </div>
+        <div>
+          <span>{staticText.factPageLanguage}</span>
+          <strong>{pageLanguageLabel}</strong>
+        </div>
+        <div>
+          <span>{staticText.factTargetLanguage}</span>
+          <strong>{targetLanguageLabel}</strong>
+        </div>
+        <div>
+          <span>{staticText.factCurrentStrategy}</span>
+          <strong>{strategyLabel}</strong>
+        </div>
       </div>
     </div>
 
@@ -618,19 +725,21 @@
         {primaryActionLabel}
       </button>
 
-      <button
-        class="secondary-button"
-        type="button"
-        disabled={pendingAction === actionText.retry || Boolean(summary.emptyState)}
-        onclick={() =>
-          runAction(
-            actionText.retry,
-            () => rerunNativeSwitchTest(),
-            updateText.sitePathRetried,
-          )}
-      >
-        {actionText.retrySitePath}
-      </button>
+      {#if !summary.emptyState}
+        <button
+          class="secondary-button"
+          type="button"
+          disabled={pendingAction === actionText.retry}
+          onclick={() =>
+            runAction(
+              actionText.retry,
+              () => rerunNativeSwitchTest(),
+              updateText.sitePathRetried,
+            )}
+        >
+          {actionText.retrySitePath}
+        </button>
+      {/if}
 
       <button
         class="secondary-button"
@@ -649,10 +758,16 @@
     </div>
   </section>
 
-  {#if updateMessage}
-    <div class="workspace-banner workspace-banner-accent">
-      {updateMessage}
-    </div>
+  {#if updateNotice}
+    <ErrorBanner
+      variant={updateNotice.variant}
+      title={updateNotice.title}
+      description={updateNotice.description}
+      actions={updateNotice.actions}
+      dismissible={updateNotice.dismissible}
+      dismissLabel={i18n.t("alert.dismiss")}
+      onDismiss={() => (updateNotice = null)}
+    />
   {/if}
 
   <section class="dashboard-summary-grid" aria-label={staticText.summaryAria}>
@@ -665,49 +780,11 @@
     {/each}
   </section>
 
-  <TranslationPerformancePanel value={summary.translationPerformance} {i18n} />
-
-  <section class="diagnostics-card">
-    <div>
-      <div class="diagnostics-card-title-row">
-        <h2>{getDiagnosticsTitle(summary)}</h2>
-        <StatusBadge
-          label={summary.notices.length === 0
-            ? staticText.diagnosticsClear
-            : staticText.diagnosticsAttention}
-          tone={summary.notices.length === 0 ? "success" : "warning"}
-        />
-      </div>
-      <p title={generatedAtTitle}>
-        {i18n.t("dashboard.diagnostics.versionLastChecked", {
-          version: appConfig.version,
-          time: generatedAtRelativeTime,
-        })}
-      </p>
-    </div>
-
-    {#if summary.notices[0]}
-      {@const activeNotice = summary.notices[0]}
-      <div class="diagnostics-card-issue">
-        <div>
-          <p>{activeNotice.title}</p>
-          <span>{activeNotice.detail}</span>
-        </div>
-        <div class="diagnostics-card-actions">
-          {#each activeNotice.actions as action (action)}
-            <button
-              class="secondary-button"
-              type="button"
-              disabled={Boolean(pendingAction)}
-              onclick={() => handleNoticeAction(activeNotice, action)}
-            >
-              {getNoticeActionLabel(action)}
-            </button>
-          {/each}
-        </div>
-      </div>
-    {:else}
-      <p class="diagnostics-card-copy">{staticText.diagnosticsClean}</p>
-    {/if}
-  </section>
+  {#if summary.notices.length > 0}
+    {@render diagnosticsCard(summary)}
+    <TranslationPerformancePanel value={summary.translationPerformance} {i18n} />
+  {:else}
+    <TranslationPerformancePanel value={summary.translationPerformance} {i18n} />
+    {@render diagnosticsCard(summary)}
+  {/if}
 {/if}

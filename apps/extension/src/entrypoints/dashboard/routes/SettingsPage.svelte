@@ -18,6 +18,8 @@
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../lib/dashboard-i18n";
+  import type { AlertAction, AlertMessage, ErrorDisplaySource } from "../lib/error-display";
+  import { formatProviderError, formatRuntimeError } from "../lib/error-display";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
   import {
@@ -49,7 +51,7 @@
   let { i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
   let summary = $state<AppSettingsSummary | null>(null);
   let busyAction = $state("");
-  let errorNotice = $state("");
+  let errorNotice = $state<AlertMessage | null>(null);
   let activeSection = $state<SettingsSectionId>(DEFAULT_SETTINGS_SECTION_ID);
   let summaryRefreshTimer: number | undefined;
   let webllmModelOptions = $state<WebLlmModelOption[]>([]);
@@ -64,12 +66,18 @@
   const activeSectionMeta = $derived(
     sectionItems.find((section) => section.id === activeSection) ?? sectionItems[0],
   );
-  const activeSectionNumber = $derived(
-    Math.max(1, sectionItems.findIndex((section) => section.id === activeSection) + 1),
-  );
-  const activeSectionCount = $derived(sectionItems.length);
   const pageModel = $derived<SettingsPageModel | null>(
     summary ? buildSettingsPageModel(summary, { i18n, webllmModelOptions }) : null,
+  );
+  const settingsIssueCount = $derived(
+    summary
+      ? summary.runtime.releaseChecklist.filter(
+          (item) => item.status === "blocked" || item.status === "needs-review",
+        ).length
+      : 0,
+  );
+  const settingsIssueLabel = $derived(
+    settingsIssueCount > 0 ? pageModel?.readinessLabel : undefined,
   );
 
   async function loadSummary() {
@@ -88,10 +96,9 @@
       webllmModelCatalogStatus = "loaded";
     } catch (error) {
       webllmModelCatalogStatus = "idle";
-      errorNotice =
-        error instanceof Error
-          ? error.message
-          : i18n.t("settings.error.webllmCatalog");
+      errorNotice = withErrorActions(formatRuntimeError(error, i18n), () =>
+        loadWebLlmModelOptions(),
+      );
     }
   }
 
@@ -131,7 +138,7 @@
     });
   }
 
-  function shouldUseRawEngineError(label: string): boolean {
+  function shouldUseRuntimeError(label: string): boolean {
     return (
       label.endsWith(" local server") ||
       label.startsWith("WASM ") ||
@@ -139,12 +146,52 @@
     );
   }
 
+  function createRetryAction(retry: () => void | Promise<void>): AlertAction {
+    return {
+      label: i18n.t("alert.action.retry"),
+      onClick: retry,
+      disabled: Boolean(busyAction),
+    };
+  }
+
+  function createDiagnosticsAction(): AlertAction {
+    return {
+      label: i18n.t("alert.action.viewDiagnostics"),
+      onClick: () => setActiveSection("diagnostics"),
+    };
+  }
+
+  function withErrorActions(
+    message: AlertMessage,
+    retry?: () => void | Promise<void>,
+  ): AlertMessage {
+    return {
+      ...message,
+      actions: [
+        ...(retry ? [createRetryAction(retry)] : []),
+        createDiagnosticsAction(),
+      ],
+    };
+  }
+
+  function getActionErrorSource(label: string): ErrorDisplaySource {
+    if (label.startsWith("WASM ")) {
+      return "wasm-nmt-registry";
+    }
+
+    if (label.endsWith(" local server") || label.startsWith("WebLLM ")) {
+      return "runtime";
+    }
+
+    return activeSection === "engines" ? "provider-save" : "provider";
+  }
+
   async function runAction(
     label: string,
     action: () => Promise<AppSettingsSummary>,
   ) {
     busyAction = label;
-    errorNotice = "";
+    errorNotice = null;
 
     try {
       summary = await action();
@@ -153,13 +200,13 @@
       }
       return true;
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : i18n.t("settings.error.generic");
-      errorNotice =
-        shouldUseRawEngineError(label)
-          ? errorMessage
-          : activeSection === "engines"
-          ? i18n.t("settings.error.providerSave")
-          : errorMessage;
+      const source = getActionErrorSource(label);
+      const formattedError = shouldUseRuntimeError(label)
+        ? formatRuntimeError(error, i18n, source)
+        : formatProviderError(error, i18n, source);
+      errorNotice = withErrorActions(formattedError, async () => {
+        await runAction(label, action);
+      });
       return false;
     } finally {
       busyAction = "";
@@ -210,13 +257,13 @@
     eyebrow={activeSectionMeta.eyebrow}
     title={activeSectionMeta.title}
     description={activeSectionMeta.description}
-    sectionIndex={activeSectionNumber}
-    sectionCount={activeSectionCount}
     notice={errorNotice}
-    {busyAction}
-    readinessLabel={pageModel?.readinessLabel}
-    {i18n}
+    onNoticeDismiss={() => (errorNotice = null)}
+    issueCount={settingsIssueCount || undefined}
+    issueLabel={settingsIssueLabel}
+    onIssueClick={() => setActiveSection("diagnostics")}
     wide={activeSection === "engines"}
+    {i18n}
   >
     {#if !summary || !pageModel}
       <div class="settings-summary-panel">
@@ -265,6 +312,7 @@
       <DiagnosticsSection
         value={pageModel.diagnostics}
         {i18n}
+        onRefresh={loadSummary}
         {...settingsActions.diagnostics}
       />
     {/if}

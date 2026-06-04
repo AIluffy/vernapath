@@ -6,36 +6,36 @@ const providerDetailPath = fileURLToPath(new URL("../ProviderDetail.svelte", imp
 const providerDetailSource = readFileSync(providerDetailPath, "utf8");
 const removedStatusDetailClass = ["settings-status", "detail"].join("-");
 
-function getProviderDetailHeaderSource(): string {
-  const start = providerDetailSource.indexOf('<header class="provider-detail-header">');
-  const end = providerDetailSource.indexOf("</header>", start);
+function getProviderManagementInfoSource(): string {
+  const start = providerDetailSource.indexOf('<div class="provider-management-info-list">');
+  const end = providerDetailSource.indexOf("<Accordion", start);
 
   if (start < 0 || end < 0) {
-    throw new Error("Provider detail header markup was not found.");
+    throw new Error("Provider management info list markup was not found.");
   }
 
   return providerDetailSource.slice(start, end);
 }
 
 function getWasmNmtModelPanelSource(): string {
-  const connectionSource = getConnectionAccordionSource();
-  const controlIndex = connectionSource.indexOf("wasm-nmt-pair-control");
-  const start = connectionSource.lastIndexOf("<SettingRow", controlIndex);
-  const end = connectionSource.indexOf("</SettingRow>", controlIndex);
+  const summarySource = getSummaryAccordionSource();
+  const controlIndex = summarySource.indexOf("wasm-nmt-pair-control");
+  const start = summarySource.lastIndexOf("<SettingRow", controlIndex);
+  const end = summarySource.indexOf("</SettingRow>", controlIndex);
 
   if (start < 0 || end < 0) {
     throw new Error("WASM NMT model panel markup was not found.");
   }
 
-  return connectionSource.slice(start, end + "</SettingRow>".length);
+  return summarySource.slice(start, end + "</SettingRow>".length);
 }
 
-function getConnectionAccordionSource(): string {
-  const start = providerDetailSource.indexOf('<AccordionItem value="connection">');
+function getSummaryAccordionSource(): string {
+  const start = providerDetailSource.indexOf('<AccordionItem value="summary">');
   const end = providerDetailSource.indexOf("</AccordionItem>", start);
 
   if (start < 0 || end < 0) {
-    throw new Error("Provider detail connection accordion markup was not found.");
+    throw new Error("Provider detail summary accordion markup was not found.");
   }
 
   return providerDetailSource.slice(start, end);
@@ -53,15 +53,14 @@ function getStandaloneModelAccordionSource(): string {
 }
 
 describe("provider detail header", () => {
-  it("renders only the provider title and description", () => {
-    const headerSource = getProviderDetailHeaderSource();
+  it("renders lightweight provider management facts instead of a duplicate title header", () => {
+    const infoSource = getProviderManagementInfoSource();
 
-    expect(headerSource).toContain("<h2>{item.label}</h2>");
-    expect(headerSource).toContain("<p>{item.description}</p>");
-    expect(headerSource).not.toContain("StatusBadge");
-    expect(headerSource).not.toContain("settings-status-role");
-    expect(headerSource).not.toContain("provider-detail-actions");
-    expect(headerSource).not.toContain("settings-action-button");
+    expect(providerDetailSource).not.toContain('<header class="provider-detail-header">');
+    expect(infoSource).toContain('i18n.t("settings.provider.runtimeLocation")');
+    expect(infoSource).toContain('i18n.t("settings.provider.networkRequired")');
+    expect(infoSource).toContain('i18n.t("settings.provider.engineType")');
+    expect(infoSource).toContain('i18n.t("settings.provider.languagePackage")');
   });
 
   it("does not show transport as a provider detail field", () => {
@@ -85,7 +84,7 @@ describe("provider detail header", () => {
     expect(providerDetailSource).not.toContain(removedStatusDetailClass);
   });
 
-  it("places WASM NMT model controls inside the connection panel", () => {
+  it("places WASM NMT model controls inside the management details panel", () => {
     const wasmPanelSource = getWasmNmtModelPanelSource();
     const modelAccordionSource = getStandaloneModelAccordionSource();
 
@@ -98,7 +97,7 @@ describe("provider detail header", () => {
     expect(wasmPanelSource).not.toContain('<div class="provider-runtime-panel">');
     expect(wasmPanelSource).toContain("{:else if load.action}");
     expect(wasmPanelSource).toContain("handleRuntimeAction(item.fallbackProvider!)");
-    expect(wasmPanelSource).toContain("{load.actionLabel}");
+    expect(wasmPanelSource).toContain("getRuntimeActionLabel(load.actionLabel");
     expect(providerDetailSource).not.toContain('<AccordionItem value="model">');
     expect(modelAccordionSource).not.toContain("wasmNmtModelLoad");
     expect(modelAccordionSource).not.toContain('i18n.t("settings.provider.wasmPair")');

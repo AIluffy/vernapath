@@ -10,6 +10,16 @@
     WebLlmFallbackModelLoad,
   } from "../../lib/settings-page-model";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import {
+    getProviderStatusLabel,
+    getProviderStatusTone,
+    getRuntimeStatusLabel,
+    getRuntimeStatusTone,
+  } from "../../lib/status-display";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
 
   interface Props {
     value: FallbackSettingsModel;
@@ -25,6 +35,7 @@
     onRetryWebLlm?: () => void | Promise<void>;
     onInitializeWasmNmt?: () => void | Promise<void>;
     onRetryWasmNmt?: () => void | Promise<void>;
+    i18n?: DashboardTranslator;
   }
 
   let {
@@ -37,10 +48,10 @@
     onRetryWebLlm,
     onInitializeWasmNmt,
     onRetryWasmNmt,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
   }: Props = $props();
 
   type ProviderGroupId = FallbackSettingsModel["providerGroups"][number]["id"];
-  type StatusTone = "neutral" | "accent" | "success";
 
   let selectedGroupOverride = $state<ProviderGroupId | null>(null);
   let expandedProviderIds = $state<TranslationProviderId[]>([]);
@@ -61,36 +72,6 @@
     );
 
     return selectedGroup?.id ?? model.providerGroups[0]?.id ?? "local-llm";
-  }
-
-  function providerTone(state: FallbackProviderCardModel["state"]): StatusTone {
-    if (state === "ready") {
-      return "success";
-    }
-
-    return state === "checking" || state === "initializing" || state === "download-required"
-      ? "accent"
-      : "neutral";
-  }
-
-  function webLlmTone(
-    status: WebLlmFallbackModelLoad["status"],
-  ): StatusTone {
-    if (status === "ready") {
-      return "success";
-    }
-
-    return status === "unsupported" || status === "error" ? "neutral" : "accent";
-  }
-
-  function wasmNmtTone(
-    status: WasmNmtFallbackModelLoad["status"],
-  ): StatusTone {
-    if (status === "ready") {
-      return "success";
-    }
-
-    return status === "unsupported" || status === "error" ? "neutral" : "accent";
   }
 
   function isProviderExpanded(provider: FallbackProviderCardModel): boolean {
@@ -198,7 +179,10 @@
                 <p class="settings-status-copy">{provider.description}</p>
               </div>
 
-              <StatusBadge label={provider.state.replace(/-/g, " ")} tone={providerTone(provider.state)} />
+              <StatusBadge
+                label={getProviderStatusLabel(provider.state, i18n)}
+                tone={getProviderStatusTone(provider.state)}
+              />
             </div>
 
             <div class="settings-status-kv">
@@ -226,8 +210,8 @@
                     <p class="settings-status-copy">{provider.webllmModelLoad.model}</p>
                   </div>
                   <StatusBadge
-                    label={provider.webllmModelLoad.statusLabel}
-                    tone={webLlmTone(provider.webllmModelLoad.status)}
+                    label={getRuntimeStatusLabel(provider.webllmModelLoad.status, i18n)}
+                    tone={getRuntimeStatusTone(provider.webllmModelLoad.status)}
                   />
                 </div>
                 {#if provider.webllmModelLoad.busy}
@@ -255,8 +239,8 @@
                     <p class="settings-status-copy">{provider.wasmNmtModelLoad.pairLabel}</p>
                   </div>
                   <StatusBadge
-                    label={provider.wasmNmtModelLoad.statusLabel}
-                    tone={wasmNmtTone(provider.wasmNmtModelLoad.status)}
+                    label={getRuntimeStatusLabel(provider.wasmNmtModelLoad.status, i18n)}
+                    tone={getRuntimeStatusTone(provider.wasmNmtModelLoad.status)}
                   />
                 </div>
                 {#if provider.wasmNmtModelLoad.busy}
@@ -278,7 +262,7 @@
 
             <div class="settings-status-actions">
               <button
-                class="settings-action-button"
+                class="settings-action-button settings-action-button--primary"
                 type="button"
                 disabled={provider.isSelected || busy}
                 onclick={() => onSelectedProviderChange(provider.id)}
@@ -286,7 +270,7 @@
                 {provider.isSelected ? "In use" : "Use as fallback"}
               </button>
               <button
-                class="settings-action-button"
+                class="settings-action-button settings-action-button--secondary"
                 type="button"
                 aria-expanded={expanded}
                 onclick={() => toggleProvider(provider.id)}
@@ -295,7 +279,7 @@
               </button>
               {#if provider.webllmModelLoad?.action}
                 <button
-                  class="settings-action-button"
+                  class="settings-action-button settings-action-button--primary"
                   type="button"
                   disabled={busy}
                   onclick={() => handleWebLlmLoadAction(provider.webllmModelLoad!)}
@@ -305,7 +289,7 @@
               {/if}
               {#if provider.wasmNmtModelLoad?.action}
                 <button
-                  class="settings-action-button"
+                  class="settings-action-button settings-action-button--primary"
                   type="button"
                   disabled={busy}
                   onclick={() => handleWasmNmtLoadAction(provider.wasmNmtModelLoad!)}

@@ -117,29 +117,32 @@
     <StatusBadge label={getScopeLabel()} tone={value.scope === "current-site" ? "success" : "neutral"} />
   </div>
 
-  <div class="translation-performance-metrics">
-    <div>
-      <span>{i18n.t("performance.latestTotal")}</span>
-      <strong>{formatDuration(value.latest?.totalDurationMs ?? 0)}</strong>
+  {#if !value.hasSamples}
+    <div class="translation-performance-empty">
+      <h3>{i18n.t("performance.empty.title")}</h3>
+      <p>{i18n.t("performance.empty.description")}</p>
     </div>
-    <div>
-      <span>{i18n.t("performance.avgProvider")}</span>
-      <strong>{formatDuration(value.averageProviderDurationMs)}</strong>
+  {:else}
+    <div class="translation-performance-metrics">
+      <div>
+        <span>{i18n.t("performance.latestTotal")}</span>
+        <strong>{formatDuration(value.latest?.totalDurationMs ?? 0)}</strong>
+      </div>
+      <div>
+        <span>{i18n.t("performance.avgTotal")}</span>
+        <strong>{formatDuration(value.averageTotalDurationMs)}</strong>
+      </div>
+      <div>
+        <span>{i18n.t("performance.cacheHit")}</span>
+        <strong>{formatPercent(value.cacheHitRate)}</strong>
+      </div>
+      <div>
+        <span>{i18n.t("performance.success")}</span>
+        <strong>{formatPercent(value.successRate)}</strong>
+      </div>
     </div>
-    <div>
-      <span>{i18n.t("performance.cacheHit")}</span>
-      <strong>{formatPercent(value.cacheHitRate)}</strong>
-    </div>
-    <div>
-      <span>{i18n.t("performance.success")}</span>
-      <strong>{formatPercent(value.successRate)}</strong>
-    </div>
-  </div>
 
-  <div class="translation-performance-chart-card">
-    {#if value.recent.length === 0}
-      <p>{i18n.t("performance.empty")}</p>
-    {:else}
+    <div class="translation-performance-chart-card">
       <div class="translation-performance-chart-header">
         <div>
           <span>{i18n.t("performance.chart.recent")}</span>
@@ -214,6 +217,6 @@
           <span>{formatTime(value.latest.completedAt)}</span>
         {/if}
       </div>
-    {/if}
-  </div>
+    </div>
+  {/if}
 </section>

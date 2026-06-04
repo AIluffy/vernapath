@@ -53,13 +53,34 @@
   title={i18n.t("settings.basic.privacy.title")}
   description={i18n.t("settings.basic.privacy.description")}
 >
-  <div class="settings-list">
-    <SettingRow
-      title={i18n.t("settings.basic.privacy.preferLocal.title")}
-      description={i18n.t("settings.basic.privacy.currentEngine", {
+  {#snippet footer()}
+    <div class="basic-settings-action-panel">
+      <p class="settings-summary-line">
+        {i18n.t("settings.basic.privacy.enginePanel")}
+      </p>
+      <button
+        class="settings-action-button basic-settings-link"
+        type="button"
+        onclick={onOpenAdvancedEngineSettings}
+      >
+        <SlidersHorizontal class="size-4" />
+        <span>{i18n.t("settings.basic.privacy.openEngines")}</span>
+      </button>
+    </div>
+  {/snippet}
+
+  <SettingRow
+    title={i18n.t("settings.basic.privacy.preferLocal.title")}
+    description={i18n.t("settings.basic.privacy.preferLocal.description")}
+    disabled={!canChangeLocalPreference}
+  >
+    {#snippet meta()}
+      {i18n.t("settings.basic.privacy.currentEngine", {
         engine: value.selectedTranslationEngineLabel,
       })}
-    >
+    {/snippet}
+
+    {#snippet control()}
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.preferLocalTranslation}
@@ -68,12 +89,14 @@
           onToggle={handlePreferLocalTranslationChange}
         />
       </div>
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.basic.privacy.askRemote.title")}
-      description={i18n.t("settings.basic.privacy.askRemote.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.basic.privacy.askRemote.title")}
+    description={i18n.t("settings.basic.privacy.askRemote.description")}
+  >
+    {#snippet control()}
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.askBeforeUsingRemoteProviders}
@@ -81,20 +104,6 @@
           onToggle={handleAskBeforeRemoteProvidersChange}
         />
       </div>
-    </SettingRow>
-  </div>
-
-  <div class="settings-summary-panel basic-settings-action-panel">
-    <p class="settings-summary-line">
-      {i18n.t("settings.basic.privacy.enginePanel")}
-    </p>
-    <button
-      class="settings-action-button basic-settings-link"
-      type="button"
-      onclick={onOpenAdvancedEngineSettings}
-    >
-      <SlidersHorizontal class="size-4" />
-      <span>{i18n.t("settings.basic.privacy.openEngines")}</span>
-    </button>
-  </div>
+    {/snippet}
+  </SettingRow>
 </SettingSection>

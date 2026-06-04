@@ -90,7 +90,7 @@ export function buildSettingsPageModel(
       wasmNmtModelLoad: createWasmNmtFallbackModelLoad(summary),
     },
     webllm: createWebLlmSettingsModel(summary, options),
-    diagnostics: createDiagnosticsSettingsModel(summary),
+    diagnostics: createDiagnosticsSettingsModel(summary, i18n),
     providerWorkspace,
     providersExperimental: createProvidersExperimentalModel(summary, providerCollections),
     cacheExperimental: createCacheExperimentalModel(summary, startupBehaviorOptions),

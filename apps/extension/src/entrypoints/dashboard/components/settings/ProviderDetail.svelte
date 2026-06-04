@@ -19,8 +19,6 @@
     OllamaConnectionModelItem,
     ProviderWorkspaceConfigItemModel,
     ProvidersExperimentalModel,
-    WasmNmtFallbackModelLoad,
-    WebLlmFallbackModelLoad,
     WebLlmConnectionModelItem,
   } from "../../lib/settings-page-model";
   import {
@@ -34,9 +32,13 @@
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../../lib/dashboard-i18n";
+  import {
+    getRuntimeStatusLabel,
+    getRuntimeStatusTone,
+    type StatusTone,
+  } from "../../lib/status-display";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
-  type StatusTone = "neutral" | "accent" | "success";
 
   interface Props {
     item: ProviderWorkspaceConfigItemModel | null;
@@ -44,6 +46,7 @@
     actions: ProviderWorkspaceActions;
     busy?: boolean;
     i18n?: DashboardTranslator;
+    accordionValue?: string[];
   }
 
   let {
@@ -52,9 +55,9 @@
     actions,
     busy = false,
     i18n = DEFAULT_DASHBOARD_TRANSLATOR,
+    accordionValue = ["summary"],
   }: Props = $props();
 
-  const defaultAccordionValue = ["overview", "connection"];
   let lastWasmNmtAutoInitializeKey = "";
   let webLlmSelectionSubmitting = $state(false);
   let webLlmModelActionSubmitting = $state(false);
@@ -72,22 +75,6 @@
 
   function didActionSucceed(result: unknown): boolean {
     return result !== false;
-  }
-
-  function webLlmTone(status: WebLlmFallbackModelLoad["status"]): StatusTone {
-    if (status === "ready") {
-      return "success";
-    }
-
-    return status === "unsupported" || status === "error" ? "neutral" : "accent";
-  }
-
-  function wasmNmtTone(status: WasmNmtFallbackModelLoad["status"]): StatusTone {
-    if (status === "ready") {
-      return "success";
-    }
-
-    return status === "unsupported" || status === "error" ? "neutral" : "accent";
   }
 
   function getToggleAriaLabel(checked: boolean): string {
@@ -218,6 +205,232 @@
     }
   }
 
+  function getProviderTypeLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    const fallbackProvider = nextItem.fallbackProvider;
+
+    if (fallbackProvider?.id === "webllm") {
+      return i18n.t("settings.provider.localWebGpu");
+    }
+
+    if (fallbackProvider?.id === "wasm-nmt") {
+      return i18n.t("settings.provider.localWasm");
+    }
+
+    if (fallbackProvider?.groupId === "local-llm") {
+      return i18n.t("settings.provider.localServerHttp");
+    }
+
+    if (fallbackProvider?.groupId === "remote-llm") {
+      return i18n.t("settings.provider.cloudLlmHttp");
+    }
+
+    if (fallbackProvider?.isRemote) {
+      return i18n.t("settings.provider.cloudApi");
+    }
+
+    if (nextItem.aiProvider) {
+      return nextItem.aiProvider.transport === "http-api"
+        ? i18n.t("settings.provider.cloudModelHttp")
+        : i18n.t("settings.provider.localModelRuntime");
+    }
+
+    return fallbackProvider
+      ? i18n.t("settings.provider.translationProvider")
+      : i18n.t("settings.provider.generic");
+  }
+
+  function getConnectionLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    return nextItem.connect.hasCredential
+      ? i18n.t("provider.connection.configured")
+      : i18n.t("status.notConfigured");
+  }
+
+  function getConnectionTone(nextItem: ProviderWorkspaceConfigItemModel): StatusTone {
+    return nextItem.connect.hasCredential ? "success" : "warning";
+  }
+
+  function getEnabledLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    const enabled = nextItem.fallbackProvider?.isEnabled ?? nextItem.aiProvider?.enabled ?? true;
+    if (nextItem.fallbackProvider?.isSelected) {
+      return i18n.t("settings.provider.state.currentDefault");
+    }
+
+    return enabled
+      ? i18n.t("settings.provider.state.enabled")
+      : i18n.t("settings.provider.state.enableable");
+  }
+
+  function getEnabledTone(nextItem: ProviderWorkspaceConfigItemModel): StatusTone {
+    const enabled = nextItem.fallbackProvider?.isEnabled ?? nextItem.aiProvider?.enabled ?? true;
+    return enabled ? "success" : "neutral";
+  }
+
+  function getProviderStatusDisplayLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    const state = nextItem.fallbackProvider?.state ?? nextItem.aiProvider?.healthStatus ?? "";
+    if (state === "disabled") {
+      return getEnabledLabel(nextItem);
+    }
+
+    if (state === "download-required") {
+      return i18n.t("settings.provider.state.missingModel");
+    }
+
+    if (
+      state === "checking" ||
+      state === "downloading" ||
+      state === "initializing" ||
+      state === "warming-up"
+    ) {
+      return i18n.t("settings.provider.state.checking");
+    }
+
+    if (
+      state === "offline" ||
+      state === "unsupported" ||
+      state === "not-installed" ||
+      state === "unavailable" ||
+      state === "error"
+    ) {
+      return i18n.t("settings.provider.state.unavailable");
+    }
+
+    return nextItem.statusLabel;
+  }
+
+  function getModelStatusLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    const runtimeLoad =
+      nextItem.fallbackProvider?.webllmModelLoad ?? nextItem.fallbackProvider?.wasmNmtModelLoad;
+    if (runtimeLoad) {
+      return getRuntimeStatusLabel(runtimeLoad.status, i18n);
+    }
+
+    return (
+      nextItem.fallbackProvider?.model ??
+      nextItem.aiProvider?.defaultModel ??
+      i18n.t("settings.provider.notConfigured")
+    );
+  }
+
+  function getModelStatusTone(nextItem: ProviderWorkspaceConfigItemModel): StatusTone {
+    const runtimeLoad =
+      nextItem.fallbackProvider?.webllmModelLoad ?? nextItem.fallbackProvider?.wasmNmtModelLoad;
+    if (runtimeLoad) {
+      return getRuntimeStatusTone(runtimeLoad.status);
+    }
+
+    return nextItem.fallbackProvider?.model || nextItem.aiProvider?.defaultModel
+      ? "success"
+      : "neutral";
+  }
+
+  function getRuntimeLocationLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    if (nextItem.fallbackProvider?.id === "webllm" || nextItem.fallbackProvider?.id === "wasm-nmt") {
+      return i18n.t("settings.provider.runtimeLocation.browserLocal");
+    }
+
+    if (nextItem.fallbackProvider?.groupId === "local-llm" || nextItem.ollamaConnection || nextItem.lmstudioConnection) {
+      return i18n.t("settings.provider.runtimeLocation.localService");
+    }
+
+    return i18n.t("settings.provider.runtimeLocation.cloudService");
+  }
+
+  function getNetworkRequirementLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    if (nextItem.fallbackProvider?.id === "webllm" || nextItem.fallbackProvider?.id === "wasm-nmt") {
+      return i18n.t("settings.provider.network.notRequired");
+    }
+
+    if (nextItem.fallbackProvider?.groupId === "local-llm" || nextItem.ollamaConnection || nextItem.lmstudioConnection) {
+      return i18n.t("settings.provider.network.localOnly");
+    }
+
+    return i18n.t("settings.provider.network.required");
+  }
+
+  function getEngineTypeSummary(nextItem: ProviderWorkspaceConfigItemModel): string {
+    if (nextItem.fallbackProvider?.id === "wasm-nmt") {
+      return i18n.t("settings.provider.engineType.wasm");
+    }
+
+    if (nextItem.fallbackProvider?.id === "webllm") {
+      return i18n.t("settings.provider.engineType.browserLlm");
+    }
+
+    if (nextItem.fallbackProvider?.groupId === "local-llm" || nextItem.aiProvider) {
+      return i18n.t("settings.provider.engineType.llm");
+    }
+
+    if (nextItem.fallbackProvider?.isRemote) {
+      return i18n.t("settings.provider.engineType.cloud");
+    }
+
+    return getProviderTypeLabel(nextItem);
+  }
+
+  function getLanguagePackageLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
+    const wasmLoad = nextItem.fallbackProvider?.wasmNmtModelLoad;
+    if (wasmLoad) {
+      return formatLanguagePair(wasmLoad.pairLabel);
+    }
+
+    return i18n.t("settings.provider.notConfigured");
+  }
+
+  function getFieldLabel(fieldKey: string, fallbackLabel: string): string {
+    if (fieldKey === "loadPolicy") {
+      return i18n.t("settings.provider.loadPolicy.title");
+    }
+
+    if (fieldKey === "registryUrl") {
+      return i18n.t("settings.provider.registryUrl.title");
+    }
+
+    return fallbackLabel;
+  }
+
+  function getFieldHint(fieldKey: string, fallbackHint: string): string {
+    if (fieldKey === "loadPolicy") {
+      return i18n.t("settings.provider.loadPolicy.description");
+    }
+
+    if (fieldKey === "registryUrl") {
+      return i18n.t("settings.provider.registryUrl.description");
+    }
+
+    return fallbackHint;
+  }
+
+  function getSelectOptionLabel(value: string, fallbackLabel: string): string {
+    if (value === "manual") {
+      return i18n.t("settings.provider.loadPolicy.manual");
+    }
+
+    if (value === "on-select") {
+      return i18n.t("settings.provider.loadPolicy.onSelect");
+    }
+
+    if (value === "eager") {
+      return i18n.t("settings.provider.loadPolicy.eager");
+    }
+
+    return fallbackLabel;
+  }
+
+  function getRuntimeActionLabel(label: string): string {
+    return label === "Download language pair" || label === "Download model"
+      ? i18n.t("settings.provider.downloadModel")
+      : label;
+  }
+
+  function formatLanguagePair(pairLabel: string): string {
+    const parts = pairLabel.split(/\s*(?:->|→)\s*/);
+    if (parts.length !== 2) {
+      return pairLabel;
+    }
+
+    return `${i18n.languageLabel(parts[0])} → ${i18n.languageLabel(parts[1])}`;
+  }
+
   $effect(() => {
     if (
       !shouldAutoInitializeWasmNmt ||
@@ -239,43 +452,217 @@
   </section>
 {:else}
   <section class="provider-detail">
-    <header class="provider-detail-header">
-      <div class="min-w-0">
-        <h2>{item.label}</h2>
-        <p>{item.description}</p>
+    <div class="provider-management-info-list">
+      <div class="provider-management-info-row">
+        <span>{i18n.t("settings.provider.runtimeLocation")}</span>
+        <strong>{getRuntimeLocationLabel(item)}</strong>
       </div>
-    </header>
+      <div class="provider-management-info-row">
+        <span>{i18n.t("settings.provider.networkRequired")}</span>
+        <strong>{getNetworkRequirementLabel(item)}</strong>
+      </div>
+      <div class="provider-management-info-row">
+        <span>{i18n.t("settings.provider.engineType")}</span>
+        <strong>{getEngineTypeSummary(item)}</strong>
+      </div>
+      <div class="provider-management-info-row">
+        <span>{i18n.t("settings.provider.enabledStatus")}</span>
+        <StatusBadge label={getEnabledLabel(item)} tone={getEnabledTone(item)} />
+      </div>
+      <div class="provider-management-info-row">
+        <span>{i18n.t("settings.provider.languagePackage")}</span>
+        <strong>{getLanguagePackageLabel(item)}</strong>
+      </div>
+      <div class="provider-management-info-row">
+        <span>{i18n.t("settings.provider.modelStatus")}</span>
+        <StatusBadge label={getModelStatusLabel(item)} tone={getModelStatusTone(item)} />
+      </div>
+    </div>
 
-    <Accordion type="multiple" value={defaultAccordionValue} class="provider-detail-accordion">
-      <AccordionItem value="overview">
-        <AccordionTrigger>{i18n.t("settings.provider.overview")}</AccordionTrigger>
+    <Accordion type="multiple" value={accordionValue} class="provider-detail-accordion">
+      <AccordionItem value="summary">
+        <AccordionTrigger>{i18n.t("settings.provider.management.common")}</AccordionTrigger>
         <AccordionContent>
-          <div class="settings-status-kv provider-config-kv">
-            <div class="settings-status-kv-row">
-              <span>{i18n.t("settings.provider.status")}</span>
-              <strong>{item.statusLabel}</strong>
+          <div class="provider-management-common">
+            <div class="provider-detail-copy-block">
+              <p>{item.connect.description}</p>
+              {#if item.connect.hasCredential && item.connect.credentialMasked}
+                <span>{i18n.t("settings.provider.storedCredential", { credential: item.connect.credentialMasked })}</span>
+              {/if}
             </div>
-            <div class="settings-status-kv-row">
-              <span>{i18n.t("settings.provider.connection")}</span>
-              <strong>{item.connect.hasCredential ? i18n.t("provider.connection.configured") : item.connect.title}</strong>
-            </div>
-            {#if item.fallbackProvider}
-              <div class="settings-status-kv-row">
-                <span>{i18n.t("settings.provider.class")}</span>
-                <strong>{item.fallbackProvider.providerClass}</strong>
+
+            {#if genericAiProviderConnection}
+              {@const aiProvider = genericAiProviderConnection}
+              <div class="settings-list provider-config-list">
+                <SettingRow
+                  title={i18n.t("settings.provider.allow.title")}
+                  description={i18n.t("settings.provider.allow.description")}
+                  inset
+                >
+                  <div class="settings-toggle-cell">
+                    <ToggleSwitch
+                      checked={aiProvider.enabled}
+                      ariaLabel={getToggleAriaLabel(aiProvider.enabled)}
+                      onToggle={(nextValue) =>
+                        actions.onAiProviderEnabledChange(aiProvider.id, nextValue)}
+                    />
+                  </div>
+                </SettingRow>
+
+                {#if aiProvider.transport === "http-api"}
+                  <SettingRow
+                    title={i18n.t("settings.provider.apiKey.title")}
+                    description={i18n.t("settings.provider.apiKey.description")}
+                    inset
+                  >
+                    <input
+                      class="settings-input"
+                      type="password"
+                      placeholder={aiProvider.credential.hasApiKey
+                        ? i18n.t("settings.provider.apiKey.stored", {
+                            key: aiProvider.credential.apiKeyMasked,
+                          })
+                        : i18n.t("settings.provider.apiKey.enter")}
+                      onchange={(event) =>
+                        actions.onConnectAiProviderApiKey(
+                          aiProvider.id,
+                          (event.currentTarget as HTMLInputElement).value,
+                        )}
+                    />
+                  </SettingRow>
+                {/if}
               </div>
-              <div class="settings-status-kv-row">
-                <span>{i18n.t("settings.provider.model")}</span>
-                <strong>{item.fallbackProvider.model || i18n.t("settings.provider.notConfigured")}</strong>
+            {/if}
+
+            {#if item.fallbackProvider?.wasmNmtModelLoad}
+              {@const load = item.fallbackProvider.wasmNmtModelLoad}
+              <div class="settings-list provider-config-list">
+                <SettingRow
+                  title={i18n.t("settings.provider.wasmPair")}
+                  description={formatLanguagePair(load.pairLabel)}
+                  inset
+                >
+                  <div class="wasm-nmt-pair-control">
+                    <div class="wasm-nmt-pair-status">
+                      <StatusBadge
+                        label={getRuntimeStatusLabel(load.status, i18n)}
+                        tone={getRuntimeStatusTone(load.status)}
+                      />
+                    </div>
+
+                    {#if load.busy}
+                      <div class="settings-progress wasm-nmt-pair-progress">
+                        <div class="settings-progress-header">
+                          <span>{load.progressLabel ?? load.detail}</span>
+                          <strong>{load.progressPercent}%</strong>
+                        </div>
+                        <div class="settings-progress-track" aria-hidden="true">
+                          <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
+                        </div>
+                      </div>
+                    {:else if load.action}
+                      <div class="settings-status-actions wasm-nmt-pair-actions">
+                        <button
+                          class="settings-action-button settings-action-button--primary"
+                          type="button"
+                          disabled={busy}
+                          onclick={() => handleRuntimeAction(item.fallbackProvider!)}
+                        >
+                          <RefreshCw />
+                          {getRuntimeActionLabel(load.actionLabel ?? getRuntimeStatusLabel(load.status, i18n))}
+                        </button>
+                      </div>
+                    {/if}
+                  </div>
+                </SettingRow>
+              </div>
+            {/if}
+
+            {#if item.fallbackProvider?.webllmModelLoad}
+              {@const load = item.fallbackProvider.webllmModelLoad}
+              <div class="provider-management-runtime-card">
+                <div class="settings-status-header">
+                  <div class="min-w-0">
+                    <p class="settings-status-title">{i18n.t("settings.provider.browserModel")}</p>
+                    <p class="settings-status-copy">{load.model}</p>
+                  </div>
+                  <StatusBadge
+                    label={getRuntimeStatusLabel(load.status, i18n)}
+                    tone={getRuntimeStatusTone(load.status)}
+                  />
+                </div>
+
+                {#if load.busy}
+                  <div class="settings-progress">
+                    <div class="settings-progress-header">
+                      <span>{load.progressLabel ?? load.detail}</span>
+                      <strong>{load.progressPercent}%</strong>
+                    </div>
+                    <div class="settings-progress-track" aria-hidden="true">
+                      <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
+                    </div>
+                  </div>
+                  <div class="settings-status-actions webllm-panel-actions">
+                    <button
+                      class="settings-action-button settings-action-button--danger"
+                      type="button"
+                      disabled={webLlmCancelSubmitting}
+                      onclick={cancelWebLlmLoad}
+                    >
+                      <X />
+                      {i18n.t("settings.provider.cancel")}
+                    </button>
+                  </div>
+                {:else}
+                  <p class="webllm-model-detail">{load.detail}</p>
+                  <div class="settings-status-actions webllm-panel-actions">
+                    <button
+                      class="settings-action-button settings-action-button--secondary"
+                      type="button"
+                      disabled={webLlmRefreshSubmitting}
+                      onclick={handleWebLlmStatusRefresh}
+                    >
+                      <RefreshCw />
+                      {i18n.t("settings.provider.refreshStatus")}
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
+
+            {#if localServerConnection}
+              {@const localServer = localServerConnection}
+              <div class="provider-management-runtime-card">
+                <div class="settings-status-header">
+                  <div class="min-w-0">
+                    <p class="settings-status-title">{i18n.t("settings.provider.localServer")}</p>
+                    <p class="settings-status-copy">{localServer.message}</p>
+                  </div>
+                  <StatusBadge
+                    label={localServer.reachable
+                      ? i18n.t("settings.provider.serverReachable")
+                      : i18n.t("settings.provider.serverNotDetected")}
+                    tone={localServer.reachable ? "success" : "neutral"}
+                  />
+                </div>
+                <div class="settings-status-actions ollama-panel-actions">
+                  <button
+                    class="settings-action-button settings-action-button--secondary"
+                    type="button"
+                    onclick={() => actions.onRefreshLocalServerModels(localServer.providerId)}
+                  >
+                    <RefreshCw />
+                    {i18n.t("settings.provider.refreshStatus")}
+                  </button>
+                </div>
               </div>
             {/if}
           </div>
-
         </AccordionContent>
       </AccordionItem>
 
-      <AccordionItem value="connection">
-        <AccordionTrigger>{i18n.t("settings.provider.connection")}</AccordionTrigger>
+      <AccordionItem value="advanced">
+        <AccordionTrigger>{i18n.t("settings.provider.management.advanced")}</AccordionTrigger>
         <AccordionContent>
           {#if localServerConnection}
             {@const localServer = localServerConnection}
@@ -381,7 +768,7 @@
                             </button>
                             {#if section.showDeleteAction}
                               <button
-                                class="settings-action-button ollama-model-delete"
+                                class="settings-action-button settings-action-button--danger ollama-model-delete"
                                 type="button"
                                 disabled={model.deleteDisabled}
                                 title={i18n.t("settings.provider.deleteModelTitle")}
@@ -412,7 +799,7 @@
 
                 <div class="settings-status-actions ollama-panel-actions">
                   <button
-                    class="settings-action-button"
+                    class="settings-action-button settings-action-button--secondary"
                     type="button"
                     onclick={() => actions.onRefreshLocalServerModels(localServer.providerId)}
                   >
@@ -420,7 +807,7 @@
                     {i18n.t("settings.provider.refreshStatus")}
                   </button>
                   <a
-                    class="settings-action-button"
+                    class="settings-action-button settings-action-button--ghost"
                     href={localServer.discoverUrl}
                     target="_blank"
                     rel="noreferrer"
@@ -431,139 +818,80 @@
                 </div>
               </div>
             </div>
-          {:else}
-            <div class="provider-detail-copy-block">
-              <p>{item.connect.description}</p>
-              {#if item.connect.hasCredential && item.connect.credentialMasked}
-                <span>{i18n.t("settings.provider.storedCredential", { credential: item.connect.credentialMasked })}</span>
-              {/if}
-            </div>
-
-            {#if item.fallbackProvider && (item.fallbackProvider.configFields.length > 0 || item.fallbackProvider.wasmNmtModelLoad)}
-              <div class="settings-list provider-config-list">
-                {#each item.fallbackProvider.configFields as field (field.key)}
-                  <SettingRow title={field.label} description={field.hint} inset>
-                    {#if field.control === "select"}
-                      <select
-                        class="settings-input"
-                        value={String(field.value ?? "")}
-                        onchange={(event) =>
-                          updateFallbackField(
-                            item,
-                            field.key,
-                            (event.currentTarget as HTMLSelectElement).value,
-                          )}
-                      >
-                        {#if !String(field.value ?? "")}
-                          <option value="" disabled>
-                            {field.placeholder ?? i18n.t("settings.provider.selectPlaceholder", { label: field.label })}
-                          </option>
-                        {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
-                          <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
-                        {/if}
-                        {#each field.selectOptions ?? [] as option (option.value)}
-                          <option value={option.value}>{option.label}</option>
-                        {/each}
-                      </select>
-                    {:else if field.control === "switch"}
-                      <div class="settings-toggle-cell">
-                        <ToggleSwitch
-                          checked={Boolean(field.value)}
-                          ariaLabel={getToggleAriaLabel(Boolean(field.value))}
-                          onToggle={(nextValue) => updateFallbackField(item, field.key, nextValue)}
-                        />
-                      </div>
-                    {:else if field.control === "textarea"}
-                      <textarea
-                        class="settings-textarea"
-                        rows="4"
-                        value={String(field.value ?? "")}
-                        placeholder={field.placeholder}
-                        onchange={(event) =>
-                          updateFallbackField(
-                            item,
-                            field.key,
-                            (event.currentTarget as HTMLTextAreaElement).value,
-                          )}
-                      ></textarea>
-                    {:else}
-                      <input
-                        class="settings-input"
-                        type={field.type === "url" ? "url" : "text"}
-                        value={String(field.value ?? "")}
-                        placeholder={field.placeholder}
-                        onchange={(event) =>
-                          updateFallbackField(
-                            item,
-                            field.key,
-                            (event.currentTarget as HTMLInputElement).value,
-                          )}
-                      />
-                    {/if}
-                  </SettingRow>
-                {/each}
-
-                {#if item.fallbackProvider.wasmNmtModelLoad}
-                  {@const load = item.fallbackProvider.wasmNmtModelLoad}
-                  <SettingRow
-                    title={i18n.t("settings.provider.wasmPair")}
-                    description={load.pairLabel}
-                    inset
-                  >
-                    <div class="wasm-nmt-pair-control">
-                      <div class="wasm-nmt-pair-status">
-                        <StatusBadge label={load.statusLabel} tone={wasmNmtTone(load.status)} />
-                      </div>
-
-                      {#if load.busy}
-                        <div class="settings-progress wasm-nmt-pair-progress">
-                          <div class="settings-progress-header">
-                            <span>{load.progressLabel ?? load.detail}</span>
-                            <strong>{load.progressPercent}%</strong>
-                          </div>
-                          <div class="settings-progress-track" aria-hidden="true">
-                            <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
-                          </div>
-                        </div>
-                      {:else if load.action}
-                        <div class="settings-status-actions wasm-nmt-pair-actions">
-                          <button
-                            class="settings-action-button"
-                            type="button"
-                            disabled={busy}
-                            onclick={() => handleRuntimeAction(item.fallbackProvider!)}
-                          >
-                            <RefreshCw />
-                            {load.actionLabel}
-                          </button>
-                        </div>
+          {:else if item.fallbackProvider && item.fallbackProvider.configFields.length > 0}
+            <div class="settings-list provider-config-list">
+              {#each item.fallbackProvider.configFields as field (field.key)}
+                <SettingRow
+                  title={getFieldLabel(field.key, field.label)}
+                  description={getFieldHint(field.key, field.hint)}
+                  inset
+                >
+                  {#if field.control === "select"}
+                    <select
+                      class="settings-input"
+                      value={String(field.value ?? "")}
+                      onchange={(event) =>
+                        updateFallbackField(
+                          item,
+                          field.key,
+                          (event.currentTarget as HTMLSelectElement).value,
+                        )}
+                    >
+                      {#if !String(field.value ?? "")}
+                        <option value="" disabled>
+                          {field.placeholder ?? i18n.t("settings.provider.selectPlaceholder", { label: getFieldLabel(field.key, field.label) })}
+                        </option>
+                      {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
+                        <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
                       {/if}
+                      {#each field.selectOptions ?? [] as option (option.value)}
+                        <option value={option.value}>{getSelectOptionLabel(option.value, option.label)}</option>
+                      {/each}
+                    </select>
+                  {:else if field.control === "switch"}
+                    <div class="settings-toggle-cell">
+                      <ToggleSwitch
+                        checked={Boolean(field.value)}
+                        ariaLabel={getToggleAriaLabel(Boolean(field.value))}
+                        onToggle={(nextValue) => updateFallbackField(item, field.key, nextValue)}
+                      />
                     </div>
-                  </SettingRow>
-                {/if}
-              </div>
-            {/if}
+                  {:else if field.control === "textarea"}
+                    <textarea
+                      class="settings-textarea"
+                      rows="4"
+                      value={String(field.value ?? "")}
+                      placeholder={field.placeholder}
+                      onchange={(event) =>
+                        updateFallbackField(
+                          item,
+                          field.key,
+                          (event.currentTarget as HTMLTextAreaElement).value,
+                        )}
+                    ></textarea>
+                  {:else}
+                    <input
+                      class="settings-input"
+                      type={field.type === "url" ? "url" : "text"}
+                      value={String(field.value ?? "")}
+                      placeholder={field.placeholder}
+                      onchange={(event) =>
+                        updateFallbackField(
+                          item,
+                          field.key,
+                          (event.currentTarget as HTMLInputElement).value,
+                        )}
+                    />
+                  {/if}
+                </SettingRow>
+              {/each}
+            </div>
           {/if}
 
           {#if genericAiProviderConnection}
             {@const aiProvider = genericAiProviderConnection}
             {@const customProvider = customProviders[aiProvider.id]}
             <div class="settings-list provider-config-list">
-              <SettingRow
-                title={i18n.t("settings.provider.allow.title")}
-                description={i18n.t("settings.provider.allow.description")}
-                inset
-              >
-                <div class="settings-toggle-cell">
-                  <ToggleSwitch
-                    checked={aiProvider.enabled}
-                    ariaLabel={getToggleAriaLabel(aiProvider.enabled)}
-                    onToggle={(nextValue) =>
-                      actions.onAiProviderEnabledChange(aiProvider.id, nextValue)}
-                  />
-                </div>
-              </SettingRow>
-
               {#if aiProvider.isCustom && customProvider}
                 <SettingRow
                   title={i18n.t("settings.provider.label.title")}
@@ -606,27 +934,6 @@
                           )}
                   />
                 </SettingRow>
-
-                <SettingRow
-                  title={i18n.t("settings.provider.apiKey.title")}
-                  description={i18n.t("settings.provider.apiKey.description")}
-                  inset
-                >
-                  <input
-                    class="settings-input"
-                    type="password"
-                    placeholder={aiProvider.credential.hasApiKey
-                      ? i18n.t("settings.provider.apiKey.stored", {
-                          key: aiProvider.credential.apiKeyMasked,
-                        })
-                      : i18n.t("settings.provider.apiKey.enter")}
-                    onchange={(event) =>
-                      actions.onConnectAiProviderApiKey(
-                        aiProvider.id,
-                        (event.currentTarget as HTMLInputElement).value,
-                      )}
-                  />
-                </SettingRow>
               {/if}
             </div>
           {/if}
@@ -634,14 +941,6 @@
           {#if item.fallbackProvider?.webllmModelLoad && webllmConnection}
             {@const load = item.fallbackProvider.webllmModelLoad}
             <div class="webllm-model-management">
-              <div class="settings-status-header">
-                <div class="min-w-0">
-                  <p class="settings-status-title">{i18n.t("settings.provider.browserModel")}</p>
-                  <p class="settings-status-copy">{load.model}</p>
-                </div>
-                <StatusBadge label={load.statusLabel} tone={webLlmTone(load.status)} />
-              </div>
-
               <SettingRow
                 title={i18n.t("settings.provider.webllmEffectivePrompt.title")}
                 description={i18n.t("settings.provider.webllmEffectivePrompt.description")}
@@ -719,7 +1018,7 @@
                         {/if}
                         {#if isSelectedWebLlmModel(model) && model.action}
                           <button
-                            class="settings-action-button webllm-model-action"
+                            class="settings-action-button settings-action-button--primary webllm-model-action"
                             type="button"
                             disabled={webLlmSelectionSubmitting ||
                               webLlmModelActionSubmitting ||
@@ -742,44 +1041,45 @@
                 {/if}
               </section>
 
-              {#if load.busy}
-                <div class="settings-progress">
-                  <div class="settings-progress-header">
-                    <span>{load.progressLabel ?? load.detail}</span>
-                    <strong>{load.progressPercent}%</strong>
-                  </div>
-                  <div class="settings-progress-track" aria-hidden="true">
-                    <div class="settings-progress-bar" style={`width: ${load.progressPercent}%`}></div>
-                  </div>
-                </div>
-                <div class="settings-status-actions webllm-panel-actions">
-                  <button
-                    class="settings-action-button"
-                    type="button"
-                    disabled={webLlmCancelSubmitting}
-                    onclick={cancelWebLlmLoad}
-                  >
-                    <X />
-                    {i18n.t("settings.provider.cancel")}
-                  </button>
-                </div>
-              {:else}
-                <p class="webllm-model-detail">{load.detail}</p>
-              {/if}
-
-              <div class="settings-status-actions webllm-panel-actions">
-                <button
-                  class="settings-action-button"
-                  type="button"
-                  disabled={webLlmRefreshSubmitting}
-                  onclick={handleWebLlmStatusRefresh}
-                >
-                  <RefreshCw />
-                  {i18n.t("settings.provider.refreshStatus")}
-                </button>
-              </div>
+              <p class="webllm-model-detail">{load.detail}</p>
             </div>
           {/if}
+        </AccordionContent>
+      </AccordionItem>
+
+      <AccordionItem value="developer">
+        <AccordionTrigger>{i18n.t("settings.provider.management.developer")}</AccordionTrigger>
+        <AccordionContent>
+          <div class="settings-status-kv provider-config-kv">
+            <div class="settings-status-kv-row">
+              <span>{i18n.t("settings.provider.status")}</span>
+              <strong>{getProviderStatusDisplayLabel(item)}</strong>
+            </div>
+            <div class="settings-status-kv-row">
+              <span>{i18n.t("settings.provider.connection")}</span>
+              <strong>{item.connect.hasCredential ? i18n.t("provider.connection.configured") : item.connect.title}</strong>
+            </div>
+            {#if item.fallbackProvider}
+              <div class="settings-status-kv-row">
+                <span>{i18n.t("settings.provider.class")}</span>
+                <strong>{getProviderTypeLabel(item)}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>{i18n.t("settings.provider.model")}</span>
+                <strong>{item.fallbackProvider.model || i18n.t("settings.provider.notConfigured")}</strong>
+              </div>
+              <div class="settings-status-kv-row">
+                <span>{i18n.t("settings.provider.runtimeDetail")}</span>
+                <strong>{item.fallbackProvider.detail}</strong>
+              </div>
+            {/if}
+            {#if item.aiProvider?.healthError}
+              <div class="settings-status-kv-row">
+                <span>{i18n.t("settings.provider.healthError")}</span>
+                <strong>{item.aiProvider.healthError}</strong>
+              </div>
+            {/if}
+          </div>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

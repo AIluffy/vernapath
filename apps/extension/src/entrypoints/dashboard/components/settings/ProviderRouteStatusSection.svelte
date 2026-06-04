@@ -2,18 +2,25 @@
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import type { ProvidersExperimentalModel } from "../../lib/settings-page-model";
-  import { providerBadgeTone, providerAvailability, providerRole } from "./experimental-section-helpers";
+  import { providerAvailability, providerRole } from "./experimental-section-helpers";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
+  import { getProviderStatusLabel, getProviderStatusTone } from "../../lib/status-display";
 
   interface Props {
     value: ProvidersExperimentalModel;
     onNativeFirstToggle?: (value: boolean) => void | Promise<void>;
     onOpenCurrentPageLauncherHint?: () => void | Promise<void>;
+    i18n?: DashboardTranslator;
   }
 
   let {
     value,
     onNativeFirstToggle,
     onOpenCurrentPageLauncherHint,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
   }: Props = $props();
 </script>
 
@@ -35,7 +42,10 @@
             <p class="settings-status-copy">{provider.description}</p>
           </div>
 
-          <StatusBadge label={provider.state.replace(/-/g, " ")} tone={providerBadgeTone(provider)} />
+          <StatusBadge
+            label={getProviderStatusLabel(provider.state, i18n)}
+            tone={getProviderStatusTone(provider.state)}
+          />
         </div>
 
         <div class="settings-status-kv">
@@ -52,14 +62,14 @@
         <div class="settings-status-actions">
           {#if provider.id === "native-site-switch"}
             <button
-              class="settings-action-button"
+              class="settings-action-button settings-action-button--secondary"
               type="button"
               onclick={() => onNativeFirstToggle?.(!value.nativeFirst)}
             >
               {value.nativeFirst ? "Turn off site language first" : "Use site language first"}
             </button>
             <button
-              class="settings-action-button"
+              class="settings-action-button settings-action-button--ghost"
               type="button"
               onclick={() => onOpenCurrentPageLauncherHint?.()}
             >

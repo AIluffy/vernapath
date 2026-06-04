@@ -16,12 +16,12 @@ const providerConnectDialogSource = readFileSync(providerConnectDialogPath, "utf
 const providerWorkspaceSectionSource = readFileSync(providerWorkspaceSectionPath, "utf8");
 const appCssSource = readFileSync(appCssPath, "utf8");
 
-function getConnectionAccordionSource(): string {
-  const start = providerDetailSource.indexOf('<AccordionItem value="connection">');
+function getAccordionSource(value: string): string {
+  const start = providerDetailSource.indexOf(`<AccordionItem value="${value}">`);
   const end = providerDetailSource.indexOf("</AccordionItem>", start);
 
   if (start < 0 || end < 0) {
-    throw new Error("Provider detail connection accordion markup was not found.");
+    throw new Error(`Provider detail ${value} accordion markup was not found.`);
   }
 
   return providerDetailSource.slice(start, end);
@@ -45,28 +45,30 @@ function getButtonSource(source: string, marker: string): string {
 }
 
 describe("provider detail WebLLM connection panel", () => {
-  it("places WebLLM model loading controls inside the detail connection panel", () => {
-    const connectionSource = getConnectionAccordionSource();
+  it("places WebLLM common controls in management details and model controls in advanced settings", () => {
+    const summarySource = getAccordionSource("summary");
+    const advancedSource = getAccordionSource("advanced");
 
-    expect(connectionSource).toContain("webllmConnection");
-    expect(connectionSource).toContain("webllm-model-management");
-    expect(connectionSource).toContain('i18n.t("settings.provider.browserModels"');
-    expect(connectionSource).toContain("handleWebLlmModelAction(model, event)");
-    expect(connectionSource).toContain("onclick={cancelWebLlmLoad}");
-    expect(connectionSource).toContain('field.control === "textarea"');
-    expect(connectionSource).toContain('class="settings-textarea"');
-    expect(connectionSource).toContain("webllmConnection.effectiveSystemPrompt");
-    expect(connectionSource).toContain("webllm-effective-prompt");
-    expect(connectionSource).toContain('model.icon === "sparkles"');
-    expect(connectionSource).toContain("<Sparkles");
+    expect(summarySource).toContain('i18n.t("settings.provider.browserModel")');
+    expect(summarySource).toContain("onclick={cancelWebLlmLoad}");
+    expect(summarySource).toContain("onclick={handleWebLlmStatusRefresh}");
+    expect(advancedSource).toContain("webllmConnection");
+    expect(advancedSource).toContain("webllm-model-management");
+    expect(advancedSource).toContain('i18n.t("settings.provider.browserModels"');
+    expect(advancedSource).toContain("handleWebLlmModelAction(model, event)");
+    expect(advancedSource).toContain('class="settings-textarea"');
+    expect(advancedSource).toContain("webllmConnection.effectiveSystemPrompt");
+    expect(advancedSource).toContain("webllm-effective-prompt");
+    expect(advancedSource).toContain('model.icon === "sparkles"');
+    expect(advancedSource).toContain("<Sparkles");
   });
 
   it("does not render the internal WebLLM user prompt preview", () => {
-    const connectionSource = getConnectionAccordionSource();
+    const advancedSource = getAccordionSource("advanced");
 
-    expect(connectionSource).not.toContain("singleTranslationUserPrompt");
-    expect(connectionSource).not.toContain("webllmUserPrompt");
-    expect(connectionSource).not.toContain("webllm-user-prompt-preview");
+    expect(advancedSource).not.toContain("singleTranslationUserPrompt");
+    expect(advancedSource).not.toContain("webllmUserPrompt");
+    expect(advancedSource).not.toContain("webllm-user-prompt-preview");
   });
 
   it("keeps WebLLM model loading controls out of the connect dialog", () => {
@@ -105,21 +107,21 @@ describe("provider detail WebLLM connection panel", () => {
   });
 
   it("renders disabled WebLLM model rows with setup guidance", () => {
-    const connectionSource = getConnectionAccordionSource();
+    const advancedSource = getAccordionSource("advanced");
 
-    expect(connectionSource).toContain("webllm-model-row-disabled");
-    expect(connectionSource).toContain("model.disabledReason");
-    expect(connectionSource).toContain("model.disabledHelp");
-    expect(connectionSource).toContain("webllm-model-disabled-help");
-    expect(connectionSource).toContain("aria-describedby=");
+    expect(advancedSource).toContain("webllm-model-row-disabled");
+    expect(advancedSource).toContain("model.disabledReason");
+    expect(advancedSource).toContain("model.disabledHelp");
+    expect(advancedSource).toContain("webllm-model-disabled-help");
+    expect(advancedSource).toContain("aria-describedby=");
     expect(appCssSource).toContain(".webllm-model-row-disabled");
     expect(appCssSource).toContain(".webllm-model-disabled-help");
   });
 
   it("keeps WebLLM cancel and refresh controls clickable during model loading", () => {
-    const connectionSource = getConnectionAccordionSource();
-    const cancelSource = getButtonSource(connectionSource, "onclick={cancelWebLlmLoad}");
-    const refreshSource = getButtonSource(connectionSource, "onclick={handleWebLlmStatusRefresh}");
+    const summarySource = getAccordionSource("summary");
+    const cancelSource = getButtonSource(summarySource, "onclick={cancelWebLlmLoad}");
+    const refreshSource = getButtonSource(summarySource, "onclick={handleWebLlmStatusRefresh}");
 
     expect(cancelSource).toContain("disabled={webLlmCancelSubmitting}");
     expect(cancelSource).not.toContain("busy");

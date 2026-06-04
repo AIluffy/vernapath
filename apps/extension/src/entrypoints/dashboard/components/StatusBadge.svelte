@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Badge } from "~/components/ui/badge/index.js";
+  import type { StatusTone } from "../lib/status-display";
 
   interface Props {
     label: string;
-    tone?: "neutral" | "accent" | "success" | "warning" | "danger";
+    tone?: StatusTone;
   }
 
   let { label, tone = "neutral" }: Props = $props();

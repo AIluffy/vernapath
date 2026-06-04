@@ -5,11 +5,15 @@
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { ProvidersExperimentalModel } from "../../lib/settings-page-model";
   import {
-    aiStatusTone,
     formatStoredAt,
     toAiListId,
     type AiProviderModel,
   } from "./experimental-section-helpers";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
+  import { getProviderStatusLabel, getProviderStatusTone } from "../../lib/status-display";
 
   interface Props {
     provider: AiProviderModel;
@@ -22,6 +26,7 @@
     onRefreshAiProviderHealth?: (providerId: string) => void | Promise<void>;
     onClearAiProviderApiKey?: (providerId: string) => void | Promise<void>;
     onRemoveAiCustomProvider?: (providerId: string) => void | Promise<void>;
+    i18n?: DashboardTranslator;
   }
 
   let {
@@ -35,6 +40,7 @@
     onRefreshAiProviderHealth,
     onClearAiProviderApiKey,
     onRemoveAiCustomProvider,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
   }: Props = $props();
 
   const customProvider = $derived(customProviders[provider.id]);
@@ -71,13 +77,16 @@
       </p>
     </div>
 
-    <StatusBadge label={provider.healthStatus.replace(/-/g, " ")} tone={aiStatusTone(provider.healthStatus)} />
+    <StatusBadge
+      label={getProviderStatusLabel(provider.healthStatus, i18n)}
+      tone={getProviderStatusTone(provider.healthStatus)}
+    />
   </div>
 
   <div class="settings-status-kv">
     <div class="settings-status-kv-row">
       <span>Resolved status</span>
-      <strong>{provider.enabled ? "Enabled" : "Disabled"}</strong>
+      <strong>{getProviderStatusLabel(provider.enabled ? "enabled" : "disabled", i18n)}</strong>
     </div>
     <div class="settings-status-kv-row">
       <span>Default model</span>
@@ -89,7 +98,11 @@
     </div>
     <div class="settings-status-kv-row">
       <span>Credential</span>
-      <strong>{provider.credential.hasApiKey ? provider.credential.apiKeyMasked : "Not configured"}</strong>
+      <strong>
+        {provider.credential.hasApiKey
+          ? provider.credential.apiKeyMasked
+          : getProviderStatusLabel("not_configured", i18n)}
+      </strong>
     </div>
   </div>
 
@@ -203,18 +216,30 @@
   </div>
 
   <div class="settings-status-actions">
-    <button class="settings-action-button" type="button" onclick={() => onRefreshAiProviderHealth?.(provider.id)}>
+    <button
+      class="settings-action-button settings-action-button--secondary"
+      type="button"
+      onclick={() => onRefreshAiProviderHealth?.(provider.id)}
+    >
       Refresh health
     </button>
 
     {#if provider.transport === "http-api" && provider.credential.hasApiKey}
-      <button class="settings-action-button" type="button" onclick={() => onClearAiProviderApiKey?.(provider.id)}>
+      <button
+        class="settings-action-button settings-action-button--danger"
+        type="button"
+        onclick={() => onClearAiProviderApiKey?.(provider.id)}
+      >
         Clear API key
       </button>
     {/if}
 
     {#if provider.isCustom}
-      <button class="settings-action-button" type="button" onclick={() => onRemoveAiCustomProvider?.(provider.id)}>
+      <button
+        class="settings-action-button settings-action-button--danger"
+        type="button"
+        onclick={() => onRemoveAiCustomProvider?.(provider.id)}
+      >
         Remove provider
       </button>
     {/if}

@@ -25,8 +25,13 @@
     onUseSiteLanguageWhenAvailableChange,
   }: Props = $props();
 
-  function handleOfferSwitchChange(nextValue: boolean) {
-    return onDefaultPageBehaviorChange(nextValue ? "ask-first" : "manual-only");
+  const siteLanguageSwitchEnabled = $derived(
+    value.useSiteLanguageWhenAvailable && value.offerSwitchWhenSiteSupportsTargetLanguage,
+  );
+
+  async function handleSiteLanguageSwitchChange(nextValue: boolean) {
+    await onUseSiteLanguageWhenAvailableChange(nextValue);
+    await onDefaultPageBehaviorChange(nextValue ? "ask-first" : "manual-only");
   }
 
   function getToggleAriaLabel(checked: boolean): string {
@@ -38,11 +43,11 @@
   title={i18n.t("settings.basic.behavior.title")}
   description={i18n.t("settings.basic.behavior.description")}
 >
-  <div class="settings-list">
-    <SettingRow
-      title={i18n.t("settings.basic.behavior.showButton.title")}
-      description={i18n.t("settings.basic.behavior.showButton.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.basic.behavior.showButton.title")}
+    description={i18n.t("settings.basic.behavior.showButton.description")}
+  >
+    {#snippet control()}
       <div class="settings-toggle-cell">
         <ToggleSwitch
           checked={value.showPageLanguageButton}
@@ -50,32 +55,21 @@
           onToggle={onShowPageLanguageButtonChange}
         />
       </div>
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.basic.behavior.offerSwitch.title")}
-      description={i18n.t("settings.basic.behavior.offerSwitch.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.basic.behavior.useSite.title")}
+    description={i18n.t("settings.basic.behavior.useSite.description")}
+  >
+    {#snippet control()}
       <div class="settings-toggle-cell">
         <ToggleSwitch
-          checked={value.offerSwitchWhenSiteSupportsTargetLanguage}
-          ariaLabel={getToggleAriaLabel(value.offerSwitchWhenSiteSupportsTargetLanguage)}
-          onToggle={handleOfferSwitchChange}
+          checked={siteLanguageSwitchEnabled}
+          ariaLabel={getToggleAriaLabel(siteLanguageSwitchEnabled)}
+          onToggle={handleSiteLanguageSwitchChange}
         />
       </div>
-    </SettingRow>
-
-    <SettingRow
-      title={i18n.t("settings.basic.behavior.useSite.title")}
-      description={i18n.t("settings.basic.behavior.useSite.description")}
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.useSiteLanguageWhenAvailable}
-          ariaLabel={getToggleAriaLabel(value.useSiteLanguageWhenAvailable)}
-          onToggle={onUseSiteLanguageWhenAvailableChange}
-        />
-      </div>
-    </SettingRow>
-  </div>
+    {/snippet}
+  </SettingRow>
 </SettingSection>

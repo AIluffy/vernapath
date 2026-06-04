@@ -27,11 +27,11 @@
   title={i18n.t("settings.basic.language.title")}
   description={i18n.t("settings.basic.language.description")}
 >
-  <div class="settings-list">
-    <SettingRow
-      title={i18n.t("settings.basic.language.defaultTarget.title")}
-      description={i18n.t("settings.basic.language.defaultTarget.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.basic.language.defaultTarget.title")}
+    description={i18n.t("settings.basic.language.defaultTarget.description")}
+  >
+    {#snippet control()}
       <LanguageSelector
         value={value.defaultTargetLanguage}
         options={value.targetLanguageOptions}
@@ -41,12 +41,14 @@
         triggerClass="w-full"
         onSelect={onDefaultLanguageChange}
       />
-    </SettingRow>
+    {/snippet}
+  </SettingRow>
 
-    <SettingRow
-      title={i18n.t("settings.basic.language.source.title")}
-      description={i18n.t("settings.basic.language.source.description")}
-    >
+  <SettingRow
+    title={i18n.t("settings.basic.language.source.title")}
+    description={i18n.t("settings.basic.language.source.description")}
+  >
+    {#snippet control()}
       <LanguageSelector
         value={value.sourceLanguage}
         options={value.sourceLanguageOptions}
@@ -56,6 +58,6 @@
         triggerClass="w-full"
         onSelect={onSourceLanguageChange}
       />
-    </SettingRow>
-  </div>
+    {/snippet}
+  </SettingRow>
 </SettingSection>

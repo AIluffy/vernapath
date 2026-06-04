@@ -1,10 +1,12 @@
 <script lang="ts">
   import SearchableSelect from "../controls/SearchableSelect.svelte";
   import SettingRow from "../SettingRow.svelte";
-  import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
+  import SettingSection from "../SettingSection.svelte";
+  import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { CacheExperimentalModel } from "../../lib/settings-page-model";
   import type { StartupMode } from "~/lib/domains/settings/store";
+  import type { StatusTone } from "../../lib/status-display";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
@@ -45,187 +47,267 @@
     onResetRecipeCache,
     onResetTranslationCache,
     onResetProviderStates,
-    onResetAllSettings,
   }: Props = $props();
 
   function getToggleAriaLabel(checked: boolean): string {
     return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
   }
+
+  function getStatusLabel(enabled: boolean): string {
+    return i18n.t(enabled ? "settings.cache.status.enabled" : "settings.cache.status.disabled");
+  }
+
+  function getStatusTone(enabled: boolean): StatusTone {
+    return enabled ? "success" : "neutral";
+  }
+
+  function formatEntryCount(count: number | undefined): string {
+    return typeof count === "number"
+      ? i18n.t("settings.cache.entries", { count })
+      : i18n.t("settings.cache.notMeasured");
+  }
+
+  async function resetAllCaches() {
+    await onResetTranslationCache?.();
+    await onResetCapabilityCache?.();
+    await onResetRecipeCache?.();
+  }
 </script>
 
-<div class="settings-group">
-  <SettingsSectionHeader
-    title={i18n.t("settings.cache.warmup.title")}
-    description={i18n.t("settings.cache.warmup.description")}
-  />
-
-  <div class="settings-list">
-    <SettingRow
-      label={i18n.t("settings.cache.startup.title")}
-      hint={i18n.t("settings.cache.startup.description")}
-    >
-      <SearchableSelect
-        value={value.startupMode}
-        options={value.startupBehaviorOptions}
-        placeholder={i18n.t("settings.select.startup.placeholder")}
-        searchPlaceholder={i18n.t("settings.select.startup.search")}
-        emptyLabel={i18n.t("settings.select.empty")}
-        triggerClass="w-full"
-        onSelect={(nextValue) => onStartupModeChange?.(nextValue as StartupMode)}
+<SettingSection
+  title={i18n.t("settings.cache.overview.title")}
+  description={i18n.t("settings.cache.overview.description")}
+>
+  <SettingRow
+    title={i18n.t("settings.cache.overview.translation.title")}
+    description={i18n.t("settings.cache.overview.translation.description")}
+  >
+    <div class="settings-status-inline">
+      <span>{formatEntryCount(value.cacheStats.translationEntries)}</span>
+      <StatusBadge
+        label={getStatusLabel(value.translationCacheEnabled)}
+        tone={getStatusTone(value.translationCacheEnabled)}
       />
-    </SettingRow>
-  </div>
-</div>
+    </div>
+  </SettingRow>
 
-<div class="settings-group">
-  <SettingsSectionHeader
-    title={i18n.t("settings.cache.toggles.title")}
-    description={i18n.t("settings.cache.toggles.description")}
-  />
-
-  <div class="settings-list">
-    <SettingRow
-      label={i18n.t("settings.cache.capability.title")}
-      hint={i18n.t("settings.cache.capability.description")}
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.cacheEnabled}
-          ariaLabel={getToggleAriaLabel(value.cacheEnabled)}
-          onToggle={(nextValue) => onCacheEnabledChange?.(nextValue)}
-        />
-      </div>
-    </SettingRow>
-
-    <SettingRow
-      label={i18n.t("settings.cache.recipe.title")}
-      hint={i18n.t("settings.cache.recipe.description")}
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.recipeCacheEnabled}
-          ariaLabel={getToggleAriaLabel(value.recipeCacheEnabled)}
-          onToggle={(nextValue) => onRecipeCacheEnabledChange?.(nextValue)}
-        />
-      </div>
-    </SettingRow>
-
-    <SettingRow
-      label={i18n.t("settings.cache.translation.title")}
-      hint={i18n.t("settings.cache.translation.description")}
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.translationCacheEnabled}
-          ariaLabel={getToggleAriaLabel(value.translationCacheEnabled)}
-          onToggle={(nextValue) => onTranslationCacheEnabledChange?.(nextValue)}
-        />
-      </div>
-    </SettingRow>
-  </div>
-</div>
-
-<div class="settings-group">
-  <SettingsSectionHeader
-    title={i18n.t("settings.cache.retention.title")}
-    description={i18n.t("settings.cache.retention.description")}
-  />
-
-  <div class="settings-list">
-    <SettingRow
-      label={i18n.t("settings.cache.ttl.title")}
-      hint={i18n.t("settings.cache.ttl.description")}
-    >
-      <input
-        class="settings-input"
-        type="number"
-        min="1"
-        step="1"
-        value={value.recipeCacheTtlHours}
-        onchange={(event) => onRecipeCacheTtlChange?.(Number((event.currentTarget as HTMLInputElement).value))}
+  <SettingRow
+    title={i18n.t("settings.cache.overview.config.title")}
+    description={i18n.t("settings.cache.overview.config.description")}
+  >
+    <div class="settings-status-inline">
+      <span>{formatEntryCount(value.cacheStats.recipeEntries)}</span>
+      <StatusBadge
+        label={getStatusLabel(value.recipeCacheEnabled)}
+        tone={getStatusTone(value.recipeCacheEnabled)}
       />
-    </SettingRow>
+    </div>
+  </SettingRow>
 
-    <SettingRow
-      label={i18n.t("settings.cache.maxEntries.title")}
-      hint={i18n.t("settings.cache.maxEntries.description")}
-    >
-      <input
-        class="settings-input"
-        type="number"
-        min="10"
-        step="10"
-        value={value.maxCacheEntries}
-        onchange={(event) => onMaxCacheEntriesChange?.(Number((event.currentTarget as HTMLInputElement).value))}
+  <SettingRow
+    title={i18n.t("settings.cache.overview.capability.title")}
+    description={i18n.t("settings.cache.overview.capability.description")}
+  >
+    <div class="settings-status-inline">
+      <span>{formatEntryCount(value.cacheStats.capabilityEntries)}</span>
+      <StatusBadge
+        label={getStatusLabel(value.cacheEnabled)}
+        tone={getStatusTone(value.cacheEnabled)}
       />
-    </SettingRow>
+    </div>
+  </SettingRow>
 
+  <SettingRow
+    title={i18n.t("settings.cache.overview.lastCleared.title")}
+    description={i18n.t("settings.cache.overview.lastCleared.description")}
+  >
+    <span class="settings-muted-value">
+      {value.cacheStats.lastClearedAt ?? i18n.t("settings.cache.notMeasured")}
+    </span>
+  </SettingRow>
+</SettingSection>
+
+<SettingSection
+  title={i18n.t("settings.cache.actions.title")}
+  description={i18n.t("settings.cache.actions.description")}
+>
+  {#if onResetTranslationCache}
     <SettingRow
-      label={i18n.t("settings.cache.healthInterval.title")}
-      hint={i18n.t("settings.cache.healthInterval.description")}
+      title={i18n.t("settings.cache.reset.translation")}
+      description={i18n.t("settings.cache.actions.translation.description")}
     >
-      <input
-        class="settings-input"
-        type="number"
-        min="1"
-        step="1"
-        value={value.ollamaHealthCheckIntervalMinutes}
-        onchange={(event) =>
-          onOllamaHealthCheckIntervalChange?.(Number((event.currentTarget as HTMLInputElement).value))}
-      />
-    </SettingRow>
-
-    <SettingRow
-      label={i18n.t("settings.cache.wasmEnabled.title")}
-      hint={i18n.t("settings.cache.wasmEnabled.description")}
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.wasmNmtEnabled}
-          ariaLabel={getToggleAriaLabel(value.wasmNmtEnabled)}
-          onToggle={(nextValue) => onWasmEnabledChange?.(nextValue)}
-        />
-      </div>
-    </SettingRow>
-
-    <SettingRow
-      label={i18n.t("settings.cache.wasmAuto.title")}
-      hint={i18n.t("settings.cache.wasmAuto.description")}
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.wasmNmtAutoInitialize}
-          ariaLabel={getToggleAriaLabel(value.wasmNmtAutoInitialize)}
-          onToggle={(nextValue) => onWasmAutoInitializeChange?.(nextValue)}
-        />
-      </div>
-    </SettingRow>
-  </div>
-</div>
-
-<div class="settings-group">
-  <SettingsSectionHeader
-    title={i18n.t("settings.cache.reset.title")}
-    description={i18n.t("settings.cache.reset.description")}
-  />
-
-  <div class="settings-summary-panel">
-    <div class="settings-control-stack">
-      <button class="settings-action-button" type="button" onclick={() => onResetCapabilityCache?.()}>
-        {i18n.t("settings.cache.reset.capability")}
-      </button>
-      <button class="settings-action-button" type="button" onclick={() => onResetRecipeCache?.()}>
-        {i18n.t("settings.cache.reset.recipe")}
-      </button>
-      <button class="settings-action-button" type="button" onclick={() => onResetTranslationCache?.()}>
+      <button
+        class="settings-action-button settings-action-button--secondary"
+        type="button"
+        onclick={() => onResetTranslationCache?.()}
+      >
         {i18n.t("settings.cache.reset.translation")}
       </button>
-      <button class="settings-action-button" type="button" onclick={() => onResetProviderStates?.()}>
+    </SettingRow>
+  {/if}
+
+  {#if onResetTranslationCache && onResetCapabilityCache && onResetRecipeCache}
+    <SettingRow
+      title={i18n.t("settings.cache.reset.allCaches")}
+      description={i18n.t("settings.cache.actions.all.description")}
+    >
+      <button
+        class="settings-action-button settings-action-button--danger"
+        type="button"
+        onclick={resetAllCaches}
+      >
+        {i18n.t("settings.cache.reset.allCaches")}
+      </button>
+    </SettingRow>
+  {/if}
+
+  {#if onResetProviderStates}
+    <SettingRow
+      title={i18n.t("settings.cache.reset.providerStates")}
+      description={i18n.t("settings.cache.actions.runtime.description")}
+    >
+      <button
+        class="settings-action-button settings-action-button--danger"
+        type="button"
+        onclick={() => onResetProviderStates?.()}
+      >
         {i18n.t("settings.cache.reset.providerStates")}
       </button>
-      <button class="settings-action-button" type="button" onclick={() => onResetAllSettings?.()}>
-        {i18n.t("settings.cache.reset.all")}
-      </button>
+    </SettingRow>
+  {/if}
+</SettingSection>
+
+<SettingSection
+  title={i18n.t("settings.cache.runtime.title")}
+  description={i18n.t("settings.cache.runtime.description")}
+>
+  <SettingRow
+    title={i18n.t("settings.cache.startup.title")}
+    description={i18n.t("settings.cache.startup.description")}
+  >
+    <SearchableSelect
+      value={value.startupMode}
+      options={value.startupBehaviorOptions}
+      placeholder={i18n.t("settings.select.startup.placeholder")}
+      searchPlaceholder={i18n.t("settings.select.startup.search")}
+      emptyLabel={i18n.t("settings.select.empty")}
+      triggerClass="w-full"
+      onSelect={(nextValue) => onStartupModeChange?.(nextValue as StartupMode)}
+    />
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.wasmAuto.title")}
+    description={i18n.t("settings.cache.wasmAuto.description")}
+  >
+    <div class="settings-toggle-cell">
+      <ToggleSwitch
+        checked={value.wasmNmtAutoInitialize}
+        ariaLabel={getToggleAriaLabel(value.wasmNmtAutoInitialize)}
+        onToggle={(nextValue) => onWasmAutoInitializeChange?.(nextValue)}
+      />
     </div>
-  </div>
-</div>
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.translation.title")}
+    description={i18n.t("settings.cache.translation.description")}
+  >
+    <div class="settings-toggle-cell">
+      <ToggleSwitch
+        checked={value.translationCacheEnabled}
+        ariaLabel={getToggleAriaLabel(value.translationCacheEnabled)}
+        onToggle={(nextValue) => onTranslationCacheEnabledChange?.(nextValue)}
+      />
+    </div>
+  </SettingRow>
+</SettingSection>
+
+<SettingSection
+  title={i18n.t("settings.cache.advanced.title")}
+  description={i18n.t("settings.cache.advanced.description")}
+  collapsible
+  defaultCollapsed
+>
+  <SettingRow
+    title={i18n.t("settings.cache.ttl.title")}
+    description={i18n.t("settings.cache.ttl.description")}
+  >
+    <input
+      class="settings-input"
+      type="number"
+      min="1"
+      step="1"
+      value={value.recipeCacheTtlHours}
+      onchange={(event) => onRecipeCacheTtlChange?.(Number((event.currentTarget as HTMLInputElement).value))}
+    />
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.maxEntries.title")}
+    description={i18n.t("settings.cache.maxEntries.description")}
+  >
+    <input
+      class="settings-input"
+      type="number"
+      min="10"
+      step="10"
+      value={value.maxCacheEntries}
+      onchange={(event) => onMaxCacheEntriesChange?.(Number((event.currentTarget as HTMLInputElement).value))}
+    />
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.healthInterval.title")}
+    description={i18n.t("settings.cache.healthInterval.description")}
+  >
+    <input
+      class="settings-input"
+      type="number"
+      min="1"
+      step="1"
+      value={value.ollamaHealthCheckIntervalMinutes}
+      onchange={(event) =>
+        onOllamaHealthCheckIntervalChange?.(Number((event.currentTarget as HTMLInputElement).value))}
+    />
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.capability.title")}
+    description={i18n.t("settings.cache.capability.description")}
+  >
+    <div class="settings-toggle-cell">
+      <ToggleSwitch
+        checked={value.cacheEnabled}
+        ariaLabel={getToggleAriaLabel(value.cacheEnabled)}
+        onToggle={(nextValue) => onCacheEnabledChange?.(nextValue)}
+      />
+    </div>
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.recipe.title")}
+    description={i18n.t("settings.cache.recipe.description")}
+  >
+    <div class="settings-toggle-cell">
+      <ToggleSwitch
+        checked={value.recipeCacheEnabled}
+        ariaLabel={getToggleAriaLabel(value.recipeCacheEnabled)}
+        onToggle={(nextValue) => onRecipeCacheEnabledChange?.(nextValue)}
+      />
+    </div>
+  </SettingRow>
+
+  <SettingRow
+    title={i18n.t("settings.cache.wasmEnabled.title")}
+    description={i18n.t("settings.cache.wasmEnabled.description")}
+  >
+    <div class="settings-toggle-cell">
+      <ToggleSwitch
+        checked={value.wasmNmtEnabled}
+        ariaLabel={getToggleAriaLabel(value.wasmNmtEnabled)}
+        onToggle={(nextValue) => onWasmEnabledChange?.(nextValue)}
+      />
+    </div>
+  </SettingRow>
+</SettingSection>

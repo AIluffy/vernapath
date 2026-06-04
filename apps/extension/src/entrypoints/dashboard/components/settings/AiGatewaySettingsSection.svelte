@@ -55,7 +55,11 @@
     </div>
 
     <div class="settings-status-actions mt-4">
-      <button class="settings-action-button" type="button" onclick={() => onRefreshAiCatalog?.()}>
+      <button
+        class="settings-action-button settings-action-button--secondary"
+        type="button"
+        onclick={() => onRefreshAiCatalog?.()}
+      >
         Refresh catalog
       </button>
     </div>
@@ -82,8 +86,8 @@
     </SettingRow>
 
     <SettingRow
-      label="Enabled providers"
-      hint="Optional allowlist. Leave blank to allow all providers except those explicitly disabled."
+      label="Allowed providers"
+      hint="Optional allowlist. Leave blank to allow every provider except those on the blocked list."
     >
       <input
         class="settings-input"
@@ -95,8 +99,8 @@
     </SettingRow>
 
     <SettingRow
-      label="Disabled providers"
-      hint="Comma-separated denylist. Disabled providers always win over the enabled allowlist."
+      label="Blocked providers"
+      hint="Comma-separated denylist. Blocked providers always win over the allowed list."
     >
       <input
         class="settings-input"

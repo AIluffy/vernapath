@@ -2,7 +2,12 @@
   import SettingsSectionHeader from "../SettingsSectionHeader.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import type { ProvidersExperimentalModel } from "../../lib/settings-page-model";
-  import { providerBadgeTone, providerAvailability } from "./experimental-section-helpers";
+  import { providerAvailability } from "./experimental-section-helpers";
+  import {
+    DEFAULT_DASHBOARD_TRANSLATOR,
+    type DashboardTranslator,
+  } from "../../lib/dashboard-i18n";
+  import { getProviderStatusLabel, getProviderStatusTone } from "../../lib/status-display";
 
   interface Props {
     value: ProvidersExperimentalModel;
@@ -13,6 +18,7 @@
     onInitializeWasm?: () => void | Promise<void>;
     onRetryWasm?: () => void | Promise<void>;
     onClearWasmCaches?: () => void | Promise<void>;
+    i18n?: DashboardTranslator;
   }
 
   let {
@@ -24,6 +30,7 @@
     onInitializeWasm,
     onRetryWasm,
     onClearWasmCaches,
+    i18n = DEFAULT_DASHBOARD_TRANSLATOR,
   }: Props = $props();
 
   const selectedProvider = $derived(value.selectedFallbackProvider);
@@ -50,8 +57,8 @@
         </div>
 
         <StatusBadge
-          label={selectedProvider.state.replace(/-/g, " ")}
-          tone={providerBadgeTone(selectedProvider)}
+          label={getProviderStatusLabel(selectedProvider.state, i18n)}
+          tone={getProviderStatusTone(selectedProvider.state)}
         />
       </div>
 
@@ -74,27 +81,55 @@
 
       <div class="settings-status-actions">
         {#if selectedProvider.id === "ollama"}
-          <button class="settings-action-button" type="button" onclick={() => onTestOllamaConnection?.()}>
+          <button
+            class="settings-action-button settings-action-button--primary"
+            type="button"
+            onclick={() => onTestOllamaConnection?.()}
+          >
             Test connection
           </button>
-          <button class="settings-action-button" type="button" onclick={() => onRefreshOllamaModels?.()}>
+          <button
+            class="settings-action-button settings-action-button--secondary"
+            type="button"
+            onclick={() => onRefreshOllamaModels?.()}
+          >
             Refresh models
           </button>
         {:else if selectedProvider.id === "webllm"}
-          <button class="settings-action-button" type="button" onclick={() => onInitializeWebLlm?.()}>
+          <button
+            class="settings-action-button settings-action-button--primary"
+            type="button"
+            onclick={() => onInitializeWebLlm?.()}
+          >
             Load model
           </button>
-          <button class="settings-action-button" type="button" onclick={() => onRetryWebLlm?.()}>
+          <button
+            class="settings-action-button settings-action-button--secondary"
+            type="button"
+            onclick={() => onRetryWebLlm?.()}
+          >
             Retry
           </button>
         {:else if selectedProvider.id === "wasm-nmt"}
-          <button class="settings-action-button" type="button" onclick={() => onInitializeWasm?.()}>
+          <button
+            class="settings-action-button settings-action-button--primary"
+            type="button"
+            onclick={() => onInitializeWasm?.()}
+          >
             Initialize
           </button>
-          <button class="settings-action-button" type="button" onclick={() => onRetryWasm?.()}>
+          <button
+            class="settings-action-button settings-action-button--secondary"
+            type="button"
+            onclick={() => onRetryWasm?.()}
+          >
             Retry
           </button>
-          <button class="settings-action-button" type="button" onclick={() => onClearWasmCaches?.()}>
+          <button
+            class="settings-action-button settings-action-button--danger"
+            type="button"
+            onclick={() => onClearWasmCaches?.()}
+          >
             Clear cache
           </button>
         {/if}

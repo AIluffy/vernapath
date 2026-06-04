@@ -16,6 +16,7 @@ import type { AppSettingsSummary } from "./app-settings-summary";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { TranslationProviderGroupId } from "~/lib/domains/translation/provider-definitions";
 import type { DashboardTranslator } from "./dashboard-i18n";
+import type { StatusTone } from "./status-display";
 
 export interface SettingsPageModel {
   readinessLabel?: string;
@@ -132,7 +133,7 @@ export interface FallbackProviderGroupModel {
   providers: FallbackProviderCardModel[];
 }
 
-export type ProviderWorkspaceTone = "neutral" | "accent" | "success";
+export type ProviderWorkspaceTone = StatusTone;
 
 export type ProviderWorkspaceConnectKind =
   | "ai-api-key"
@@ -284,10 +285,52 @@ export interface WebLlmConnectionModelItem {
 }
 
 export interface DiagnosticsSettingsModel {
+  health: DiagnosticsHealthModel;
   debug: boolean;
   diagnosticsEnabled: boolean;
   performanceTracingEnabled: boolean;
   maxRecentLogs: number;
+}
+
+export type DiagnosticsHealthState = "ok" | "issue" | "checking";
+
+export interface DiagnosticsHealthModel {
+  state: DiagnosticsHealthState;
+  statusLabel: string;
+  issueCount: number;
+  issueLabel: string;
+  checks: DiagnosticsCheckItemModel[];
+  issues: DiagnosticsIssueModel[];
+  recentLogs: DiagnosticsLogItemModel[];
+}
+
+export interface DiagnosticsCheckItemModel {
+  id: string;
+  title: string;
+  description: string;
+  statusLabel: string;
+  statusTone: StatusTone;
+  actionLabel?: string;
+  detail?: string;
+}
+
+export interface DiagnosticsIssueModel {
+  id: string;
+  title: string;
+  description: string;
+  statusLabel: string;
+  statusTone: StatusTone;
+  primaryActionLabel?: string;
+  detail?: string;
+}
+
+export interface DiagnosticsLogItemModel {
+  id: string;
+  title: string;
+  description: string;
+  level: string;
+  createdAt: string;
+  detail?: string;
 }
 
 export interface WebLlmSettingsModel {
@@ -318,6 +361,12 @@ export interface ProvidersExperimentalModel {
 export interface CacheExperimentalModel {
   startupMode: StartupMode;
   startupBehaviorOptions: SearchableSelectOption[];
+  cacheStats: {
+    capabilityEntries?: number;
+    recipeEntries?: number;
+    translationEntries?: number;
+    lastClearedAt?: string;
+  };
   cacheEnabled: boolean;
   recipeCacheEnabled: boolean;
   translationCacheEnabled: boolean;

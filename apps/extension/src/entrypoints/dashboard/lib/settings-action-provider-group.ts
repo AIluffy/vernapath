@@ -63,14 +63,14 @@ export function createProvidersSettingsActionGroup({
       "AI small model updated.",
     ),
     onAiEnabledProvidersChange: bindAction(
-      "AI enabled providers",
+      "AI allowed providers",
       actions.saveAiEnabledProvidersValue,
-      "AI enabled providers updated.",
+      "AI allowed providers updated.",
     ),
     onAiDisabledProvidersChange: bindAction(
-      "AI disabled providers",
+      "AI blocked providers",
       actions.saveAiDisabledProvidersValue,
-      "AI disabled providers updated.",
+      "AI blocked providers updated.",
     ),
     onAiRetryCountChange: bindAction(
       "AI retry count",

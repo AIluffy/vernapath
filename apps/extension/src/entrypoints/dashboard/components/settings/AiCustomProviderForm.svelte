@@ -59,7 +59,11 @@
       bind:value={customProviderDefaultModel}
       placeholder={i18n.t("settings.provider.custom.defaultModelPlaceholder")}
     />
-    <button class="settings-action-button" type="button" onclick={handleAddCustomProvider}>
+    <button
+      class="settings-action-button settings-action-button--primary"
+      type="button"
+      onclick={handleAddCustomProvider}
+    >
       {i18n.t("settings.provider.custom.save")}
     </button>
   </div>

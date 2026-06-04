@@ -87,18 +87,24 @@ describe("provider list groups", () => {
     expect(providerListSource).not.toContain("Show more providers");
   });
 
-  it("passes provider descriptions and badges through the workspace list item shape", () => {
+  it("keeps provider descriptions and badges available in the engine workspace view", () => {
     const item = provider("openai");
 
     expect(item.description).toBe("Provider description");
     expect(item.badges).toEqual([]);
-    expect(providerWorkspaceSectionSource).toContain("description: card.description");
-    expect(providerWorkspaceSectionSource).toContain("badges: card.badges");
+    expect(providerWorkspaceSectionSource).toContain(
+      "description: getProviderDisplayDescription(card)",
+    );
+    expect(providerWorkspaceSectionSource).toContain("card.description");
+    expect(providerWorkspaceSectionSource).toContain("...card.badges");
   });
 
-  it("passes provider selection disabled state through the workspace list item shape", () => {
-    expect(providerWorkspaceSectionSource).toContain("selectable: card.selectable");
-    expect(providerWorkspaceSectionSource).toContain("disabledReason: card.disabledReason");
+  it("keeps provider selection disabled state visible in the engine workspace view", () => {
+    expect(providerWorkspaceSectionSource).toContain("card.disabledReason");
+    expect(providerWorkspaceSectionSource).toContain(
+      "const displayState = getProviderDisplayState(card)",
+    );
+    expect(providerWorkspaceSectionSource).toContain("issueLabel: displayState.issueLabel");
     expect(providerWorkspaceSectionSource).toContain("card?.selectable === false");
   });
 

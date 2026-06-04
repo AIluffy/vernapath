@@ -344,6 +344,7 @@ describe("settings page model", () => {
       "cachedModels",
     ]);
     expect(Object.keys(model.diagnostics)).toEqual([
+      "health",
       "debug",
       "diagnosticsEnabled",
       "performanceTracingEnabled",
@@ -367,6 +368,7 @@ describe("settings page model", () => {
     expect(Object.keys(model.cacheExperimental)).toEqual([
       "startupMode",
       "startupBehaviorOptions",
+      "cacheStats",
       "cacheEnabled",
       "recipeCacheEnabled",
       "translationCacheEnabled",
@@ -799,7 +801,7 @@ describe("settings page model", () => {
       expect.objectContaining({
         connected: true,
         connectLabel: "Connected",
-        statusLabel: "Offline",
+        statusLabel: "Not connected",
       }),
     );
   });
@@ -1534,7 +1536,7 @@ describe("settings page model", () => {
         connected: true,
         connectLabel: "Connected",
         badges: expect.arrayContaining(["OAuth"]),
-        statusLabel: "Offline",
+        statusLabel: "Not connected",
       }),
     );
     expect(openAiConfig?.connect).toEqual(

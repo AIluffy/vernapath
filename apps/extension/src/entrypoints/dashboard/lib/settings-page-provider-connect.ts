@@ -7,25 +7,13 @@ import type {
   ProviderWorkspaceTone,
 } from "./settings-page-model-types";
 import { isLocalServerProvider } from "./settings-page-local-server-connection";
+import { getProviderStatusLabel, getProviderStatusTone } from "./status-display";
 
 export function getProviderWorkspaceTone(
   fallbackProvider: FallbackProviderCardModel | null,
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null,
 ): ProviderWorkspaceTone {
-  if (fallbackProvider?.state === "ready" || aiProvider?.healthStatus === "ready") {
-    return "success";
-  }
-
-  if (
-    fallbackProvider?.state === "checking" ||
-    fallbackProvider?.state === "initializing" ||
-    fallbackProvider?.state === "download-required" ||
-    aiProvider?.healthStatus === "checking"
-  ) {
-    return "accent";
-  }
-
-  return "neutral";
+  return getProviderStatusTone(fallbackProvider?.state ?? aiProvider?.healthStatus);
 }
 
 export function getProviderWorkspaceStatusLabel(
@@ -34,11 +22,11 @@ export function getProviderWorkspaceStatusLabel(
   i18n: DashboardTranslator,
 ): string {
   if (fallbackProvider) {
-    return i18n.statusLabel(fallbackProvider.state);
+    return getProviderStatusLabel(fallbackProvider.state, i18n);
   }
 
   if (aiProvider) {
-    return i18n.statusLabel(aiProvider.healthStatus);
+    return getProviderStatusLabel(aiProvider.healthStatus, i18n);
   }
 
   return i18n.t("provider.state.unknown");

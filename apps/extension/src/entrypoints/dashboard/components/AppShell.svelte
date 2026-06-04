@@ -41,6 +41,16 @@
     { value: "light", label: i18n.t("app.theme.light"), icon: SunMedium },
     { value: "dark", label: i18n.t("app.theme.dark"), icon: MoonStar },
   ] as const);
+
+  const activeThemeItem = $derived(
+    themeItems.find((item) => item.value === themePreference) ?? themeItems[0],
+  );
+
+  function cycleThemePreference() {
+    const currentIndex = themeItems.findIndex((item) => item.value === themePreference);
+    const nextItem = themeItems[(currentIndex + 1) % themeItems.length] ?? themeItems[0];
+    void onThemePreferenceChange(nextItem.value);
+  }
 </script>
 
 <div class="workspace-shell" data-route={activeRoute}>
@@ -60,6 +70,7 @@
           <button
             class="workspace-nav-button"
             data-active={activeRoute === item.route}
+            aria-current={activeRoute === item.route ? "page" : undefined}
             type="button"
             onclick={() => onNavigate(item.route)}
           >
@@ -69,20 +80,15 @@
         {/each}
       </div>
 
-      <div class="workspace-nav" aria-label={i18n.t("app.theme.preference")}>
-        {#each themeItems as item (item.value)}
-          <button
-            class="workspace-nav-button px-2.5"
-            data-active={themePreference === item.value}
-            title={item.label}
-            type="button"
-            onclick={() => onThemePreferenceChange(item.value)}
-          >
-            <item.icon class="size-3.5" />
-            <span class="sr-only">{item.label}</span>
-          </button>
-        {/each}
-      </div>
+      <button
+        class="workspace-icon-button"
+        type="button"
+        title={`${i18n.t("app.theme.preference")}: ${activeThemeItem.label}`}
+        aria-label={`${i18n.t("app.theme.preference")}: ${activeThemeItem.label}`}
+        onclick={cycleThemePreference}
+      >
+        <activeThemeItem.icon aria-hidden="true" />
+      </button>
     </div>
   </div>
 
