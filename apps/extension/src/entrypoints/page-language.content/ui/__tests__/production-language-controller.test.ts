@@ -5,17 +5,9 @@ import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 const mocks = vi.hoisted(() => ({
   getAppSettingsSnapshot: vi.fn(),
   getStoredWasmNmtRuntimeState: vi.fn(),
-  getStoredWebLlmCachedModels: vi.fn(),
-  getStoredWebLlmRuntimeState: vi.fn(),
   requestOffscreenTask: vi.fn(),
-  requestProviderModels: vi.fn(),
   subscribeLanguageStatus: vi.fn(() => vi.fn()),
-  setDefaultTargetLanguage: vi.fn(),
-  setExclusiveFallbackProvider: vi.fn(),
-  setFallbackProviderConfigField: vi.fn(),
-  setNativeFirst: vi.fn(),
   watchSettings: vi.fn(() => vi.fn()),
-  watchState: vi.fn(() => vi.fn()),
 }));
 
 vi.mock("~/lib/support/app-settings-snapshot", () => ({
@@ -24,17 +16,12 @@ vi.mock("~/lib/support/app-settings-snapshot", () => ({
 
 vi.mock("~/lib/platform/storage/state", () => ({
   getStoredWasmNmtRuntimeState: mocks.getStoredWasmNmtRuntimeState,
-  getStoredWebLlmCachedModels: mocks.getStoredWebLlmCachedModels,
-  getStoredWebLlmRuntimeState: mocks.getStoredWebLlmRuntimeState,
 }));
 
 vi.mock("~/lib/platform/storage/items", () => ({
   STORAGE_ITEMS: {
     settings: {
       watch: mocks.watchSettings,
-    },
-    state: {
-      watch: mocks.watchState,
     },
   },
 }));
@@ -43,21 +30,10 @@ vi.mock("~/lib/platform/messaging/rpc", () => ({
   requestLanguageSwitch: vi.fn(),
   requestOffscreenTask: mocks.requestOffscreenTask,
   requestOpenDashboard: vi.fn(),
-  requestProviderModels: mocks.requestProviderModels,
 }));
 
 vi.mock("~/lib/platform/messaging/content-handlers", () => ({
   subscribeLanguageStatus: mocks.subscribeLanguageStatus,
-}));
-
-vi.mock("~/lib/domains/settings/store", () => ({
-  setDefaultTargetLanguage: mocks.setDefaultTargetLanguage,
-  setNativeFirst: mocks.setNativeFirst,
-}));
-
-vi.mock("~/lib/domains/translation/settings-store", () => ({
-  setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
-  setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
 }));
 
 function createSettingsSnapshot(): AppSettingsSnapshot {
@@ -89,82 +65,6 @@ function createCapability(): SiteLanguageCapability {
   };
 }
 
-describe("floating launcher controller", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.clearAllMocks();
-    mocks.getAppSettingsSnapshot.mockResolvedValue(createSettingsSnapshot());
-    mocks.getStoredWasmNmtRuntimeState.mockResolvedValue({
-      state: "download-required",
-      supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
-      cachedLanguagePairs: [],
-      loadedLanguagePairs: [],
-      registryUrl: "https://example.com/index.json",
-      updatedAt: "2026-06-02T00:00:00.000Z",
-    });
-    mocks.getStoredWebLlmCachedModels.mockResolvedValue([]);
-    mocks.getStoredWebLlmRuntimeState.mockResolvedValue(null);
-    mocks.requestOffscreenTask.mockResolvedValue({
-      task: "execution.provider-task",
-      providerId: "wasm-nmt",
-      status: {
-        id: "wasm-nmt",
-        state: "downloading",
-        available: false,
-      },
-    });
-    vi.stubGlobal("browser", {
-      runtime: {},
-    });
-    vi.stubGlobal("$state", <T>(value: T) => value);
-    vi.stubGlobal(
-      "$derived",
-      Object.assign(<T>(value: T) => value, {
-        by: <T>(fn: () => T) => fn(),
-      }),
-    );
-    vi.stubGlobal("document", {
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    });
-    vi.stubGlobal("window", {
-      addEventListener: vi.fn(),
-      innerHeight: 720,
-      innerWidth: 1280,
-      removeEventListener: vi.fn(),
-    });
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("auto-loads the selected WASM NMT language pair after initial settings sync", async () => {
-    const { createFloatingLauncherController } =
-      await import("../floating-launcher-controller.svelte");
-    const controller = createFloatingLauncherController(() => ({
-      capability: createCapability(),
-      defaultTargetLanguage: "zh-CN",
-      entries: [],
-    }));
-
-    const cleanup = controller.mount();
-    await vi.waitFor(() => {
-      expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
-        task: "execution.provider-task",
-        providerId: "wasm-nmt",
-        providerTask: "provider.initialize",
-        providerContext: {
-          sourceLanguage: "en",
-          targetLanguage: "zh-CN",
-        },
-      });
-    });
-
-    cleanup();
-  });
-});
-
 describe("production language controller", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -178,8 +78,6 @@ describe("production language controller", () => {
       registryUrl: "https://example.com/index.json",
       updatedAt: "2026-06-02T00:00:00.000Z",
     });
-    mocks.getStoredWebLlmCachedModels.mockResolvedValue([]);
-    mocks.getStoredWebLlmRuntimeState.mockResolvedValue(null);
     mocks.requestOffscreenTask.mockResolvedValue({
       task: "execution.provider-task",
       providerId: "wasm-nmt",

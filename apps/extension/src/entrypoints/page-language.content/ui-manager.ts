@@ -2,7 +2,6 @@ import { mount, unmount, type Component } from "svelte";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import "~/assets/styles/app.css";
 import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
-import type { TranslationProgress } from "~/lib/domains/translation/types";
 import { createLogger } from "~/lib/support/shared/logger";
 import type { ContentUiPlan } from "./content-ui-plan";
 import "./style.css";
@@ -14,14 +13,6 @@ type ContentUiComponent = Component<{
   defaultTargetLanguage?: string;
   showProductionLauncher?: boolean;
 }>;
-type DebugUiComponent = Component<{
-  capability?: LanguageResolvePayload["capability"];
-  entries?: LanguageResolvePayload["entries"];
-  defaultTargetLanguage?: string;
-}>;
-type ProgressUiComponent = Component<{
-  initialProgress?: TranslationProgress | null;
-}>;
 
 export interface PageLanguageUiState {
   defaultTargetLanguage?: string;
@@ -30,7 +21,6 @@ export interface PageLanguageUiState {
 }
 
 export interface PageLanguageUiManager {
-  mountProgressUi(initialProgress?: TranslationProgress): Promise<void>;
   removeAll(): void;
   sync(state: PageLanguageUiState): Promise<void>;
 }
@@ -54,12 +44,7 @@ export async function createPageLanguageUiManager(
 ): Promise<PageLanguageUiManager> {
   let currentState: PageLanguageUiState | null = null;
   let currentUiComponent: ContentUiComponent | null = null;
-  let currentDebugUiComponent: DebugUiComponent | null = null;
-  let currentProgressComponent: ProgressUiComponent | null = null;
-  let initialProgressForMount: TranslationProgress | null = null;
   let mounted = false;
-  let debugMounted = false;
-  let progressMounted = false;
 
   function requireState(): PageLanguageUiState {
     if (!currentState) {
@@ -73,20 +58,6 @@ export async function createPageLanguageUiManager(
     currentUiComponent = await loadLazyComponent(
       currentUiComponent,
       () => import("./ui/PageLanguageLauncher.svelte"),
-    );
-  }
-
-  async function ensureProgressUiComponent(): Promise<void> {
-    currentProgressComponent = await loadLazyComponent(
-      currentProgressComponent,
-      () => import("./ui/PageTranslationProgress.svelte"),
-    );
-  }
-
-  async function ensureDebugUiComponent(): Promise<void> {
-    currentDebugUiComponent = await loadLazyComponent(
-      currentDebugUiComponent,
-      () => import("./ui/DebugFloatingLauncher.svelte"),
     );
   }
 
@@ -127,83 +98,6 @@ export async function createPageLanguageUiManager(
     },
   });
 
-  const debugUi = await createShadowRootUi(ctx, {
-    name: "page-language-debug-switcher-root",
-    position: "modal",
-    anchor: "body",
-    zIndex: 2147483647,
-    isolateEvents: true,
-    onMount(container) {
-      if (!currentDebugUiComponent) {
-        throw new Error("Debug language UI component is not loaded.");
-      }
-
-      const state = requireState();
-      const app = mount(currentDebugUiComponent, {
-        target: container,
-        props: {
-          capability: state.resolvePayload.capability,
-          entries: state.resolvePayload.entries,
-          defaultTargetLanguage: state.defaultTargetLanguage,
-        },
-      });
-
-      logger.info("Debug content UI mounted", {
-        href: window.location.href,
-      });
-      return {
-        destroy() {
-          void unmount(app);
-        },
-      };
-    },
-    onRemove(mounted) {
-      mounted?.destroy();
-    },
-  });
-
-  const progressUi = await createShadowRootUi(ctx, {
-    name: "page-translation-progress-root",
-    position: "modal",
-    anchor: "body",
-    zIndex: 2147483647,
-    onMount(container) {
-      if (!currentProgressComponent) {
-        throw new Error("Translation progress UI component is not loaded.");
-      }
-
-      const app = mount(currentProgressComponent, {
-        target: container,
-        props: {
-          initialProgress: initialProgressForMount,
-        },
-      });
-
-      logger.info("Translation progress UI mounted", {
-        href: window.location.href,
-      });
-      return {
-        destroy() {
-          void unmount(app);
-        },
-      };
-    },
-    onRemove(mounted) {
-      mounted?.destroy();
-    },
-  });
-
-  async function mountProgressUi(initialProgress?: TranslationProgress): Promise<void> {
-    if (progressMounted) {
-      return;
-    }
-
-    initialProgressForMount = initialProgress ?? null;
-    await ensureProgressUiComponent();
-    progressUi.mount();
-    progressMounted = true;
-  }
-
   async function mountProductionUi(): Promise<void> {
     await ensureUiComponent();
 
@@ -215,17 +109,6 @@ export async function createPageLanguageUiManager(
     mounted = true;
   }
 
-  async function mountDebugUi(): Promise<void> {
-    await ensureDebugUiComponent();
-
-    if (debugMounted) {
-      debugUi.remove();
-    }
-
-    debugUi.mount();
-    debugMounted = true;
-  }
-
   function removeProductionUi(): void {
     if (!mounted) {
       return;
@@ -235,23 +118,8 @@ export async function createPageLanguageUiManager(
     mounted = false;
   }
 
-  function removeDebugUi(): void {
-    if (!debugMounted) {
-      return;
-    }
-
-    debugUi.remove();
-    debugMounted = false;
-  }
-
   function removeAll(): void {
     removeProductionUi();
-    removeDebugUi();
-
-    if (progressMounted) {
-      progressUi.remove();
-      progressMounted = false;
-    }
   }
 
   async function sync(state: PageLanguageUiState): Promise<void> {
@@ -259,7 +127,6 @@ export async function createPageLanguageUiManager(
 
     if (!state.uiPlan.showContentUi) {
       removeProductionUi();
-      removeDebugUi();
       return;
     }
 
@@ -268,16 +135,9 @@ export async function createPageLanguageUiManager(
     } else {
       removeProductionUi();
     }
-
-    if (state.uiPlan.showDebugLauncher) {
-      await mountDebugUi();
-    } else {
-      removeDebugUi();
-    }
   }
 
   return {
-    mountProgressUi,
     removeAll,
     sync,
   };

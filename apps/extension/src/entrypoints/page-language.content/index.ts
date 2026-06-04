@@ -1,10 +1,7 @@
 import { hydrateCapabilityCache } from "~/lib/domains/language/capability-cache";
 import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
 import { hydrateRecipeCache } from "~/lib/domains/language/recipe-cache";
-import {
-  registerContentHandlers,
-  subscribeLanguageStatus,
-} from "~/lib/platform/messaging/content-handlers";
+import { registerContentHandlers } from "~/lib/platform/messaging/content-handlers";
 import { requestLanguageResolve } from "~/lib/platform/messaging/rpc";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import { createLogger } from "~/lib/support/shared/logger";
@@ -68,7 +65,7 @@ export default defineContentScript({
     async function syncUi(forceFresh = false): Promise<void> {
       currentUiPlan = resolveContentUiPlan(currentSettings);
 
-      if (currentUiPlan.showProductionLauncher || currentUiPlan.showDebugLauncher) {
+      if (currentUiPlan.showProductionLauncher) {
         await prepareCompactState(forceFresh);
       }
 
@@ -78,12 +75,6 @@ export default defineContentScript({
         uiPlan: currentUiPlan,
       });
     }
-
-    const unsubscribeProgressLazyMount = subscribeLanguageStatus((payload) => {
-      if (payload.translationProgress) {
-        void uiManager.mountProgressUi(payload.translationProgress);
-      }
-    });
 
     if (currentUiPlan.showContentUi) {
       await syncUi();
@@ -98,10 +89,9 @@ export default defineContentScript({
         const nextUiPlan = resolveContentUiPlan(nextSettings);
         const uiPlanChanged =
           nextUiPlan.showContentUi !== currentUiPlan.showContentUi ||
-          nextUiPlan.showDebugLauncher !== currentUiPlan.showDebugLauncher ||
           nextUiPlan.showProductionLauncher !== currentUiPlan.showProductionLauncher;
         const launcherTargetChanged =
-          (nextUiPlan.showProductionLauncher || nextUiPlan.showDebugLauncher) &&
+          nextUiPlan.showProductionLauncher &&
           nextSettings.defaultTargetLanguage !== currentSettings.defaultTargetLanguage;
 
         currentSettings = nextSettings;
@@ -115,7 +105,6 @@ export default defineContentScript({
 
     ctx.onInvalidated(() => {
       unwatchSettings();
-      unsubscribeProgressLazyMount();
       uiManager.removeAll();
     });
   },

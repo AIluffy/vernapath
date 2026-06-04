@@ -10,7 +10,6 @@ describe("content UI plan", () => {
         showFloatingSwitcher: false,
       }),
     ).toEqual({
-      showDebugLauncher: false,
       showContentUi: false,
       showProductionLauncher: false,
     });
@@ -24,13 +23,12 @@ describe("content UI plan", () => {
         showFloatingSwitcher: true,
       }),
     ).toEqual({
-      showDebugLauncher: false,
       showContentUi: true,
       showProductionLauncher: true,
     });
   });
 
-  it("keeps the debug launcher separate from the production launcher in debug mode", () => {
+  it("does not add a separate page UI in debug mode", () => {
     expect(
       resolveContentUiPlan({
         debug: true,
@@ -38,7 +36,6 @@ describe("content UI plan", () => {
         showFloatingSwitcher: true,
       }),
     ).toEqual({
-      showDebugLauncher: true,
       showContentUi: true,
       showProductionLauncher: true,
     });
@@ -52,13 +49,12 @@ describe("content UI plan", () => {
         showFloatingSwitcher: true,
       }),
     ).toEqual({
-      showDebugLauncher: false,
       showContentUi: true,
       showProductionLauncher: true,
     });
   });
 
-  it("keeps production and troubleshooting UI available in manual-only debug mode", () => {
+  it("keeps only the production launcher in manual-only debug mode", () => {
     expect(
       resolveContentUiPlan({
         debug: true,
@@ -66,7 +62,6 @@ describe("content UI plan", () => {
         showFloatingSwitcher: true,
       }),
     ).toEqual({
-      showDebugLauncher: true,
       showContentUi: true,
       showProductionLauncher: true,
     });

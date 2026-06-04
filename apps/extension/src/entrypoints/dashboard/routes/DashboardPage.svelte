@@ -11,6 +11,7 @@
   } from "../lib/dashboard-i18n";
   import type { AlertAction, AlertMessage } from "../lib/error-display";
   import { formatRuntimeError } from "../lib/error-display";
+  import type { ToastMessageInput } from "../lib/toast";
   import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
   import {
     dismissDashboardNotice,
@@ -31,13 +32,12 @@
   interface Props {
     navigate: (route: DashboardPageRoute) => void;
     i18n?: DashboardTranslator;
+    onToast?: (message: ToastMessageInput) => void;
   }
 
-  interface OverviewCard {
-    title: string;
-    primary: string;
-    secondary: string;
-    tone: "neutral" | "accent" | "success" | "warning";
+  interface StatusDetail {
+    label: string;
+    value: string;
   }
 
   type DashboardProvider = DashboardSummary["providerSummary"]["providers"][number];
@@ -45,7 +45,7 @@
 
   const REFRESH_INTERVAL_MS = 8_000;
 
-  let { navigate, i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
+  let { navigate, i18n = DEFAULT_DASHBOARD_TRANSLATOR, onToast }: Props = $props();
   let summary = $state<DashboardSummary | null>(null);
   let pendingAction = $state("");
   let updateNotice = $state<AlertMessage | null>(null);
@@ -107,6 +107,7 @@
     factPageLanguage: i18n.t("dashboard.fact.pageLanguage"),
     factTargetLanguage: i18n.t("dashboard.fact.targetLanguage"),
     factCurrentStrategy: i18n.t("dashboard.fact.currentStrategy"),
+    factLocalEngine: i18n.t("dashboard.fact.localEngine"),
     summaryAria: i18n.t("dashboard.summary.aria"),
     diagnosticsNoIssues: i18n.t("dashboard.diagnostics.noIssues"),
     diagnosticsOneIssue: i18n.t("dashboard.diagnostics.oneIssue"),
@@ -122,7 +123,7 @@
       ? new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto" })
       : null,
   );
-  const overviewCards = $derived(summary ? buildOverviewCards(summary) : []);
+  const statusDetails = $derived(summary ? buildStatusDetails(summary) : []);
   const readyTone = $derived(summary ? getReadyTone(summary) : "neutral");
   const dashboardStatusLabel = $derived(summary ? getDashboardStatusLabel(summary) : "");
   const currentSiteLabel = $derived(
@@ -141,6 +142,11 @@
   const pageLanguageLabel = $derived(summary ? getPageLanguageLabel(summary) : "");
   const strategyLabel = $derived(summary ? getStrategyLabel(summary) : "");
   const primaryActionLabel = $derived(summary ? getPrimaryActionLabel(summary) : "");
+  const showRetrySitePath = $derived(
+    summary
+      ? summary.notices.some((notice) => notice.actions.includes("retry-switch"))
+      : false,
+  );
   const generatedAtTitle = $derived(summary ? formatTime(summary.generatedAt) : "");
   const generatedAtRelativeTime = $derived(
     summary ? formatRelativeTime(summary.generatedAt) : "",
@@ -210,10 +216,6 @@
       });
       return code.toUpperCase();
     }
-  }
-
-  function getProvider(nextSummary: DashboardSummary, providerId: DashboardProvider["id"]) {
-    return nextSummary.providerSummary.providers.find((provider) => provider.id === providerId);
   }
 
   function getProviderStateLabel(provider?: DashboardProvider): string {
@@ -286,15 +288,9 @@
       return staticText.routeNoActivePage;
     }
 
-    const routePrefix = nextSummary.settings.nativeFirst
-      ? staticText.routeSiteLanguage
-      : nextSummary.providerSummary.selectedFallbackProvider;
-    const routeTarget =
-      getRecommendedAction(nextSummary)?.mode === "translation"
-        ? staticText.routeLocalTranslation
-        : staticText.routeLocalReading;
-
-    return `${routePrefix} -> ${routeTarget}`;
+    return nextSummary.settings.nativeFirst
+      ? staticText.cardSiteLanguageFirst
+      : staticText.cardTranslationFirst;
   }
 
   function getPageLanguageLabel(nextSummary: DashboardSummary): string {
@@ -372,56 +368,38 @@
     );
   }
 
-  function getSwitcherLabel(nextSummary: DashboardSummary): string {
-    if (nextSummary.emptyState) {
-      return staticText.siteNone;
-    }
+  function getFallbackEngineLabel(nextSummary: DashboardSummary): string {
+    const fallbackProvider = nextSummary.providerSummary.providers.find(
+      (provider) => provider.id === nextSummary.settings.selectedFallbackProviderId,
+    );
+    const fallbackName =
+      fallbackProvider?.name ?? nextSummary.providerSummary.selectedFallbackProvider;
+    const fallbackState = fallbackProvider ? getProviderStateLabel(fallbackProvider) : "";
 
-    return nextSummary.pageSummary.supportedLanguages.some((language) => language.available)
-      ? staticText.cardSitePathFound
-      : staticText.cardNoSitePath;
+    return fallbackState ? `${fallbackName} · ${fallbackState}` : fallbackName;
   }
 
-  function buildOverviewCards(nextSummary: DashboardSummary): OverviewCard[] {
-    const ollamaProvider = getProvider(nextSummary, "ollama");
-    const browserProvider = getProvider(nextSummary, "browser-built-in-translation");
-
+  function buildStatusDetails(nextSummary: DashboardSummary): StatusDetail[] {
     return [
       {
-        title: staticText.cardCurrentSite,
-        primary: getCurrentSiteLabel(nextSummary.topBar.targetUrl),
-        secondary: nextSummary.emptyState ? staticText.siteNone : getSwitcherLabel(nextSummary),
-        tone: getReadyTone(nextSummary),
+        label: staticText.factCurrentSite,
+        value: currentSiteLabel,
       },
       {
-        title: staticText.cardLanguageRoute,
-        primary: nextSummary.settings.nativeFirst
-          ? staticText.cardSiteLanguageFirst
-          : staticText.cardTranslationFirst,
-        secondary: i18n.t("dashboard.card.translationBackup", {
-          provider: nextSummary.providerSummary.selectedFallbackProvider,
-        }),
-        tone: nextSummary.settings.nativeFirst ? "success" : "accent",
+        label: staticText.factPageLanguage,
+        value: pageLanguageLabel,
       },
       {
-        title: staticText.cardTranslationEngine,
-        primary: i18n.t("dashboard.card.localProvider", {
-          state: getProviderStateLabel(ollamaProvider),
-        }),
-        secondary: browserProvider?.state === "ready"
-          ? staticText.cardBrowserAssistAvailable
-          : staticText.cardBrowserAssistLimited,
-        tone: ollamaProvider?.state === "ready" ? "success" : "neutral",
+        label: staticText.factTargetLanguage,
+        value: targetLanguageLabel,
       },
       {
-        title: staticText.cardReadingPreferences,
-        primary: i18n.t("dashboard.card.target", {
-          language: getLanguageLabel(nextSummary.settings.defaultTargetLanguage),
-        }),
-        secondary: nextSummary.settings.autoSwitchToDefaultLanguage
-          ? staticText.cardAutoSwitchEnabled
-          : staticText.cardManualConfirmation,
-        tone: "neutral",
+        label: staticText.factCurrentStrategy,
+        value: strategyLabel,
+      },
+      {
+        label: staticText.factLocalEngine,
+        value: getFallbackEngineLabel(nextSummary),
       },
     ];
   }
@@ -452,10 +430,6 @@
     }
   }
 
-  function getCardClasses(tone: OverviewCard["tone"]): string {
-    return tone;
-  }
-
   function createRetryAction(retry: () => void | Promise<void>): AlertAction {
     return {
       label: i18n.t("alert.action.retry"),
@@ -475,12 +449,11 @@
     };
   }
 
-  function createSuccessNotice(description: string): AlertMessage {
+  function createSuccessToast(description: string): ToastMessageInput {
     return {
       variant: "success",
       title: i18n.t("alert.success.title"),
       description,
-      dismissible: true,
     };
   }
 
@@ -512,8 +485,8 @@
 
     try {
       summary = await action();
-      updateNotice = createSuccessNotice(
-        successMessage ?? i18n.t("dashboard.update.generic", { label }),
+      onToast?.(
+        createSuccessToast(successMessage ?? i18n.t("dashboard.update.generic", { label })),
       );
     } catch (error) {
       updateNotice = createErrorNotice(error, () => runAction(label, action, successMessage));
@@ -680,7 +653,7 @@
     <div class="current-page-hero-main">
       <div class="current-page-hero-meta">
         <StatusBadge label={dashboardStatusLabel} tone={readyTone} />
-        <span>{currentSiteLabel}</span>
+        <span>{currentSiteLabel} · {pageLanguageLabel} -> {targetLanguageLabel}</span>
       </div>
 
       <div>
@@ -694,25 +667,6 @@
           {pageLanguageLabel} -> {targetLanguageLabel}
         </strong>
       </div>
-
-      <div class="current-page-facts" aria-label={i18n.t("dashboard.fact.aria")}>
-        <div>
-          <span>{staticText.factCurrentSite}</span>
-          <strong>{currentSiteLabel}</strong>
-        </div>
-        <div>
-          <span>{staticText.factPageLanguage}</span>
-          <strong>{pageLanguageLabel}</strong>
-        </div>
-        <div>
-          <span>{staticText.factTargetLanguage}</span>
-          <strong>{targetLanguageLabel}</strong>
-        </div>
-        <div>
-          <span>{staticText.factCurrentStrategy}</span>
-          <strong>{strategyLabel}</strong>
-        </div>
-      </div>
     </div>
 
     <div class="current-page-hero-actions">
@@ -725,7 +679,7 @@
         {primaryActionLabel}
       </button>
 
-      {#if !summary.emptyState}
+      {#if showRetrySitePath}
         <button
           class="secondary-button"
           type="button"
@@ -770,13 +724,12 @@
     />
   {/if}
 
-  <section class="dashboard-summary-grid" aria-label={staticText.summaryAria}>
-    {#each overviewCards as card (card.title)}
-      <article class="dashboard-summary-card" data-tone={getCardClasses(card.tone)}>
-        <p class="dashboard-summary-card-label">{card.title}</p>
-        <p class="dashboard-summary-card-primary">{card.primary}</p>
-        <p class="dashboard-summary-card-secondary">{card.secondary}</p>
-      </article>
+  <section class="current-page-details" aria-label={staticText.summaryAria}>
+    {#each statusDetails as item (item.label)}
+      <div>
+        <span>{item.label}</span>
+        <strong>{item.value}</strong>
+      </div>
     {/each}
   </section>
 

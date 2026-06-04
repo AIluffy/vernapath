@@ -18,14 +18,23 @@
     createDashboardTranslator,
     resolveDashboardLocale,
   } from "./lib/dashboard-i18n";
+  import {
+    DEFAULT_TOAST_DURATION_MS,
+    MAX_VISIBLE_TOASTS,
+    type ToastMessage,
+    type ToastMessageInput,
+  } from "./lib/toast";
   import DashboardPage from "./routes/DashboardPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
   import AppShell from "./components/AppShell.svelte";
+  import ToastViewport from "./components/ToastViewport.svelte";
 
   let route = $state<DashboardPageRoute>(DEFAULT_DASHBOARD_PAGE_ROUTE);
   let themePreference = $state<ThemePreference>("system");
   let targetLanguage = $state(appConfig.defaultTargetLanguage);
   let prefersDark = $state(false);
+  let toastMessages = $state<ToastMessage[]>([]);
+  const toastTimeouts: Record<string, number | undefined> = {};
 
   const dashboardLocale = $derived(resolveDashboardLocale(targetLanguage));
   const i18n = $derived(createDashboardTranslator(dashboardLocale));
@@ -78,6 +87,54 @@
     await setThemePreference(nextPreference);
   }
 
+  function createToastId(): string {
+    if ("crypto" in globalThis && typeof globalThis.crypto.randomUUID === "function") {
+      return globalThis.crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function clearToastTimer(id: string) {
+    const timeout = toastTimeouts[id];
+    if (timeout === undefined) {
+      return;
+    }
+
+    window.clearTimeout(timeout);
+    delete toastTimeouts[id];
+  }
+
+  function dismissToast(id: string) {
+    clearToastTimer(id);
+    toastMessages = toastMessages.filter((message) => message.id !== id);
+  }
+
+  function showToast(message: ToastMessageInput) {
+    const id = createToastId();
+    const nextMessage: ToastMessage = { ...message, id };
+    const nextMessages = [...toastMessages, nextMessage].slice(-MAX_VISIBLE_TOASTS);
+    const visibleIds = new Set(nextMessages.map((entry) => entry.id));
+
+    for (const existingId of Object.keys(toastTimeouts)) {
+      if (!visibleIds.has(existingId)) {
+        clearToastTimer(existingId);
+      }
+    }
+
+    toastMessages = nextMessages;
+    toastTimeouts[id] = window.setTimeout(
+      () => dismissToast(id),
+      message.durationMs ?? DEFAULT_TOAST_DURATION_MS,
+    );
+  }
+
+  function clearToastTimers() {
+    for (const id of Object.keys(toastTimeouts)) {
+      clearToastTimer(id);
+    }
+  }
+
   onMount(() => {
     syncRoute();
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -108,6 +165,7 @@
       window.removeEventListener("hashchange", syncRoute);
       mediaQuery.removeEventListener("change", handleMediaQueryChange);
       unwatchSettings();
+      clearToastTimers();
     };
   });
 </script>
@@ -124,8 +182,15 @@
   onThemePreferenceChange={handleThemePreferenceChange}
 >
   {#if route === "dashboard"}
-    <DashboardPage {navigate} {i18n} />
+    <DashboardPage {navigate} {i18n} onToast={showToast} />
   {:else}
-    <SettingsPage {i18n} />
+    <SettingsPage {i18n} onToast={showToast} />
   {/if}
 </AppShell>
+
+<ToastViewport
+  messages={toastMessages}
+  label={i18n.t("alert.notifications")}
+  dismissLabel={i18n.t("alert.dismiss")}
+  onDismiss={dismissToast}
+/>

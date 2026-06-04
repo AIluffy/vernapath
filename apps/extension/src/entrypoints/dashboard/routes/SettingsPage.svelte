@@ -20,6 +20,7 @@
   } from "../lib/dashboard-i18n";
   import type { AlertAction, AlertMessage, ErrorDisplaySource } from "../lib/error-display";
   import { formatProviderError, formatRuntimeError } from "../lib/error-display";
+  import type { ToastMessageInput } from "../lib/toast";
   import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
   import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
   import {
@@ -35,6 +36,7 @@
 
   interface Props {
     i18n?: DashboardTranslator;
+    onToast?: (message: ToastMessageInput) => void;
   }
 
   type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
@@ -48,7 +50,7 @@
     diagnostics: Activity,
   } satisfies Record<SettingsSectionId, typeof Route>;
 
-  let { i18n = DEFAULT_DASHBOARD_TRANSLATOR }: Props = $props();
+  let { i18n = DEFAULT_DASHBOARD_TRANSLATOR, onToast }: Props = $props();
   let summary = $state<AppSettingsSummary | null>(null);
   let busyAction = $state("");
   let errorNotice = $state<AlertMessage | null>(null);
@@ -189,6 +191,7 @@
   async function runAction(
     label: string,
     action: () => Promise<AppSettingsSummary>,
+    successMessage?: string,
   ) {
     busyAction = label;
     errorNotice = null;
@@ -198,6 +201,13 @@
       if (label === WEBLLM_CONNECT_ACTION_LABEL) {
         void loadWebLlmModelOptions();
       }
+      if (successMessage) {
+        onToast?.({
+          variant: "success",
+          title: i18n.t("alert.success.title"),
+          description: successMessage,
+        });
+      }
       return true;
     } catch (error) {
       const source = getActionErrorSource(label);
@@ -205,7 +215,7 @@
         ? formatRuntimeError(error, i18n, source)
         : formatProviderError(error, i18n, source);
       errorNotice = withErrorActions(formattedError, async () => {
-        await runAction(label, action);
+        await runAction(label, action, successMessage);
       });
       return false;
     } finally {

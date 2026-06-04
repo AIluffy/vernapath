@@ -292,6 +292,78 @@
     @apply inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
 
+  .toast-viewport {
+    @apply fixed right-4 top-4 z-50 grid w-[min(360px,calc(100vw-2rem))] gap-2;
+  }
+
+  .toast-message {
+    background-color: hsl(var(--panel));
+    border-radius: var(--surface-radius);
+    box-shadow: 0 18px 48px hsl(var(--foreground) / 0.14);
+    @apply grid grid-cols-[auto_1fr_auto] gap-3 border px-4 py-3 text-sm;
+  }
+
+  .toast-message[data-variant="info"] {
+    @apply border-border text-foreground;
+  }
+
+  .toast-message[data-variant="warning"] {
+    border-color: hsl(var(--warning-soft) / 0.24);
+    background-color: hsl(var(--warning-soft) / 0.08);
+  }
+
+  .toast-message[data-variant="error"] {
+    border-color: hsl(var(--danger-soft) / 0.26);
+    background-color: hsl(var(--danger-soft) / 0.08);
+  }
+
+  .toast-message[data-variant="success"] {
+    border-color: hsl(var(--success-soft) / 0.22);
+    background-color: hsl(var(--success-soft) / 0.08);
+  }
+
+  .toast-message-icon,
+  .toast-message-dismiss {
+    @apply flex size-5 items-center justify-center;
+  }
+
+  .toast-message-icon {
+    @apply mt-0.5 text-muted-foreground;
+  }
+
+  .toast-message[data-variant="warning"] .toast-message-icon {
+    color: hsl(var(--warning-soft));
+  }
+
+  .toast-message[data-variant="error"] .toast-message-icon {
+    color: hsl(var(--danger-soft));
+  }
+
+  .toast-message[data-variant="success"] .toast-message-icon {
+    color: hsl(var(--success-soft));
+  }
+
+  .toast-message-icon svg,
+  .toast-message-dismiss svg {
+    @apply size-4;
+  }
+
+  .toast-message-copy {
+    @apply min-w-0 space-y-1;
+  }
+
+  .toast-message-copy strong {
+    @apply block text-sm font-semibold leading-5 text-foreground;
+  }
+
+  .toast-message-copy p {
+    @apply text-sm leading-6 text-muted-foreground;
+  }
+
+  .toast-message-dismiss {
+    @apply rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
   .dashboard-overview-grid {
     @apply grid gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-2 xl:grid-cols-3;
   }
@@ -1357,11 +1429,11 @@
   .current-page-hero {
     background-color: hsl(var(--panel));
     border-radius: var(--surface-radius);
-    @apply grid gap-6 border border-border p-6 shadow-sm lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end;
+    @apply grid gap-5 border border-border p-6 shadow-sm lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center;
   }
 
   .current-page-hero-main {
-    @apply grid gap-5;
+    @apply grid gap-4;
   }
 
   .current-page-hero-meta {
@@ -1369,11 +1441,11 @@
   }
 
   .current-page-hero h2 {
-    @apply text-3xl font-semibold tracking-normal text-foreground md:text-4xl;
+    @apply text-2xl font-semibold tracking-normal text-foreground md:text-3xl;
   }
 
   .current-page-hero p {
-    @apply mt-3 max-w-2xl text-sm leading-6 text-muted-foreground;
+    @apply mt-2 max-w-2xl text-sm leading-6 text-muted-foreground;
   }
 
   .current-page-route {
@@ -1384,53 +1456,33 @@
     @apply font-semibold text-foreground;
   }
 
-  .current-page-facts {
-    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
-  }
-
-  .current-page-facts div {
-    background-color: hsl(var(--panel-muted));
-    border-radius: var(--surface-radius-sm);
-    @apply border border-border/70 px-4 py-3;
-  }
-
-  .current-page-facts span {
-    @apply block text-xs font-medium text-muted-foreground;
-  }
-
-  .current-page-facts strong {
-    @apply mt-1 block truncate text-sm font-semibold text-foreground;
-  }
-
   .current-page-hero-actions {
     @apply flex flex-wrap gap-2 lg:max-w-72 lg:justify-end;
   }
 
-  .dashboard-summary-grid {
-    @apply grid gap-4 md:grid-cols-2 xl:grid-cols-4;
+  .current-page-details {
+    background-color: hsl(var(--border));
+    border-radius: var(--surface-radius);
+    @apply grid gap-px overflow-hidden border border-border shadow-sm sm:grid-cols-2 xl:grid-cols-5;
   }
 
-  .dashboard-summary-card,
+  .current-page-details div {
+    background-color: hsl(var(--panel));
+    @apply min-w-0 px-5 py-4;
+  }
+
+  .current-page-details span {
+    @apply block text-xs font-medium text-muted-foreground;
+  }
+
+  .current-page-details strong {
+    @apply mt-1 block truncate text-sm font-semibold text-foreground;
+  }
+
   .diagnostics-card {
     background-color: hsl(var(--panel));
     border-radius: var(--surface-radius);
     @apply border border-border p-5 shadow-sm;
-  }
-
-  .dashboard-summary-card {
-    @apply min-h-36;
-  }
-
-  .dashboard-summary-card-label {
-    @apply text-xs font-medium text-muted-foreground;
-  }
-
-  .dashboard-summary-card-primary {
-    @apply mt-4 text-lg font-semibold tracking-normal text-foreground;
-  }
-
-  .dashboard-summary-card-secondary {
-    @apply mt-2 text-sm leading-6 text-muted-foreground;
   }
 
   .translation-performance-panel {

@@ -1,7 +1,6 @@
 import type { SettingsState } from "~/lib/domains/settings/store";
 
 export interface ContentUiPlan {
-  showDebugLauncher: boolean;
   showContentUi: boolean;
   showProductionLauncher: boolean;
 }
@@ -11,7 +10,6 @@ export function resolveContentUiPlan(
 ): ContentUiPlan {
   if (!settings.showFloatingSwitcher) {
     return {
-      showDebugLauncher: false,
       showContentUi: false,
       showProductionLauncher: false,
     };
@@ -19,11 +17,9 @@ export function resolveContentUiPlan(
 
   // Manual-only disables proactive behavior; the user-controlled launcher stays available.
   const showProductionLauncher = true;
-  const showDebugLauncher = settings.debug;
 
   return {
-    showDebugLauncher,
-    showContentUi: showProductionLauncher || showDebugLauncher,
+    showContentUi: showProductionLauncher,
     showProductionLauncher,
   };
 }
