@@ -7,13 +7,11 @@ import type {
   RecipePromoteLocalResponse,
 } from "./language";
 import type { OffscreenMessage, OffscreenTaskResponse } from "./offscreen";
-import type { ProviderModelsMessage, ProviderModelsResponse } from "./provider-models";
 import type { StorageLocalProxyMessage, StorageLocalProxyResponse } from "./storage";
 import type { TranslationMessage, TranslationResponse } from "./translation";
 
 export * from "./language";
 export * from "./offscreen";
-export * from "./provider-models";
 export * from "./storage";
 export * from "./translation";
 
@@ -21,7 +19,6 @@ export type ExtensionMessage =
   | LanguageMessage
   | TranslationMessage
   | OffscreenMessage
-  | ProviderModelsMessage
   | StorageLocalProxyMessage;
 
 export interface MessageErrorResponse {
@@ -37,7 +34,6 @@ export type ExtensionResponse =
   | DashboardOpenResponse
   | RecipePromoteLocalResponse
   | TranslationResponse
-  | ProviderModelsResponse
   | OffscreenTaskResponse
   | StorageLocalProxyResponse
   | MessageErrorResponse;

@@ -10,7 +10,7 @@ type TranslationProviderConfigFieldType =
   | "model"
   | "load-policy";
 
-export interface TranslationProviderConfigFieldOption<T extends string = string> {
+interface TranslationProviderConfigFieldOption<T extends string = string> {
   value: T;
   label: string;
 }

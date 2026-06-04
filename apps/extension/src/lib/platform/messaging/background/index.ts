@@ -8,10 +8,6 @@ import {
 import { createLogger } from "~/lib/support/shared/logger";
 import { canHandleLanguageBackgroundMessage, handleLanguageBackgroundMessage } from "./language";
 import { canHandleOffscreenBackgroundMessage, handleOffscreenBackgroundMessage } from "./offscreen";
-import {
-  canHandleProviderModelsBackgroundMessage,
-  handleProviderModelsBackgroundMessage,
-} from "./provider-models";
 import { canHandleStorageBackgroundMessage, handleStorageBackgroundMessage } from "./storage";
 import {
   canHandleTranslationBackgroundMessage,
@@ -27,7 +23,6 @@ const BACKGROUND_MESSAGE_TYPES = [
   "language.switch",
   "translation.fallback",
   "translation.restore",
-  "provider.models",
 ] as const satisfies readonly ExtensionMessageType[];
 
 type BackgroundSender = {
@@ -51,8 +46,7 @@ export function canHandleBackgroundMessage(message: ExtensionMessage): boolean {
     canHandleStorageBackgroundMessage(message) ||
     canHandleOffscreenBackgroundMessage(message) ||
     canHandleLanguageBackgroundMessage(message) ||
-    canHandleTranslationBackgroundMessage(message) ||
-    canHandleProviderModelsBackgroundMessage(message)
+    canHandleTranslationBackgroundMessage(message)
   );
 }
 
@@ -74,10 +68,6 @@ export async function dispatchBackgroundMessage(
 
   if (canHandleTranslationBackgroundMessage(message)) {
     return handleTranslationBackgroundMessage(message, sender);
-  }
-
-  if (canHandleProviderModelsBackgroundMessage(message)) {
-    return handleProviderModelsBackgroundMessage(message);
   }
 
   throw new Error(`Unhandled background message: ${message.type}`);

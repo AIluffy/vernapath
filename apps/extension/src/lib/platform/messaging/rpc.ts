@@ -7,7 +7,6 @@ import type {
   LanguageStatusMessage,
   OffscreenTaskPayload,
   OffscreenTaskResult,
-  ProviderModelsResponse,
 } from "~/lib/platform/messaging/protocol";
 import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
 import { sendExtensionProtocolMessage } from "~/lib/platform/messaging/core";
@@ -82,16 +81,4 @@ export async function requestOffscreenTask(
   });
   assertSuccess(response);
   return response.data as OffscreenTaskResult;
-}
-
-export async function requestProviderModels(
-  providerId: string,
-  baseUrl?: string,
-): Promise<ProviderModelsResponse["data"]> {
-  const response = await sendExtensionMessage({
-    type: "provider.models",
-    payload: { providerId, baseUrl },
-  });
-  assertSuccess(response);
-  return response.data as ProviderModelsResponse["data"];
 }

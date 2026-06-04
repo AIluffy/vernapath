@@ -4,7 +4,6 @@ const mocks = vi.hoisted(() => ({
   handleStorageBackgroundMessage: vi.fn(),
   handleLanguageBackgroundMessage: vi.fn(),
   handleTranslationBackgroundMessage: vi.fn(),
-  handleProviderModelsBackgroundMessage: vi.fn(),
   handleOffscreenBackgroundMessage: vi.fn(),
 }));
 
@@ -24,12 +23,6 @@ vi.mock("~/lib/platform/messaging/background/translation", () => ({
   canHandleTranslationBackgroundMessage: (message: { type: string }) =>
     message.type === "translation.fallback",
   handleTranslationBackgroundMessage: mocks.handleTranslationBackgroundMessage,
-}));
-
-vi.mock("~/lib/platform/messaging/background/provider-models", () => ({
-  canHandleProviderModelsBackgroundMessage: (message: { type: string }) =>
-    message.type === "provider.models",
-  handleProviderModelsBackgroundMessage: mocks.handleProviderModelsBackgroundMessage,
 }));
 
 vi.mock("~/lib/platform/messaging/background/offscreen", () => ({
@@ -62,14 +55,6 @@ describe("background message routing", () => {
         targetLanguage: "zh",
         capability: { supportedLanguages: [], confidence: 0, switchMode: "unknown" },
         entries: [],
-      },
-    });
-    mocks.handleProviderModelsBackgroundMessage.mockResolvedValue({
-      ok: true,
-      type: "provider.models",
-      data: {
-        providerId: "ollama",
-        models: [],
       },
     });
     mocks.handleOffscreenBackgroundMessage.mockResolvedValue({
@@ -141,23 +126,6 @@ describe("background message routing", () => {
     expect(mocks.handleStorageBackgroundMessage).not.toHaveBeenCalled();
   });
 
-  it("routes provider model messages into the provider model handler", async () => {
-    const { dispatchBackgroundMessage } = await import("~/lib/platform/messaging/background");
-
-    await dispatchBackgroundMessage(
-      {
-        type: "provider.models",
-        payload: {
-          providerId: "ollama",
-        },
-      },
-      {},
-    );
-
-    expect(mocks.handleProviderModelsBackgroundMessage).toHaveBeenCalledOnce();
-    expect(mocks.handleTranslationBackgroundMessage).not.toHaveBeenCalled();
-  });
-
   it("does not route removed debug panel messages", async () => {
     const { canHandleBackgroundMessage } = await import("~/lib/platform/messaging/background");
 
@@ -165,6 +133,7 @@ describe("background message routing", () => {
     expect(canHandleBackgroundMessage({ type: "debug.panel.clear-page-caches" } as never)).toBe(
       false,
     );
+    expect(canHandleBackgroundMessage({ type: "provider.models" } as never)).toBe(false);
   });
 
   it("does not claim unrelated messages", async () => {
