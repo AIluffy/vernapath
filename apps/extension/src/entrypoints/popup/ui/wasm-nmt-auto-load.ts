@@ -1,5 +1,5 @@
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
-import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
+import { initializeProviderRuntime } from "~/lib/platform/messaging/provider-runtime-client";
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import {
   createFloatingWasmNmtModelLoad,
@@ -47,13 +47,8 @@ export async function requestWasmNmtProviderInitialize(
     return;
   }
 
-  await requestOffscreenTask({
-    task: "execution.provider-task",
-    providerId: "wasm-nmt",
-    providerTask: "provider.initialize",
-    providerContext: {
-      sourceLanguage: modelLoad.sourceLanguage,
-      targetLanguage: modelLoad.targetLanguage,
-    },
+  await initializeProviderRuntime("wasm-nmt", {
+    sourceLanguage: modelLoad.sourceLanguage,
+    targetLanguage: modelLoad.targetLanguage,
   });
 }

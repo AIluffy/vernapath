@@ -1,5 +1,9 @@
-import { getActiveTab } from "~/lib/platform/browser/tabs";
-import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
+import { focusActiveTabForLanguageSwitcher } from "~/lib/platform/browser/language-switcher-tab";
+import {
+  getProviderRuntimeStatus,
+  initializeProviderRuntime,
+  warmupProviderRuntime,
+} from "~/lib/platform/messaging/provider-runtime-client";
 import {
   clearRuntimeModeOverride,
   resetRuntimeModeState,
@@ -85,21 +89,6 @@ async function refreshRuntimeSummaryAfter(action: () => Promise<void>): Promise<
   return getRuntimeSummary();
 }
 
-async function refreshRuntimeSummaryAfterProviderTask(
-  task: "provider.get-status" | "provider.initialize" | "provider.warmup",
-  providerId: TranslationProviderId,
-  providerContext?: Partial<TranslationProviderContext>,
-): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfter(async () => {
-    await requestOffscreenTask({
-      task: "execution.provider-task",
-      providerId,
-      providerTask: task,
-      providerContext,
-    });
-  });
-}
-
 async function getCurrentLanguagePairProviderContext(): Promise<
   Pick<TranslationProviderContext, "sourceLanguage" | "targetLanguage">
 > {
@@ -113,13 +102,8 @@ async function getCurrentLanguagePairProviderContext(): Promise<
 export async function connectWebLlm(): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await setSelectedFallbackProvider("webllm");
-    await requestOffscreenTask({
-      task: "execution.provider-task",
-      providerId: "webllm",
-      providerTask: "provider.get-status",
-      providerContext: {
-        enabled: true,
-      },
+    await getProviderRuntimeStatus("webllm", {
+      enabled: true,
     });
   });
 }
@@ -128,14 +112,9 @@ export async function connectWasmNmt(): Promise<RuntimeSummary> {
   const providerContext = await getCurrentLanguagePairProviderContext();
   return refreshRuntimeSummaryAfter(async () => {
     await setSelectedFallbackProvider("wasm-nmt");
-    await requestOffscreenTask({
-      task: "execution.provider-task",
-      providerId: "wasm-nmt",
-      providerTask: "provider.get-status",
-      providerContext: {
-        enabled: true,
-        ...providerContext,
-      },
+    await getProviderRuntimeStatus("wasm-nmt", {
+      enabled: true,
+      ...providerContext,
     });
   });
 }
@@ -377,11 +356,15 @@ export async function runResetAllSettings(): Promise<RuntimeSummary> {
 }
 
 export async function initializeWebLlm(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "webllm");
+  return refreshRuntimeSummaryAfter(async () => {
+    await initializeProviderRuntime("webllm");
+  });
 }
 
 export async function warmupWebLlm(): Promise<RuntimeSummary> {
-  return refreshRuntimeSummaryAfterProviderTask("provider.warmup", "webllm");
+  return refreshRuntimeSummaryAfter(async () => {
+    await warmupProviderRuntime("webllm");
+  });
 }
 
 export async function retryWebLlm(): Promise<RuntimeSummary> {
@@ -399,7 +382,9 @@ export async function cancelWebLlm(): Promise<RuntimeSummary> {
 
 export async function initializeWasmNmt(): Promise<RuntimeSummary> {
   const providerContext = await getCurrentLanguagePairProviderContext();
-  return refreshRuntimeSummaryAfterProviderTask("provider.initialize", "wasm-nmt", providerContext);
+  return refreshRuntimeSummaryAfter(async () => {
+    await initializeProviderRuntime("wasm-nmt", providerContext);
+  });
 }
 
 export async function retryWasmNmt(): Promise<RuntimeSummary> {
@@ -413,11 +398,10 @@ export async function clearWasmNmtCaches(): Promise<RuntimeSummary> {
 }
 
 export async function openCurrentPageLanguageSwitcherHint(): Promise<string> {
-  const activeTab = await getActiveTab();
-  if (!activeTab?.id) {
+  const result = await focusActiveTabForLanguageSwitcher();
+  if (result.status === "missing-tab") {
     return "No active browser tab is available right now.";
   }
 
-  await browser.tabs.update(activeTab.id, { active: true });
   return "The floating language switcher is injected into the active page. Reload the page once if you do not see it yet.";
 }

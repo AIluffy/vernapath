@@ -7,7 +7,6 @@
     resolveDashboardPageRouteFromHash,
     type DashboardPageRoute,
   } from "~/lib/platform/browser/dashboard-page";
-  import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
   import { getSettings, setThemePreference, type ThemePreference } from "~/lib/domains/settings/store";
   import {
     applyDocumentTheme,
@@ -28,6 +27,7 @@
   import SettingsPage from "./routes/SettingsPage.svelte";
   import AppShell from "./components/AppShell.svelte";
   import ToastViewport from "./components/ToastViewport.svelte";
+  import { subscribeAppShellSettings } from "./lib/dashboard-storage-subscriptions";
 
   let route = $state<DashboardPageRoute>(DEFAULT_DASHBOARD_PAGE_ROUTE);
   let themePreference = $state<ThemePreference>("system");
@@ -145,15 +145,7 @@
       syncTheme(themePreference, event.matches);
     };
 
-    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
-      const nextSettings = newValue as
-        | { defaultTargetLanguage?: string; themePreference?: string }
-        | null;
-
-      if (!nextSettings) {
-        return;
-      }
-
+    const unwatchSettings = subscribeAppShellSettings((nextSettings) => {
       syncTheme(coerceThemePreference(nextSettings.themePreference), prefersDark);
       targetLanguage = nextSettings.defaultTargetLanguage ?? targetLanguage;
     });

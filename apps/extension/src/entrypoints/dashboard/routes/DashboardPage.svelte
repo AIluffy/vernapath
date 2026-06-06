@@ -3,7 +3,6 @@
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import appConfig from "~/app.config";
   import { reportSuppressedError } from "~/lib/support/shared/errors";
-  import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
   import type { DashboardPageRoute } from "~/lib/platform/browser/dashboard-page";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
@@ -23,6 +22,7 @@
     type DashboardQuickAction,
     type DashboardSummary,
   } from "../lib/dashboard-summary";
+  import { subscribeDashboardSummaryInvalidations } from "../lib/dashboard-storage-subscriptions";
   import { getProviderStatusLabel } from "../lib/status-display";
   import ErrorBanner from "../components/ErrorBanner.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -568,10 +568,8 @@
     window.addEventListener("blur", stopPolling);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    const unwatchSettings = STORAGE_ITEMS.settings.watch((newValue) => {
-      if (newValue) {
-        void refreshSummary(true);
-      }
+    const unsubscribeStorage = subscribeDashboardSummaryInvalidations(() => {
+      void refreshSummary(true);
     });
 
     const stopTabSync = registerDashboardTabSync(refreshSummary);
@@ -581,7 +579,7 @@
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("blur", stopPolling);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      unwatchSettings();
+      unsubscribeStorage();
       stopTabSync();
     };
   });

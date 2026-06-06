@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   clearRuntimeModeOverride: vi.fn(),
-  getActiveTab: vi.fn(),
   getRuntimeSummary: vi.fn(),
+  getProviderRuntimeStatus: vi.fn(),
+  initializeProviderRuntime: vi.fn(),
   pickSummary: vi.fn(),
   getTranslationSettings: vi.fn(),
-  requestOffscreenTask: vi.fn(),
   resetRuntimeModeState: vi.fn(),
   setDefaultTargetLanguage: vi.fn(),
   setLightweightMode: vi.fn(),
@@ -24,12 +24,15 @@ const mocks = vi.hoisted(() => ({
   getProviderSettingsEntry: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/browser/tabs", () => ({
-  getActiveTab: mocks.getActiveTab,
+vi.mock("~/lib/platform/messaging/provider-runtime-client", () => ({
+  getProviderRuntimeStatus: mocks.getProviderRuntimeStatus,
+  initializeProviderRuntime: mocks.initializeProviderRuntime,
+  runProviderRuntimeTask: vi.fn(),
+  warmupProviderRuntime: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/messaging/rpc", () => ({
-  requestOffscreenTask: mocks.requestOffscreenTask,
+vi.mock("~/lib/platform/browser/language-switcher-tab", () => ({
+  focusActiveTabForLanguageSwitcher: vi.fn(),
 }));
 
 vi.mock("~/lib/platform/runtime/mode-manager", () => ({
@@ -127,7 +130,7 @@ describe("runtime connect actions", () => {
     mocks.getProviderSettingsEntry.mockImplementation(
       (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
     );
-    mocks.requestOffscreenTask.mockResolvedValue({
+    mocks.getProviderRuntimeStatus.mockResolvedValue({
       task: "execution.provider-task",
       providerId: "webllm",
       status: {
@@ -141,19 +144,10 @@ describe("runtime connect actions", () => {
     await connectWebLlm();
 
     expect(mocks.setSelectedFallbackProvider).toHaveBeenCalledWith("webllm");
-    expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
-      task: "execution.provider-task",
-      providerId: "webllm",
-      providerTask: "provider.get-status",
-      providerContext: {
-        enabled: true,
-      },
+    expect(mocks.getProviderRuntimeStatus).toHaveBeenCalledWith("webllm", {
+      enabled: true,
     });
-    expect(
-      mocks.requestOffscreenTask.mock.calls.some(
-        ([payload]) => payload.providerTask === "provider.initialize",
-      ),
-    ).toBe(false);
+    expect(mocks.initializeProviderRuntime).not.toHaveBeenCalled();
   });
 
   it("connects WASM NMT by selecting it and loading status without downloading a pair", async () => {
@@ -162,20 +156,11 @@ describe("runtime connect actions", () => {
     expect(mocks.pickSummary).toHaveBeenCalledWith("currentLanguagePair");
     expect(mocks.getRuntimeSummary).toHaveBeenCalledOnce();
     expect(mocks.setSelectedFallbackProvider).toHaveBeenCalledWith("wasm-nmt");
-    expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
-      task: "execution.provider-task",
-      providerId: "wasm-nmt",
-      providerTask: "provider.get-status",
-      providerContext: {
-        enabled: true,
-        sourceLanguage: "en",
-        targetLanguage: "zh-CN",
-      },
+    expect(mocks.getProviderRuntimeStatus).toHaveBeenCalledWith("wasm-nmt", {
+      enabled: true,
+      sourceLanguage: "en",
+      targetLanguage: "zh-CN",
     });
-    expect(
-      mocks.requestOffscreenTask.mock.calls.some(
-        ([payload]) => payload.providerTask === "provider.initialize",
-      ),
-    ).toBe(false);
+    expect(mocks.initializeProviderRuntime).not.toHaveBeenCalled();
   });
 });

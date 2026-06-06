@@ -12,7 +12,7 @@ interface ControllerTestInput {
 const mocks = vi.hoisted(() => ({
   getAppSettingsSnapshot: vi.fn(),
   getStoredWasmNmtRuntimeState: vi.fn(),
-  requestOffscreenTask: vi.fn(),
+  initializeProviderRuntime: vi.fn(),
   requestLanguageSwitch: vi.fn(),
   requestOpenDashboard: vi.fn(),
   setDefaultTargetLanguage: vi.fn(),
@@ -40,8 +40,11 @@ vi.mock("~/lib/platform/storage/items", () => ({
 
 vi.mock("~/lib/platform/messaging/rpc", () => ({
   requestLanguageSwitch: mocks.requestLanguageSwitch,
-  requestOffscreenTask: mocks.requestOffscreenTask,
   requestOpenDashboard: mocks.requestOpenDashboard,
+}));
+
+vi.mock("~/lib/platform/messaging/provider-runtime-client", () => ({
+  initializeProviderRuntime: mocks.initializeProviderRuntime,
 }));
 
 vi.mock("../../lib/language-status", () => ({
@@ -122,7 +125,7 @@ describe("production language controller", () => {
       registryUrl: "https://example.com/index.json",
       updatedAt: "2026-06-02T00:00:00.000Z",
     });
-    mocks.requestOffscreenTask.mockResolvedValue({
+    mocks.initializeProviderRuntime.mockResolvedValue({
       task: "execution.provider-task",
       providerId: "wasm-nmt",
       status: {
@@ -161,7 +164,7 @@ describe("production language controller", () => {
       expect(mocks.getAppSettingsSnapshot).toHaveBeenCalled();
     });
     expect(controller.selectedTargetLanguage).toBe("en");
-    expect(mocks.requestOffscreenTask).not.toHaveBeenCalled();
+    expect(mocks.initializeProviderRuntime).not.toHaveBeenCalled();
 
     cleanup();
   });
@@ -216,14 +219,9 @@ describe("production language controller", () => {
     await controller.handleLanguageSelect("zh-CN");
 
     await vi.waitFor(() => {
-      expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
-        task: "execution.provider-task",
-        providerId: "wasm-nmt",
-        providerTask: "provider.initialize",
-        providerContext: {
-          sourceLanguage: "en",
-          targetLanguage: "zh-CN",
-        },
+      expect(mocks.initializeProviderRuntime).toHaveBeenCalledWith("wasm-nmt", {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
       });
     });
     expect(mocks.requestLanguageSwitch).toHaveBeenCalledWith("zh-CN");
@@ -250,20 +248,15 @@ describe("production language controller", () => {
 
     await controller.handleLanguageSelect("ja");
 
-    expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
-      task: "execution.provider-task",
-      providerId: "wasm-nmt",
-      providerTask: "provider.initialize",
-      providerContext: {
-        sourceLanguage: "en",
-        targetLanguage: "ja",
-      },
+    expect(mocks.initializeProviderRuntime).toHaveBeenCalledWith("wasm-nmt", {
+      sourceLanguage: "en",
+      targetLanguage: "ja",
     });
   });
 
   it("keeps the selected target loading until a missing WASM NMT language pair is ready before translating", async () => {
     let resolveModelLoad: (() => void) | undefined;
-    mocks.requestOffscreenTask.mockReturnValueOnce(
+    mocks.initializeProviderRuntime.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveModelLoad = () => {
           resolve({
@@ -295,14 +288,9 @@ describe("production language controller", () => {
     const selection = controller.handleLanguageSelect("zh-CN");
 
     await vi.waitFor(() => {
-      expect(mocks.requestOffscreenTask).toHaveBeenCalledWith({
-        task: "execution.provider-task",
-        providerId: "wasm-nmt",
-        providerTask: "provider.initialize",
-        providerContext: {
-          sourceLanguage: "en",
-          targetLanguage: "zh-CN",
-        },
+      expect(mocks.initializeProviderRuntime).toHaveBeenCalledWith("wasm-nmt", {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
       });
     });
     expect(mocks.requestLanguageSwitch).not.toHaveBeenCalled();
@@ -331,7 +319,7 @@ describe("production language controller", () => {
 
   it("keeps the default language row quiet while its WASM NMT package is loading", async () => {
     let resolveModelLoad: (() => void) | undefined;
-    mocks.requestOffscreenTask.mockReturnValueOnce(
+    mocks.initializeProviderRuntime.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveModelLoad = () => {
           resolve({
@@ -363,7 +351,7 @@ describe("production language controller", () => {
     const selection = controller.handleLanguageSelect("zh-CN");
 
     await vi.waitFor(() => {
-      expect(mocks.requestOffscreenTask).toHaveBeenCalled();
+      expect(mocks.initializeProviderRuntime).toHaveBeenCalled();
     });
     expect(controller.languageOptions.find((option) => option.code === "zh-CN")).toEqual(
       expect.objectContaining({

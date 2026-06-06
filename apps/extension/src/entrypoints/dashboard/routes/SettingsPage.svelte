@@ -12,7 +12,6 @@
   import CacheSection from "../components/settings/CacheSection.svelte";
   import DiagnosticsSection from "../components/settings/DiagnosticsSection.svelte";
   import ProviderWorkspaceSection from "../components/settings/ProviderWorkspaceSection.svelte";
-  import { STORAGE_ITEMS } from "~/lib/platform/storage/items";
   import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
@@ -28,6 +27,7 @@
     type SettingsPageModel,
   } from "../lib/settings-page-model";
   import { createSettingsActionHandlers } from "../lib/settings-action-handlers";
+  import { subscribeSettingsSummaryInvalidations } from "../lib/dashboard-storage-subscriptions";
   import {
     DEFAULT_SETTINGS_SECTION_ID,
     getSettingsSections,
@@ -122,24 +122,6 @@
     }, 100);
   }
 
-  function getRuntimeStateFingerprint(value: unknown): string {
-    if (!value || typeof value !== "object") {
-      return "";
-    }
-
-    const state = value as {
-      wasmNmtRuntimeState?: unknown;
-      webllmCachedModels?: unknown;
-      webllmRuntimeState?: unknown;
-    };
-
-    return JSON.stringify({
-      wasmNmtRuntimeState: state.wasmNmtRuntimeState ?? null,
-      webllmRuntimeState: state.webllmRuntimeState ?? null,
-      webllmCachedModels: state.webllmCachedModels ?? null,
-    });
-  }
-
   function shouldUseRuntimeError(label: string): boolean {
     return (
       label.endsWith(" local server") ||
@@ -228,15 +210,7 @@
   onMount(() => {
     void loadSummary();
 
-    const unwatchSettings = STORAGE_ITEMS.settings.watch(() => scheduleSummaryLoad());
-    const unwatchAiCatalog = STORAGE_ITEMS.aiCatalog.watch(() => scheduleSummaryLoad());
-    const unwatchAiCredentials = STORAGE_ITEMS.aiCredentials.watch(() => scheduleSummaryLoad());
-    const unwatchAiHealth = STORAGE_ITEMS.aiHealth.watch(() => scheduleSummaryLoad());
-    const unwatchState = STORAGE_ITEMS.state.watch((newValue, oldValue) => {
-      if (getRuntimeStateFingerprint(oldValue) !== getRuntimeStateFingerprint(newValue)) {
-        scheduleSummaryLoad();
-      }
-    });
+    const unsubscribeStorage = subscribeSettingsSummaryInvalidations(scheduleSummaryLoad);
     const stopTabSync = registerDashboardTabSync(() => loadSummary());
 
     return () => {
@@ -244,11 +218,7 @@
         window.clearTimeout(summaryRefreshTimer);
       }
 
-      unwatchSettings();
-      unwatchAiCatalog();
-      unwatchAiCredentials();
-      unwatchAiHealth();
-      unwatchState();
+      unsubscribeStorage();
       stopTabSync();
     };
   });
