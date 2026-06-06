@@ -2,6 +2,7 @@ import type { AppSettingsSummary } from "./app-settings-summary";
 import type { DashboardTranslator } from "./dashboard-i18n";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
+import { getTranslationProviderConfigFieldValue } from "~/lib/domains/translation/provider-config-fields";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type {
   BuildSettingsPageModelOptions,
@@ -98,39 +99,6 @@ function getProviderConfigFieldControl(
   return selectOptions?.length ? "select" : "input";
 }
 
-function getConfiguredProviderValue(
-  summary: AppSettingsSummary,
-  providerId: TranslationProviderId,
-  fieldKey: TranslationProviderConfigField["key"],
-): string | boolean | number {
-  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.[providerId];
-
-  switch (fieldKey) {
-    case "enabled":
-      return providerConfig?.enabled ?? false;
-    case "transport":
-      return providerConfig?.transport ?? "";
-    case "baseUrl":
-      return providerConfig?.baseUrl ?? "";
-    case "model":
-      return providerConfig?.model ?? "";
-    case "prompt":
-      return providerConfig?.prompt ?? "";
-    case "contextWindow":
-      return providerConfig?.contextWindow ?? "";
-    case "loadPolicy":
-      return providerConfig?.loadPolicy ?? "";
-    case "registryUrl":
-      return providerConfig?.registryUrl ?? "";
-    case "apiKeyRef":
-      return providerConfig?.apiKeyRef ?? "";
-    case "region":
-      return providerConfig?.region ?? "";
-    default:
-      return "";
-  }
-}
-
 function createProviderConfigFieldModel(
   field: TranslationProviderConfigField,
   providerId: TranslationProviderId,
@@ -139,7 +107,12 @@ function createProviderConfigFieldModel(
   i18n: DashboardTranslator,
   selectedField?: ProviderConfigField,
 ): FallbackProviderConfigFieldModel {
-  const value = selectedField?.value ?? getConfiguredProviderValue(summary, providerId, field.key);
+  const value =
+    selectedField?.value ??
+    getTranslationProviderConfigFieldValue(
+      summary.settings.fallbackTranslation.providerConfigs?.[providerId],
+      field.key,
+    );
   const fieldWithValue = {
     ...field,
     value,

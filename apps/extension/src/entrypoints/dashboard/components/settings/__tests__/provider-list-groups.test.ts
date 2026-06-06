@@ -7,8 +7,12 @@ const providerListPath = fileURLToPath(new URL("../ProviderList.svelte", import.
 const providerWorkspaceSectionPath = fileURLToPath(
   new URL("../ProviderWorkspaceSection.svelte", import.meta.url),
 );
+const providerDisplayPath = fileURLToPath(
+  new URL("../../../lib/settings-page-provider-display.ts", import.meta.url),
+);
 const providerListSource = readFileSync(providerListPath, "utf8");
 const providerWorkspaceSectionSource = readFileSync(providerWorkspaceSectionPath, "utf8");
+const providerDisplaySource = readFileSync(providerDisplayPath, "utf8");
 
 const baseItem = {
   description: "Provider description",
@@ -93,14 +97,15 @@ describe("provider list groups", () => {
     expect(item.description).toBe("Provider description");
     expect(item.badges).toEqual([]);
     expect(providerWorkspaceSectionSource).toContain(
-      "description: getProviderDisplayDescription(card)",
+      "description: getProviderDisplayDescription(card.providerId, i18n)",
     );
     expect(providerWorkspaceSectionSource).toContain("card.description");
     expect(providerWorkspaceSectionSource).toContain("...card.badges");
   });
 
   it("keeps provider selection disabled state visible in the engine workspace view", () => {
-    expect(providerWorkspaceSectionSource).toContain("card.disabledReason");
+    expect(providerDisplaySource).toContain("input.card.disabledReason");
+    expect(providerDisplaySource).toContain("!input.card.selectable");
     expect(providerWorkspaceSectionSource).toContain(
       "const displayState = getProviderDisplayState(card)",
     );

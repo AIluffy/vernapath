@@ -33,10 +33,23 @@
     type DashboardTranslator,
   } from "../../lib/dashboard-i18n";
   import {
-    getRuntimeStatusLabel,
-    getRuntimeStatusTone,
-    type StatusTone,
-  } from "../../lib/status-display";
+    formatProviderLanguagePair,
+    getProviderEnabledLabel,
+    getProviderEnabledTone,
+    getProviderEngineTypeSummary,
+    getProviderFieldHint,
+    getProviderFieldLabel,
+    getProviderLanguagePackageLabel,
+    getProviderModelStatusLabel,
+    getProviderModelStatusTone,
+    getProviderNetworkRequirementLabel,
+    getProviderRuntimeActionLabel,
+    getProviderRuntimeLocationLabel,
+    getProviderRuntimeStatusLabel,
+    getProviderSelectOptionLabel,
+    getProviderStatusDisplayLabel,
+    getProviderTypeLabel,
+  } from "../../lib/settings-page-provider-display";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
 
@@ -205,232 +218,6 @@
     }
   }
 
-  function getProviderTypeLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    const fallbackProvider = nextItem.fallbackProvider;
-
-    if (fallbackProvider?.id === "webllm") {
-      return i18n.t("settings.provider.localWebGpu");
-    }
-
-    if (fallbackProvider?.id === "wasm-nmt") {
-      return i18n.t("settings.provider.localWasm");
-    }
-
-    if (fallbackProvider?.groupId === "local-llm") {
-      return i18n.t("settings.provider.localServerHttp");
-    }
-
-    if (fallbackProvider?.groupId === "remote-llm") {
-      return i18n.t("settings.provider.cloudLlmHttp");
-    }
-
-    if (fallbackProvider?.isRemote) {
-      return i18n.t("settings.provider.cloudApi");
-    }
-
-    if (nextItem.aiProvider) {
-      return nextItem.aiProvider.transport === "http-api"
-        ? i18n.t("settings.provider.cloudModelHttp")
-        : i18n.t("settings.provider.localModelRuntime");
-    }
-
-    return fallbackProvider
-      ? i18n.t("settings.provider.translationProvider")
-      : i18n.t("settings.provider.generic");
-  }
-
-  function getConnectionLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    return nextItem.connect.hasCredential
-      ? i18n.t("provider.connection.configured")
-      : i18n.t("status.notConfigured");
-  }
-
-  function getConnectionTone(nextItem: ProviderWorkspaceConfigItemModel): StatusTone {
-    return nextItem.connect.hasCredential ? "success" : "warning";
-  }
-
-  function getEnabledLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    const enabled = nextItem.fallbackProvider?.isEnabled ?? nextItem.aiProvider?.enabled ?? true;
-    if (nextItem.fallbackProvider?.isSelected) {
-      return i18n.t("settings.provider.state.currentDefault");
-    }
-
-    return enabled
-      ? i18n.t("settings.provider.state.enabled")
-      : i18n.t("settings.provider.state.enableable");
-  }
-
-  function getEnabledTone(nextItem: ProviderWorkspaceConfigItemModel): StatusTone {
-    const enabled = nextItem.fallbackProvider?.isEnabled ?? nextItem.aiProvider?.enabled ?? true;
-    return enabled ? "success" : "neutral";
-  }
-
-  function getProviderStatusDisplayLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    const state = nextItem.fallbackProvider?.state ?? nextItem.aiProvider?.healthStatus ?? "";
-    if (state === "disabled") {
-      return getEnabledLabel(nextItem);
-    }
-
-    if (state === "download-required") {
-      return i18n.t("settings.provider.state.missingModel");
-    }
-
-    if (
-      state === "checking" ||
-      state === "downloading" ||
-      state === "initializing" ||
-      state === "warming-up"
-    ) {
-      return i18n.t("settings.provider.state.checking");
-    }
-
-    if (
-      state === "offline" ||
-      state === "unsupported" ||
-      state === "not-installed" ||
-      state === "unavailable" ||
-      state === "error"
-    ) {
-      return i18n.t("settings.provider.state.unavailable");
-    }
-
-    return nextItem.statusLabel;
-  }
-
-  function getModelStatusLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    const runtimeLoad =
-      nextItem.fallbackProvider?.webllmModelLoad ?? nextItem.fallbackProvider?.wasmNmtModelLoad;
-    if (runtimeLoad) {
-      return getRuntimeStatusLabel(runtimeLoad.status, i18n);
-    }
-
-    return (
-      nextItem.fallbackProvider?.model ??
-      nextItem.aiProvider?.defaultModel ??
-      i18n.t("settings.provider.notConfigured")
-    );
-  }
-
-  function getModelStatusTone(nextItem: ProviderWorkspaceConfigItemModel): StatusTone {
-    const runtimeLoad =
-      nextItem.fallbackProvider?.webllmModelLoad ?? nextItem.fallbackProvider?.wasmNmtModelLoad;
-    if (runtimeLoad) {
-      return getRuntimeStatusTone(runtimeLoad.status);
-    }
-
-    return nextItem.fallbackProvider?.model || nextItem.aiProvider?.defaultModel
-      ? "success"
-      : "neutral";
-  }
-
-  function getRuntimeLocationLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    if (nextItem.fallbackProvider?.id === "webllm" || nextItem.fallbackProvider?.id === "wasm-nmt") {
-      return i18n.t("settings.provider.runtimeLocation.browserLocal");
-    }
-
-    if (nextItem.fallbackProvider?.groupId === "local-llm" || nextItem.ollamaConnection || nextItem.lmstudioConnection) {
-      return i18n.t("settings.provider.runtimeLocation.localService");
-    }
-
-    return i18n.t("settings.provider.runtimeLocation.cloudService");
-  }
-
-  function getNetworkRequirementLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    if (nextItem.fallbackProvider?.id === "webllm" || nextItem.fallbackProvider?.id === "wasm-nmt") {
-      return i18n.t("settings.provider.network.notRequired");
-    }
-
-    if (nextItem.fallbackProvider?.groupId === "local-llm" || nextItem.ollamaConnection || nextItem.lmstudioConnection) {
-      return i18n.t("settings.provider.network.localOnly");
-    }
-
-    return i18n.t("settings.provider.network.required");
-  }
-
-  function getEngineTypeSummary(nextItem: ProviderWorkspaceConfigItemModel): string {
-    if (nextItem.fallbackProvider?.id === "wasm-nmt") {
-      return i18n.t("settings.provider.engineType.wasm");
-    }
-
-    if (nextItem.fallbackProvider?.id === "webllm") {
-      return i18n.t("settings.provider.engineType.browserLlm");
-    }
-
-    if (nextItem.fallbackProvider?.groupId === "local-llm" || nextItem.aiProvider) {
-      return i18n.t("settings.provider.engineType.llm");
-    }
-
-    if (nextItem.fallbackProvider?.isRemote) {
-      return i18n.t("settings.provider.engineType.cloud");
-    }
-
-    return getProviderTypeLabel(nextItem);
-  }
-
-  function getLanguagePackageLabel(nextItem: ProviderWorkspaceConfigItemModel): string {
-    const wasmLoad = nextItem.fallbackProvider?.wasmNmtModelLoad;
-    if (wasmLoad) {
-      return formatLanguagePair(wasmLoad.pairLabel);
-    }
-
-    return i18n.t("settings.provider.notConfigured");
-  }
-
-  function getFieldLabel(fieldKey: string, fallbackLabel: string): string {
-    if (fieldKey === "loadPolicy") {
-      return i18n.t("settings.provider.loadPolicy.title");
-    }
-
-    if (fieldKey === "registryUrl") {
-      return i18n.t("settings.provider.registryUrl.title");
-    }
-
-    return fallbackLabel;
-  }
-
-  function getFieldHint(fieldKey: string, fallbackHint: string): string {
-    if (fieldKey === "loadPolicy") {
-      return i18n.t("settings.provider.loadPolicy.description");
-    }
-
-    if (fieldKey === "registryUrl") {
-      return i18n.t("settings.provider.registryUrl.description");
-    }
-
-    return fallbackHint;
-  }
-
-  function getSelectOptionLabel(value: string, fallbackLabel: string): string {
-    if (value === "manual") {
-      return i18n.t("settings.provider.loadPolicy.manual");
-    }
-
-    if (value === "on-select") {
-      return i18n.t("settings.provider.loadPolicy.onSelect");
-    }
-
-    if (value === "eager") {
-      return i18n.t("settings.provider.loadPolicy.eager");
-    }
-
-    return fallbackLabel;
-  }
-
-  function getRuntimeActionLabel(label: string): string {
-    return label === "Download language pair" || label === "Download model"
-      ? i18n.t("settings.provider.downloadModel")
-      : label;
-  }
-
-  function formatLanguagePair(pairLabel: string): string {
-    const parts = pairLabel.split(/\s*(?:->|→)\s*/);
-    if (parts.length !== 2) {
-      return pairLabel;
-    }
-
-    return `${i18n.languageLabel(parts[0])} → ${i18n.languageLabel(parts[1])}`;
-  }
-
   $effect(() => {
     if (
       !shouldAutoInitializeWasmNmt ||
@@ -455,27 +242,27 @@
     <div class="provider-management-info-list">
       <div class="provider-management-info-row">
         <span>{i18n.t("settings.provider.runtimeLocation")}</span>
-        <strong>{getRuntimeLocationLabel(item)}</strong>
+        <strong>{getProviderRuntimeLocationLabel(item, i18n)}</strong>
       </div>
       <div class="provider-management-info-row">
         <span>{i18n.t("settings.provider.networkRequired")}</span>
-        <strong>{getNetworkRequirementLabel(item)}</strong>
+        <strong>{getProviderNetworkRequirementLabel(item, i18n)}</strong>
       </div>
       <div class="provider-management-info-row">
         <span>{i18n.t("settings.provider.engineType")}</span>
-        <strong>{getEngineTypeSummary(item)}</strong>
+        <strong>{getProviderEngineTypeSummary(item, i18n)}</strong>
       </div>
       <div class="provider-management-info-row">
         <span>{i18n.t("settings.provider.enabledStatus")}</span>
-        <StatusBadge label={getEnabledLabel(item)} tone={getEnabledTone(item)} />
+        <StatusBadge label={getProviderEnabledLabel(item, i18n)} tone={getProviderEnabledTone(item)} />
       </div>
       <div class="provider-management-info-row">
         <span>{i18n.t("settings.provider.languagePackage")}</span>
-        <strong>{getLanguagePackageLabel(item)}</strong>
+        <strong>{getProviderLanguagePackageLabel(item, i18n)}</strong>
       </div>
       <div class="provider-management-info-row">
         <span>{i18n.t("settings.provider.modelStatus")}</span>
-        <StatusBadge label={getModelStatusLabel(item)} tone={getModelStatusTone(item)} />
+        <StatusBadge label={getProviderModelStatusLabel(item, i18n)} tone={getProviderModelStatusTone(item)} />
       </div>
     </div>
 
@@ -539,14 +326,14 @@
               <div class="settings-list provider-config-list">
                 <SettingRow
                   title={i18n.t("settings.provider.wasmPair")}
-                  description={formatLanguagePair(load.pairLabel)}
+                  description={formatProviderLanguagePair(load.pairLabel, i18n)}
                   inset
                 >
                   <div class="wasm-nmt-pair-control">
                     <div class="wasm-nmt-pair-status">
                       <StatusBadge
-                        label={getRuntimeStatusLabel(load.status, i18n)}
-                        tone={getRuntimeStatusTone(load.status)}
+                        label={getProviderModelStatusLabel(item, i18n)}
+                        tone={getProviderModelStatusTone(item)}
                       />
                     </div>
 
@@ -569,7 +356,10 @@
                           onclick={() => handleRuntimeAction(item.fallbackProvider!)}
                         >
                           <RefreshCw />
-                          {getRuntimeActionLabel(load.actionLabel ?? getRuntimeStatusLabel(load.status, i18n))}
+                          {getProviderRuntimeActionLabel(
+                            load.actionLabel ?? getProviderRuntimeStatusLabel(item.fallbackProvider!, i18n),
+                            i18n,
+                          )}
                         </button>
                       </div>
                     {/if}
@@ -587,8 +377,8 @@
                     <p class="settings-status-copy">{load.model}</p>
                   </div>
                   <StatusBadge
-                    label={getRuntimeStatusLabel(load.status, i18n)}
-                    tone={getRuntimeStatusTone(load.status)}
+                    label={getProviderModelStatusLabel(item, i18n)}
+                    tone={getProviderModelStatusTone(item)}
                   />
                 </div>
 
@@ -822,8 +612,8 @@
             <div class="settings-list provider-config-list">
               {#each item.fallbackProvider.configFields as field (field.key)}
                 <SettingRow
-                  title={getFieldLabel(field.key, field.label)}
-                  description={getFieldHint(field.key, field.hint)}
+                  title={getProviderFieldLabel(field.key, field.label, i18n)}
+                  description={getProviderFieldHint(field.key, field.hint, i18n)}
                   inset
                 >
                   {#if field.control === "select"}
@@ -839,13 +629,13 @@
                     >
                       {#if !String(field.value ?? "")}
                         <option value="" disabled>
-                          {field.placeholder ?? i18n.t("settings.provider.selectPlaceholder", { label: getFieldLabel(field.key, field.label) })}
+                          {field.placeholder ?? i18n.t("settings.provider.selectPlaceholder", { label: getProviderFieldLabel(field.key, field.label, i18n) })}
                         </option>
                       {:else if !(field.selectOptions ?? []).some((option) => option.value === String(field.value ?? ""))}
                         <option value={String(field.value ?? "")}>{String(field.value ?? "")}</option>
                       {/if}
                       {#each field.selectOptions ?? [] as option (option.value)}
-                        <option value={option.value}>{getSelectOptionLabel(option.value, option.label)}</option>
+                        <option value={option.value}>{getProviderSelectOptionLabel(option.value, option.label, i18n)}</option>
                       {/each}
                     </select>
                   {:else if field.control === "switch"}
@@ -1053,7 +843,7 @@
           <div class="settings-status-kv provider-config-kv">
             <div class="settings-status-kv-row">
               <span>{i18n.t("settings.provider.status")}</span>
-              <strong>{getProviderStatusDisplayLabel(item)}</strong>
+              <strong>{getProviderStatusDisplayLabel(item, i18n)}</strong>
             </div>
             <div class="settings-status-kv-row">
               <span>{i18n.t("settings.provider.connection")}</span>
@@ -1062,7 +852,7 @@
             {#if item.fallbackProvider}
               <div class="settings-status-kv-row">
                 <span>{i18n.t("settings.provider.class")}</span>
-                <strong>{getProviderTypeLabel(item)}</strong>
+                <strong>{getProviderTypeLabel(item, i18n)}</strong>
               </div>
               <div class="settings-status-kv-row">
                 <span>{i18n.t("settings.provider.model")}</span>

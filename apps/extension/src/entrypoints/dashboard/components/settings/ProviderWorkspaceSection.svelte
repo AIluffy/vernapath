@@ -22,39 +22,19 @@
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../../lib/dashboard-i18n";
+  import {
+    getProviderCategory,
+    getProviderDisplayDescription,
+    getProviderDisplayState as resolveProviderDisplayState,
+    getProviderModelSummary,
+    getProviderTypeLabel,
+    matchesProviderFilter as resolveProviderFilterMatch,
+    type ProviderDisplayPrimaryAction,
+    type ProviderDisplayState,
+    type ProviderEngineCategory,
+  } from "../../lib/settings-page-provider-display";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
-  type ProviderEngineCategory = "local" | "cloud";
-  type ProviderDisplayStateKind =
-    | "current_default"
-    | "enabled"
-    | "enableable"
-    | "disconnected"
-    | "needs_config"
-    | "missing_model"
-    | "checking"
-    | "unavailable";
-  type ProviderDisplayPrimaryAction =
-    | "configure"
-    | "set-default"
-    | "enable"
-    | "connect"
-    | "download-model"
-    | "view-reason"
-    | null;
-  type ProviderDisplaySecondaryAction = "configure" | null;
-
-  interface ProviderDisplayState {
-    kind: ProviderDisplayStateKind;
-    label: string;
-    tone: ProviderWorkspaceCardModel["statusTone"];
-    issueLabel: string;
-    primaryAction: ProviderDisplayPrimaryAction;
-    primaryActionLabel: string;
-    primaryActionDisabled: boolean;
-    secondaryAction: ProviderDisplaySecondaryAction;
-    secondaryActionLabel: string;
-  }
 
   interface ProviderEngineCardView {
     providerId: string;
@@ -175,177 +155,11 @@
     );
   }
 
-  function getRuntimeLoad(card: ProviderWorkspaceCardModel) {
-    const item = findConfigItem(card.providerId);
-    return (
-      item?.fallbackProvider?.webllmModelLoad ??
-      item?.fallbackProvider?.wasmNmtModelLoad ??
-      null
-    );
-  }
-
-  function getProviderRawState(card: ProviderWorkspaceCardModel): string {
-    const item = findConfigItem(card.providerId);
-    return item?.fallbackProvider?.state ?? item?.aiProvider?.healthStatus ?? "";
-  }
-
-  function isCheckingProviderState(state: string): boolean {
-    return state === "checking" || state === "downloading" || state === "initializing" || state === "warming-up";
-  }
-
-  function isUnavailableProviderState(state: string): boolean {
-    return state === "offline" || state === "unsupported" || state === "not-installed" || state === "unavailable" || state === "error";
-  }
-
-  function isProviderEnabled(card: ProviderWorkspaceCardModel): boolean {
-    const item = findConfigItem(card.providerId);
-    return item?.fallbackProvider?.isEnabled ?? item?.aiProvider?.enabled ?? false;
-  }
-
-  function hasRequiredConfigMissing(item: ProviderWorkspaceConfigItemModel | null): boolean {
-    return Boolean(
-      item?.fallbackProvider?.configFields.some(
-        (field) => field.required && !String(field.value ?? "").trim(),
-      ),
-    );
-  }
-
-  function createProviderDisplayState(input: {
-    kind: ProviderDisplayStateKind;
-    labelKey: Parameters<DashboardTranslator["t"]>[0];
-    tone: ProviderWorkspaceCardModel["statusTone"];
-    issueLabel?: string;
-    primaryAction: ProviderDisplayPrimaryAction;
-    primaryActionLabelKey?: Parameters<DashboardTranslator["t"]>[0];
-    primaryActionDisabled?: boolean;
-    secondaryAction?: ProviderDisplaySecondaryAction;
-  }): ProviderDisplayState {
-    return {
-      kind: input.kind,
-      label: i18n.t(input.labelKey),
-      tone: input.tone,
-      issueLabel: input.issueLabel ?? "",
-      primaryAction: input.primaryAction,
-      primaryActionLabel: input.primaryActionLabelKey ? i18n.t(input.primaryActionLabelKey) : "",
-      primaryActionDisabled: input.primaryActionDisabled ?? false,
-      secondaryAction: input.secondaryAction ?? "configure",
-      secondaryActionLabel:
-        input.secondaryAction === null ? "" : i18n.t("settings.provider.manage"),
-    };
-  }
-
-  function getProviderIssueLabel(card: ProviderWorkspaceCardModel): string {
-    const item = findConfigItem(card.providerId);
-    const runtimeLoad = getRuntimeLoad(card);
-    if (runtimeLoad?.action && item?.fallbackProvider?.id === "wasm-nmt") {
-      return i18n.t("settings.provider.issue.languagePackNotDownloaded");
-    }
-
-    if (runtimeLoad?.action && item?.fallbackProvider?.id === "webllm") {
-      return i18n.t("settings.provider.issue.browserModelNotReady");
-    }
-
-    if (!card.connected && card.connectKind !== "none") {
-      return i18n.t("settings.provider.issue.needsConnection");
-    }
-
-    if (card.disabledReason || !card.selectable) {
-      return i18n.t("settings.provider.issue.unavailable");
-    }
-
-    return "";
-  }
-
   function getProviderDisplayState(card: ProviderWorkspaceCardModel): ProviderDisplayState {
-    const item = findConfigItem(card.providerId);
-    const runtimeLoad = getRuntimeLoad(card);
-    const rawState = getProviderRawState(card);
-    const issueLabel = getProviderIssueLabel(card);
-
-    if (runtimeLoad?.busy || isCheckingProviderState(rawState)) {
-      return createProviderDisplayState({
-        kind: "checking",
-        labelKey: "settings.provider.state.checking",
-        tone: "accent",
-        primaryAction: "download-model",
-        primaryActionLabelKey: "settings.provider.state.checking",
-        primaryActionDisabled: true,
-      });
-    }
-
-    if (card.isSelectedFallback) {
-      return createProviderDisplayState({
-        kind: "current_default",
-        labelKey: "settings.provider.state.currentDefault",
-        tone: "success",
-        issueLabel,
-        primaryAction: "configure",
-        primaryActionLabelKey: "settings.provider.manage",
-        secondaryAction: null,
-      });
-    }
-
-    if (runtimeLoad?.action || rawState === "download-required") {
-      return createProviderDisplayState({
-        kind: "missing_model",
-        labelKey: "settings.provider.state.missingModel",
-        tone: "warning",
-        issueLabel,
-        primaryAction: "download-model",
-        primaryActionLabelKey: "settings.provider.downloadModel",
-      });
-    }
-
-    if (card.disabledReason || !card.selectable || isUnavailableProviderState(rawState)) {
-      return createProviderDisplayState({
-        kind: "unavailable",
-        labelKey: "settings.provider.state.unavailable",
-        tone: "danger",
-        issueLabel: issueLabel || i18n.t("settings.provider.issue.unavailable"),
-        primaryAction: "view-reason",
-        primaryActionLabelKey: "settings.provider.viewReason",
-      });
-    }
-
-    if (!card.connected && card.connectKind !== "none") {
-      return createProviderDisplayState({
-        kind: "disconnected",
-        labelKey: "settings.provider.state.disconnected",
-        tone: "warning",
-        issueLabel,
-        primaryAction: "connect",
-        primaryActionLabelKey: "provider.connection.connect",
-      });
-    }
-
-    if (hasRequiredConfigMissing(item)) {
-      return createProviderDisplayState({
-        kind: "needs_config",
-        labelKey: "settings.provider.state.needsConfig",
-        tone: "warning",
-        issueLabel: i18n.t("settings.provider.issue.needsConfig"),
-        primaryAction: "configure",
-        primaryActionLabelKey: "settings.provider.manage",
-        secondaryAction: null,
-      });
-    }
-
-    if (isProviderEnabled(card)) {
-      return createProviderDisplayState({
-        kind: "enabled",
-        labelKey: "settings.provider.state.enabled",
-        tone: "success",
-        primaryAction: "set-default",
-        primaryActionLabelKey: "settings.provider.setDefault",
-      });
-    }
-
-    return createProviderDisplayState({
-      kind: "enableable",
-      labelKey: "settings.provider.state.enableable",
-      tone: "neutral",
-      primaryAction: "enable",
-      primaryActionLabelKey: "settings.provider.enable",
+    return resolveProviderDisplayState({
+      card,
+      item: findConfigItem(card.providerId),
+      i18n,
     });
   }
 
@@ -532,121 +346,14 @@
     showCustomProviderForm = false;
   }
 
-  function getProviderTypeLabel(card: ProviderWorkspaceCardModel): string {
-    const item = findConfigItem(card.providerId);
-    const fallbackProvider = item?.fallbackProvider;
-
-    if (fallbackProvider?.id === "webllm") {
-      return i18n.t("settings.provider.localWebGpu");
-    }
-
-    if (fallbackProvider?.id === "wasm-nmt") {
-      return i18n.t("settings.provider.localWasm");
-    }
-
-    if (fallbackProvider?.groupId === "local-llm") {
-      return i18n.t("settings.provider.localServerHttp");
-    }
-
-    if (fallbackProvider?.groupId === "remote-llm") {
-      return i18n.t("settings.provider.cloudLlmHttp");
-    }
-
-    if (fallbackProvider?.isRemote) {
-      return i18n.t("settings.provider.cloudApi");
-    }
-
-    if (item?.aiProvider) {
-      return item.aiProvider.transport === "http-api"
-        ? i18n.t("settings.provider.cloudModelHttp")
-        : i18n.t("settings.provider.localModelRuntime");
-    }
-
-    return card.hasFallbackConfig
-      ? i18n.t("settings.provider.translationProvider")
-      : i18n.t("settings.provider.generic");
-  }
-
-  function getProviderModelSummary(card: ProviderWorkspaceCardModel): string {
-    const item = findConfigItem(card.providerId);
-    const model =
-      item?.fallbackProvider?.model ||
-      item?.aiProvider?.defaultModel ||
-      "";
-
-    return i18n.t("settings.provider.modelSummary", {
-      model: model || i18n.t("settings.provider.notConfigured"),
-    });
-  }
-
-  function getProviderDisplayDescription(card: ProviderWorkspaceCardModel): string {
-    const descriptionKeys: Partial<Record<string, Parameters<DashboardTranslator["t"]>[0]>> = {
-      "302-ai": "settings.provider.description.302ai",
-      "302ai": "settings.provider.description.302ai",
-      deepl: "settings.provider.description.deepl",
-      "google-translate-free": "settings.provider.description.googleTranslateFree",
-      libretranslate: "settings.provider.description.libretranslate",
-      lmstudio: "settings.provider.description.lmstudio",
-      "microsoft-edge-free": "settings.provider.description.microsoftEdgeFree",
-      "microsoft-translator": "settings.provider.description.microsoftTranslator",
-      ollama: "settings.provider.description.ollama",
-      "wasm-nmt": "settings.provider.description.wasmNmt",
-      webllm: "settings.provider.description.webllm",
-    };
-    const descriptionKey = descriptionKeys[card.providerId];
-
-    return descriptionKey
-      ? i18n.t(descriptionKey)
-      : i18n.t("settings.provider.description.generic");
-  }
-
-  function getProviderCategory(card: ProviderWorkspaceCardModel): ProviderEngineCategory {
-    const item = findConfigItem(card.providerId);
-    const fallbackProvider = item?.fallbackProvider;
-    const groupId = fallbackProvider?.groupId ?? "";
-
-    if (fallbackProvider?.id === "webllm" || fallbackProvider?.id === "wasm-nmt") {
-      return "local";
-    }
-
-    if (groupId.startsWith("local") || (fallbackProvider && !fallbackProvider.isRemote)) {
-      return "local";
-    }
-
-    if (item?.aiProvider && item.aiProvider.transport !== "http-api") {
-      return "local";
-    }
-
-    return "cloud";
-  }
-
-  function matchesProviderFilter(card: ProviderWorkspaceCardModel): boolean {
-    if (filter === "all") {
-      return true;
-    }
-
-    const item = findConfigItem(card.providerId);
-    const fallbackProvider = item?.fallbackProvider;
-    const groupId = fallbackProvider?.groupId ?? "";
-
-    if (filter === "local") {
-      return Boolean(fallbackProvider && !fallbackProvider.isRemote) || groupId.startsWith("local");
-    }
-
-    if (filter === "cloud") {
-      return Boolean(fallbackProvider?.isRemote) || item?.aiProvider?.transport === "http-api";
-    }
-
-    return groupId.includes("llm") || fallbackProvider?.id === "webllm" || Boolean(item?.aiProvider);
-  }
-
   function matchesProviderQuery(providerId: string): boolean {
     const card = value.cards.find((item) => item.providerId === providerId);
     if (!card) {
       return false;
     }
+    const item = findConfigItem(card.providerId);
 
-    if (!matchesProviderFilter(card)) {
+    if (!resolveProviderFilterMatch({ filter, item })) {
       return false;
     }
 
@@ -659,8 +366,8 @@
       card.label,
       card.providerId,
       card.description,
-      getProviderTypeLabel(card),
-      getProviderModelSummary(card),
+      getProviderTypeLabel(item, i18n, { hasFallbackConfig: card.hasFallbackConfig }),
+      getProviderModelSummary(item, i18n),
       ...card.badges,
     ]
       .join(" ")
@@ -671,16 +378,17 @@
 
   function toProviderEngineCard(card: ProviderWorkspaceCardModel): ProviderEngineCardView {
     const displayState = getProviderDisplayState(card);
+    const item = findConfigItem(card.providerId);
 
     return {
       providerId: card.providerId,
       name: card.label,
-      description: getProviderDisplayDescription(card),
-      typeLabel: getProviderTypeLabel(card),
+      description: getProviderDisplayDescription(card.providerId, i18n),
+      typeLabel: getProviderTypeLabel(item, i18n, { hasFallbackConfig: card.hasFallbackConfig }),
       statusLabel: displayState.label,
       statusTone: displayState.tone,
       selected: card.providerId === selectedProviderId,
-      category: getProviderCategory(card),
+      category: getProviderCategory({ item }),
       issueLabel: displayState.issueLabel,
       primaryAction: displayState.primaryAction,
       primaryActionLabel: displayState.primaryActionLabel,
@@ -836,7 +544,7 @@
         <div class="provider-management-heading">
           <div class="provider-management-title-copy">
             <h2>{managedItem.label}</h2>
-            <p>{managedCard ? getProviderDisplayDescription(managedCard) : managedItem.description}</p>
+            <p>{managedCard ? getProviderDisplayDescription(managedCard.providerId, i18n) : managedItem.description}</p>
           </div>
           {#if managedDisplayState}
             <StatusBadge label={managedDisplayState.label} tone={managedDisplayState.tone} />

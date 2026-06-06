@@ -9,7 +9,7 @@ import type { AiCatalogProvider } from "~/lib/domains/ai/types";
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { resolveRuntimePolicy } from "~/lib/support/runtime-policy";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
-import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
+import { getTranslationProviderConfigFieldValue } from "~/lib/domains/translation/provider-config-fields";
 import { getRegisteredTranslationProviders } from "~/lib/domains/translation/providers/base";
 import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import { getProviderSettingsEntry } from "~/lib/domains/translation/settings-store";
@@ -174,36 +174,6 @@ function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnos
   });
 }
 
-function getConfigFieldValue(
-  fieldKey: TranslationProviderConfigField["key"],
-  providerConfig: ReturnType<typeof getFallbackProviderConfig>,
-): string | boolean | number {
-  switch (fieldKey) {
-    case "enabled":
-      return providerConfig.enabled ?? false;
-    case "transport":
-      return providerConfig.transport ?? "";
-    case "baseUrl":
-      return providerConfig.baseUrl ?? "";
-    case "model":
-      return providerConfig.model ?? "";
-    case "prompt":
-      return providerConfig.prompt ?? "";
-    case "contextWindow":
-      return providerConfig.contextWindow ?? "";
-    case "loadPolicy":
-      return providerConfig.loadPolicy ?? "";
-    case "registryUrl":
-      return providerConfig.registryUrl ?? "";
-    case "apiKeyRef":
-      return providerConfig.apiKeyRef ?? "";
-    case "region":
-      return providerConfig.region ?? "";
-    default:
-      return "";
-  }
-}
-
 function buildFallbackProviderDefinition(
   settings: AppSettingsSnapshot,
   providers: ProviderSummary[],
@@ -251,7 +221,7 @@ function buildFallbackProviderConfigFields(
 
   return (definition.configSchema ?? []).map((field) => ({
     ...field,
-    value: getConfigFieldValue(field.key, providerConfig),
+    value: getTranslationProviderConfigFieldValue(providerConfig, field.key),
     suggestions:
       field.key === "model"
         ? selectedProviderId === "ollama"

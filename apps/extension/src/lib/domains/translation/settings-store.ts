@@ -17,6 +17,7 @@ import {
   type TranslationProviderId,
   type TranslationTransport,
 } from "~/lib/domains/translation-runtime/index.js";
+import { isTranslationProviderConfigFieldKey } from "./provider-config-fields";
 
 export type ProviderSettingsEntry = TranslationProviderUserConfig;
 
@@ -413,6 +414,10 @@ export async function setFallbackProviderConfigField(
   fieldKey: string,
   value: string | boolean | number,
 ): Promise<TranslationSettings> {
+  if (!isTranslationProviderConfigFieldKey(fieldKey)) {
+    return getTranslationSettings();
+  }
+
   switch (fieldKey) {
     case "enabled":
       return setProviderEnabled(providerId, Boolean(value));

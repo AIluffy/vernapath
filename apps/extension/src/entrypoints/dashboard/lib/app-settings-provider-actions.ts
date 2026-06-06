@@ -13,6 +13,7 @@ import {
   setProviderTransport,
   setSelectedFallbackModel,
 } from "~/lib/domains/translation/settings-store";
+import { isTranslationProviderConfigFieldKey } from "~/lib/domains/translation/provider-config-fields";
 import type { RuntimeSummary } from "~/lib/support/observability/runtime-summary";
 import type { AppSettingsSummary } from "./app-settings-types";
 import { refreshAfter } from "./app-settings-action-refresh";
@@ -145,6 +146,10 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
   fieldKey: string,
   value: string | boolean | number,
 ): Promise<AppSettingsSummary> {
+  if (!isTranslationProviderConfigFieldKey(fieldKey)) {
+    return getAppSettingsSummary();
+  }
+
   switch (fieldKey) {
     case "enabled":
       return saveProviderEnabled(providerId, Boolean(value));
