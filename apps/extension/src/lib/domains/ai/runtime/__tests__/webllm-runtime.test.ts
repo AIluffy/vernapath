@@ -10,8 +10,9 @@ const storageMock = vi.hoisted(() => ({
   }),
 }));
 
-const offscreenMock = vi.hoisted(() => ({
-  requestOffscreenTask: vi.fn(),
+const webLlmClientMock = vi.hoisted(() => ({
+  generateWithWebLlmHostRuntime: vi.fn(),
+  getWebLlmHostState: vi.fn(),
 }));
 
 vi.mock("~/lib/platform/browser/target", () => ({
@@ -23,8 +24,9 @@ vi.mock("~/lib/platform/storage/state", () => ({
   setStoredWebLlmRuntimeState: storageMock.setStoredWebLlmRuntimeState,
 }));
 
-vi.mock("~/lib/platform/messaging/rpc", () => ({
-  requestOffscreenTask: offscreenMock.requestOffscreenTask,
+vi.mock("~/lib/platform/messaging/webllm-runtime-client", () => ({
+  generateWithWebLlmHostRuntime: webLlmClientMock.generateWithWebLlmHostRuntime,
+  getWebLlmHostState: webLlmClientMock.getWebLlmHostState,
 }));
 
 const runtimeState = {
@@ -42,10 +44,7 @@ describe("WebLLM background runtime state", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storageMock.state = { ...runtimeState };
-    offscreenMock.requestOffscreenTask.mockResolvedValue({
-      task: "webllm.get-state",
-      state: { ...runtimeState },
-    });
+    webLlmClientMock.getWebLlmHostState.mockResolvedValue({ ...runtimeState });
   });
 
   it("does not persist unchanged state during status refreshes", async () => {
@@ -66,8 +65,7 @@ describe("WebLLM background runtime state", () => {
       transport: "official-engine",
     } satisfies StoredWebLlmRuntimeState;
     storageMock.state = readyState;
-    offscreenMock.requestOffscreenTask.mockResolvedValue({
-      task: "webllm.generate",
+    webLlmClientMock.generateWithWebLlmHostRuntime.mockResolvedValue({
       state: readyState,
       result: {
         text: "Bonjour",
@@ -90,20 +88,20 @@ describe("WebLLM background runtime state", () => {
       raw: undefined,
     });
 
-    expect(offscreenMock.requestOffscreenTask).toHaveBeenCalledWith({
-      task: "webllm.generate",
-      model: runtimeState.model,
-      input: expect.objectContaining({
+    expect(webLlmClientMock.generateWithWebLlmHostRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
         system: expect.stringContaining("Target language: fr."),
         prompt: "Hello",
       }),
-    });
-    const task = offscreenMock.requestOffscreenTask.mock.calls[0]?.[0] as {
-      input?: { system?: string; prompt?: string };
+      runtimeState.model,
+    );
+    const input = webLlmClientMock.generateWithWebLlmHostRuntime.mock.calls[0]?.[0] as {
+      system?: string;
+      prompt?: string;
     };
-    expect(task.input?.system).toContain("Source language: en.");
-    expect(task.input?.system).toContain("Return only the translated text.");
-    expect(task.input?.prompt).not.toContain("Target language");
-    expect(task.input?.prompt).not.toContain("Source language");
+    expect(input.system).toContain("Source language: en.");
+    expect(input.system).toContain("Return only the translated text.");
+    expect(input.prompt).not.toContain("Target language");
+    expect(input.prompt).not.toContain("Source language");
   });
 });

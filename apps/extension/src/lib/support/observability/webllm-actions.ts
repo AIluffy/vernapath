@@ -3,10 +3,10 @@ import {
   getProviderSettingsEntry,
   getTranslationSettings,
 } from "~/lib/domains/translation/settings-store";
-import { retryWebLlmRuntime } from "~/lib/platform/messaging/provider-runtime-client";
+import { retryWebLlmHostRuntime } from "~/lib/platform/messaging/webllm-runtime-client";
 
 export async function retryWebLlmOffscreenRuntime(): Promise<void> {
   const settings = await getTranslationSettings();
   const webllmConfig = getProviderSettingsEntry(settings, "webllm");
-  await retryWebLlmRuntime(webllmConfig.model ?? DEFAULT_WEBLLM_MODEL);
+  await retryWebLlmHostRuntime(webllmConfig.model ?? DEFAULT_WEBLLM_MODEL);
 }

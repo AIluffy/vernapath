@@ -38,10 +38,3 @@ export function warmupProviderRuntime(
 ): Promise<OffscreenTaskResult> {
   return runProviderRuntimeTask("provider.warmup", providerId, providerContext);
 }
-
-export function retryWebLlmRuntime(model: string): Promise<OffscreenTaskResult> {
-  return requestOffscreenTask({
-    task: "webllm.retry",
-    model,
-  });
-}

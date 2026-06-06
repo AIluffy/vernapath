@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   getTranslationSettings: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
-  retryWebLlmRuntime: vi.fn(),
+  retryWebLlmHostRuntime: vi.fn(),
 }));
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
@@ -11,8 +11,8 @@ vi.mock("~/lib/domains/translation/settings-store", () => ({
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
 }));
 
-vi.mock("~/lib/platform/messaging/provider-runtime-client", () => ({
-  retryWebLlmRuntime: mocks.retryWebLlmRuntime,
+vi.mock("~/lib/platform/messaging/webllm-runtime-client", () => ({
+  retryWebLlmHostRuntime: mocks.retryWebLlmHostRuntime,
 }));
 
 import { retryWebLlmOffscreenRuntime } from "../webllm-actions";
@@ -37,6 +37,6 @@ describe("WebLLM observability actions", () => {
   it("retries WebLLM through the dedicated offscreen retry task", async () => {
     await retryWebLlmOffscreenRuntime();
 
-    expect(mocks.retryWebLlmRuntime).toHaveBeenCalledWith("SmolLM2-360M-Instruct-q4f16_1-MLC");
+    expect(mocks.retryWebLlmHostRuntime).toHaveBeenCalledWith("SmolLM2-360M-Instruct-q4f16_1-MLC");
   });
 });

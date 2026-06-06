@@ -16,7 +16,14 @@ import {
   createTranslationSystemPrompt,
   createTranslationUserMessage,
 } from "~/lib/domains/ai/providers/translation-prompt";
-import { requestOffscreenTask } from "~/lib/platform/messaging/rpc";
+import {
+  generateWithWebLlmHostRuntime,
+  getWebLlmHostState,
+  initializeWebLlmHostRuntime,
+  retryWebLlmHostRuntime,
+  unloadWebLlmHostRuntime,
+  warmupWebLlmHostRuntime,
+} from "~/lib/platform/messaging/webllm-runtime-client";
 import {
   getStoredWebLlmRuntimeState,
   setStoredWebLlmRuntimeState,
@@ -116,7 +123,7 @@ async function syncRuntimeState(
   }
 
   try {
-    const hostState = await requestWebLlmStateFromHost(preferredModel);
+    const hostState = await getWebLlmHostState(preferredModel);
     return persistRuntimeState({
       ...hostState,
       model: preferredModel,
@@ -197,75 +204,6 @@ export function getWebLlmRuntimeMessage(state: StoredWebLlmRuntimeState = runtim
   return "WebLLM runtime is waiting to initialize.";
 }
 
-function isStateTaskResult(
-  result: Awaited<ReturnType<typeof requestOffscreenTask>>,
-  expectedTask:
-    | "webllm.get-state"
-    | "webllm.initialize"
-    | "webllm.warmup"
-    | "webllm.retry"
-    | "webllm.unload",
-): result is Extract<
-  Awaited<ReturnType<typeof requestOffscreenTask>>,
-  {
-    task:
-      | "webllm.get-state"
-      | "webllm.initialize"
-      | "webllm.warmup"
-      | "webllm.retry"
-      | "webllm.unload";
-  }
-> {
-  return result.task === expectedTask;
-}
-
-function isGenerateTaskResult(
-  result: Awaited<ReturnType<typeof requestOffscreenTask>>,
-): result is Extract<
-  Awaited<ReturnType<typeof requestOffscreenTask>>,
-  { task: "webllm.generate" }
-> {
-  return result.task === "webllm.generate";
-}
-
-async function requestWebLlmStateFromHost(
-  preferredModel: string,
-): Promise<StoredWebLlmRuntimeState> {
-  const result = await requestOffscreenTask({
-    task: "webllm.get-state",
-    model: preferredModel,
-  });
-
-  if (!isStateTaskResult(result, "webllm.get-state")) {
-    throw new Error("Unexpected WebLLM offscreen state response.");
-  }
-
-  return result.state;
-}
-
-async function requestLifecycleTask(
-  task: "webllm.initialize" | "webllm.warmup" | "webllm.retry" | "webllm.unload",
-  preferredModel: string,
-): Promise<StoredWebLlmRuntimeState> {
-  const result = await requestOffscreenTask(
-    task === "webllm.unload"
-      ? {
-          task,
-          model: preferredModel,
-        }
-      : {
-          task,
-          model: preferredModel,
-        },
-  );
-
-  if (!isStateTaskResult(result, task)) {
-    throw new Error(`Unexpected WebLLM offscreen response for ${task}.`);
-  }
-
-  return result.state;
-}
-
 export async function getWebLlmRuntimeState(
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<StoredWebLlmRuntimeState> {
@@ -276,7 +214,7 @@ export async function getWebLlmRuntimeState(
   }
 
   try {
-    return await persistRuntimeState(await requestWebLlmStateFromHost(preferredModel));
+    return await persistRuntimeState(await getWebLlmHostState(preferredModel));
   } catch (error: unknown) {
     return persistRuntimeState(
       createUnavailableState(
@@ -307,9 +245,7 @@ export async function ensureWebLlmInitialized(
 
   initializationTask = (async () => {
     try {
-      return await persistRuntimeState(
-        await requestLifecycleTask("webllm.initialize", preferredModel),
-      );
+      return await persistRuntimeState(await initializeWebLlmHostRuntime(preferredModel));
     } catch (error: unknown) {
       return persistRuntimeState(
         createUnavailableState(
@@ -341,7 +277,7 @@ export async function warmupWebLlmRuntime(
 
   warmupTask = (async () => {
     try {
-      return await persistRuntimeState(await requestLifecycleTask("webllm.warmup", preferredModel));
+      return await persistRuntimeState(await warmupWebLlmHostRuntime(preferredModel));
     } catch (error: unknown) {
       return persistRuntimeState(
         createUnavailableState(
@@ -361,28 +297,20 @@ export async function warmupWebLlmRuntime(
 export async function retryWebLlmRuntime(
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<StoredWebLlmRuntimeState> {
-  return persistRuntimeState(await requestLifecycleTask("webllm.retry", preferredModel));
+  return persistRuntimeState(await retryWebLlmHostRuntime(preferredModel));
 }
 
 export async function unloadWebLlmRuntime(
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<StoredWebLlmRuntimeState> {
-  return persistRuntimeState(await requestLifecycleTask("webllm.unload", preferredModel));
+  return persistRuntimeState(await unloadWebLlmHostRuntime(preferredModel));
 }
 
 export async function generateWithWebLlmRuntime(
   input: AiGenerateInput,
   preferredModel = DEFAULT_WEBLLM_MODEL,
 ): Promise<AiGenerateResult> {
-  const result = await requestOffscreenTask({
-    task: "webllm.generate",
-    model: preferredModel,
-    input,
-  });
-
-  if (!isGenerateTaskResult(result)) {
-    throw new Error("Unexpected WebLLM offscreen generate response.");
-  }
+  const result = await generateWithWebLlmHostRuntime(input, preferredModel);
 
   await persistRuntimeState(result.state);
 
