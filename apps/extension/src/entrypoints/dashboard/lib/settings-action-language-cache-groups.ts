@@ -32,11 +32,6 @@ export function createLanguageSettingsActionGroup({
       actions.saveMinConfidenceValue,
       "Minimum confidence updated.",
     ),
-    onShowFloatingSwitcherChange: bindAction(
-      "Floating switcher",
-      actions.saveShowFloatingSwitcherValue,
-      "Floating switcher preference updated.",
-    ),
     onLlmAssistChange: bindAction(
       "LLM recipe assist",
       actions.saveLlmRecipeAssistValue,

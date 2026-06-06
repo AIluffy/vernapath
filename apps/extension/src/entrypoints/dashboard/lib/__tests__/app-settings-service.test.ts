@@ -290,7 +290,6 @@ function createSettings() {
     detectionStrictness: "balanced",
     localeNormalizationStrategy: "smart",
     minConfidenceForSkippingLlm: 0.7,
-    showFloatingSwitcher: true,
     llmRecipeAssistEnabled: true,
     debug: false,
     diagnosticsEnabled: true,

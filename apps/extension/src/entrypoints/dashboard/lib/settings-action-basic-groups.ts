@@ -17,11 +17,6 @@ export function createBasicSettingsActionGroup({
       actions.saveSourceLanguageValue,
       "Source language updated.",
     ),
-    onShowPageLanguageButtonChange: bindAction(
-      "Page language button",
-      actions.saveShowFloatingSwitcherValue,
-      "Page language button preference updated.",
-    ),
     onDefaultPageBehaviorChange: bindAction(
       "Page language offer",
       actions.saveDefaultPageBehaviorValue,

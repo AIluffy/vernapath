@@ -1,4 +1,5 @@
 import type { TranslationLanguagePair } from "~/lib/domains/translation-runtime/index.js";
+import { COMMON_LANGUAGE_OPTIONS } from "~/lib/domains/language/common-language-options";
 import {
   areLocalesEquivalent,
   matchLocaleLoose,
@@ -13,18 +14,9 @@ import type {
 export const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
 const HUGGING_FACE_BERGAMOT_MODEL_BASE_URL =
   "https://huggingface.co/TiberiuCristianLeon/Bergamot/resolve/main";
-const CURATED_MODEL_LANGUAGE_PAIRS: Array<[string, string]> = [
-  ["en", "zh"],
-  ["zh", "en"],
-  ["en", "ja"],
-  ["ja", "en"],
-  ["en", "de"],
-  ["de", "en"],
-  ["en", "fr"],
-  ["fr", "en"],
-  ["en", "es"],
-  ["es", "en"],
-];
+const POPUP_ENUMERATED_MODEL_LOCALES = new Set(
+  COMMON_LANGUAGE_OPTIONS.map((option) => toPopupModelLocale(option.code)).filter(Boolean),
+);
 
 const BASE_MEMORY_MODEL_CONFIG = {
   "bert-train-type-embeddings": true,
@@ -95,6 +87,14 @@ const BUILT_IN_CHINESE_MODEL_CONFIGS: Record<string, BergamotRegistryConfig> = {
   },
 };
 
+const DEFAULT_BASE_MEMORY_MODEL_CONFIG = {
+  ...BASE_MEMORY_MODEL_CONFIG,
+  "dim-vocabs": [32_000, 32_000],
+  "tied-embeddings": true,
+  "tied-embeddings-all": false,
+  "tied-embeddings-src": false,
+} satisfies BergamotRegistryConfig;
+
 interface BuiltInChineseModelFile {
   file: string;
   size: number;
@@ -140,6 +140,31 @@ const BUILT_IN_CHINESE_MODEL_FILES: Record<string, Record<string, BuiltInChinese
       size: 1_359_697,
       hash: "dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3",
     },
+  },
+};
+
+const HUGGING_FACE_SUPPLEMENTAL_MODEL_FILES: Record<string, Record<string, string>> = {
+  enja: {
+    model: "model.enja.intgemm.alphas.bin",
+    lex: "lex.50.50.enja.s2t.bin",
+    srcvocab: "srcvocab.enja.spm",
+    trgvocab: "trgvocab.enja.spm",
+  },
+  jaen: {
+    model: "model.jaen.intgemm.alphas.bin",
+    lex: "lex.50.50.jaen.s2t.bin",
+    vocab: "vocab.jaen.spm",
+  },
+  enko: {
+    model: "model.enko.intgemm.alphas.bin",
+    lex: "lex.50.50.enko.s2t.bin",
+    srcvocab: "srcvocab.enko.spm",
+    trgvocab: "trgvocab.enko.spm",
+  },
+  koen: {
+    model: "model.koen.intgemm.alphas.bin",
+    lex: "lex.50.50.koen.s2t.bin",
+    vocab: "vocab.koen.spm",
   },
 };
 
@@ -189,9 +214,20 @@ export function getBergamotPairKey(pair: { from: string; to: string }): string {
   return `${pair.from}->${pair.to}`;
 }
 
-function isCuratedPair(from: string, to: string): boolean {
-  return CURATED_MODEL_LANGUAGE_PAIRS.some(
-    ([candidateFrom, candidateTo]) => candidateFrom === from && candidateTo === to,
+function toPopupModelLocale(code: string): string {
+  const [baseLanguage] = code.trim().split(/[-_]/);
+  return (baseLanguage ?? "").toLowerCase();
+}
+
+function isPopupEnumeratedModelPair(from: string, to: string): boolean {
+  const source = toPopupModelLocale(from);
+  const target = toPopupModelLocale(to);
+  return (
+    Boolean(source) &&
+    Boolean(target) &&
+    source !== target &&
+    POPUP_ENUMERATED_MODEL_LOCALES.has(source) &&
+    POPUP_ENUMERATED_MODEL_LOCALES.has(target)
   );
 }
 
@@ -203,6 +239,12 @@ function createHuggingFaceModelFile(
     name: `${HUGGING_FACE_BERGAMOT_MODEL_BASE_URL}/base-memory/${modelId}/${file.file}`,
     size: file.size,
     expectedSha256Hash: file.hash,
+  };
+}
+
+function createHuggingFaceRegistryFile(modelId: string, file: string): BergamotRegistryFile {
+  return {
+    name: `${HUGGING_FACE_BERGAMOT_MODEL_BASE_URL}/base-memory/${modelId}/${file}`,
   };
 }
 
@@ -234,6 +276,33 @@ function createBuiltInChineseRegistryEntry(
   };
 }
 
+function createHuggingFaceSupplementalRegistryEntry(
+  modelId: string,
+  from: string,
+  to: string,
+): BergamotRegistryEntry {
+  const modelFiles = HUGGING_FACE_SUPPLEMENTAL_MODEL_FILES[modelId];
+  if (!modelFiles) {
+    throw new Error(`Missing built-in Bergamot model metadata for ${modelId}.`);
+  }
+
+  const files = Object.fromEntries(
+    Object.entries(modelFiles).map(([part, file]) => [
+      part,
+      createHuggingFaceRegistryFile(modelId, file),
+    ]),
+  ) as BergamotRegistryFileMap;
+
+  return {
+    from,
+    to,
+    files: {
+      ...files,
+      config: DEFAULT_BASE_MEMORY_MODEL_CONFIG,
+    },
+  };
+}
+
 export function getBuiltInSupplementalRegistryEntries(
   registryUrl: string,
 ): BergamotRegistryEntry[] {
@@ -244,6 +313,10 @@ export function getBuiltInSupplementalRegistryEntries(
   return [
     createBuiltInChineseRegistryEntry("enzh", "en", "zh"),
     createBuiltInChineseRegistryEntry("zhen", "zh", "en"),
+    createHuggingFaceSupplementalRegistryEntry("enja", "en", "ja"),
+    createHuggingFaceSupplementalRegistryEntry("jaen", "ja", "en"),
+    createHuggingFaceSupplementalRegistryEntry("enko", "en", "ko"),
+    createHuggingFaceSupplementalRegistryEntry("koen", "ko", "en"),
   ];
 }
 
@@ -297,7 +370,7 @@ export function resolveRegistryEntries(payload: unknown): BergamotRegistryEntry[
           typeof (entry as BergamotRegistryEntry).to === "string" &&
           typeof (entry as BergamotRegistryEntry).files === "object",
       )
-      .filter((entry) => isCuratedPair(entry.from, entry.to));
+      .filter((entry) => isPopupEnumeratedModelPair(entry.from, entry.to));
   }
 
   if (!payload || typeof payload !== "object") {
@@ -310,5 +383,5 @@ export function resolveRegistryEntries(payload: unknown): BergamotRegistryEntry[
       to: key.slice(2, 4),
       files,
     }))
-    .filter((entry) => isCuratedPair(entry.from, entry.to));
+    .filter((entry) => isPopupEnumeratedModelPair(entry.from, entry.to));
 }

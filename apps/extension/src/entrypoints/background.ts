@@ -1,8 +1,6 @@
 import { DEFAULT_FALLBACK_LANGUAGE_CODES } from "~/lib/domains/language/orchestrator";
-import { openOrFocusDashboardPage } from "~/lib/platform/browser/dashboard-page";
 import { registerOllamaCorsBypassRule } from "~/lib/platform/browser/ollama-cors";
 import { registerBackgroundHandlers } from "~/lib/platform/messaging/background-handlers";
-import { captureDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
 import { registerTabRuntimeLifecycleHandlers } from "~/lib/platform/runtime/tab-lifecycle";
 import { createLogger } from "~/lib/support/shared/logger";
 
@@ -21,14 +19,5 @@ export default defineBackground(() => {
     });
   });
 
-  browser.action.onClicked.addListener((tab) => {
-    void Promise.resolve()
-      .then(async () => {
-        await captureDashboardTargetTab(tab);
-        await openOrFocusDashboardPage("dashboard");
-      })
-      .catch((error: unknown) => {
-        logger.error("Failed to open dashboard page from toolbar click", { error });
-      });
-  });
+  logger.info("Toolbar popup registered");
 });

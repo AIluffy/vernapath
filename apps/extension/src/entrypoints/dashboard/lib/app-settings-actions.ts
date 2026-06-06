@@ -65,7 +65,6 @@ export {
   saveSelectedFallbackModelValue,
   saveSelectedFallbackProviderConfigFieldValue,
   saveSelectedFallbackProviderValue,
-  saveShowFloatingSwitcherValue,
   saveSourceLanguageValue,
   saveThemePreferenceValue,
   saveTranslationCacheEnabledValue,

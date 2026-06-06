@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
-import { buildNotices } from "../dashboard-summary-presenters";
+import { buildNotices, buildQuickActions } from "../dashboard-summary-presenters";
 
 type NoticeArgs = Parameters<typeof buildNotices>[0];
 
@@ -70,6 +70,43 @@ function createNoticeArgs(overrides: Partial<NoticeArgs> = {}): NoticeArgs {
 }
 
 describe("dashboard summary presenters", () => {
+  it("recommends the default target language before other available page actions", () => {
+    const quickActions = buildQuickActions(
+      [
+        {
+          code: "de",
+          label: "Deutsch",
+          mode: "native",
+          active: false,
+          available: true,
+        },
+        {
+          code: "en",
+          label: "English",
+          mode: "native",
+          active: true,
+          available: true,
+        },
+        {
+          code: "fr",
+          label: "Français",
+          mode: "translation",
+          active: false,
+          available: true,
+        },
+      ],
+      {
+        pageLang: "en",
+        supportedLanguages: [],
+        confidence: 0.8,
+        switchMode: "unknown",
+      },
+      "fr",
+    );
+
+    expect(quickActions.recommended.map((action) => action.code)).toEqual(["fr", "de"]);
+  });
+
   it("does not offer lite-mode notice actions", () => {
     const notices = buildNotices(
       createNoticeArgs({

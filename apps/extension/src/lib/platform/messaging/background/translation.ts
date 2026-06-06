@@ -57,19 +57,20 @@ async function notifyStatus(
     detail?: string;
   },
 ): Promise<void> {
-  try {
-    await sendTabMessage(tabId, createLanguageStatusMessage(payload));
-  } catch (error: unknown) {
-    reportSuppressedError(
-      "background-translation",
-      "Failed to send language status update.",
-      error,
-      {
-        tabId,
-        status: payload.status,
-      },
-    );
-  }
+  await Promise.all([
+    updateTabSessionState(tabId, { lastLanguageStatus: payload }),
+    sendTabMessage(tabId, createLanguageStatusMessage(payload)).catch((error: unknown) => {
+      reportSuppressedError(
+        "background-translation",
+        "Failed to send language status update.",
+        error,
+        {
+          tabId,
+          status: payload.status,
+        },
+      );
+    }),
+  ]);
 }
 
 async function fallbackInTab(
@@ -81,6 +82,7 @@ async function fallbackInTab(
   const response = await sendTabMessage(tabId, {
     type: "translation.fallback.local",
     payload: {
+      tabId,
       targetLanguage,
       sourceLanguage,
       skipRestore: true,

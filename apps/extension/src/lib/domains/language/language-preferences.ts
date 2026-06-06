@@ -1,5 +1,5 @@
 import appConfig from "~/app.config";
-import { COMMON_LANGUAGE_OPTIONS } from "~/lib/domains/language/common-language-options";
+import { DEFAULT_TARGET_LANGUAGE_CODES } from "~/lib/domains/language/common-language-options";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import {
   areLocalesEquivalent,
@@ -42,7 +42,7 @@ export interface ResolveLanguagePreferenceInput {
   browserPreference?: BrowserLanguagePreference | null;
 }
 
-const COMMON_TARGET_CODES = COMMON_LANGUAGE_OPTIONS.map((option) => option.code);
+const COMMON_TARGET_CODES = [...DEFAULT_TARGET_LANGUAGE_CODES];
 
 function getBrowserPreference(
   browserPreference: BrowserLanguagePreference | null | undefined,
@@ -70,7 +70,7 @@ function resolveCommonLanguageCode(language: string | null | undefined): string 
 function resolveDefaultTargetFallback(): string {
   return (
     resolveCommonLanguageCode(appConfig.defaultTargetLanguage) ??
-    COMMON_LANGUAGE_OPTIONS[0]?.code ??
+    DEFAULT_TARGET_LANGUAGE_CODES[0] ??
     appConfig.defaultTargetLanguage
   );
 }

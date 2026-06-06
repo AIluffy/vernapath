@@ -16,7 +16,6 @@ export interface UserSettings {
   nativeFirst: boolean;
   autoSwitchToDefaultLanguage: boolean;
   defaultPageBehavior: DefaultPageBehavior;
-  showFloatingSwitcher: boolean;
   disabledRecipeHosts: string[];
   debug: boolean;
 }

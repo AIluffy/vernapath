@@ -12,7 +12,6 @@
   interface Props {
     value: BasicBehaviorSettingsModel;
     i18n?: DashboardTranslator;
-    onShowPageLanguageButtonChange: (value: boolean) => void | Promise<void>;
     onDefaultPageBehaviorChange: (value: DefaultPageBehavior) => void | Promise<void>;
     onUseSiteLanguageWhenAvailableChange: (value: boolean) => void | Promise<void>;
   }
@@ -20,7 +19,6 @@
   let {
     value,
     i18n = DEFAULT_DASHBOARD_TRANSLATOR,
-    onShowPageLanguageButtonChange,
     onDefaultPageBehaviorChange,
     onUseSiteLanguageWhenAvailableChange,
   }: Props = $props();
@@ -43,21 +41,6 @@
   title={i18n.t("settings.basic.behavior.title")}
   description={i18n.t("settings.basic.behavior.description")}
 >
-  <SettingRow
-    title={i18n.t("settings.basic.behavior.showButton.title")}
-    description={i18n.t("settings.basic.behavior.showButton.description")}
-  >
-    {#snippet control()}
-      <div class="settings-toggle-cell">
-        <ToggleSwitch
-          checked={value.showPageLanguageButton}
-          ariaLabel={getToggleAriaLabel(value.showPageLanguageButton)}
-          onToggle={onShowPageLanguageButtonChange}
-        />
-      </div>
-    {/snippet}
-  </SettingRow>
-
   <SettingRow
     title={i18n.t("settings.basic.behavior.useSite.title")}
     description={i18n.t("settings.basic.behavior.useSite.description")}

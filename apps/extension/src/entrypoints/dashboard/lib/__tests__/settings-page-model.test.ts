@@ -33,7 +33,6 @@ describe("settings page model", () => {
       detectionStrictness: "balanced",
       localeNormalizationStrategy: "smart",
       minConfidenceForSkippingLlm: 0.74,
-      showFloatingSwitcher: true,
       llmRecipeAssistEnabled: true,
       autoFallback: true,
       fallbackTranslation: {
@@ -289,7 +288,6 @@ describe("settings page model", () => {
       "sourceLanguageOptions",
     ]);
     expect(Object.keys(model.basic.behavior)).toEqual([
-      "showPageLanguageButton",
       "offerSwitchWhenSiteSupportsTargetLanguage",
       "useSiteLanguageWhenAvailable",
     ]);
@@ -316,7 +314,6 @@ describe("settings page model", () => {
       "detectionStrictness",
       "localeNormalizationStrategy",
       "minConfidenceForSkippingLlm",
-      "showFloatingSwitcher",
       "llmRecipeAssistEnabled",
       "sourceLanguageOptions",
       "defaultPageBehaviorOptions",
@@ -399,7 +396,6 @@ describe("settings page model", () => {
     expect(model.general).not.toHaveProperty("modePresetOptions");
     expect(model.basic.language.defaultTargetLanguage).toBe("en");
     expect(model.basic.language.sourceLanguage).toBe("auto");
-    expect(model.basic.behavior.showPageLanguageButton).toBe(true);
     expect(model.basic.behavior.offerSwitchWhenSiteSupportsTargetLanguage).toBe(true);
     expect(model.basic.behavior.useSiteLanguageWhenAvailable).toBe(true);
     expect(model.basic.privacy.preferLocalTranslation).toBe(true);
@@ -424,6 +420,20 @@ describe("settings page model", () => {
     expect(model.webllm.state.state).toBe("download-required");
     expect(model.webllm.enabled).toBe(true);
     expect(model.webllm.cachedModels).toContain("SmolLM2-360M-Instruct-q4f16_1-MLC");
+  });
+
+  it("removes automatic detection from source language options", () => {
+    const model = buildSettingsPageModel(summary);
+
+    expect(model.basic.language.sourceLanguageOptions).not.toContainEqual(
+      expect.objectContaining({ code: "auto" }),
+    );
+    expect(model.language.sourceLanguageOptions).not.toContainEqual(
+      expect.objectContaining({ code: "auto" }),
+    );
+    expect(model.basic.language.sourceLanguageOptions).toContainEqual(
+      expect.objectContaining({ code: "en" }),
+    );
   });
 
   it("localizes model-derived labels without changing stable provider ids", () => {

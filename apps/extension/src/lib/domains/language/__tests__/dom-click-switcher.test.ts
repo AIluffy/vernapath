@@ -1,7 +1,30 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DomClickSwitcher } from "../switching/dom-click-switcher";
+import { setCachedRecipe } from "../recipe-cache";
 import type { DetectionProbeResult, DomLanguageMenuMetadata } from "../types";
+
+const mocks = vi.hoisted(() => ({
+  getStoredRecipeCache: vi.fn(),
+  setStoredRecipeCache: vi.fn(),
+  incrementMetric: vi.fn(),
+}));
+
+vi.mock("~/lib/platform/storage/local", () => ({
+  clearRecipeCacheViaProxy: vi.fn(),
+  removeRecipeCacheViaProxy: vi.fn(),
+  shouldProxySharedStateMutation: () => false,
+  upsertRecipeCacheViaProxy: vi.fn(),
+}));
+
+vi.mock("~/lib/platform/storage/state", () => ({
+  getStoredRecipeCache: mocks.getStoredRecipeCache,
+  setStoredRecipeCache: mocks.setStoredRecipeCache,
+}));
+
+vi.mock("~/lib/support/shared/metrics", () => ({
+  incrementMetric: mocks.incrementMetric,
+}));
 
 function createSelectTargetMetadata(): DomLanguageMenuMetadata {
   return {
@@ -39,8 +62,14 @@ function createDomProbe(metadata: DomLanguageMenuMetadata): DetectionProbeResult
 }
 
 describe("DomClickSwitcher", () => {
+  beforeEach(() => {
+    mocks.getStoredRecipeCache.mockResolvedValue({});
+    mocks.setStoredRecipeCache.mockResolvedValue(undefined);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.clearAllMocks();
   });
 
   it("resolves URL-valued native select options as navigation targets", () => {
@@ -87,5 +116,46 @@ describe("DomClickSwitcher", () => {
 
     expect(assign).toHaveBeenCalledWith("https://starlight.astro.build/pt-pt/");
     expect(select.dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it("does not let cached select hints collapse every language to the first option", async () => {
+    await setCachedRecipe(
+      "https://starlight.astro.build/",
+      {
+        pageLang: "en",
+        supportedLanguages: [
+          { code: "en", label: "English", source: "site", available: true, active: true },
+          { code: "pt-PT", label: "Português", source: "site", available: true },
+        ],
+        switchMode: "dom-click",
+        confidence: 0.92,
+        capabilitySource: "heuristic",
+      },
+      [
+        createDomProbe({
+          ...createSelectTargetMetadata(),
+          languageElementMap: {
+            en: "select",
+            "pt-PT": "select",
+          },
+        }),
+      ],
+      { source: "verified" },
+    );
+
+    vi.stubGlobal("window", {
+      location: {
+        href: "https://starlight.astro.build/",
+        assign: vi.fn(),
+      },
+    });
+
+    const switcher = new DomClickSwitcher({
+      documentRef: {} as Document,
+      probes: [createDomProbe(createSelectTargetMetadata())],
+      url: "https://starlight.astro.build/",
+    });
+
+    expect(switcher.resolveTargetUrl("pt-PT")).toBe("https://starlight.astro.build/pt-pt/");
   });
 });

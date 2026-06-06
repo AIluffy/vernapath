@@ -86,7 +86,6 @@ describe("dashboard summary builder", () => {
       defaultTargetLanguage: "fr",
       sourceLanguage: "auto",
       autoSwitchToDefaultLanguage: false,
-      showFloatingSwitcher: true,
       disabledRecipeHosts: [],
     });
     mocks.getExtensionState.mockResolvedValue({

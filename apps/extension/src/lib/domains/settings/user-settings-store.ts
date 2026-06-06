@@ -21,8 +21,6 @@ export const setAutoSwitchToDefaultLanguage = createDirectSettingSetter(
 
 export const setDefaultPageBehavior = createDirectSettingSetter("defaultPageBehavior");
 
-export const setShowFloatingSwitcher = createDirectSettingSetter("showFloatingSwitcher");
-
 export function createRecipeSiteHost(url: string): string | null {
   try {
     return new URL(url).host;

@@ -115,9 +115,14 @@ export class DomClickSwitcher implements LanguageSwitcher {
 
     return (
       targets.find(
-        (target) => target.selectorHint === hintedPath || target.elementPath === hintedPath,
+        (target) =>
+          target.code === matchedCode &&
+          (target.selectorHint === hintedPath || target.elementPath === hintedPath),
       ) ??
-      targets.find((target) => target.selectorHint === hintedMetadataTarget?.selectorHint) ??
+      targets.find(
+        (target) =>
+          target.code === matchedCode && target.selectorHint === hintedMetadataTarget?.selectorHint,
+      ) ??
       targets.find((target) => target.code === matchedCode)
     );
   }

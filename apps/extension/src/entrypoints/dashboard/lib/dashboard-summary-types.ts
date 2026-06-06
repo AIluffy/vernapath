@@ -61,7 +61,6 @@ export interface DashboardSummary {
     sourceLanguage: string;
     nativeFirst: boolean;
     autoSwitchToDefaultLanguage: boolean;
-    showFloatingSwitcher: boolean;
     selectedFallbackProviderId: string;
   };
   pageSummary: {

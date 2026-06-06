@@ -286,8 +286,12 @@ describe("detectDomLanguageMenu", () => {
     );
 
     const probe = detectDomLanguageMenu(new FakeDocument(root) as unknown as Document);
+    const metadata = probe.metadata as unknown as {
+      languageElementMap: Record<string, string>;
+    };
 
     expect(probe.languages).toEqual(["en", "pt-BR", "pt-PT", "zh-CN"]);
+    expect(metadata.languageElementMap["pt-PT"]).toContain("option:nth-of-type(3)");
     expect(probe.languages).not.toContain("pt");
     expect(probe.languages).not.toContain("zh");
   });

@@ -87,7 +87,11 @@ export async function getDashboardSummary(
     capabilitySnapshot.targetTab,
     capabilitySnapshot.liveUrl,
   );
-  const quickActions = buildQuickActions(capabilitySnapshot.entries, capabilitySnapshot.capability);
+  const quickActions = buildQuickActions(
+    capabilitySnapshot.entries,
+    capabilitySnapshot.capability,
+    settings.defaultTargetLanguage,
+  );
   const providerSummary = buildProviderSummary(
     providers,
     capabilitySnapshot,
@@ -128,7 +132,6 @@ export async function getDashboardSummary(
       sourceLanguage: settings.sourceLanguage,
       nativeFirst: settings.nativeFirst,
       autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
-      showFloatingSwitcher: settings.showFloatingSwitcher,
       selectedFallbackProviderId: getSelectedFallbackProviderId(settings),
     },
     pageSummary: {

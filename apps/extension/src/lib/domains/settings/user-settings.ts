@@ -17,7 +17,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   nativeFirst: true,
   autoSwitchToDefaultLanguage: true,
   defaultPageBehavior: "unavailable-only",
-  showFloatingSwitcher: true,
   disabledRecipeHosts: [],
   debug: false,
 };

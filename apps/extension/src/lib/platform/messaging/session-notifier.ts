@@ -21,6 +21,16 @@ export async function notifyStatus(
   target: TargetTabContext,
   payload: LanguageStatusMessage["payload"],
 ): Promise<void> {
+  await Promise.all([
+    notifyTargetTab(target, payload),
+    updateTargetTabSession(target, { lastLanguageStatus: payload }),
+  ]);
+}
+
+async function notifyTargetTab(
+  target: TargetTabContext,
+  payload: LanguageStatusMessage["payload"],
+): Promise<void> {
   try {
     await sendTabMessage(target.tabId, createLanguageStatusMessage(payload));
   } catch (error: unknown) {
@@ -48,7 +58,13 @@ export async function notifyStatusAndUpdateSession(
   payload: LanguageStatusMessage["payload"],
   patch: Partial<TabRuntimeSessionState>,
 ): Promise<void> {
-  await Promise.all([notifyStatus(target, payload), updateTargetTabSession(target, patch)]);
+  await Promise.all([
+    notifyTargetTab(target, payload),
+    updateTargetTabSession(target, {
+      ...patch,
+      lastLanguageStatus: payload,
+    }),
+  ]);
 }
 
 export function recordSessionRouteTrace(

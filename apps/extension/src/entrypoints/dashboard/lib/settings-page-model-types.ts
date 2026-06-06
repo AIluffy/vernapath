@@ -45,7 +45,6 @@ export interface BasicLanguageSettingsModel {
 }
 
 export interface BasicBehaviorSettingsModel {
-  showPageLanguageButton: boolean;
   offerSwitchWhenSiteSupportsTargetLanguage: boolean;
   useSiteLanguageWhenAvailable: boolean;
 }
@@ -75,7 +74,6 @@ export interface LanguageBehaviorModel {
   detectionStrictness: DetectionStrictness;
   localeNormalizationStrategy: LocaleNormalizationStrategy;
   minConfidenceForSkippingLlm: number;
-  showFloatingSwitcher: boolean;
   llmRecipeAssistEnabled: boolean;
   sourceLanguageOptions: Array<{ code: string; label: string }>;
   defaultPageBehaviorOptions: SearchableSelectOption[];

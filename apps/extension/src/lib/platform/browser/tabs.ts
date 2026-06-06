@@ -2,6 +2,7 @@ export interface BrowserTab {
   id?: number;
   url?: string;
   title?: string;
+  windowId?: number;
 }
 
 export async function getActiveTab(): Promise<BrowserTab | null> {

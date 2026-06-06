@@ -3,6 +3,7 @@ import type {
   SwitchStatus,
   LanguageUiStatus,
 } from "~/lib/domains/language/types";
+import type { LanguageStatusMessage } from "~/lib/platform/messaging/protocol";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import {
@@ -36,6 +37,7 @@ export interface TabRuntimeSessionState {
     message: string;
     sourceModule: string;
   };
+  lastLanguageStatus?: LanguageStatusMessage["payload"];
 }
 
 const MAX_TAB_SESSIONS = 30;

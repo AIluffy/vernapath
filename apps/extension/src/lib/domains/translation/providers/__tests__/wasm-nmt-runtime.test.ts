@@ -59,7 +59,22 @@ function installBrowserRuntime(): void {
   });
 }
 
-function installRegistryFetch(options: { modelHash?: string } = {}): void {
+function installRegistryFetch(
+  options: {
+    includeRegistryJapanese?: boolean;
+    includeRegistryKorean?: boolean;
+    modelHash?: string;
+  } = {},
+): void {
+  const createRegistryFiles = (modelId: string) => ({
+    model: {
+      name: `https://example.com/${modelId}/model.bin`,
+      expectedSha256Hash: options.modelHash,
+    },
+    vocab: { name: `https://example.com/${modelId}/vocab.spm` },
+    lex: { name: `https://example.com/${modelId}/lex.bin` },
+  });
+
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string | URL) => {
@@ -68,14 +83,12 @@ function installRegistryFetch(options: { modelHash?: string } = {}): void {
         return {
           ok: true,
           json: async () => ({
-            ende: {
-              model: {
-                name: "https://example.com/ende/model.bin",
-                expectedSha256Hash: options.modelHash,
-              },
-              vocab: { name: "https://example.com/ende/vocab.spm" },
-              lex: { name: "https://example.com/ende/lex.bin" },
-            },
+            ende: createRegistryFiles("ende"),
+            ...(options.includeRegistryJapanese ? { enja: createRegistryFiles("enja") } : {}),
+            ...(options.includeRegistryKorean ? { enko: createRegistryFiles("enko") } : {}),
+            enit: createRegistryFiles("enit"),
+            iten: createRegistryFiles("iten"),
+            enxx: createRegistryFiles("enxx"),
           }),
         };
       }
@@ -231,6 +244,76 @@ describe("wasm nmt runtime", () => {
     expect(state.supportedLanguagePairs).toContainEqual({
       source: "en",
       target: "zh-CN",
+    });
+  });
+
+  it("supports en to ja through the built-in Bergamot Japanese supplement when the default registry omits it", async () => {
+    const { getRuntimeState, supportsPair } = await import("../wasm-nmt-runtime");
+
+    await expect(supportsPair("en", "ja")).resolves.toBe(true);
+
+    const state = await getRuntimeState();
+    expect(state.supportedLanguagePairs).toContainEqual({
+      source: "en",
+      target: "ja",
+    });
+  });
+
+  it("supports latest popup-enumerated Hugging Face supplements omitted by the default registry", async () => {
+    const { supportsPair } = await import("../wasm-nmt-runtime");
+
+    await expect(supportsPair("ja", "en")).resolves.toBe(true);
+    await expect(supportsPair("en", "ko")).resolves.toBe(true);
+    await expect(supportsPair("ko", "en")).resolves.toBe(true);
+  });
+
+  it("preloads the built-in Bergamot Japanese supplement assets", async () => {
+    installWorkerRuntime();
+    const { preloadLanguagePair } = await import("../wasm-nmt-runtime");
+
+    await expect(
+      preloadLanguagePair({
+        sourceLanguage: "en",
+        targetLanguage: "ja",
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        state: "ready",
+        loadedLanguagePairs: expect.arrayContaining([{ source: "en", target: "ja" }]),
+      }),
+    );
+
+    const requestedUrls = (
+      globalThis.fetch as unknown as { mock: { calls: Array<[string | URL]> } }
+    ).mock.calls.map(([url]) => String(url));
+    expect(requestedUrls).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("/base-memory/enja/model.enja.intgemm.alphas.bin"),
+        expect.stringContaining("/base-memory/enja/lex.50.50.enja.s2t.bin"),
+        expect.stringContaining("/base-memory/enja/srcvocab.enja.spm"),
+        expect.stringContaining("/base-memory/enja/trgvocab.enja.spm"),
+      ]),
+    );
+  });
+
+  it("supports popup-enumerated Bergamot registry pairs beyond the curated defaults", async () => {
+    installRegistryFetch({ includeRegistryJapanese: true, includeRegistryKorean: true });
+    const { supportsPair } = await import("../wasm-nmt-runtime");
+
+    await expect(supportsPair("en", "ja")).resolves.toBe(true);
+    await expect(supportsPair("en", "it")).resolves.toBe(true);
+    await expect(supportsPair("it", "en")).resolves.toBe(true);
+  });
+
+  it("filters Bergamot registry pairs outside the popup language enumeration", async () => {
+    const { getRuntimeState, supportsPair } = await import("../wasm-nmt-runtime");
+
+    await expect(supportsPair("en", "xx")).resolves.toBe(false);
+
+    const state = await getRuntimeState();
+    expect(state.supportedLanguagePairs).not.toContainEqual({
+      source: "en",
+      target: "xx",
     });
   });
 

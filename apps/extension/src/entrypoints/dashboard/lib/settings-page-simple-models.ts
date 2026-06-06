@@ -86,7 +86,6 @@ export function createBasicSettingsModel(
       sourceLanguageOptions,
     },
     behavior: {
-      showPageLanguageButton: summary.settings.showFloatingSwitcher,
       offerSwitchWhenSiteSupportsTargetLanguage:
         summary.settings.defaultPageBehavior !== "manual-only",
       useSiteLanguageWhenAvailable: summary.settings.nativeFirst,
@@ -137,7 +136,6 @@ export function createLanguageBehaviorModel(
     detectionStrictness: summary.settings.detectionStrictness,
     localeNormalizationStrategy: summary.settings.localeNormalizationStrategy,
     minConfidenceForSkippingLlm: summary.settings.minConfidenceForSkippingLlm,
-    showFloatingSwitcher: summary.settings.showFloatingSwitcher,
     llmRecipeAssistEnabled: summary.settings.llmRecipeAssistEnabled,
     sourceLanguageOptions,
     defaultPageBehaviorOptions,

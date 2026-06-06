@@ -83,6 +83,18 @@ async function resolveTabContext(sender: BackgroundSender): Promise<{
   throw new Error("Missing sender tab context");
 }
 
+async function captureDashboardOpenTarget(sender: BackgroundSender): Promise<void> {
+  if (sender.tab?.id != null && !isDashboardPageUrl(sender.tab.url)) {
+    await captureDashboardTargetTab(sender.tab);
+    return;
+  }
+
+  const activeTab = await getActiveTab();
+  if (canResolveActiveTab(activeTab)) {
+    await captureDashboardTargetTab(activeTab);
+  }
+}
+
 export function canHandleLanguageBackgroundMessage(
   message: ExtensionMessage,
 ): message is Extract<
@@ -104,10 +116,7 @@ export async function handleLanguageBackgroundMessage(
   sender: BackgroundSender,
 ): Promise<ExtensionResponse> {
   if (message.type === "dashboard.open") {
-    if (sender.tab?.id != null && !isDashboardPageUrl(sender.tab.url)) {
-      await captureDashboardTargetTab(sender.tab);
-    }
-
+    await captureDashboardOpenTarget(sender);
     await openOrFocusDashboardPage(message.payload.route);
     return {
       ok: true,

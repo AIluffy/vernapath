@@ -3,6 +3,7 @@ import type { TranslationRequest } from "~/lib/domains/translation/types";
 import type { LanguageOperationPayload } from "./language";
 
 export interface TranslationFallbackLocalPayload extends TranslationRequest {
+  tabId?: number;
   skipRestore?: boolean;
   resolvedCapability?: SiteLanguageCapability;
 }

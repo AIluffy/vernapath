@@ -43,10 +43,7 @@ export function buildSettingsPageModel(
   const normalizationOptions = createNormalizationOptions(i18n);
   const defaultPageBehaviorOptions = createDefaultPageBehaviorOptions(i18n);
   const targetLanguageOptions = getLocalizedCommonLanguageOptions(i18n);
-  const sourceLanguageOptions = [
-    { code: "auto", label: i18n.t("language.auto") },
-    ...targetLanguageOptions,
-  ];
+  const sourceLanguageOptions = targetLanguageOptions;
   const providerCollections = createProviderCollections(summary);
   const fallbackProviderOptions = createFallbackProviderOptions(
     providerCollections.managedProviders,

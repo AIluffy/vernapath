@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   recipeCacheModuleLoaded: vi.fn(),
   resolveLanguagePreference: vi.fn(),
   resolveLanguageEntries: vi.fn(),
+  updateTabSessionState: vi.fn(),
 }));
 
 vi.mock("~/lib/platform/messaging/core", () => ({
@@ -79,6 +80,10 @@ vi.mock("~/lib/domains/language/language-preferences", () => ({
 vi.mock("~/lib/domains/language/orchestrator", () => ({
   DEFAULT_FALLBACK_LANGUAGE_CODES: ["en", "fr"],
   resolveLanguageEntries: mocks.resolveLanguageEntries,
+}));
+
+vi.mock("~/lib/platform/runtime/session-state", () => ({
+  updateTabSessionState: mocks.updateTabSessionState,
 }));
 
 vi.mock("~/lib/support/shared/logger", () => ({
@@ -193,6 +198,7 @@ describe("content handlers", () => {
         {
           type: "translation.fallback.local",
           payload: {
+            tabId: 7,
             targetLanguage: "fr",
           },
         },
@@ -256,6 +262,7 @@ describe("content handlers", () => {
         {
           type: "translation.fallback.local",
           payload: {
+            tabId: 7,
             targetLanguage: "fr",
           },
         },
@@ -273,6 +280,19 @@ describe("content handlers", () => {
         translatedNodes: 1,
         totalNodes: 4,
         percentage: 25,
+      },
+    });
+    expect(mocks.updateTabSessionState).toHaveBeenCalledWith(7, {
+      lastLanguageStatus: {
+        status: "fallback",
+        targetLanguage: "fr",
+        detail: "Translating page content.",
+        translationProgress: {
+          state: "running",
+          translatedNodes: 1,
+          totalNodes: 4,
+          percentage: 25,
+        },
       },
     });
   });

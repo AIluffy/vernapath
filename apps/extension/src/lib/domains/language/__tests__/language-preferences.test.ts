@@ -37,7 +37,7 @@ describe("language preferences", () => {
     });
   });
 
-  it("infers target language from browser preferences when no stored target exists", () => {
+  it("infers mother tongue from browser preferences when no stored target exists", () => {
     expect(
       resolveDefaultTargetLanguage(undefined, {
         languages: ["fr-CA", "en-US"],
@@ -80,6 +80,18 @@ describe("language preferences", () => {
     ).toEqual({
       targetLanguage: "ja",
       targetOrigin: "settings",
+    });
+  });
+
+  it("falls back to browser preferences when the stored mother tongue is unsupported", () => {
+    expect(
+      resolveDefaultTargetLanguage("not-a-language", {
+        languages: ["ja-JP", "en-US"],
+        language: "ja-JP",
+      }),
+    ).toEqual({
+      targetLanguage: "ja",
+      targetOrigin: "browser",
     });
   });
 

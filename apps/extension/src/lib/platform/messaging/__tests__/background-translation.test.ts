@@ -173,7 +173,13 @@ describe("translation background messages", () => {
         entries: [],
       },
     });
-    expect(mocks.updateTabSessionState).not.toHaveBeenCalled();
+    expect(mocks.updateTabSessionState).toHaveBeenCalledWith(12, {
+      lastLanguageStatus: {
+        status: "fallback",
+        targetLanguage: "zh",
+        detail: "Page already has this fallback translation.",
+      },
+    });
     expect(mocks.sendTabMessage).not.toHaveBeenCalledWith(
       12,
       expect.objectContaining({

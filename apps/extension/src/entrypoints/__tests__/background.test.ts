@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  captureDashboardTargetTab: vi.fn(),
-  openOrFocusDashboardPage: vi.fn(),
   registerOllamaCorsBypassRule: vi.fn(),
   registerBackgroundHandlers: vi.fn(),
   logger: {
@@ -10,7 +8,6 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn(),
   },
   installedListener: null as ((details: { reason: string }) => void) | null,
-  actionListener: null as ((tab: { id?: number }) => void) | null,
   updatedListener: null as
     | ((
         tabId: number,
@@ -20,16 +17,8 @@ const mocks = vi.hoisted(() => ({
     | null,
 }));
 
-vi.mock("~/lib/platform/runtime/dashboard-target", () => ({
-  captureDashboardTargetTab: mocks.captureDashboardTargetTab,
-}));
-
 vi.mock("~/lib/domains/language/orchestrator", () => ({
   DEFAULT_FALLBACK_LANGUAGE_CODES: ["en"],
-}));
-
-vi.mock("~/lib/platform/browser/dashboard-page", () => ({
-  openOrFocusDashboardPage: mocks.openOrFocusDashboardPage,
 }));
 
 vi.mock("~/lib/platform/browser/ollama-cors", () => ({
@@ -49,10 +38,7 @@ describe("background entrypoint", () => {
     vi.resetModules();
     vi.clearAllMocks();
     mocks.installedListener = null;
-    mocks.actionListener = null;
     mocks.updatedListener = null;
-    mocks.captureDashboardTargetTab.mockResolvedValue(undefined);
-    mocks.openOrFocusDashboardPage.mockResolvedValue(undefined);
     mocks.registerOllamaCorsBypassRule.mockResolvedValue(undefined);
     mocks.registerBackgroundHandlers.mockReturnValue(undefined);
 
@@ -66,13 +52,6 @@ describe("background entrypoint", () => {
         onInstalled: {
           addListener: vi.fn((listener: (details: { reason: string }) => void) => {
             mocks.installedListener = listener;
-          }),
-        },
-      },
-      action: {
-        onClicked: {
-          addListener: vi.fn((listener: (tab: { id?: number }) => void) => {
-            mocks.actionListener = listener;
           }),
         },
       },
@@ -100,18 +79,11 @@ describe("background entrypoint", () => {
     expect(mocks.registerOllamaCorsBypassRule).toHaveBeenCalledTimes(1);
     expect(mocks.installedListener).not.toBeNull();
     mocks.installedListener?.({ reason: "install" });
-
-    expect(mocks.openOrFocusDashboardPage).not.toHaveBeenCalled();
   });
 
-  it("opens the dashboard from the browser action click", async () => {
+  it("uses the toolbar popup instead of a direct browser action click handler", async () => {
     await import("../background");
 
-    expect(mocks.actionListener).not.toBeNull();
-    mocks.actionListener?.({ id: 7 });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(mocks.captureDashboardTargetTab).toHaveBeenCalledWith({ id: 7 });
-    expect(mocks.openOrFocusDashboardPage).toHaveBeenCalledWith("dashboard");
+    expect(mocks.logger.info).toHaveBeenCalledWith("Toolbar popup registered");
   });
 });

@@ -108,8 +108,8 @@
     pointer-events: auto;
     display: grid;
     gap: 0.85rem;
-    width: min(21rem, calc(100vw - 1.5rem));
-    margin-top: 0.5rem;
+    width: 100%;
+    margin-top: 0;
     border: 1px solid hsl(var(--border) / 0.84);
     border-radius: 8px;
     padding: 0.82rem;

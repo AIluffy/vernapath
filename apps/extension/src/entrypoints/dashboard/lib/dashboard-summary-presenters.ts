@@ -1,6 +1,7 @@
 import type { PermissionStatusSummary } from "~/lib/platform/browser/permissions";
 import type { getBrowserTargetCapabilities } from "~/lib/platform/browser/target";
 import type { ResolvedLanguageEntry, SiteLanguageCapability } from "~/lib/domains/language/types";
+import { areLocalesEquivalent } from "~/lib/domains/language/normalization/locale-matcher";
 import { filterRuntimeLogsForScope } from "~/lib/support/diagnostics/runtime-log-filter";
 import type { RuntimeLogEvent } from "~/lib/support/shared/logger";
 import type { ProviderSummary } from "~/lib/support/observability/provider-summary";
@@ -171,24 +172,41 @@ export function buildProviderSummary(
 export function buildQuickActions(
   entries: ResolvedLanguageEntry[],
   capability: SiteLanguageCapability | null,
+  defaultTargetLanguage?: string,
 ) {
   const currentLanguage =
     entries.find((entry) => entry.active)?.label ?? capability?.pageLang ?? "Unknown";
   const availableActions = entries
     .filter((entry) => entry.available)
-    .map((entry, index) => ({
+    .map((entry) => ({
       code: entry.code,
       label: entry.label,
       mode: entry.mode,
       active: entry.active,
       available: entry.available,
-      recommended: !entry.active && index < 3,
+      recommended: false,
     }));
+  const inactiveActions = availableActions.filter((entry) => !entry.active);
+  const defaultTargetAction = defaultTargetLanguage
+    ? inactiveActions.find((entry) => areLocalesEquivalent(entry.code, defaultTargetLanguage))
+    : undefined;
+  const recommendedActions = [
+    ...(defaultTargetAction ? [defaultTargetAction] : []),
+    ...inactiveActions.filter((entry) => entry !== defaultTargetAction),
+  ].slice(0, 3);
+  const recommendedCodes = new Set(recommendedActions.map((entry) => entry.code));
+  const allActions = availableActions.map((entry) => ({
+    ...entry,
+    recommended: recommendedCodes.has(entry.code),
+  }));
 
   return {
     currentLanguage,
-    recommended: availableActions.filter((entry) => entry.recommended).slice(0, 3),
-    all: availableActions,
+    recommended: recommendedActions.map((entry) => ({
+      ...entry,
+      recommended: true,
+    })),
+    all: allActions,
   };
 }
 

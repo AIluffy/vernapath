@@ -4,6 +4,7 @@ import { detectHreflangAlternates } from "../detection/hreflang";
 import { detectLocaleFromQuery } from "../detection/locale-query";
 import { detectLocaleFromUrl } from "../detection/locale-url";
 import { detectTextSampleLanguage } from "../detection/text-sampling";
+import { getLocaleNativeLabel } from "../normalization/locale-matcher";
 import { normalizeLocaleCode } from "../normalization/locale-normalizer";
 
 describe("language detection regressions", () => {
@@ -49,6 +50,13 @@ describe("language detection regressions", () => {
     expect(detectLocaleFromQuery("https://example.test/?locale=es-MX").languages).toEqual([
       "es-MX",
     ]);
+  });
+
+  it("resolves native labels for expanded common target languages", () => {
+    expect(getLocaleNativeLabel("it")).toBe("Italiano");
+    expect(getLocaleNativeLabel("id")).toBe("Bahasa Indonesia");
+    expect(getLocaleNativeLabel("pt")).toBe("Português");
+    expect(getLocaleNativeLabel("uk")).toBe("Українська");
   });
 
   it("keeps short CJK snippets as weak text evidence", () => {

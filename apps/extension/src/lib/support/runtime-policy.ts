@@ -27,7 +27,6 @@ export interface ResolvedRuntimePolicy {
     nativeFirst: boolean;
     autoSwitchToDefaultLanguage: boolean;
     defaultPageBehavior: UserSettings["defaultPageBehavior"];
-    showFloatingSwitcher: boolean;
     detectionStrictness: SystemTuning["detectionStrictness"];
     localeNormalizationStrategy: SystemTuning["localeNormalizationStrategy"];
   };
@@ -97,7 +96,6 @@ export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedR
       nativeFirst: settings.nativeFirst,
       autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
       defaultPageBehavior: settings.defaultPageBehavior,
-      showFloatingSwitcher: settings.showFloatingSwitcher,
       detectionStrictness: settings.detectionStrictness,
       localeNormalizationStrategy: settings.localeNormalizationStrategy,
     },

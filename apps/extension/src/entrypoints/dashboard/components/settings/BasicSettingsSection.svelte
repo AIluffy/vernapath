@@ -15,7 +15,6 @@
     i18n?: DashboardTranslator;
     onDefaultLanguageChange: (value: string) => void | Promise<void>;
     onSourceLanguageChange: (value: string) => void | Promise<void>;
-    onShowPageLanguageButtonChange: (value: boolean) => void | Promise<void>;
     onDefaultPageBehaviorChange: (value: DefaultPageBehavior) => void | Promise<void>;
     onUseSiteLanguageWhenAvailableChange: (value: boolean) => void | Promise<void>;
     onTranslationEngineChange: (value: TranslationProviderId) => void | Promise<void>;
@@ -28,7 +27,6 @@
     i18n = DEFAULT_DASHBOARD_TRANSLATOR,
     onDefaultLanguageChange,
     onSourceLanguageChange,
-    onShowPageLanguageButtonChange,
     onDefaultPageBehaviorChange,
     onUseSiteLanguageWhenAvailableChange,
     onTranslationEngineChange,
@@ -48,7 +46,6 @@
   <BasicBehaviorSection
     value={value.behavior}
     {i18n}
-    {onShowPageLanguageButtonChange}
     {onDefaultPageBehaviorChange}
     {onUseSiteLanguageWhenAvailableChange}
   />

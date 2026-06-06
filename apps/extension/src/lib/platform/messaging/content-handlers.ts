@@ -13,6 +13,7 @@ import {
   type ExtensionMessageType,
 } from "~/lib/platform/messaging/core";
 import { resolveLanguagePreference } from "~/lib/domains/language/language-preferences";
+import { updateTabSessionState } from "~/lib/platform/runtime/session-state";
 
 const logger = createLogger("content-handlers");
 const CONTENT_MESSAGE_TYPES = [
@@ -216,12 +217,19 @@ async function dispatchContentMessage(message: ExtensionMessage): Promise<Extens
             pendingSession = session;
           },
           onProgress(progress) {
-            emitStatus({
+            const statusPayload = {
               status: "fallback",
               targetLanguage: message.payload.targetLanguage,
               detail: "Translating page content.",
               translationProgress: progress,
-            });
+            } as const;
+
+            emitStatus(statusPayload);
+            if (message.payload.tabId != null) {
+              void updateTabSessionState(message.payload.tabId, {
+                lastLanguageStatus: statusPayload,
+              });
+            }
           },
         },
       );

@@ -4,7 +4,6 @@ import {
   setDefaultPageBehavior,
   setDefaultTargetLanguage,
   setNativeFirst,
-  setShowFloatingSwitcher,
   setSourceLanguage,
   setStartupMode,
   setThemePreference,
@@ -48,14 +47,6 @@ export async function saveDefaultPageBehaviorValue(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setDefaultPageBehavior(defaultPageBehavior);
-  });
-}
-
-export async function saveShowFloatingSwitcherValue(
-  showFloatingSwitcher: boolean,
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setShowFloatingSwitcher(showFloatingSwitcher);
   });
 }
 

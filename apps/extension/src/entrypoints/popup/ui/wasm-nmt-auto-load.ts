@@ -22,7 +22,22 @@ export function createWasmNmtAutoLoadRequest(
   }
 
   const modelLoad = createFloatingWasmNmtModelLoad(settings, runtimeState, languagePair);
-  return shouldAutoLoadFloatingWasmNmtModel(settings, modelLoad) ? modelLoad : null;
+  if (shouldAutoLoadFloatingWasmNmtModel(settings, modelLoad)) {
+    return modelLoad;
+  }
+
+  if (runtimeState?.state !== "unsupported" && modelLoad?.status === "unsupported") {
+    return {
+      ...modelLoad,
+      status: "download-required",
+      statusLabel: "Not loaded",
+      detail: `Checking WASM NMT support for ${modelLoad.pairLabel}.`,
+      action: "initialize",
+      actionLabel: modelLoad.cached ? "Load pair" : "Download pair",
+    };
+  }
+
+  return null;
 }
 
 export async function requestWasmNmtProviderInitialize(

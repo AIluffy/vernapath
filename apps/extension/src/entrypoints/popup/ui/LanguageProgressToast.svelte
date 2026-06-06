@@ -83,8 +83,8 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 0.5rem;
-    width: min(21rem, calc(100vw - 1.5rem));
-    margin-top: 0.5rem;
+    width: 100%;
+    margin-top: 0;
     border: 1px solid hsl(var(--border) / 0.82);
     border-radius: 8px;
     padding: 0.62rem 0.7rem;

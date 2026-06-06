@@ -496,7 +496,7 @@ function buildMetadata(
     containerSelectorHint: topContainer?.selectorHint ?? topContainer?.elementPath,
     itemSelectorHint: topItem?.selectorHint ?? topItem?.elementPath,
     languageElementMap: Object.fromEntries(
-      items.map((item) => [item.code, item.selectorHint ?? item.elementPath]),
+      items.map((item) => [item.code, getLanguageElementMapValue(item)]),
     ),
     candidates: uniqueBy(
       candidateScores.sort((left, right) => right.score - left.score),
@@ -506,6 +506,10 @@ function buildMetadata(
     itemCandidates,
     activeItemHint,
   };
+}
+
+function getLanguageElementMapValue(item: DomLanguageTarget): string {
+  return item.kind === "select-option" ? item.elementPath : (item.selectorHint ?? item.elementPath);
 }
 
 export function detectDomLanguageMenu(

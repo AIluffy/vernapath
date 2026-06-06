@@ -282,9 +282,6 @@ const EN_MESSAGES = {
   "settings.basic.behavior.title": "Page behavior",
   "settings.basic.behavior.description":
     "Choose how VernaPath appears on pages and when it uses a site's own language support.",
-  "settings.basic.behavior.showButton.title": "Show page language button",
-  "settings.basic.behavior.showButton.description":
-    "Show the on-page button when this extension can help with the page language.",
   "settings.basic.behavior.offerSwitch.title": "Offer switch when a site supports target language",
   "settings.basic.behavior.offerSwitch.description":
     "Offer a switch instead of silently changing the page.",
@@ -1022,8 +1019,6 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.basic.behavior.title": "页面行为",
   "settings.basic.behavior.description":
     "选择 VernaPath 如何出现在页面上，以及何时使用网站自带语言能力。",
-  "settings.basic.behavior.showButton.title": "显示页面语言按钮",
-  "settings.basic.behavior.showButton.description": "当扩展能帮助处理页面语言时显示页面按钮。",
   "settings.basic.behavior.offerSwitch.title": "站点支持目标语言时提供切换",
   "settings.basic.behavior.offerSwitch.description": "提供切换选项，而不是静默更改页面。",
   "settings.basic.behavior.useSite.title": "优先使用网站自带语言切换",

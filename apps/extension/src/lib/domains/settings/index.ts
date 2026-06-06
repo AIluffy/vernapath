@@ -19,7 +19,6 @@ export function getUserSettingsSlice(settings: Partial<SettingsState>): UserSett
     nativeFirst,
     autoSwitchToDefaultLanguage,
     defaultPageBehavior,
-    showFloatingSwitcher,
     disabledRecipeHosts,
     debug,
   } = settings;
@@ -31,7 +30,6 @@ export function getUserSettingsSlice(settings: Partial<SettingsState>): UserSett
     nativeFirst,
     autoSwitchToDefaultLanguage,
     defaultPageBehavior,
-    showFloatingSwitcher,
     disabledRecipeHosts,
     debug,
   } as UserSettings;

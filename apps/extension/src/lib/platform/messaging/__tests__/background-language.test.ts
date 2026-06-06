@@ -40,6 +40,8 @@ describe("language background messages", () => {
     mocks.isDashboardPageUrl.mockReturnValue(false);
     mocks.getActiveTab.mockResolvedValue(null);
     mocks.getLiveDashboardTargetTab.mockResolvedValue(null);
+    mocks.captureDashboardTargetTab.mockResolvedValue(null);
+    mocks.openOrFocusDashboardPage.mockResolvedValue(undefined);
     mocks.resolveLanguageForTab.mockResolvedValue({
       capability: {
         pageLang: "en",
@@ -92,5 +94,40 @@ describe("language background messages", () => {
         forceFresh: true,
       },
     );
+  });
+
+  it("captures the active page tab before opening the dashboard from popup context", async () => {
+    const { handleLanguageBackgroundMessage } = await import("../background/language");
+    mocks.getActiveTab.mockResolvedValue({
+      id: 42,
+      url: "https://example.test/docs",
+      title: "Example",
+      windowId: 9,
+    });
+
+    const response = await handleLanguageBackgroundMessage(
+      {
+        type: "dashboard.open",
+        payload: {
+          route: "dashboard",
+        },
+      },
+      {},
+    );
+
+    expect(response).toEqual({
+      ok: true,
+      type: "dashboard.open",
+      data: {
+        route: "dashboard",
+      },
+    });
+    expect(mocks.captureDashboardTargetTab).toHaveBeenCalledWith({
+      id: 42,
+      url: "https://example.test/docs",
+      title: "Example",
+      windowId: 9,
+    });
+    expect(mocks.openOrFocusDashboardPage).toHaveBeenCalledWith("dashboard");
   });
 });

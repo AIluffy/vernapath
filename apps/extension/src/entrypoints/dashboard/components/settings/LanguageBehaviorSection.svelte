@@ -18,7 +18,6 @@
     onDetectionStrictnessChange: (value: DetectionStrictness) => void | Promise<void>;
     onLocaleNormalizationChange: (value: LocaleNormalizationStrategy) => void | Promise<void>;
     onMinConfidenceChange: (value: number) => void | Promise<void>;
-    onShowFloatingSwitcherChange: (value: boolean) => void | Promise<void>;
     onLlmAssistChange: (value: boolean) => void | Promise<void>;
   }
 
@@ -29,7 +28,6 @@
     onDetectionStrictnessChange,
     onLocaleNormalizationChange,
     onMinConfidenceChange,
-    onShowFloatingSwitcherChange,
     onLlmAssistChange,
   }: Props = $props();
 </script>
@@ -121,15 +119,6 @@
   />
 
   <div class="settings-list">
-    <SettingRow
-      label="Show floating switcher"
-      hint="Keep the on-page floating language switcher available when supported."
-    >
-      <div class="settings-toggle-cell">
-        <ToggleSwitch checked={value.showFloatingSwitcher} onToggle={onShowFloatingSwitcherChange} />
-      </div>
-    </SettingRow>
-
     <SettingRow
       label="LLM-assisted detection"
       hint="Allow LLM assistance to supplement heuristic detection signals."

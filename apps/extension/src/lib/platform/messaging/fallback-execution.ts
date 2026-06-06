@@ -63,6 +63,7 @@ async function fallbackInTab(
   }
 
   const payload: TranslationFallbackLocalPayload = {
+    tabId: target.tabId,
     targetLanguage,
     ...(sourceLanguage !== undefined ? { sourceLanguage } : {}),
     ...(options.skipRestore !== undefined ? { skipRestore: options.skipRestore } : {}),
@@ -421,23 +422,18 @@ export async function switchLanguageForTab(
     detail: "Native switch failed, using translation fallback.",
   });
 
-  const nativeFailurePreference = resolveLanguagePreference({
-    capability: nativeResult.capability,
-    settings,
-    targetLanguage,
-  });
   const fallbackResult = await fallbackInTab(
     target,
     targetLanguage,
-    nativeFailurePreference.sourceLanguage,
+    languagePreference.sourceLanguage,
     {
       skipRestore: true,
-      resolvedCapability: nativeResult.capability,
+      resolvedCapability: resolvedPage.capability,
     },
   );
 
   return finishFallbackSwitch(target, targetLanguage, fallbackResult, {
-    capability: nativeResult.capability,
-    sourceLanguage: nativeFailurePreference.sourceLanguage,
+    capability: resolvedPage.capability,
+    sourceLanguage: languagePreference.sourceLanguage,
   });
 }

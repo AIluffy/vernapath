@@ -27,7 +27,6 @@ describe("createSettingsActionHandlers", () => {
     expect(Object.keys(handlers.basic)).toEqual([
       "onDefaultLanguageChange",
       "onSourceLanguageChange",
-      "onShowPageLanguageButtonChange",
       "onDefaultPageBehaviorChange",
       "onUseSiteLanguageWhenAvailableChange",
       "onTranslationEngineChange",
@@ -120,7 +119,6 @@ describe("createSettingsActionHandlers", () => {
       "onDetectionStrictnessChange",
       "onLocaleNormalizationChange",
       "onMinConfidenceChange",
-      "onShowFloatingSwitcherChange",
       "onLlmAssistChange",
     ]);
     expect(Object.keys(handlers.fallback)).toEqual([
