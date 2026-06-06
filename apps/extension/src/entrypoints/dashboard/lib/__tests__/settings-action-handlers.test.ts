@@ -64,7 +64,6 @@ describe("createSettingsActionHandlers", () => {
       "onRefreshAiProviderHealth",
       "onClearAiProviderApiKey",
       "onRemoveAiCustomProvider",
-      "onOllamaAutoDetectChange",
     ]);
     expect(Object.keys(handlers.providerWorkspace)).toEqual([
       "onSelectedProviderChange",
@@ -101,7 +100,6 @@ describe("createSettingsActionHandlers", () => {
       "onAiProviderDefaultModelChange",
       "onRefreshAiProviderHealth",
       "onRemoveAiCustomProvider",
-      "onOllamaAutoDetectChange",
     ]);
     expect(Object.keys(handlers.webllm)).toEqual([
       "onEnabledChange",

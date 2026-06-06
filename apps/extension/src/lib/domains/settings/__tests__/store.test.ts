@@ -68,7 +68,7 @@ describe("settings store", () => {
     expect(settings.defaultTargetLanguage).toBe("ja");
   });
 
-  it("updates settings-owned fields and scrubs legacy mode fields", async () => {
+  it("updates settings-owned fields without migrating translation-owned legacy fields", async () => {
     mocks.settingsGetValue.mockResolvedValue({
       defaultTargetLanguage: "ja",
       defaultMode: "balanced",
@@ -90,13 +90,14 @@ describe("settings store", () => {
         defaultTargetLanguage: "ja",
         nativeFirst: true,
         fallbackTranslation: {
+          mode: "auto-fallback",
           selection: {
             selectedProviderId: "webllm",
           },
         },
       }),
     );
-    expect(storedSettings).not.toHaveProperty("defaultMode");
-    expect(storedSettings.fallbackTranslation).not.toHaveProperty("mode");
+    expect(storedSettings).toHaveProperty("defaultMode", "balanced");
+    expect(storedSettings.fallbackTranslation).toHaveProperty("mode", "auto-fallback");
   });
 });

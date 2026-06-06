@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   getTranslationSettings: vi.fn(),
-  setPreferredWebllmModel: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
+  setProviderModel: vi.fn(),
   setStoredAiProviderState: vi.fn(),
   unloadWebLlmRuntime: vi.fn(),
   unloadWebLlmHost: vi.fn(),
@@ -15,7 +16,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
   getTranslationSettings: mocks.getTranslationSettings,
-  setPreferredWebllmModel: mocks.setPreferredWebllmModel,
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
+  setProviderModel: mocks.setProviderModel,
 }));
 
 vi.mock("~/lib/domains/ai/runtime/model-state", () => ({
@@ -39,6 +41,31 @@ vi.mock("~/lib/domains/ai/runtime/browser-ai-gemini-nano", () => ({
 }));
 
 import { webLlmAiProvider } from "../webllm";
+
+function createTranslationSettings({
+  enabled = true,
+  model = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+  loadPolicy = "manual",
+}: {
+  enabled?: boolean;
+  model?: string;
+  loadPolicy?: "manual" | "eager";
+}) {
+  return {
+    fallbackTranslation: {
+      selection: {
+        selectedProviderId: "webllm",
+      },
+      providerConfigs: {
+        webllm: {
+          enabled,
+          model,
+          loadPolicy,
+        },
+      },
+    },
+  };
+}
 
 function getWebLlmProviderTaskRunner() {
   if (!webLlmAiProvider.runTask) {
@@ -71,27 +98,35 @@ describe("webLlmAiProvider", () => {
       providerId: "webllm",
       model: "gemini-nano",
     });
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: false,
-      preferredWebllmModel: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        enabled: false,
+        model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+      }),
+    );
+    mocks.getProviderSettingsEntry.mockImplementation(
+      (settings: ReturnType<typeof createTranslationSettings>, providerId: "webllm") =>
+        settings.fallbackTranslation.providerConfigs[providerId],
+    );
   });
 
   it("persists model changes while WebLLM is disabled without touching the runtime", async () => {
     await webLlmAiProvider.switchModel("SmolLM2-360M-Instruct-q4f16_1-MLC");
 
-    expect(mocks.setPreferredWebllmModel).toHaveBeenCalledWith("SmolLM2-360M-Instruct-q4f16_1-MLC");
+    expect(mocks.setProviderModel).toHaveBeenCalledWith(
+      "webllm",
+      "SmolLM2-360M-Instruct-q4f16_1-MLC",
+    );
     expect(mocks.unloadWebLlmRuntime).not.toHaveBeenCalled();
     expect(mocks.unloadWebLlmHost).not.toHaveBeenCalled();
   });
 
   it("passes the configured translation prompt to the offscreen WebLLM host", async () => {
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: true,
-      preferredWebllmModel: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+      }),
+    );
     mocks.generateWithWebLlmHost.mockResolvedValue({
       text: "bonjour",
       model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
@@ -141,11 +176,11 @@ describe("webLlmAiProvider", () => {
   });
 
   it("uses Browser AI Gemini Nano without invoking the WebLLM host", async () => {
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: true,
-      preferredWebllmModel: "gemini-nano",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        model: "gemini-nano",
+      }),
+    );
 
     await expect(
       webLlmAiProvider.translate({
@@ -172,11 +207,11 @@ describe("webLlmAiProvider", () => {
   });
 
   it("uses Browser AI Gemini Nano for generate calls before falling back to WebLLM runtime", async () => {
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: true,
-      preferredWebllmModel: "gemini-nano",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        model: "gemini-nano",
+      }),
+    );
 
     await expect(
       webLlmAiProvider.generate({
@@ -207,11 +242,11 @@ describe("webLlmAiProvider", () => {
       progressLabel: "Chrome embedded Gemini Nano is available and may be downloaded on first use.",
       updatedAt: "2026-06-02T00:00:00.000Z",
     });
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: true,
-      preferredWebllmModel: "gemini-nano",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        model: "gemini-nano",
+      }),
+    );
 
     const status = await getWebLlmProviderTaskRunner()({
       task: "provider.get-status",
@@ -248,11 +283,11 @@ describe("webLlmAiProvider", () => {
         "Chrome embedded Gemini Nano will be invoked through browserAI(); Browser AI preflight reported unavailable.",
       updatedAt: "2026-06-02T00:00:00.000Z",
     });
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: true,
-      preferredWebllmModel: "gemini-nano",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        model: "gemini-nano",
+      }),
+    );
 
     const status = await getWebLlmProviderTaskRunner()({
       task: "provider.get-status",
@@ -282,11 +317,11 @@ describe("webLlmAiProvider", () => {
       lastError: "Chrome embedded Gemini Nano is not exposed in this browser context.",
       updatedAt: "2026-06-02T00:00:00.000Z",
     });
-    mocks.getTranslationSettings.mockResolvedValue({
-      webllmEnabled: true,
-      preferredWebllmModel: "gemini-nano",
-      webllmAutoWarmup: false,
-    });
+    mocks.getTranslationSettings.mockResolvedValue(
+      createTranslationSettings({
+        model: "gemini-nano",
+      }),
+    );
 
     const status = await getWebLlmProviderTaskRunner()({
       task: "provider.get-status",

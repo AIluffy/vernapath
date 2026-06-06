@@ -95,6 +95,7 @@ describe("reset manager", () => {
           ollama: {
             enabled: false,
             transport: "http-api",
+            baseUrl: "http://127.0.0.1:11435",
             model: "custom-ollama",
           },
           webllm: {
@@ -104,9 +105,6 @@ describe("reset manager", () => {
           },
         },
       },
-      ollamaBaseUrl: "http://127.0.0.1:11435",
-      preferredOllamaModel: "custom-ollama",
-      preferredWebllmModel: "custom-webllm",
       ai: {
         ...DEFAULT_AI_SETTINGS,
         retryCount: 9,

@@ -28,17 +28,11 @@ export interface RuntimeSummary {
   nativeFirst: boolean;
   debug: boolean;
   selectedFallbackProviderId: TranslationProviderId;
-  ollamaBaseUrl: string;
   recipeCacheEnabled: boolean;
   recipeCacheTtlHours: number;
   llmRecipeAssistEnabled: boolean;
   minConfidenceForSkippingLlm: number;
   allowRecipeAutoPromote: boolean;
-  wasmNmtEnabled: boolean;
-  wasmNmtAutoInitialize: boolean;
-  webllmEnabled: boolean;
-  webllmAutoWarmup: boolean;
-  preferredWebllmModel: string;
   startupMode: StartupMode;
   currentMode: "lite" | "enhanced";
   runtimeMode: RuntimeMode;
@@ -137,17 +131,11 @@ export const RUNTIME_SUMMARY_FIELDS = [
   "nativeFirst",
   "debug",
   "selectedFallbackProviderId",
-  "ollamaBaseUrl",
   "recipeCacheEnabled",
   "recipeCacheTtlHours",
   "llmRecipeAssistEnabled",
   "minConfidenceForSkippingLlm",
   "allowRecipeAutoPromote",
-  "wasmNmtEnabled",
-  "wasmNmtAutoInitialize",
-  "webllmEnabled",
-  "webllmAutoWarmup",
-  "preferredWebllmModel",
   "startupMode",
   "currentMode",
   "runtimeMode",

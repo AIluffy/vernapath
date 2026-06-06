@@ -11,18 +11,17 @@ const mocks = vi.hoisted(() => ({
   setDefaultTargetLanguage: vi.fn(),
   setLightweightMode: vi.fn(),
   setNativeFirst: vi.fn(),
-  setOllamaBaseUrl: vi.fn(),
   setPerformanceTracingEnabled: vi.fn(),
-  setPreferredWebllmModel: vi.fn(),
+  setProviderBaseUrl: vi.fn(),
+  setProviderEnabled: vi.fn(),
+  setProviderModel: vi.fn(),
+  setFallbackProviderConfigField: vi.fn(),
   setRecipeCacheEnabled: vi.fn(),
   setRecipeCacheTtlHours: vi.fn(),
   setRuntimeMode: vi.fn(),
   setSelectedFallbackProvider: vi.fn(),
   setStartupMode: vi.fn(),
-  setWasmNmtAutoInitialize: vi.fn(),
-  setWasmNmtEnabled: vi.fn(),
-  setWebllmAutoWarmup: vi.fn(),
-  setWebllmEnabled: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
 }));
 
 vi.mock("~/lib/platform/browser/tabs", () => ({
@@ -67,14 +66,13 @@ vi.mock("~/lib/domains/settings/store", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
   getTranslationSettings: mocks.getTranslationSettings,
-  setOllamaBaseUrl: mocks.setOllamaBaseUrl,
-  setPreferredWebllmModel: mocks.setPreferredWebllmModel,
+  setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
+  setProviderBaseUrl: mocks.setProviderBaseUrl,
+  setProviderEnabled: mocks.setProviderEnabled,
+  setProviderModel: mocks.setProviderModel,
   setSelectedFallbackProvider: mocks.setSelectedFallbackProvider,
-  setWasmNmtAutoInitialize: mocks.setWasmNmtAutoInitialize,
-  setWasmNmtEnabled: mocks.setWasmNmtEnabled,
-  setWebllmAutoWarmup: mocks.setWebllmAutoWarmup,
-  setWebllmEnabled: mocks.setWebllmEnabled,
 }));
 
 vi.mock("~/lib/platform/storage/state", () => ({
@@ -113,10 +111,22 @@ describe("runtime connect actions", () => {
       },
     });
     mocks.getTranslationSettings.mockResolvedValue({
-      preferredWebllmModel: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
-      webllmEnabled: false,
-      webllmAutoWarmup: false,
+      fallbackTranslation: {
+        providerConfigs: {
+          webllm: {
+            enabled: false,
+            loadPolicy: "manual",
+            model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+          },
+        },
+        selection: {
+          selectedProviderId: "webllm",
+        },
+      },
     });
+    mocks.getProviderSettingsEntry.mockImplementation(
+      (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
+    );
     mocks.requestOffscreenTask.mockResolvedValue({
       task: "execution.provider-task",
       providerId: "webllm",

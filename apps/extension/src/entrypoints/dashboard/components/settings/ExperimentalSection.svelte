@@ -41,7 +41,6 @@
     onRefreshAiProviderHealth?: (providerId: string) => void | Promise<void>;
     onClearAiProviderApiKey?: (providerId: string) => void | Promise<void>;
     onRemoveAiCustomProvider?: (providerId: string) => void | Promise<void>;
-    onOllamaAutoDetectChange?: (value: boolean) => void | Promise<void>;
     onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
     onRecipeCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -87,7 +86,6 @@
     onRefreshAiProviderHealth,
     onClearAiProviderApiKey,
     onRemoveAiCustomProvider,
-    onOllamaAutoDetectChange,
     onStartupModeChange,
     onCacheEnabledChange,
     onRecipeCacheEnabledChange,
@@ -132,7 +130,6 @@
     {onRefreshAiProviderHealth}
     {onClearAiProviderApiKey}
     {onRemoveAiCustomProvider}
-    {onOllamaAutoDetectChange}
   />
 {:else if variant === "cache" && cacheValue}
   <CacheExperimentalSection

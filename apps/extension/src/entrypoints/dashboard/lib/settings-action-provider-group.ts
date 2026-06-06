@@ -125,10 +125,5 @@ export function createProvidersSettingsActionGroup({
       actions.removeAiCustomProviderAction,
       (providerId) => `${providerId} removed.`,
     ),
-    onOllamaAutoDetectChange: bindAction(
-      "Ollama auto detect",
-      actions.saveOllamaAutoDetectValue,
-      "Ollama auto detect updated.",
-    ),
   };
 }

@@ -127,11 +127,7 @@ export function createWebLlmConnectionModel(
 
   const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.webllm;
   const selectedModel =
-    providerConfig?.model ||
-    summary.settings.preferredWebllmModel ||
-    runtimeLoad?.model ||
-    summary.runtime.webllmRuntimeState?.model ||
-    "";
+    providerConfig?.model || runtimeLoad?.model || summary.runtime.webllmRuntimeState?.model || "";
   const runtimeModel = runtimeLoad?.runtimeModel || summary.runtime.webllmRuntimeState?.model || "";
   const cachedModels = summary.webllmCachedModels;
   const cachedModelSet = new Set(cachedModels);

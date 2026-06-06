@@ -4,7 +4,11 @@ import {
   createWasmNmtRuntimeLoadModel,
   createWebLlmRuntimeLoadModel,
 } from "~/lib/support/observability/runtime-load-models";
-import { GEMINI_NANO_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
+import {
+  DEFAULT_WEBLLM_MODEL,
+  GEMINI_NANO_WEBLLM_MODEL,
+} from "~/lib/domains/translation/provider-definitions";
+import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import type { AppSettingsSummary } from "./app-settings-summary";
 import type {
   BuildSettingsPageModelOptions,
@@ -16,8 +20,9 @@ import type {
 function getConfiguredFallbackWebLlmModel(summary: AppSettingsSummary): string {
   const modelField = summary.fallbackProviderConfigFields.find((field) => field.key === "model");
   const configuredModel = typeof modelField?.value === "string" ? modelField.value.trim() : "";
+  const providerConfig = getFallbackProviderConfig(summary.settings.fallbackTranslation, "webllm");
 
-  return configuredModel || summary.settings.preferredWebllmModel || "";
+  return configuredModel || providerConfig.model || DEFAULT_WEBLLM_MODEL;
 }
 
 export function createWebLlmFallbackModelLoad(
@@ -101,13 +106,14 @@ export function createWebLlmSettingsModel(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
 ): WebLlmSettingsModel {
-  const model = summary.settings.preferredWebllmModel || "";
+  const providerConfig = getFallbackProviderConfig(summary.settings.fallbackTranslation, "webllm");
+  const model = providerConfig.model || DEFAULT_WEBLLM_MODEL;
 
   return {
-    enabled: summary.settings.webllmEnabled,
+    enabled: providerConfig.enabled !== false,
     selectedAsFallback:
       summary.settings.fallbackTranslation.selection.selectedProviderId === "webllm",
-    autoWarmup: summary.settings.webllmAutoWarmup,
+    autoWarmup: providerConfig.loadPolicy === "eager",
     model,
     modelOptions: resolveWebLlmModelOptions(model, options),
     state: summary.runtime.webllmRuntimeState ?? createWebLlmSettingsRuntimeStateFallback(model),

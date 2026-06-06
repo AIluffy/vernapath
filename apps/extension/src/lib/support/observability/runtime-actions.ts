@@ -33,15 +33,15 @@ import {
   type StartupMode,
 } from "~/lib/domains/settings/store";
 import {
+  getProviderSettingsEntry,
   getTranslationSettings,
-  setOllamaBaseUrl,
-  setPreferredWebllmModel,
+  setFallbackProviderConfigField,
+  setProviderBaseUrl,
+  setProviderEnabled,
+  setProviderModel,
   setSelectedFallbackProvider,
-  setWasmNmtAutoInitialize,
-  setWasmNmtEnabled,
-  setWebllmAutoWarmup,
-  setWebllmEnabled,
 } from "~/lib/domains/translation/settings-store";
+import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import { setLightweightMode } from "~/lib/platform/storage/state";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { TranslationProviderContext } from "~/lib/domains/translation-runtime/index.js";
@@ -174,7 +174,7 @@ export async function saveSelectedFallbackProvider(
 
 export async function saveOllamaBaseUrl(ollamaBaseUrl: string): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setOllamaBaseUrl(ollamaBaseUrl);
+    await setProviderBaseUrl("ollama", ollamaBaseUrl);
   });
 }
 
@@ -218,7 +218,7 @@ export async function saveAllowRecipeAutoPromote(
 
 export async function saveWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setWasmNmtEnabled(wasmNmtEnabled);
+    await setProviderEnabled("wasm-nmt", wasmNmtEnabled);
   });
 }
 
@@ -226,19 +226,27 @@ export async function saveWasmNmtAutoInitialize(
   wasmNmtAutoInitialize: boolean,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
+    await setFallbackProviderConfigField(
+      "wasm-nmt",
+      "loadPolicy",
+      wasmNmtAutoInitialize ? "eager" : "on-select",
+    );
   });
 }
 
 export async function saveWebllmEnabled(webllmEnabled: boolean): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setWebllmEnabled(webllmEnabled);
+    await setProviderEnabled("webllm", webllmEnabled);
   });
 }
 
 export async function saveWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setWebllmAutoWarmup(webllmAutoWarmup);
+    await setFallbackProviderConfigField(
+      "webllm",
+      "loadPolicy",
+      webllmAutoWarmup ? "eager" : "manual",
+    );
   });
 }
 
@@ -246,7 +254,7 @@ export async function savePreferredWebllmModel(
   preferredWebllmModel: string,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setPreferredWebllmModel(preferredWebllmModel);
+    await setProviderModel("webllm", preferredWebllmModel);
   });
 }
 
@@ -255,15 +263,16 @@ export async function switchPreferredWebllmModel(
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     const settings = await getTranslationSettings();
+    const webllmConfig = getProviderSettingsEntry(settings, "webllm");
     const { ensureWebLlmInitialized, unloadWebLlmRuntime } = await loadWebLlmRuntime();
-    await unloadWebLlmRuntime(settings.preferredWebllmModel);
-    await setPreferredWebllmModel(preferredWebllmModel);
+    await unloadWebLlmRuntime(webllmConfig.model ?? DEFAULT_WEBLLM_MODEL);
+    await setProviderModel("webllm", preferredWebllmModel);
 
-    if (!settings.webllmEnabled) {
+    if (webllmConfig.enabled === false) {
       return;
     }
 
-    if (settings.webllmAutoWarmup) {
+    if (webllmConfig.loadPolicy === "eager") {
       await ensureWebLlmInitialized(preferredWebllmModel);
       return;
     }
@@ -382,8 +391,9 @@ export async function retryWebLlm(): Promise<RuntimeSummary> {
 export async function cancelWebLlm(): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     const settings = await getTranslationSettings();
+    const webllmConfig = getProviderSettingsEntry(settings, "webllm");
     const { unloadWebLlmRuntime } = await loadWebLlmRuntime();
-    await unloadWebLlmRuntime(settings.preferredWebllmModel);
+    await unloadWebLlmRuntime(webllmConfig.model ?? DEFAULT_WEBLLM_MODEL);
   });
 }
 

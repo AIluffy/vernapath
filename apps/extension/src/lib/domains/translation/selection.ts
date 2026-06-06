@@ -183,12 +183,18 @@ export function normalizeFallbackTranslationSettings(
   const providerConfigs = fromEntries(
     getRuntimeTranslationProviderIds().map(
       (providerId): [TranslationProviderId, TranslationProviderUserConfig] => {
-        const config = normalizeProviderConfig(providerId, settings?.providerConfigs?.[providerId]);
+        const storedProviderConfig = settings?.providerConfigs?.[providerId];
+        const config = normalizeProviderConfig(providerId, storedProviderConfig);
         return [
           providerId,
           {
             ...config,
-            enabled: providerId === selection.selectedProviderId ? config.enabled !== false : false,
+            enabled:
+              typeof storedProviderConfig?.enabled === "boolean"
+                ? config.enabled
+                : providerId === selection.selectedProviderId
+                  ? config.enabled !== false
+                  : false,
           },
         ];
       },

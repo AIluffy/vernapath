@@ -5,6 +5,7 @@ import { formatRuntimeError } from "./error-display";
 import type { ErrorDisplaySource } from "./error-display";
 import type { StatusTone } from "./status-display";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
+import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import type {
   BasicSettingsModel,
   CacheExperimentalModel,
@@ -398,6 +399,8 @@ export function createCacheExperimentalModel(
   summary: AppSettingsSummary,
   startupBehaviorOptions: SearchableSelectOption[],
 ): CacheExperimentalModel {
+  const wasmNmtConfig = getFallbackProviderConfig(summary.settings.fallbackTranslation, "wasm-nmt");
+
   return {
     startupMode: summary.settings.startupMode,
     startupBehaviorOptions,
@@ -412,7 +415,7 @@ export function createCacheExperimentalModel(
     recipeCacheTtlHours: summary.settings.recipeCacheTtlHours,
     maxCacheEntries: summary.settings.maxCacheEntries,
     ollamaHealthCheckIntervalMinutes: summary.settings.ollamaHealthCheckIntervalMinutes,
-    wasmNmtEnabled: summary.settings.wasmNmtEnabled,
-    wasmNmtAutoInitialize: summary.settings.wasmNmtAutoInitialize,
+    wasmNmtEnabled: wasmNmtConfig.enabled !== false,
+    wasmNmtAutoInitialize: wasmNmtConfig.loadPolicy === "eager",
   };
 }

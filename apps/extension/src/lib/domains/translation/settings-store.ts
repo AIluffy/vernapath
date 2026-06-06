@@ -1,4 +1,8 @@
-import { getSettingsDocument, updateSettingsDocument } from "~/lib/domains/settings/document-store";
+import {
+  getSettingsDocument,
+  updateSettingsDocument,
+  type SettingsDocument,
+} from "~/lib/domains/settings/document-store";
 import { normalizeProviderString } from "~/lib/domains/settings/index";
 import {
   createExclusiveFallbackTranslationSettings,
@@ -10,10 +14,6 @@ import {
   type TranslationProviderUserConfig,
 } from "~/lib/domains/translation/selection";
 import {
-  DEFAULT_OLLAMA_BASE_URL,
-  DEFAULT_WEBLLM_MODEL,
-} from "~/lib/domains/translation/provider-definitions";
-import {
   type TranslationProviderId,
   type TranslationTransport,
 } from "~/lib/domains/translation-runtime/index.js";
@@ -23,26 +23,10 @@ export type ProviderSettingsEntry = TranslationProviderUserConfig;
 
 export interface TranslationSettings {
   fallbackTranslation: FallbackTranslationSettings;
-  ollamaBaseUrl: string;
-  preferredOllamaModel: string;
-  ollamaAutoDetect: boolean;
-  webllmEnabled: boolean;
-  webllmAutoWarmup: boolean;
-  preferredWebllmModel: string;
-  wasmNmtEnabled: boolean;
-  wasmNmtAutoInitialize: boolean;
 }
 
 export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = {
   fallbackTranslation: DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
-  ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
-  preferredOllamaModel: "",
-  ollamaAutoDetect: true,
-  webllmEnabled: true,
-  webllmAutoWarmup: false,
-  preferredWebllmModel: DEFAULT_WEBLLM_MODEL,
-  wasmNmtEnabled: true,
-  wasmNmtAutoInitialize: false,
 };
 
 type FallbackTranslationPatch = Omit<
@@ -111,27 +95,27 @@ function normalizeProviderBaseUrl(
   return rootBaseUrl.endsWith("/api") ? rootBaseUrl.slice(0, -"/api".length) : rootBaseUrl;
 }
 
+function removeLegacyTranslationSettingsFields(document: SettingsDocument): SettingsDocument {
+  const {
+    ollamaBaseUrl: _ollamaBaseUrl,
+    preferredOllamaModel: _preferredOllamaModel,
+    ollamaAutoDetect: _ollamaAutoDetect,
+    webllmEnabled: _webllmEnabled,
+    webllmAutoWarmup: _webllmAutoWarmup,
+    preferredWebllmModel: _preferredWebllmModel,
+    wasmNmtEnabled: _wasmNmtEnabled,
+    wasmNmtAutoInitialize: _wasmNmtAutoInitialize,
+    ...nextDocument
+  } = document;
+
+  return nextDocument;
+}
+
 export function normalizeTranslationSettings(
   storedSettings: Partial<TranslationSettings> | undefined,
 ): TranslationSettings {
-  const fallbackTranslation = normalizeFallbackTranslationSettings(
-    storedSettings?.fallbackTranslation,
-  );
-  const ollamaConfig = getFallbackProviderConfig(fallbackTranslation, "ollama");
-  const webllmConfig = getFallbackProviderConfig(fallbackTranslation, "webllm");
-  const wasmNmtConfig = getFallbackProviderConfig(fallbackTranslation, "wasm-nmt");
-
   return {
-    ...DEFAULT_TRANSLATION_SETTINGS,
-    ...storedSettings,
-    fallbackTranslation,
-    ollamaBaseUrl: ollamaConfig.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
-    preferredOllamaModel: ollamaConfig.model ?? "",
-    webllmEnabled: webllmConfig.enabled !== false,
-    webllmAutoWarmup: webllmConfig.loadPolicy === "eager",
-    preferredWebllmModel: webllmConfig.model ?? DEFAULT_WEBLLM_MODEL,
-    wasmNmtEnabled: wasmNmtConfig.enabled !== false,
-    wasmNmtAutoInitialize: wasmNmtConfig.loadPolicy === "eager",
+    fallbackTranslation: normalizeFallbackTranslationSettings(storedSettings?.fallbackTranslation),
   };
 }
 
@@ -139,11 +123,9 @@ export async function getTranslationSettings(): Promise<TranslationSettings> {
   return normalizeTranslationSettings(await getSettingsDocument());
 }
 
-async function updateTranslationSettings(
-  patch: Partial<Omit<TranslationSettings, "fallbackTranslation">> & {
-    fallbackTranslation?: FallbackTranslationPatch;
-  },
-): Promise<TranslationSettings> {
+async function updateTranslationSettings(patch: {
+  fallbackTranslation?: FallbackTranslationPatch;
+}): Promise<TranslationSettings> {
   return updateSettingsDocument((document) => {
     const currentSettings = normalizeTranslationSettings(document);
     const nextSettings = normalizeTranslationSettings({
@@ -157,7 +139,7 @@ async function updateTranslationSettings(
 
     return {
       settings: {
-        ...document,
+        ...removeLegacyTranslationSettingsFields(document),
         ...nextSettings,
       },
       result: nextSettings,
@@ -230,112 +212,6 @@ export async function setFallbackProviderConfig(
   });
 }
 
-export async function setOllamaBaseUrl(ollamaBaseUrl: string): Promise<TranslationSettings> {
-  const normalizedBaseUrl = normalizeProviderString(ollamaBaseUrl) ?? DEFAULT_OLLAMA_BASE_URL;
-  return updateTranslationSettings({
-    ollamaBaseUrl: normalizedBaseUrl,
-    fallbackTranslation: {
-      providerConfigs: {
-        ollama: {
-          baseUrl: normalizedBaseUrl,
-        },
-      },
-    },
-  });
-}
-
-export async function setOllamaAutoDetect(ollamaAutoDetect: boolean): Promise<TranslationSettings> {
-  return updateTranslationSettings({
-    ollamaAutoDetect,
-  });
-}
-
-export async function setPreferredOllamaModel(
-  preferredOllamaModel: string,
-): Promise<TranslationSettings> {
-  const normalizedModel = normalizeProviderString(preferredOllamaModel) ?? "";
-  return updateTranslationSettings({
-    preferredOllamaModel: normalizedModel,
-    fallbackTranslation: {
-      providerConfigs: {
-        ollama: {
-          model: normalizedModel,
-        },
-      },
-    },
-  });
-}
-
-export async function setWebllmEnabled(webllmEnabled: boolean): Promise<TranslationSettings> {
-  return updateTranslationSettings({
-    webllmEnabled,
-    fallbackTranslation: {
-      providerConfigs: {
-        webllm: {
-          enabled: webllmEnabled,
-        },
-      },
-    },
-  });
-}
-
-export async function setWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<TranslationSettings> {
-  return updateTranslationSettings({
-    webllmAutoWarmup,
-    fallbackTranslation: {
-      providerConfigs: {
-        webllm: {
-          loadPolicy: webllmAutoWarmup ? "eager" : "manual",
-        },
-      },
-    },
-  });
-}
-
-export async function setPreferredWebllmModel(
-  preferredWebllmModel: string,
-): Promise<TranslationSettings> {
-  const normalizedModel = normalizeProviderString(preferredWebllmModel) ?? DEFAULT_WEBLLM_MODEL;
-  return updateTranslationSettings({
-    preferredWebllmModel: normalizedModel,
-    fallbackTranslation: {
-      providerConfigs: {
-        webllm: {
-          model: normalizedModel,
-        },
-      },
-    },
-  });
-}
-
-export async function setWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<TranslationSettings> {
-  return updateTranslationSettings({
-    wasmNmtEnabled,
-    fallbackTranslation: {
-      providerConfigs: {
-        "wasm-nmt": {
-          enabled: wasmNmtEnabled,
-        },
-      },
-    },
-  });
-}
-
-export async function setWasmNmtAutoInitialize(
-  wasmNmtAutoInitialize: boolean,
-): Promise<TranslationSettings> {
-  return updateTranslationSettings({
-    wasmNmtAutoInitialize,
-    fallbackTranslation: {
-      providerConfigs: {
-        "wasm-nmt": {
-          loadPolicy: wasmNmtAutoInitialize ? "eager" : "on-select",
-        },
-      },
-    },
-  });
-}
-
 export async function setProviderEnabled(
   providerId: TranslationProviderId,
   enabled: boolean,
@@ -360,11 +236,6 @@ export async function setProviderBaseUrl(
 ): Promise<TranslationSettings> {
   const normalizedBaseUrl = normalizeProviderBaseUrl(providerId, baseUrl);
   return updateTranslationSettings({
-    ...(providerId === "ollama"
-      ? {
-          ollamaBaseUrl: normalizedBaseUrl ?? DEFAULT_OLLAMA_BASE_URL,
-        }
-      : {}),
     fallbackTranslation: {
       providerConfigs: {
         [providerId]: {
@@ -390,15 +261,6 @@ export async function setProviderModel(
 ): Promise<TranslationSettings> {
   const normalizedModel = normalizeProviderString(model);
   return updateTranslationSettings({
-    ...(providerId === "ollama"
-      ? {
-          preferredOllamaModel: normalizedModel ?? "",
-        }
-      : providerId === "webllm"
-        ? {
-            preferredWebllmModel: normalizedModel ?? DEFAULT_WEBLLM_MODEL,
-          }
-        : {}),
     fallbackTranslation: {
       providerConfigs: {
         [providerId]: {
@@ -432,15 +294,6 @@ export async function setFallbackProviderConfigField(
     case "model": {
       const normalizedModel = normalizeProviderString(String(value));
       return updateTranslationSettings({
-        ...(providerId === "ollama"
-          ? {
-              preferredOllamaModel: normalizedModel ?? "",
-            }
-          : providerId === "webllm"
-            ? {
-                preferredWebllmModel: normalizedModel ?? DEFAULT_WEBLLM_MODEL,
-              }
-            : {}),
         fallbackTranslation: {
           selection: {
             selectedModel: normalizedModel,

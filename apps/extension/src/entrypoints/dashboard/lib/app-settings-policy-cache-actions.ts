@@ -26,14 +26,10 @@ import {
 import {
   getProviderSettingsEntry,
   getTranslationSettings,
-  setOllamaAutoDetect,
-  setOllamaBaseUrl,
-  setPreferredOllamaModel,
+  setFallbackProviderConfigField,
+  setProviderBaseUrl,
+  setProviderEnabled,
   setProviderModel,
-  setWasmNmtAutoInitialize,
-  setWasmNmtEnabled,
-  setWebllmAutoWarmup,
-  setWebllmEnabled,
 } from "~/lib/domains/translation/settings-store";
 import { switchPreferredWebllmModel } from "~/lib/support/observability/runtime-actions";
 import type { AppSettingsSummary } from "./app-settings-types";
@@ -145,13 +141,17 @@ export async function saveWebllmAutoWarmupValue(
   webllmAutoWarmup: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setWebllmAutoWarmup(webllmAutoWarmup);
+    await setFallbackProviderConfigField(
+      "webllm",
+      "loadPolicy",
+      webllmAutoWarmup ? "eager" : "manual",
+    );
   });
 }
 
 export async function saveWebllmEnabledValue(webllmEnabled: boolean): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setWebllmEnabled(webllmEnabled);
+    await setProviderEnabled("webllm", webllmEnabled);
   });
 }
 
@@ -159,7 +159,7 @@ export async function saveWasmNmtEnabledValue(
   wasmNmtEnabled: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setWasmNmtEnabled(wasmNmtEnabled);
+    await setProviderEnabled("wasm-nmt", wasmNmtEnabled);
   });
 }
 
@@ -167,7 +167,11 @@ export async function saveWasmNmtAutoInitializeValue(
   wasmNmtAutoInitialize: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setWasmNmtAutoInitialize(wasmNmtAutoInitialize);
+    await setFallbackProviderConfigField(
+      "wasm-nmt",
+      "loadPolicy",
+      wasmNmtAutoInitialize ? "eager" : "on-select",
+    );
   });
 }
 
@@ -204,15 +208,7 @@ export async function saveOllamaBaseUrlAndPort(
   port: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setOllamaBaseUrl(buildOllamaBaseUrl(baseUrl, port));
-  });
-}
-
-export async function saveOllamaAutoDetectValue(
-  ollamaAutoDetect: boolean,
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setOllamaAutoDetect(ollamaAutoDetect);
+    await setProviderBaseUrl("ollama", buildOllamaBaseUrl(baseUrl, port));
   });
 }
 
@@ -220,7 +216,7 @@ export async function savePreferredOllamaModelValue(
   preferredOllamaModel: string,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setPreferredOllamaModel(preferredOllamaModel);
+    await setProviderModel("ollama", preferredOllamaModel);
   });
 }
 
@@ -281,7 +277,7 @@ export async function refreshLocalServerModels(
       );
       const preferredModel = ollamaSettings.model || inspection.detectedModel;
       if (preferredModel) {
-        await setPreferredOllamaModel(preferredModel);
+        await setProviderModel("ollama", preferredModel);
       }
       return;
     }

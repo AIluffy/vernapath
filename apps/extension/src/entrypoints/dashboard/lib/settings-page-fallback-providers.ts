@@ -31,7 +31,7 @@ function createProviderWebLlmModelLoad(
   const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.webllm;
   return createWebLlmRuntimeLoadModel({
     selectedProviderId: "webllm",
-    model: providerConfig?.model || summary.settings.preferredWebllmModel,
+    model: providerConfig?.model,
     runtimeState: summary.runtime.webllmRuntimeState,
     cachedModels: summary.webllmCachedModels,
     fallbackState: "checking",

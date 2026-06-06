@@ -16,7 +16,10 @@ import type {
   AiTranslateInput,
   AiTranslateResult,
 } from "~/lib/domains/ai/types";
-import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
+import {
+  getProviderSettingsEntry,
+  getTranslationSettings,
+} from "~/lib/domains/translation/settings-store";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { createLogger } from "~/lib/support/shared/logger";
 
@@ -31,15 +34,16 @@ interface ResolvedOllamaConfig {
 }
 
 async function getOllamaTranslationSettings(): Promise<{
-  ollamaBaseUrl: string;
-  preferredOllamaModel: string;
+  baseUrl: string;
+  model: string;
   contextWindow?: number;
 }> {
   const settings = await getTranslationSettings();
+  const providerConfig = getProviderSettingsEntry(settings, "ollama");
   return {
-    ollamaBaseUrl: settings.ollamaBaseUrl,
-    preferredOllamaModel: settings.preferredOllamaModel,
-    contextWindow: settings.fallbackTranslation?.providerConfigs?.ollama?.contextWindow,
+    baseUrl: providerConfig.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
+    model: providerConfig.model ?? "",
+    contextWindow: providerConfig.contextWindow,
   };
 }
 
@@ -497,8 +501,8 @@ async function getResolvedConfig(
   overrides: AiProviderExecutionContext = {},
 ): Promise<ResolvedOllamaConfig> {
   const settings = await getOllamaTranslationSettings();
-  const baseUrl = normalizeOllamaRootBaseUrl(overrides.baseUrl ?? settings.ollamaBaseUrl);
-  const configuredModel = overrides.model || settings.preferredOllamaModel || "";
+  const baseUrl = normalizeOllamaRootBaseUrl(overrides.baseUrl ?? settings.baseUrl);
+  const configuredModel = overrides.model || settings.model || "";
   const modelId = configuredModel || (await getFirstModelId(baseUrl)) || "";
   const contextWindow = normalizeOllamaContextWindow(
     overrides.contextWindow ?? settings.contextWindow,

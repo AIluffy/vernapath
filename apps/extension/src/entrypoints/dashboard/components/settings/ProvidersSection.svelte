@@ -29,7 +29,6 @@
     onRefreshAiProviderHealth?: (providerId: string) => void | Promise<void>;
     onClearAiProviderApiKey?: (providerId: string) => void | Promise<void>;
     onRemoveAiCustomProvider?: (providerId: string) => void | Promise<void>;
-    onOllamaAutoDetectChange?: (value: boolean) => void | Promise<void>;
   }
 
   let {
@@ -58,7 +57,6 @@
     onRefreshAiProviderHealth,
     onClearAiProviderApiKey,
     onRemoveAiCustomProvider,
-    onOllamaAutoDetectChange,
   }: Props = $props();
 </script>
 
@@ -89,5 +87,4 @@
   {onRefreshAiProviderHealth}
   {onClearAiProviderApiKey}
   {onRemoveAiCustomProvider}
-  {onOllamaAutoDetectChange}
 />

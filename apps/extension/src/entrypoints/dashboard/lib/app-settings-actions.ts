@@ -51,7 +51,6 @@ export {
   saveMaxRecentLogsValue,
   saveMinConfidenceValue,
   saveNativeFirstEnabled,
-  saveOllamaAutoDetectValue,
   saveOllamaHealthCheckIntervalValue,
   savePerformanceTracingEnabledValue,
   savePreferredWebllmModelValue,

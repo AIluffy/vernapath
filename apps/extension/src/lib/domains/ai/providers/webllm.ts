@@ -11,12 +11,14 @@ import type {
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
 import {
+  DEFAULT_WEBLLM_MODEL,
   DEFAULT_WEBLLM_TRANSLATION_PROMPT,
   GEMINI_NANO_WEBLLM_MODEL,
 } from "~/lib/domains/translation/provider-definitions";
 import {
+  getProviderSettingsEntry,
   getTranslationSettings,
-  setPreferredWebllmModel,
+  setProviderModel,
 } from "~/lib/domains/translation/settings-store";
 import { createTranslationSystemPrompt, createTranslationUserMessage } from "./translation-prompt";
 
@@ -30,11 +32,17 @@ let webLlmOffscreenHostModulePromise: Promise<WebLlmOffscreenHostModule> | undef
 let browserAiGeminiNanoRuntimeModulePromise: Promise<BrowserAiGeminiNanoRuntimeModule> | undefined;
 
 async function getWebLlmTranslationSettings() {
-  return getTranslationSettings();
+  const settings = await getTranslationSettings();
+  const providerConfig = getProviderSettingsEntry(settings, "webllm");
+  return {
+    enabled: providerConfig.enabled !== false,
+    model: providerConfig.model ?? DEFAULT_WEBLLM_MODEL,
+    autoWarmup: providerConfig.loadPolicy === "eager",
+  };
 }
 
 async function setPreferredWebLlmModelSetting(model: string): Promise<void> {
-  await setPreferredWebllmModel(model);
+  await setProviderModel("webllm", model);
 }
 
 function loadWebLlmRuntime(): Promise<WebLlmRuntimeModule> {
@@ -168,8 +176,8 @@ async function persistWebLlmProviderState(
 async function resolveWebLlmConfig(input: AiProviderExecutionContext = {}) {
   const settings = await getWebLlmTranslationSettings();
   return {
-    enabled: settings.webllmEnabled,
-    model: input.model ?? settings.preferredWebllmModel,
+    enabled: settings.enabled,
+    model: input.model ?? settings.model,
   };
 }
 
@@ -408,7 +416,7 @@ export const webLlmAiProvider: AiProvider & {
       }
       await setPreferredWebLlmModelSetting(newModelId);
 
-      if ((await getWebLlmTranslationSettings()).webllmAutoWarmup) {
+      if ((await getWebLlmTranslationSettings()).autoWarmup) {
         await this.ensureReady?.({ ...input, model: newModelId });
         return;
       }
@@ -425,7 +433,7 @@ export const webLlmAiProvider: AiProvider & {
     }
     await setPreferredWebLlmModelSetting(newModelId);
 
-    if ((await getWebLlmTranslationSettings()).webllmAutoWarmup) {
+    if ((await getWebLlmTranslationSettings()).autoWarmup) {
       await this.ensureReady?.({ ...input, model: newModelId });
       return;
     }

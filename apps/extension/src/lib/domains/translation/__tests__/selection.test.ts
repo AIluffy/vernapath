@@ -51,6 +51,30 @@ describe("fallback translation selection", () => {
     expect(next.providerConfigs.webllm?.enabled).toBe(false);
   });
 
+  it("preserves explicit provider enabled values during normalization", () => {
+    const settings = normalizeFallbackTranslationSettings({
+      selection: {
+        selectedProviderId: "ollama",
+      },
+      providerConfigs: {
+        ollama: {
+          enabled: true,
+        },
+        webllm: {
+          enabled: true,
+        },
+        "wasm-nmt": {
+          enabled: false,
+        },
+      },
+    });
+
+    expect(settings.selection.selectedProviderId).toBe("ollama");
+    expect(settings.providerConfigs.ollama?.enabled).toBe(true);
+    expect(settings.providerConfigs.webllm?.enabled).toBe(true);
+    expect(settings.providerConfigs["wasm-nmt"]?.enabled).toBe(false);
+  });
+
   it("can exclusively enable a public free provider without enabling the other fallback providers", () => {
     const current = createDefaultFallbackTranslationSettings();
     const next = createExclusiveFallbackTranslationSettings(current, "google-translate-free");

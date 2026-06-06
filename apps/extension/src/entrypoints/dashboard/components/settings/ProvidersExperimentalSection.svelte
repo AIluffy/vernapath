@@ -3,7 +3,6 @@
   import type { ProvidersExperimentalModel } from "../../lib/settings-page-model";
   import AiCatalogProvidersSection from "./AiCatalogProvidersSection.svelte";
   import AiGatewaySettingsSection from "./AiGatewaySettingsSection.svelte";
-  import ProviderDetailsSection from "./ProviderDetailsSection.svelte";
   import ProviderRouteStatusSection from "./ProviderRouteStatusSection.svelte";
   import SelectedProviderStatusSection from "./SelectedProviderStatusSection.svelte";
 
@@ -33,7 +32,6 @@
     onRefreshAiProviderHealth?: (providerId: string) => void | Promise<void>;
     onClearAiProviderApiKey?: (providerId: string) => void | Promise<void>;
     onRemoveAiCustomProvider?: (providerId: string) => void | Promise<void>;
-    onOllamaAutoDetectChange?: (value: boolean) => void | Promise<void>;
   }
 
   let {
@@ -62,7 +60,6 @@
     onRefreshAiProviderHealth,
     onClearAiProviderApiKey,
     onRemoveAiCustomProvider,
-    onOllamaAutoDetectChange,
   }: Props = $props();
 </script>
 
@@ -105,5 +102,3 @@
   {onClearAiProviderApiKey}
   {onRemoveAiCustomProvider}
 />
-
-<ProviderDetailsSection {value} {onOllamaAutoDetectChange} />

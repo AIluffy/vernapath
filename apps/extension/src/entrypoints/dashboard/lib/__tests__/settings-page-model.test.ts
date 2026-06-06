@@ -49,7 +49,7 @@ describe("settings page model", () => {
             contextWindow: 8192,
           },
           webllm: {
-            enabled: false,
+            enabled: true,
             transport: "browser-direct",
             model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
             loadPolicy: "manual",
@@ -67,7 +67,7 @@ describe("settings page model", () => {
             model: "gpt-4.1-mini",
           },
           "wasm-nmt": {
-            enabled: false,
+            enabled: true,
             transport: "local-runtime",
             loadPolicy: "on-select",
             registryUrl: "https://example.com/index.json",
@@ -81,14 +81,9 @@ describe("settings page model", () => {
       cacheEnabled: true,
       recipeCacheEnabled: true,
       translationCacheEnabled: true,
-      webllmEnabled: true,
-      webllmAutoWarmup: false,
-      preferredWebllmModel: "SmolLM2-360M-Instruct-q4f16_1-MLC",
       recipeCacheTtlHours: 168,
       maxCacheEntries: 200,
       ollamaHealthCheckIntervalMinutes: 5,
-      wasmNmtEnabled: true,
-      wasmNmtAutoInitialize: false,
       ai: {
         customProviders: {
           mygateway: {
@@ -1887,6 +1882,7 @@ describe("settings page model", () => {
         ...summary.settings,
         autoFallback: false,
         fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
           selection: {
             selectedProviderId: "deepl",
           },
@@ -1959,6 +1955,7 @@ describe("settings page model", () => {
         settings: {
           ...summary.settings,
           fallbackTranslation: {
+            ...summary.settings.fallbackTranslation,
             selection: {
               selectedProviderId: "webllm",
             },
@@ -2016,6 +2013,7 @@ describe("settings page model", () => {
       settings: {
         ...summary.settings,
         fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
           selection: {
             selectedProviderId: "webllm",
           },
@@ -2072,6 +2070,7 @@ describe("settings page model", () => {
       settings: {
         ...summary.settings,
         fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
           selection: {
             selectedProviderId: "webllm",
           },
@@ -2127,6 +2126,7 @@ describe("settings page model", () => {
         ...summary.settings,
         defaultTargetLanguage: "zh-CN",
         fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
           selection: {
             selectedProviderId: "wasm-nmt",
           },
@@ -2181,6 +2181,7 @@ describe("settings page model", () => {
         ...summary.settings,
         defaultTargetLanguage: "zh-CN",
         fallbackTranslation: {
+          ...summary.settings.fallbackTranslation,
           selection: {
             selectedProviderId: "wasm-nmt",
           },

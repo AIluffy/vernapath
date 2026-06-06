@@ -349,8 +349,6 @@ async function resolveRuntimeSummaryField(
       return (await context.settings()).debug;
     case "selectedFallbackProviderId":
       return context.selectedFallbackProviderId();
-    case "ollamaBaseUrl":
-      return (await context.settings()).ollamaBaseUrl;
     case "recipeCacheEnabled":
       return (await context.settings()).recipeCacheEnabled;
     case "recipeCacheTtlHours":
@@ -361,16 +359,6 @@ async function resolveRuntimeSummaryField(
       return (await context.settings()).minConfidenceForSkippingLlm;
     case "allowRecipeAutoPromote":
       return (await context.settings()).allowRecipeAutoPromote;
-    case "wasmNmtEnabled":
-      return (await context.settings()).wasmNmtEnabled;
-    case "wasmNmtAutoInitialize":
-      return (await context.settings()).wasmNmtAutoInitialize;
-    case "webllmEnabled":
-      return (await context.settings()).webllmEnabled;
-    case "webllmAutoWarmup":
-      return (await context.settings()).webllmAutoWarmup;
-    case "preferredWebllmModel":
-      return (await context.settings()).preferredWebllmModel;
     case "startupMode":
       return (await context.settings()).startupMode;
     case "currentMode":

@@ -22,7 +22,20 @@ const mocks = vi.hoisted(() => ({
 vi.mock("~/lib/domains/settings/store", () => ({
   getProviderSettingsEntry: () => ({}),
   getSettings: async () => ({}),
-  setPreferredWebllmModel: async () => {},
+  setProviderModel: async () => {},
+}));
+
+vi.mock("~/lib/domains/translation/settings-store", () => ({
+  getProviderSettingsEntry: () => ({}),
+  getTranslationSettings: async () => ({
+    fallbackTranslation: {
+      providerConfigs: {},
+      selection: {
+        selectedProviderId: "webllm",
+      },
+    },
+  }),
+  setProviderModel: async () => {},
 }));
 
 vi.mock("~/lib/domains/ai/runtime/webllm-runtime", () => ({

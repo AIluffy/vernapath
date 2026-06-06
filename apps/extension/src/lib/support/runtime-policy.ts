@@ -10,6 +10,7 @@ import {
   getFallbackProviderConfig,
   getFallbackProviderPriority,
 } from "~/lib/domains/translation/selection";
+import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/translation/provider-definitions";
 import type {
   TranslationProviderId,
   TranslationTransport,
@@ -129,20 +130,20 @@ export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedR
       ai: settings.ai,
       fallbackProviderConfigs: settings.fallbackTranslation.providerConfigs,
       ollama: {
-        baseUrl: settings.ollamaBaseUrl,
-        preferredModel: settings.preferredOllamaModel,
-        autoDetect: settings.ollamaAutoDetect,
+        baseUrl: ollamaConfig.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
+        preferredModel: ollamaConfig.model ?? "",
+        autoDetect: true,
         transport: ollamaConfig.transport,
       },
       webllm: {
-        enabled: settings.webllmEnabled,
-        autoWarmup: settings.webllmAutoWarmup,
-        preferredModel: settings.preferredWebllmModel,
+        enabled: webllmConfig.enabled !== false,
+        autoWarmup: webllmConfig.loadPolicy === "eager",
+        preferredModel: webllmConfig.model ?? "",
         transport: webllmConfig.transport,
       },
       wasmNmt: {
-        enabled: settings.wasmNmtEnabled,
-        autoInitialize: settings.wasmNmtAutoInitialize,
+        enabled: wasmNmtConfig.enabled !== false,
+        autoInitialize: wasmNmtConfig.loadPolicy === "eager",
         transport: wasmNmtConfig.transport,
       },
     },

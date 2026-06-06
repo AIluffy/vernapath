@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   getProviderSettingsEntry: vi.fn(),
   setFallbackProviderConfigField: vi.fn(),
   setExclusiveFallbackProvider: vi.fn(),
+  setProviderBaseUrl: vi.fn(),
+  setProviderContextWindow: vi.fn(),
+  setProviderEnabled: vi.fn(),
+  setProviderModel: vi.fn(),
+  setProviderTransport: vi.fn(),
   getRuntimeSummary: vi.fn(),
   inferTranslationProviderDefinition: vi.fn(),
   getRegisteredTranslationProviders: vi.fn(),
@@ -169,20 +174,13 @@ vi.mock("~/lib/domains/translation/settings-store", () => ({
   getTranslationSettings: mocks.getTranslationSettings,
   setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
   setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
-  setOllamaAutoDetect: vi.fn(),
-  setOllamaBaseUrl: vi.fn(),
-  setPreferredOllamaModel: vi.fn(),
-  setProviderBaseUrl: vi.fn(),
-  setProviderContextWindow: vi.fn(),
-  setProviderEnabled: vi.fn(),
-  setProviderModel: vi.fn(),
-  setProviderTransport: vi.fn(),
+  setProviderBaseUrl: mocks.setProviderBaseUrl,
+  setProviderContextWindow: mocks.setProviderContextWindow,
+  setProviderEnabled: mocks.setProviderEnabled,
+  setProviderModel: mocks.setProviderModel,
+  setProviderTransport: mocks.setProviderTransport,
   setSelectedFallbackModel: vi.fn(),
   setSelectedFallbackProvider: vi.fn(),
-  setWasmNmtAutoInitialize: vi.fn(),
-  setWasmNmtEnabled: vi.fn(),
-  setWebllmAutoWarmup: vi.fn(),
-  setWebllmEnabled: vi.fn(),
 }));
 
 vi.mock("~/lib/support/runtime-policy", () => ({
@@ -278,7 +276,25 @@ function createSettings() {
       selection: {
         selectedProviderId: "microsoft-translator",
       },
-      providerConfigs: {},
+      providerConfigs: {
+        ollama: {
+          enabled: true,
+          transport: "http-api",
+          baseUrl: "http://localhost:11434",
+          model: "",
+        },
+        webllm: {
+          enabled: true,
+          transport: "browser-direct",
+          loadPolicy: "manual",
+          model: "",
+        },
+        "wasm-nmt": {
+          enabled: true,
+          transport: "browser-direct",
+          loadPolicy: "on-select",
+        },
+      },
     },
     defaultTargetLanguage: "en",
     themePreference: "system",
@@ -298,15 +314,9 @@ function createSettings() {
     cacheEnabled: true,
     recipeCacheEnabled: true,
     translationCacheEnabled: true,
-    webllmEnabled: true,
-    webllmAutoWarmup: false,
-    preferredWebllmModel: "",
     recipeCacheTtlHours: 168,
     maxCacheEntries: 200,
     ollamaHealthCheckIntervalMinutes: 5,
-    wasmNmtEnabled: true,
-    wasmNmtAutoInitialize: false,
-    ollamaBaseUrl: "http://localhost:11434",
   };
 }
 
@@ -357,13 +367,6 @@ describe("getAppSettingsSummary", () => {
     vi.clearAllMocks();
     await clearLocalServerInspectionCacheForTest();
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId = "ollama") => {
-      if (providerId === "ollama") {
-        return {
-          baseUrl: settings.ollamaBaseUrl,
-          model: "",
-        };
-      }
-
       return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
     });
     const settings = {

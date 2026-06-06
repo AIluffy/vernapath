@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   createOllama: vi.fn(),
   generateText: vi.fn(),
   getTranslationSettings: vi.fn(),
+  getProviderSettingsEntry: vi.fn(),
   fetchWithTimeout: vi.fn(),
   readJsonWithTimeout: vi.fn(),
   setStoredAiProviderState: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("ai", () => ({
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
   getTranslationSettings: mocks.getTranslationSettings,
+  getProviderSettingsEntry: mocks.getProviderSettingsEntry,
 }));
 
 vi.mock("~/lib/domains/ai/runtime/healthcheck", () => ({
@@ -53,6 +55,31 @@ import {
   ollamaAiProvider,
 } from "../ollama";
 
+function createTranslationSettings({
+  baseUrl = DEFAULT_OLLAMA_BASE_URL,
+  model = "",
+  contextWindow,
+}: {
+  baseUrl?: string;
+  model?: string;
+  contextWindow?: number;
+} = {}) {
+  return {
+    fallbackTranslation: {
+      selection: {
+        selectedProviderId: "ollama",
+      },
+      providerConfigs: {
+        ollama: {
+          baseUrl,
+          model,
+          contextWindow,
+        },
+      },
+    },
+  };
+}
+
 describe("ollama ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -61,10 +88,11 @@ describe("ollama ai provider", () => {
         getURL: () => "chrome-extension://test-extension-id/",
       },
     });
-    mocks.getTranslationSettings.mockResolvedValue({
-      ollamaBaseUrl: DEFAULT_OLLAMA_BASE_URL,
-      preferredOllamaModel: "",
-    });
+    mocks.getTranslationSettings.mockResolvedValue(createTranslationSettings());
+    mocks.getProviderSettingsEntry.mockImplementation(
+      (settings: ReturnType<typeof createTranslationSettings>, providerId: "ollama") =>
+        settings.fallbackTranslation.providerConfigs[providerId],
+    );
     mocks.readJsonWithTimeout.mockResolvedValue(null);
   });
 

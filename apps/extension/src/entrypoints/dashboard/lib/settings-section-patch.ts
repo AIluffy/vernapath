@@ -26,7 +26,7 @@ const SECTION_FIELD_ALLOWLIST = {
     "llmRecipeAssistEnabled",
   ],
   fallback: ["nativeFirst", "fallbackTranslation"],
-  webllm: ["webllmEnabled", "webllmAutoWarmup", "preferredWebllmModel", "fallbackTranslation"],
+  webllm: ["fallbackTranslation"],
   diagnostics: ["debug", "diagnosticsEnabled", "performanceTracingEnabled", "maxRecentLogs"],
   experimental: [
     "startupMode",
@@ -36,12 +36,8 @@ const SECTION_FIELD_ALLOWLIST = {
     "recipeCacheTtlHours",
     "maxCacheEntries",
     "ollamaHealthCheckIntervalMinutes",
-    "wasmNmtEnabled",
-    "wasmNmtAutoInitialize",
     "ai",
-    "ollamaBaseUrl",
-    "preferredOllamaModel",
-    "ollamaAutoDetect",
+    "fallbackTranslation",
   ],
 } satisfies Record<SettingsLogicalSection, readonly (keyof AppSettingsSnapshot)[]>;
 

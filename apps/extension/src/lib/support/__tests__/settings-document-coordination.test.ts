@@ -46,7 +46,7 @@ describe("settings document coordination", () => {
     await Promise.all([setProviderBaseUrl("ollama", "http://127.0.0.1:11435"), setAiRetryCount(5)]);
 
     expect((storedSettings.ai as typeof DEFAULT_AI_SETTINGS).retryCount).toBe(5);
-    expect(storedSettings.ollamaBaseUrl).toBe("http://127.0.0.1:11435");
+    expect(storedSettings).not.toHaveProperty("ollamaBaseUrl");
     expect(
       normalizeTranslationSettings(storedSettings).fallbackTranslation.providerConfigs.ollama
         ?.baseUrl,

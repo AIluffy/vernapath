@@ -18,6 +18,7 @@ import {
   DEFAULT_TRANSLATION_SETTINGS,
   normalizeTranslationSettings,
 } from "~/lib/domains/translation/settings-store";
+import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import { resolveRuntimePolicy } from "../runtime-policy";
 
 describe("runtime policy", () => {
@@ -34,7 +35,9 @@ describe("runtime policy", () => {
     expect(policy.user.defaultTargetLanguage).toBe("zh-CN");
     expect(policy.nativeLanguage.nativeFirst).toBe(true);
     expect(policy.translation.selectedProviderId).toBe("wasm-nmt");
-    expect(policy.providerRuntime.ollama.baseUrl).toBe(DEFAULT_TRANSLATION_SETTINGS.ollamaBaseUrl);
+    expect(policy.providerRuntime.ollama.baseUrl).toBe(
+      getFallbackProviderConfig(DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation, "ollama").baseUrl,
+    );
     expect(policy.diagnostics.cacheEnabled).toBe(true);
   });
 
@@ -67,8 +70,14 @@ describe("runtime policy", () => {
       ai: DEFAULT_AI_SETTINGS,
     };
 
-    expect(recomposed.preferredWebllmModel).toBe("custom-webllm");
-    expect(recomposed.webllmAutoWarmup).toBe(true);
+    expect(recomposed).not.toHaveProperty("preferredWebllmModel");
+    expect(recomposed).not.toHaveProperty("webllmAutoWarmup");
+    expect(getFallbackProviderConfig(recomposed.fallbackTranslation, "webllm").model).toBe(
+      "custom-webllm",
+    );
+    expect(getFallbackProviderConfig(recomposed.fallbackTranslation, "webllm").loadPolicy).toBe(
+      "eager",
+    );
     expect(recomposed.recipeCacheEnabled).toBe(DEFAULT_SYSTEM_TUNING.recipeCacheEnabled);
   });
 
@@ -92,8 +101,15 @@ describe("runtime policy", () => {
       },
     });
 
-    expect(settings.webllmEnabled).toBe(false);
-    expect(settings.webllmAutoWarmup).toBe(true);
-    expect(settings.preferredWebllmModel).toBe("custom-webllm");
+    expect(settings).not.toHaveProperty("webllmEnabled");
+    expect(settings).not.toHaveProperty("webllmAutoWarmup");
+    expect(settings).not.toHaveProperty("preferredWebllmModel");
+    expect(getFallbackProviderConfig(settings.fallbackTranslation, "webllm")).toEqual(
+      expect.objectContaining({
+        enabled: false,
+        model: "custom-webllm",
+        loadPolicy: "eager",
+      }),
+    );
   });
 });
