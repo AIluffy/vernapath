@@ -3,7 +3,7 @@ import {
   getPassiveTranslationProviderStatus,
   getTranslationProviderEnabled,
 } from "~/lib/domains/translation/provider-status";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 import {
   buildResolvedProviderContext,

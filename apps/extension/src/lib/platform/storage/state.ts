@@ -3,7 +3,7 @@ import type {
   AiProviderState,
   StoredWebLlmRuntimeState,
 } from "~/lib/domains/ai/types";
-import type { ProviderState } from "~/lib/domains/translation/providers/base";
+import type { ProviderState } from "~/lib/domains/translation/providers/registry";
 import type { CachedSiteCapabilityEntry } from "~/lib/domains/language/capability-cache";
 import type { SiteLanguageRecipe } from "~/lib/domains/language/recipe-types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";

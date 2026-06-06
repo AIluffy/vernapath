@@ -11,7 +11,7 @@ import type {
   TranslationRequest,
   TranslationResult,
 } from "~/lib/domains/translation/types";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import { createLogger } from "~/lib/support/shared/logger";
 import type { TranslationExecutionPerformance } from "./execute-translation-texts";
 

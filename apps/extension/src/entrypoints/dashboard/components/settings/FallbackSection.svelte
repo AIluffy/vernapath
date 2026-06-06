@@ -9,7 +9,7 @@
     WasmNmtFallbackModelLoad,
     WebLlmFallbackModelLoad,
   } from "../../lib/settings-page-model";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import {
     getProviderStatusLabel,
     getProviderStatusTone,

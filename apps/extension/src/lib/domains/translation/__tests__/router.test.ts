@@ -239,7 +239,7 @@ vi.mock("~/lib/support/shared/metrics", () => ({
   recordProviderSelection: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/translation/providers/base", () => ({
+vi.mock("~/lib/domains/translation/providers/registry", () => ({
   getTranslationProviderById: vi.fn(
     (providerId: keyof typeof providerState.providers) =>
       providerState.providers[providerId] ?? null,

@@ -17,7 +17,7 @@ import {
   type TranslationProviderId,
   type TranslationProviderStatus,
   type TranslationTransport,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import {
   inferTranslationProviderDefinition,
   providerSupportsConfigField,

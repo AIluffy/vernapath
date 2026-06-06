@@ -1,6 +1,6 @@
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { getSettings } from "~/lib/domains/settings/store";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import {
   getProviderSettingsEntry,
   getTranslationSettings,

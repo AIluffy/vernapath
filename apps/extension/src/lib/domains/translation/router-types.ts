@@ -5,7 +5,7 @@ import type {
   TranslationProviderId,
   TranslationProviderStatus,
   TranslationRouteAttemptReasonCode,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 
 export interface TranslationRouterSettings extends SettingsState, TranslationSettings {}
 

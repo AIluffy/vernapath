@@ -1,13 +1,35 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  getRegisteredExecutionProviders: vi.fn(() => {
-    throw new Error("selection defaults must not initialize execution providers");
+  listBuiltinExecutionProviderDefinitions: vi.fn(() => {
+    throw new Error("selection defaults must not read execution provider definitions directly");
   }),
+  translationProviderDefinitions: [
+    {
+      id: "ollama",
+      defaultConfig: {
+        enabled: true,
+        transport: "http-api",
+      },
+    },
+    {
+      id: "wasm-nmt",
+      defaultConfig: {
+        enabled: true,
+        transport: "local-runtime",
+      },
+    },
+  ],
 }));
 
-vi.mock("~/lib/support/execution-providers/registry", () => ({
-  getRegisteredExecutionProviders: mocks.getRegisteredExecutionProviders,
+vi.mock("~/lib/support/execution-providers/definitions", () => ({
+  listBuiltinExecutionProviderDefinitions: mocks.listBuiltinExecutionProviderDefinitions,
+}));
+
+vi.mock("~/lib/domains/translation/provider-definitions", () => ({
+  getTranslationProviderDefinition: (providerId: string) =>
+    mocks.translationProviderDefinitions.find((definition) => definition.id === providerId),
+  listBuiltinTranslationProviderDefinitions: () => mocks.translationProviderDefinitions,
 }));
 
 import { createDefaultFallbackTranslationSettings } from "../selection";
@@ -24,6 +46,6 @@ describe("fallback selection registry boundary", () => {
       }),
     );
     expect(settings.providerConfigs.ollama?.enabled).toBe(false);
-    expect(mocks.getRegisteredExecutionProviders).not.toHaveBeenCalled();
+    expect(mocks.listBuiltinExecutionProviderDefinitions).not.toHaveBeenCalled();
   });
 });

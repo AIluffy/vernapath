@@ -1,6 +1,8 @@
 import type { ExecutionProviderLoadPolicy } from "~/lib/support/execution-providers/types";
-import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
-import { listBuiltinExecutionProviderDefinitions } from "~/lib/support/execution-providers/definitions";
+import {
+  getTranslationProviderDefinition,
+  listBuiltinTranslationProviderDefinitions,
+} from "~/lib/domains/translation/provider-definitions";
 import type {
   TranslationProviderId,
   TranslationTransport,
@@ -46,9 +48,9 @@ function normalizeContextWindow(value: number | undefined): number | undefined {
 }
 
 function getRuntimeTranslationProviderIds(): TranslationProviderId[] {
-  return listBuiltinExecutionProviderDefinitions()
-    .filter((definition) => definition.executionCapabilities.includes("translate-text"))
-    .map((definition) => definition.id) as TranslationProviderId[];
+  return listBuiltinTranslationProviderDefinitions().map(
+    (definition) => definition.id,
+  ) as TranslationProviderId[];
 }
 
 export function normalizeFallbackProviderId(

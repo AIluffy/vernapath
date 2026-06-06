@@ -4,7 +4,7 @@ import type { DashboardMessageKey, DashboardTranslator } from "./dashboard-i18n"
 import { formatRuntimeError } from "./error-display";
 import type { ErrorDisplaySource } from "./error-display";
 import type { StatusTone } from "./status-display";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type {
   BasicSettingsModel,
   CacheExperimentalModel,

@@ -1,7 +1,7 @@
 import type {
   TranslationProviderContext,
   TranslationProviderId,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { ProviderCandidateEvaluation } from "~/lib/domains/translation/route-policy";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 

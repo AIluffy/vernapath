@@ -43,7 +43,7 @@ import {
   setWebllmEnabled,
 } from "~/lib/domains/translation/settings-store";
 import { setLightweightMode } from "~/lib/platform/storage/state";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { TranslationProviderContext } from "~/lib/domains/translation-runtime/index.js";
 import { retryWebLlmOffscreenRuntime } from "~/lib/support/observability/webllm-actions";
 import { getRuntimeSummary, pickSummary, type RuntimeSummary } from "./runtime-summary";

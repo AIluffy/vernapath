@@ -8,7 +8,7 @@ import { createLogger } from "~/lib/support/shared/logger";
 import {
   getTranslationProviderById,
   type TranslationProviderId,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { LatestRouteTraceAttempt } from "~/lib/domains/translation/types";
 import { normalizeWhitespace } from "~/utils";
 import type { TranslationFallbackRouteCandidate } from "./fallback-policy";

@@ -11,7 +11,7 @@ import {
   type TranslationProviderId,
   type TranslationProviderStatus,
   type TranslationRouteAttemptReasonCode,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { TranslationSettings } from "~/lib/domains/translation/settings-store";
 
 export interface NativeFirstRouteDecision {

@@ -4,7 +4,7 @@
   import BasicPrivacySection from "./BasicPrivacySection.svelte";
   import type { BasicSettingsModel } from "../../lib/settings-page-model";
   import type { DefaultPageBehavior } from "~/lib/domains/settings/store";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,

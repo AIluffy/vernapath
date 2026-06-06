@@ -3,7 +3,7 @@ import type {
   TranslationRouteAttemptReasonCode,
   TranslationRouteAttemptStage,
   TranslationTransport,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 
 export interface TranslationRequest {
   sourceLanguage?: string;

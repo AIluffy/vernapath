@@ -10,7 +10,7 @@ import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import { resolveRuntimePolicy } from "~/lib/support/runtime-policy";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getTranslationProviderConfigFieldValue } from "~/lib/domains/translation/provider-config-fields";
-import { getRegisteredTranslationProviders } from "~/lib/domains/translation/providers/base";
+import { getRegisteredTranslationProviders } from "~/lib/domains/translation/providers/registry";
 import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
 import { getProviderSettingsEntry } from "~/lib/domains/translation/settings-store";
 import {

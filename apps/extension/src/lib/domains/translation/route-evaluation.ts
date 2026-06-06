@@ -10,13 +10,13 @@ import {
   getTranslationProviderEnabled,
 } from "~/lib/domains/translation/provider-status";
 import { getTranslationSettings } from "~/lib/domains/translation/settings-store";
-import { getTranslationProviderById } from "~/lib/domains/translation/providers/base";
+import { getTranslationProviderById } from "~/lib/domains/translation/providers/registry";
 import type {
   ProviderPairSupportResult,
   TranslationProviderContext,
   TranslationProviderId,
   TranslationProviderStatus,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 import {
   readProviderCandidateEvaluationCache,

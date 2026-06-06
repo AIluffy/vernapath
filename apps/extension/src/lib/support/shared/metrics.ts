@@ -2,7 +2,7 @@ import type { DetectionProbeResult } from "~/lib/domains/language/types";
 import type {
   TranslationProviderId,
   TranslationTransport,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import { reportSuppressedError } from "~/lib/support/shared/errors";
 import { getStoredMetrics, setStoredMetrics } from "~/lib/platform/storage/state";

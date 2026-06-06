@@ -6,7 +6,7 @@ import { DEFAULT_TRANSLATION_SETTINGS } from "~/lib/domains/translation/settings
 import type {
   TranslationProviderId,
   TranslationProviderStatus,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 
 const mocks = vi.hoisted(() => ({

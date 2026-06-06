@@ -23,7 +23,7 @@ import {
   buildProviderSummaries,
   type ProviderSummary,
 } from "~/lib/support/observability/provider-summary";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import {
   getFallbackTranslationProviderIds,
   getSelectedFallbackProviderId,

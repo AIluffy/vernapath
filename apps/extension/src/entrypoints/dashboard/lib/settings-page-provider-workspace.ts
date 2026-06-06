@@ -1,4 +1,4 @@
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import {
   TARTU_NLP_PROVIDER_ID,
   resolveTartuNlpPairSupport,

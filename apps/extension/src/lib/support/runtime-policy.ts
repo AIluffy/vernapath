@@ -13,7 +13,7 @@ import {
 import type {
   TranslationProviderId,
   TranslationTransport,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { SystemTuning, UserSettings } from "~/lib/domains/settings";
 
 export interface RuntimePolicySettings extends SettingsState, TranslationSettings {

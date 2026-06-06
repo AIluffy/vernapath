@@ -5,7 +5,7 @@ import type { StartupMode } from "~/lib/domains/settings/store";
 import {
   normalizeRegisteredTranslationProviderId,
   type TranslationProviderId,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import { START_BEHAVIOR_OPTIONS } from "./app-settings-types";
 
 export function parseOllamaBaseUrl(baseUrl: string): { baseUrl: string; port: string } {

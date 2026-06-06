@@ -15,7 +15,7 @@ import {
   onMessage,
   type ExtensionMessageResponse,
 } from "~/lib/platform/messaging/core";
-import type { TranslationProviderContext } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderContext } from "~/lib/domains/translation/providers/registry";
 import { createLogger } from "~/lib/support/shared/logger";
 
 const logger = createLogger("offscreen-handlers");

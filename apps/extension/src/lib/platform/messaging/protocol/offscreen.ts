@@ -11,7 +11,7 @@ import type {
 import type {
   TranslationProviderContext,
   TranslationProviderStatus,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 
 export type OffscreenTaskPayload =
   | {

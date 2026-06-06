@@ -24,7 +24,7 @@ vi.mock("~/utils", () => ({
   normalizeWhitespace: (value: string) => value.trim().replace(/\s+/g, " "),
 }));
 
-vi.mock("~/lib/domains/translation/providers/base", () => ({
+vi.mock("~/lib/domains/translation/providers/registry", () => ({
   getTranslationProviderById: mocks.getTranslationProviderById,
 }));
 

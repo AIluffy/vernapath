@@ -208,7 +208,7 @@ vi.mock("~/lib/domains/translation/provider-definitions", () => ({
   ),
 }));
 
-vi.mock("~/lib/domains/translation/providers/base", () => ({
+vi.mock("~/lib/domains/translation/providers/registry", () => ({
   getRegisteredTranslationProviders: mocks.getRegisteredTranslationProviders.mockImplementation(
     () => [],
   ),

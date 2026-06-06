@@ -10,7 +10,7 @@ import {
   type TranslationProviderContext,
   type TranslationProviderId,
   type TranslationProviderStatus,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 
 type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsEntry> & {
   loadPolicy?: TranslationProviderContext["loadPolicy"];

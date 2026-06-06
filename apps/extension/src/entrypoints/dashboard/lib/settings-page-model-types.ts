@@ -13,7 +13,7 @@ import type {
   ThemePreference,
 } from "~/lib/domains/settings/store";
 import type { AppSettingsSummary } from "./app-settings-summary";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { TranslationProviderGroupId } from "~/lib/domains/translation/provider-definitions";
 import type { DashboardTranslator } from "./dashboard-i18n";
 import type { StatusTone } from "./status-display";

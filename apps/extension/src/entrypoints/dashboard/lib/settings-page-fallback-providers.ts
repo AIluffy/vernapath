@@ -2,7 +2,7 @@ import {
   createWasmNmtRuntimeLoadModel,
   createWebLlmRuntimeLoadModel,
 } from "~/lib/support/observability/runtime-load-models";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import {
   getTranslationProviderDefinition,
   getTranslationProviderPresentation,

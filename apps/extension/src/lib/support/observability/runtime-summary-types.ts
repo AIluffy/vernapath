@@ -1,7 +1,7 @@
 import type { StoredWebLlmRuntimeState } from "~/lib/domains/ai/types";
 import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import type { BrowserTargetCapabilities } from "~/lib/platform/browser/target";
 import type { PermissionStatusSummary } from "~/lib/platform/browser/permissions";

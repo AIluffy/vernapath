@@ -1,6 +1,6 @@
 import type { AppSettingsSummary } from "./app-settings-summary";
 import type { DashboardTranslator } from "./dashboard-i18n";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import { getTranslationProviderConfigFieldValue } from "~/lib/domains/translation/provider-config-fields";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";

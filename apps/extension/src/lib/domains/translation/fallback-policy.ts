@@ -1,7 +1,7 @@
 import type {
   TranslationProviderContext,
   TranslationProviderId,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import type { LatestRouteTraceAttempt } from "~/lib/domains/translation/types";
 
 export interface TranslationFallbackRouteCandidate {

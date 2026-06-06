@@ -5,7 +5,7 @@
   import X from "@lucide/svelte/icons/x";
   import { Button } from "~/components/ui/button/index.js";
   import { Input } from "~/components/ui/input/index.js";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type { ProviderWorkspaceConfigItemModel } from "../../lib/settings-page-model";
   import StatusBadge from "../StatusBadge.svelte";

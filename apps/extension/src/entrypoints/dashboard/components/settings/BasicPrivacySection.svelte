@@ -4,7 +4,7 @@
   import SettingSection from "../SettingSection.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type { BasicPrivacySettingsModel } from "../../lib/settings-page-model";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,

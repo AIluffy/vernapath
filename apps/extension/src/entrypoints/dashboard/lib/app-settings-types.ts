@@ -5,7 +5,7 @@ import type { ProviderSummary, RuntimeSummary } from "~/lib/support/observabilit
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import type { StartupMode, ThemePreference } from "~/lib/domains/settings/store";
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type {
   OllamaModelMetadata,
   OllamaRunningModelMetadata,

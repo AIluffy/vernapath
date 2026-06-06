@@ -4,7 +4,7 @@ import type {
   LanguageUiStatus,
 } from "~/lib/domains/language/types";
 import type { LanguageStatusMessage } from "~/lib/platform/messaging/protocol";
-import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import type { LatestRouteTrace } from "~/lib/domains/translation/types";
 import {
   clearTabSessionViaProxy,

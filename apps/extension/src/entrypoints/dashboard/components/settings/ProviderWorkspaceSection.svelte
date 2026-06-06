@@ -2,7 +2,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import X from "@lucide/svelte/icons/x";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type {
     FallbackProviderCardModel,

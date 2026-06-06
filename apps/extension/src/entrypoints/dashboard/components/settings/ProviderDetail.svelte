@@ -12,7 +12,7 @@
     AccordionItem,
     AccordionTrigger,
   } from "~/components/ui/accordion/index.js";
-  import type { TranslationProviderId } from "~/lib/domains/translation/providers/base";
+  import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type {
     FallbackProviderCardModel,

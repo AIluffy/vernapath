@@ -3,7 +3,7 @@ import { getTranslationSettings } from "~/lib/domains/translation/settings-store
 import {
   getTranslationProviderVariant,
   type TranslationProviderId,
-} from "~/lib/domains/translation/providers/base";
+} from "~/lib/domains/translation/providers/registry";
 import { resolveTranslationProviderRoute } from "~/lib/domains/translation/router";
 import type {
   TranslationFallbackExecutionPlan,
