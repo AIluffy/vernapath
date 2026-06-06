@@ -72,7 +72,7 @@ export function createOllamaConnectionModel(
     return undefined;
   }
 
-  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.ollama;
+  const providerConfig = summary.settings.translationProvider.providerConfigs?.ollama;
   const contextWindow = providerConfig?.contextWindow;
   const selectedModel = summary.ollama.selectedModel;
   const selectable = summary.ollama.reachable;
@@ -133,7 +133,7 @@ export function createLmStudioConnectionModel(
     return undefined;
   }
 
-  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.lmstudio;
+  const providerConfig = summary.settings.translationProvider.providerConfigs?.lmstudio;
   const contextWindow = providerConfig?.contextWindow;
   const rootBaseUrl = providerConfig?.baseUrl ?? summary.lmstudio.baseUrl;
   const selectedModel = summary.lmstudio.selectedModel;

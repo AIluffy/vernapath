@@ -112,10 +112,9 @@ export async function runTranslationPipeline(
   });
   const routePlanningDurationMs = nowMs() - routePlanningStartedAt;
   logger.info("Translation route planned", {
-    primaryProvider: routePlan.primary.providerId,
-    primaryTransport: routePlan.primary.providerContext.transport,
-    primaryModel: routePlan.primary.providerContext.model || "(none)",
-    fallbackCount: routePlan.fallbacks.length,
+    activeProvider: routePlan.activeProvider.providerId,
+    activeTransport: routePlan.activeProvider.providerContext.transport,
+    activeModel: routePlan.activeProvider.providerContext.model || "(none)",
     targetLanguage: input.targetLanguage,
     sourceLanguage: input.sourceLanguage,
   });
@@ -128,11 +127,11 @@ export async function runTranslationPipeline(
     const latestRouteTrace: LatestRouteTrace = {
       requestedSourceLanguage: input.sourceLanguage,
       requestedTargetLanguage: input.targetLanguage,
-      selectedProvider: routePlan.primary.providerId,
-      selectedTransport: routePlan.primary.providerContext.transport,
-      selectedProviderVariant: routePlan.primary.providerVariant,
-      selectionReason: routePlan.primary.selectionReason,
-      attempts: routePlan.primary.attempts.map((attempt) => ({ ...attempt })),
+      selectedProvider: routePlan.activeProvider.providerId,
+      selectedTransport: routePlan.activeProvider.providerContext.transport,
+      selectedProviderVariant: routePlan.activeProvider.providerVariant,
+      selectionReason: routePlan.activeProvider.selectionReason,
+      attempts: routePlan.activeProvider.attempts.map((attempt) => ({ ...attempt })),
       cacheHits: 0,
       cacheMisses: 0,
       fallbackTriggered: false,
@@ -150,9 +149,9 @@ export async function runTranslationPipeline(
         status: "failed",
         sourceLanguage: input.sourceLanguage,
         targetLanguage: input.targetLanguage,
-        providerId: routePlan.primary.providerId,
-        providerVariant: routePlan.primary.providerVariant,
-        transport: routePlan.primary.providerContext.transport,
+        providerId: routePlan.activeProvider.providerId,
+        providerVariant: routePlan.activeProvider.providerVariant,
+        transport: routePlan.activeProvider.providerContext.transport,
         translatedNodes: 0,
         requestedTextCount: 0,
         uniqueTextCount: 0,
@@ -173,12 +172,12 @@ export async function runTranslationPipeline(
 
     return {
       status: "failed",
-      provider: routePlan.primary.providerId,
+      provider: routePlan.activeProvider.providerId,
       sourceLanguage: input.sourceLanguage,
       targetLanguage: input.targetLanguage,
       translatedNodes: 0,
       mutations: [],
-      selectionReason: `${routePlan.primary.selectionReason} The page does not expose a translatable root element.`,
+      selectionReason: `${routePlan.activeProvider.selectionReason} The page does not expose a translatable root element.`,
       cacheHits: 0,
       cacheMisses: 0,
       latestRouteTrace,
@@ -224,12 +223,12 @@ export async function runTranslationPipeline(
   const finalizedExecutionResult =
     executionResult ??
     ({
-      selectedCandidate: routePlan.primary,
+      selectedCandidate: routePlan.activeProvider,
       translations: new Map(),
       cacheHits: 0,
       cacheMisses: 0,
-      attemptedProviders: routePlan.primary.attempts.map((attempt) => ({ ...attempt })),
-      selectionReason: routePlan.primary.selectionReason,
+      attemptedProviders: routePlan.activeProvider.attempts.map((attempt) => ({ ...attempt })),
+      selectionReason: routePlan.activeProvider.selectionReason,
       fallbackTriggered: false,
       pendingCacheWrites: [],
       performance: createEmptyExecutionPerformance(),

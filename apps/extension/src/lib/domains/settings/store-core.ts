@@ -1,4 +1,5 @@
 import { getSettingsDocument, updateSettingsDocument } from "~/lib/domains/settings/document-store";
+import { sanitizeTranslationSettingsDocument } from "~/lib/domains/translation/settings-store";
 import {
   DEFAULT_SYSTEM_TUNING,
   DEFAULT_USER_SETTINGS,
@@ -33,10 +34,10 @@ export async function updateSettings(patch: Partial<SettingsState>): Promise<Set
     });
 
     return {
-      settings: {
+      settings: sanitizeTranslationSettingsDocument({
         ...currentDocument,
         ...nextSettings,
-      },
+      }),
       result: nextSettings,
     };
   });

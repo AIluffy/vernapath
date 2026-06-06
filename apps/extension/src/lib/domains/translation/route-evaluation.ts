@@ -26,7 +26,7 @@ import {
   evaluateProviderPolicy,
   getPairSupport,
   getProviderAttemptReasonCode,
-  getSelectedProviderAttemptReason,
+  getActiveProviderAttemptReason,
   isProviderReadyForRoute,
   resolveProviderSetupRequirement,
   type ProviderCandidateEvaluation,
@@ -302,7 +302,7 @@ export async function inspectProviderRouteById(
     pairSupported: evaluation.pairSupport.supported,
     reasonCode,
     stage: "route",
-    reason: getSelectedProviderAttemptReason(evaluation, setupRequiredReason),
+    reason: getActiveProviderAttemptReason(evaluation, setupRequiredReason),
   };
 
   if (

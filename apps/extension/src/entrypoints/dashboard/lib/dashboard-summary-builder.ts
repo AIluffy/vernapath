@@ -15,7 +15,7 @@ import {
   getStoredWebLlmRuntimeState,
 } from "~/lib/platform/storage/state";
 import { createRecipeSiteHost } from "~/lib/domains/settings/store";
-import { getSelectedFallbackProviderId } from "~/lib/domains/translation/settings-store";
+import { getActiveTranslationProviderId } from "~/lib/domains/translation/settings-store";
 import { getAppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import { getTranslationCacheSnapshot } from "~/lib/domains/translation/cache";
 import { getCapabilitySnapshot } from "./dashboard-capability-snapshot";
@@ -96,7 +96,7 @@ export async function getDashboardSummary(
     providers,
     capabilitySnapshot,
     settings.nativeFirst,
-    getSelectedFallbackProviderId(settings),
+    getActiveTranslationProviderId(settings),
   );
   const noticeCandidates = buildNotices({
     providers,
@@ -132,7 +132,7 @@ export async function getDashboardSummary(
       sourceLanguage: settings.sourceLanguage,
       nativeFirst: settings.nativeFirst,
       autoSwitchToDefaultLanguage: settings.autoSwitchToDefaultLanguage,
-      selectedFallbackProviderId: getSelectedFallbackProviderId(settings),
+      activeTranslationProviderId: getActiveTranslationProviderId(settings),
     },
     pageSummary: {
       pageLanguage: capabilitySnapshot.capability?.pageLang ?? "Unknown",

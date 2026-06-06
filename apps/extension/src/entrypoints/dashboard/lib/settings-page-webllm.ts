@@ -8,45 +8,48 @@ import {
   DEFAULT_WEBLLM_MODEL,
   GEMINI_NANO_WEBLLM_MODEL,
 } from "~/lib/domains/translation/provider-definitions";
-import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
+import { getTranslationProviderConfig } from "~/lib/domains/translation/selection";
 import type { AppSettingsSummary } from "./app-settings-summary";
 import type {
   BuildSettingsPageModelOptions,
-  WasmNmtFallbackModelLoad,
-  WebLlmFallbackModelLoad,
+  WasmNmtTranslationModelLoad,
+  WebLlmTranslationModelLoad,
   WebLlmSettingsModel,
 } from "./settings-page-model-types";
 
-function getConfiguredFallbackWebLlmModel(summary: AppSettingsSummary): string {
-  const modelField = summary.fallbackProviderConfigFields.find((field) => field.key === "model");
+function getConfiguredWebLlmModel(summary: AppSettingsSummary): string {
+  const modelField = summary.activeProviderConfigFields.find((field) => field.key === "model");
   const configuredModel = typeof modelField?.value === "string" ? modelField.value.trim() : "";
-  const providerConfig = getFallbackProviderConfig(summary.settings.fallbackTranslation, "webllm");
+  const providerConfig = getTranslationProviderConfig(
+    summary.settings.translationProvider,
+    "webllm",
+  );
 
   return configuredModel || providerConfig.model || DEFAULT_WEBLLM_MODEL;
 }
 
-export function createWebLlmFallbackModelLoad(
+export function createWebLlmTranslationModelLoad(
   summary: AppSettingsSummary,
-): WebLlmFallbackModelLoad | null {
+): WebLlmTranslationModelLoad | null {
   return createWebLlmRuntimeLoadModel({
-    selectedProviderId: summary.settings.fallbackTranslation.selection.selectedProviderId,
-    model: getConfiguredFallbackWebLlmModel(summary),
+    activeProviderId: summary.settings.translationProvider.selection.activeProviderId,
+    model: getConfiguredWebLlmModel(summary),
     runtimeState: summary.runtime.webllmRuntimeState,
     cachedModels: summary.webllmCachedModels,
     fallbackState: "checking",
   });
 }
 
-export function createWasmNmtFallbackModelLoad(
+export function createWasmNmtTranslationModelLoad(
   summary: AppSettingsSummary,
-): WasmNmtFallbackModelLoad | null {
-  const selectedProviderId = summary.settings.fallbackTranslation.selection.selectedProviderId;
-  if (selectedProviderId !== "wasm-nmt") {
+): WasmNmtTranslationModelLoad | null {
+  const activeProviderId = summary.settings.translationProvider.selection.activeProviderId;
+  if (activeProviderId !== "wasm-nmt") {
     return null;
   }
 
   return createWasmNmtRuntimeLoadModel({
-    selectedProviderId,
+    activeProviderId,
     runtimeState: summary.runtime.wasmNmtRuntimeState,
     sourceLanguage:
       summary.runtime.currentLanguagePair.source || summary.settings.sourceLanguage || "auto",
@@ -55,7 +58,7 @@ export function createWasmNmtFallbackModelLoad(
   });
 }
 
-export function createFallbackWebLlmModelOption(model: string): WebLlmModelOption {
+export function createTranslationWebLlmModelOption(model: string): WebLlmModelOption {
   if (model === GEMINI_NANO_WEBLLM_MODEL) {
     return {
       value: GEMINI_NANO_WEBLLM_MODEL,
@@ -88,7 +91,7 @@ export function resolveWebLlmModelOptions(
     return options.webllmModelOptions;
   }
 
-  return model ? [createFallbackWebLlmModelOption(model)] : [];
+  return model ? [createTranslationWebLlmModelOption(model)] : [];
 }
 
 function createWebLlmSettingsRuntimeStateFallback(model: string): StoredWebLlmRuntimeState {
@@ -106,13 +109,16 @@ export function createWebLlmSettingsModel(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
 ): WebLlmSettingsModel {
-  const providerConfig = getFallbackProviderConfig(summary.settings.fallbackTranslation, "webllm");
+  const providerConfig = getTranslationProviderConfig(
+    summary.settings.translationProvider,
+    "webllm",
+  );
   const model = providerConfig.model || DEFAULT_WEBLLM_MODEL;
 
   return {
     enabled: providerConfig.enabled !== false,
-    selectedAsFallback:
-      summary.settings.fallbackTranslation.selection.selectedProviderId === "webllm",
+    selectedAsActiveProvider:
+      summary.settings.translationProvider.selection.activeProviderId === "webllm",
     autoWarmup: providerConfig.loadPolicy === "eager",
     model,
     modelOptions: resolveWebLlmModelOptions(model, options),

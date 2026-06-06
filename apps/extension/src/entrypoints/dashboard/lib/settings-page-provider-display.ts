@@ -1,5 +1,5 @@
 import type {
-  FallbackProviderCardModel,
+  TranslationProviderCardModel,
   ProviderWorkspaceCardModel,
   ProviderWorkspaceConfigItemModel,
 } from "./settings-page-model";
@@ -41,12 +41,14 @@ export interface ProviderDisplayState {
 
 function getRuntimeLoad(item: ProviderWorkspaceConfigItemModel | null) {
   return (
-    item?.fallbackProvider?.webllmModelLoad ?? item?.fallbackProvider?.wasmNmtModelLoad ?? null
+    item?.translationProvider?.webllmModelLoad ??
+    item?.translationProvider?.wasmNmtModelLoad ??
+    null
   );
 }
 
 function getProviderRawState(item: ProviderWorkspaceConfigItemModel | null): string {
-  return item?.fallbackProvider?.state ?? item?.aiProvider?.healthStatus ?? "";
+  return item?.translationProvider?.state ?? item?.aiProvider?.healthStatus ?? "";
 }
 
 function isCheckingProviderState(state: string): boolean {
@@ -69,12 +71,12 @@ function isUnavailableProviderState(state: string): boolean {
 }
 
 function isProviderEnabled(item: ProviderWorkspaceConfigItemModel | null): boolean {
-  return item?.fallbackProvider?.isEnabled ?? item?.aiProvider?.enabled ?? false;
+  return item?.translationProvider?.isEnabled ?? item?.aiProvider?.enabled ?? false;
 }
 
 function hasRequiredConfigMissing(item: ProviderWorkspaceConfigItemModel | null): boolean {
   return Boolean(
-    item?.fallbackProvider?.configFields.some(
+    item?.translationProvider?.configFields.some(
       (field) => field.required && !String(field.value ?? "").trim(),
     ),
   );
@@ -112,11 +114,11 @@ function getProviderIssueLabel(input: {
   i18n: DashboardTranslator;
 }): string {
   const runtimeLoad = getRuntimeLoad(input.item);
-  if (runtimeLoad?.action && input.item?.fallbackProvider?.id === "wasm-nmt") {
+  if (runtimeLoad?.action && input.item?.translationProvider?.id === "wasm-nmt") {
     return input.i18n.t("settings.provider.issue.languagePackNotDownloaded");
   }
 
-  if (runtimeLoad?.action && input.item?.fallbackProvider?.id === "webllm") {
+  if (runtimeLoad?.action && input.item?.translationProvider?.id === "webllm") {
     return input.i18n.t("settings.provider.issue.browserModelNotReady");
   }
 
@@ -154,7 +156,7 @@ export function getProviderDisplayState(input: {
     );
   }
 
-  if (input.card.isSelectedFallback) {
+  if (input.card.isActiveTranslationProvider) {
     return createProviderDisplayState(
       {
         kind: "current_default",
@@ -254,27 +256,27 @@ export function getProviderDisplayState(input: {
 export function getProviderTypeLabel(
   item: ProviderWorkspaceConfigItemModel | null,
   i18n: DashboardTranslator,
-  options: { hasFallbackConfig?: boolean } = {},
+  options: { hasTranslationProviderConfig?: boolean } = {},
 ): string {
-  const fallbackProvider = item?.fallbackProvider;
+  const translationProvider = item?.translationProvider;
 
-  if (fallbackProvider?.id === "webllm") {
+  if (translationProvider?.id === "webllm") {
     return i18n.t("settings.provider.localWebGpu");
   }
 
-  if (fallbackProvider?.id === "wasm-nmt") {
+  if (translationProvider?.id === "wasm-nmt") {
     return i18n.t("settings.provider.localWasm");
   }
 
-  if (fallbackProvider?.groupId === "local-llm") {
+  if (translationProvider?.groupId === "local-llm") {
     return i18n.t("settings.provider.localServerHttp");
   }
 
-  if (fallbackProvider?.groupId === "remote-llm") {
+  if (translationProvider?.groupId === "remote-llm") {
     return i18n.t("settings.provider.cloudLlmHttp");
   }
 
-  if (fallbackProvider?.isRemote) {
+  if (translationProvider?.isRemote) {
     return i18n.t("settings.provider.cloudApi");
   }
 
@@ -284,7 +286,7 @@ export function getProviderTypeLabel(
       : i18n.t("settings.provider.localModelRuntime");
   }
 
-  return fallbackProvider || options.hasFallbackConfig
+  return translationProvider || options.hasTranslationProviderConfig
     ? i18n.t("settings.provider.translationProvider")
     : i18n.t("settings.provider.generic");
 }
@@ -293,7 +295,7 @@ export function getProviderModelSummary(
   item: ProviderWorkspaceConfigItemModel | null,
   i18n: DashboardTranslator,
 ): string {
-  const model = item?.fallbackProvider?.model || item?.aiProvider?.defaultModel || "";
+  const model = item?.translationProvider?.model || item?.aiProvider?.defaultModel || "";
 
   return i18n.t("settings.provider.modelSummary", {
     model: model || i18n.t("settings.provider.notConfigured"),
@@ -325,14 +327,14 @@ export function getProviderDisplayDescription(
 export function getProviderCategory(input: {
   item: ProviderWorkspaceConfigItemModel | null;
 }): ProviderEngineCategory {
-  const fallbackProvider = input.item?.fallbackProvider;
-  const groupId = fallbackProvider?.groupId ?? "";
+  const translationProvider = input.item?.translationProvider;
+  const groupId = translationProvider?.groupId ?? "";
 
-  if (fallbackProvider?.id === "webllm" || fallbackProvider?.id === "wasm-nmt") {
+  if (translationProvider?.id === "webllm" || translationProvider?.id === "wasm-nmt") {
     return "local";
   }
 
-  if (groupId.startsWith("local") || (fallbackProvider && !fallbackProvider.isRemote)) {
+  if (groupId.startsWith("local") || (translationProvider && !translationProvider.isRemote)) {
     return "local";
   }
 
@@ -351,19 +353,25 @@ export function matchesProviderFilter(input: {
     return true;
   }
 
-  const fallbackProvider = input.item?.fallbackProvider;
-  const groupId = fallbackProvider?.groupId ?? "";
+  const translationProvider = input.item?.translationProvider;
+  const groupId = translationProvider?.groupId ?? "";
 
   if (input.filter === "local") {
-    return Boolean(fallbackProvider && !fallbackProvider.isRemote) || groupId.startsWith("local");
+    return (
+      Boolean(translationProvider && !translationProvider.isRemote) || groupId.startsWith("local")
+    );
   }
 
   if (input.filter === "cloud") {
-    return Boolean(fallbackProvider?.isRemote) || input.item?.aiProvider?.transport === "http-api";
+    return (
+      Boolean(translationProvider?.isRemote) || input.item?.aiProvider?.transport === "http-api"
+    );
   }
 
   return (
-    groupId.includes("llm") || fallbackProvider?.id === "webllm" || Boolean(input.item?.aiProvider)
+    groupId.includes("llm") ||
+    translationProvider?.id === "webllm" ||
+    Boolean(input.item?.aiProvider)
   );
 }
 
@@ -384,8 +392,8 @@ export function getProviderEnabledLabel(
   item: ProviderWorkspaceConfigItemModel,
   i18n: DashboardTranslator,
 ): string {
-  const enabled = item.fallbackProvider?.isEnabled ?? item.aiProvider?.enabled ?? true;
-  if (item.fallbackProvider?.isSelected) {
+  const enabled = item.translationProvider?.isEnabled ?? item.aiProvider?.enabled ?? true;
+  if (item.translationProvider?.isActive) {
     return i18n.t("settings.provider.state.currentDefault");
   }
 
@@ -395,7 +403,7 @@ export function getProviderEnabledLabel(
 }
 
 export function getProviderEnabledTone(item: ProviderWorkspaceConfigItemModel): StatusTone {
-  const enabled = item.fallbackProvider?.isEnabled ?? item.aiProvider?.enabled ?? true;
+  const enabled = item.translationProvider?.isEnabled ?? item.aiProvider?.enabled ?? true;
   return enabled ? "success" : "neutral";
 }
 
@@ -403,7 +411,7 @@ export function getProviderStatusDisplayLabel(
   item: ProviderWorkspaceConfigItemModel,
   i18n: DashboardTranslator,
 ): string {
-  const state = item.fallbackProvider?.state ?? item.aiProvider?.healthStatus ?? "";
+  const state = item.translationProvider?.state ?? item.aiProvider?.healthStatus ?? "";
   if (state === "disabled") {
     return getProviderEnabledLabel(item, i18n);
   }
@@ -433,7 +441,7 @@ export function getProviderModelStatusLabel(
   }
 
   return (
-    item.fallbackProvider?.model ??
+    item.translationProvider?.model ??
     item.aiProvider?.defaultModel ??
     i18n.t("settings.provider.notConfigured")
   );
@@ -445,19 +453,19 @@ export function getProviderModelStatusTone(item: ProviderWorkspaceConfigItemMode
     return getRuntimeStatusTone(runtimeLoad.status);
   }
 
-  return item.fallbackProvider?.model || item.aiProvider?.defaultModel ? "success" : "neutral";
+  return item.translationProvider?.model || item.aiProvider?.defaultModel ? "success" : "neutral";
 }
 
 export function getProviderRuntimeLocationLabel(
   item: ProviderWorkspaceConfigItemModel,
   i18n: DashboardTranslator,
 ): string {
-  if (item.fallbackProvider?.id === "webllm" || item.fallbackProvider?.id === "wasm-nmt") {
+  if (item.translationProvider?.id === "webllm" || item.translationProvider?.id === "wasm-nmt") {
     return i18n.t("settings.provider.runtimeLocation.browserLocal");
   }
 
   if (
-    item.fallbackProvider?.groupId === "local-llm" ||
+    item.translationProvider?.groupId === "local-llm" ||
     item.ollamaConnection ||
     item.lmstudioConnection
   ) {
@@ -471,12 +479,12 @@ export function getProviderNetworkRequirementLabel(
   item: ProviderWorkspaceConfigItemModel,
   i18n: DashboardTranslator,
 ): string {
-  if (item.fallbackProvider?.id === "webllm" || item.fallbackProvider?.id === "wasm-nmt") {
+  if (item.translationProvider?.id === "webllm" || item.translationProvider?.id === "wasm-nmt") {
     return i18n.t("settings.provider.network.notRequired");
   }
 
   if (
-    item.fallbackProvider?.groupId === "local-llm" ||
+    item.translationProvider?.groupId === "local-llm" ||
     item.ollamaConnection ||
     item.lmstudioConnection
   ) {
@@ -490,19 +498,19 @@ export function getProviderEngineTypeSummary(
   item: ProviderWorkspaceConfigItemModel,
   i18n: DashboardTranslator,
 ): string {
-  if (item.fallbackProvider?.id === "wasm-nmt") {
+  if (item.translationProvider?.id === "wasm-nmt") {
     return i18n.t("settings.provider.engineType.wasm");
   }
 
-  if (item.fallbackProvider?.id === "webllm") {
+  if (item.translationProvider?.id === "webllm") {
     return i18n.t("settings.provider.engineType.browserLlm");
   }
 
-  if (item.fallbackProvider?.groupId === "local-llm" || item.aiProvider) {
+  if (item.translationProvider?.groupId === "local-llm" || item.aiProvider) {
     return i18n.t("settings.provider.engineType.llm");
   }
 
-  if (item.fallbackProvider?.isRemote) {
+  if (item.translationProvider?.isRemote) {
     return i18n.t("settings.provider.engineType.cloud");
   }
 
@@ -522,7 +530,7 @@ export function getProviderLanguagePackageLabel(
   item: ProviderWorkspaceConfigItemModel,
   i18n: DashboardTranslator,
 ): string {
-  const wasmLoad = item.fallbackProvider?.wasmNmtModelLoad;
+  const wasmLoad = item.translationProvider?.wasmNmtModelLoad;
   if (wasmLoad) {
     return formatProviderLanguagePair(wasmLoad.pairLabel, i18n);
   }
@@ -589,7 +597,7 @@ export function getProviderRuntimeActionLabel(label: string, i18n: DashboardTran
 }
 
 export function getProviderRuntimeStatusLabel(
-  provider: FallbackProviderCardModel,
+  provider: TranslationProviderCardModel,
   i18n: DashboardTranslator,
 ): string {
   const runtimeLoad = provider.webllmModelLoad ?? provider.wasmNmtModelLoad;

@@ -508,7 +508,7 @@ const BUILTIN_EXECUTION_PROVIDER_DEFINITIONS: Record<string, ExecutionProviderDe
           id: "libretranslate-enable",
           label: "Explicit provider enablement",
           description:
-            "LibreTranslate stays off by default until you explicitly allow remote fallback providers.",
+            "LibreTranslate stays off by default until you explicitly allow remote translation providers.",
         },
         {
           id: "libretranslate-endpoint",
@@ -683,7 +683,7 @@ interface InferredProviderKindMeta {
 const DEFAULT_INFERRED_PROVIDER_KIND_META: InferredProviderKindMeta = {
   family: "provider",
   providerClass: "Provider",
-  role: "Fallback provider",
+  role: "Translation provider",
 };
 
 const INFERRED_PROVIDER_KIND_META: Partial<

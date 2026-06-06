@@ -31,9 +31,9 @@ function createCard(
     disconnectLabel: "Disconnect",
     connectKind: "local-server",
     connected: true,
-    isSelectedFallback: false,
+    isActiveTranslationProvider: false,
     selectable: true,
-    hasFallbackConfig: true,
+    hasTranslationProviderConfig: true,
     hasAiConfig: false,
     ...overrides,
   };
@@ -49,7 +49,7 @@ function createItem(
     badges: ["local"],
     statusLabel: "Ready",
     statusTone: "success",
-    fallbackProvider: {
+    translationProvider: {
       id: "ollama",
       groupId: "local-llm",
       name: "Ollama",
@@ -60,7 +60,7 @@ function createItem(
       detail: "Ready",
       actionLabel: "Ready",
       badges: ["local"],
-      isSelected: false,
+      isActive: false,
       isRemote: false,
       isEnabled: false,
       transport: "http-api",
@@ -88,11 +88,11 @@ describe("settings page provider display", () => {
   it("classifies provider card states without depending on Svelte component state", () => {
     expect(
       getProviderDisplayState({
-        card: createCard({ isSelectedFallback: true }),
+        card: createCard({ isActiveTranslationProvider: true }),
         item: createItem({
-          fallbackProvider: {
-            ...createItem().fallbackProvider!,
-            isSelected: true,
+          translationProvider: {
+            ...createItem().translationProvider!,
+            isActive: true,
             isEnabled: true,
           },
         }),
@@ -109,7 +109,7 @@ describe("settings page provider display", () => {
 
     expect(
       getProviderDisplayState({
-        card: createCard({ connected: false, connectKind: "fallback-api-key" }),
+        card: createCard({ connected: false, connectKind: "translation-api-key" }),
         item: createItem(),
         i18n,
       }),
@@ -119,8 +119,8 @@ describe("settings page provider display", () => {
       getProviderDisplayState({
         card: createCard(),
         item: createItem({
-          fallbackProvider: {
-            ...createItem().fallbackProvider!,
+          translationProvider: {
+            ...createItem().translationProvider!,
             webllmModelLoad: {
               action: "initialize",
               actionLabel: "Download model",
@@ -153,8 +153,8 @@ describe("settings page provider display", () => {
       getProviderDisplayState({
         card: createCard(),
         item: createItem({
-          fallbackProvider: {
-            ...createItem().fallbackProvider!,
+          translationProvider: {
+            ...createItem().translationProvider!,
             isEnabled: true,
           },
         }),
@@ -166,8 +166,8 @@ describe("settings page provider display", () => {
   it("describes provider type, location, network, and category from shared item metadata", () => {
     const webllm = createItem({
       providerId: "webllm",
-      fallbackProvider: {
-        ...createItem().fallbackProvider!,
+      translationProvider: {
+        ...createItem().translationProvider!,
         id: "webllm",
         groupId: "local-llm",
         model: "gemini-nano",
@@ -175,8 +175,8 @@ describe("settings page provider display", () => {
     });
     const remote = createItem({
       providerId: "deepl",
-      fallbackProvider: {
-        ...createItem().fallbackProvider!,
+      translationProvider: {
+        ...createItem().translationProvider!,
         id: "deepl",
         groupId: "remote-api",
         isRemote: true,
@@ -202,8 +202,8 @@ describe("settings page provider display", () => {
   it("keeps model status and provider descriptions reusable outside Svelte", () => {
     const wasm = createItem({
       providerId: "wasm-nmt",
-      fallbackProvider: {
-        ...createItem().fallbackProvider!,
+      translationProvider: {
+        ...createItem().translationProvider!,
         id: "wasm-nmt",
         groupId: "offline",
         model: "",

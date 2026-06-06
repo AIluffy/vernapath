@@ -369,12 +369,12 @@
   }
 
   function getFallbackEngineLabel(nextSummary: DashboardSummary): string {
-    const fallbackProvider = nextSummary.providerSummary.providers.find(
-      (provider) => provider.id === nextSummary.settings.selectedFallbackProviderId,
+    const translationProvider = nextSummary.providerSummary.providers.find(
+      (provider) => provider.id === nextSummary.settings.activeTranslationProviderId,
     );
     const fallbackName =
-      fallbackProvider?.name ?? nextSummary.providerSummary.selectedFallbackProvider;
-    const fallbackState = fallbackProvider ? getProviderStateLabel(fallbackProvider) : "";
+      translationProvider?.name ?? nextSummary.providerSummary.activeTranslationProvider;
+    const fallbackState = translationProvider ? getProviderStateLabel(translationProvider) : "";
 
     return fallbackState ? `${fallbackName} · ${fallbackState}` : fallbackName;
   }

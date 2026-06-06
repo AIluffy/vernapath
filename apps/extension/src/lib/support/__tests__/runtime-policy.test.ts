@@ -18,7 +18,7 @@ import {
   DEFAULT_TRANSLATION_SETTINGS,
   normalizeTranslationSettings,
 } from "~/lib/domains/translation/settings-store";
-import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
+import { getTranslationProviderConfig } from "~/lib/domains/translation/selection";
 import { resolveRuntimePolicy } from "../runtime-policy";
 
 describe("runtime policy", () => {
@@ -34,19 +34,20 @@ describe("runtime policy", () => {
 
     expect(policy.user.defaultTargetLanguage).toBe("zh-CN");
     expect(policy.nativeLanguage.nativeFirst).toBe(true);
-    expect(policy.translation.selectedProviderId).toBe("wasm-nmt");
+    expect(policy.translation.activeProviderId).toBe("wasm-nmt");
     expect(policy.providerRuntime.ollama.baseUrl).toBe(
-      getFallbackProviderConfig(DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation, "ollama").baseUrl,
+      getTranslationProviderConfig(DEFAULT_TRANSLATION_SETTINGS.translationProvider, "ollama")
+        .baseUrl,
     );
     expect(policy.diagnostics.cacheEnabled).toBe(true);
   });
 
   it("keeps layer slices stable when recomposed", () => {
     const translationSettings = normalizeTranslationSettings({
-      fallbackTranslation: {
-        ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation,
+      translationProvider: {
+        ...DEFAULT_TRANSLATION_SETTINGS.translationProvider,
         providerConfigs: {
-          ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation.providerConfigs,
+          ...DEFAULT_TRANSLATION_SETTINGS.translationProvider.providerConfigs,
           webllm: {
             enabled: true,
             transport: "browser-direct",
@@ -72,10 +73,10 @@ describe("runtime policy", () => {
 
     expect(recomposed).not.toHaveProperty("preferredWebllmModel");
     expect(recomposed).not.toHaveProperty("webllmAutoWarmup");
-    expect(getFallbackProviderConfig(recomposed.fallbackTranslation, "webllm").model).toBe(
+    expect(getTranslationProviderConfig(recomposed.translationProvider, "webllm").model).toBe(
       "custom-webllm",
     );
-    expect(getFallbackProviderConfig(recomposed.fallbackTranslation, "webllm").loadPolicy).toBe(
+    expect(getTranslationProviderConfig(recomposed.translationProvider, "webllm").loadPolicy).toBe(
       "eager",
     );
     expect(recomposed.recipeCacheEnabled).toBe(DEFAULT_SYSTEM_TUNING.recipeCacheEnabled);
@@ -83,14 +84,14 @@ describe("runtime policy", () => {
 
   it("preserves critical fallback behavior fields after normalization", () => {
     const settings = normalizeTranslationSettings({
-      fallbackTranslation: {
-        ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation,
+      translationProvider: {
+        ...DEFAULT_TRANSLATION_SETTINGS.translationProvider,
         selection: {
-          selectedProviderId: "webllm",
+          activeProviderId: "webllm",
           selectedModel: "custom-webllm",
         },
         providerConfigs: {
-          ...DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation.providerConfigs,
+          ...DEFAULT_TRANSLATION_SETTINGS.translationProvider.providerConfigs,
           webllm: {
             enabled: false,
             transport: "browser-direct",
@@ -104,7 +105,7 @@ describe("runtime policy", () => {
     expect(settings).not.toHaveProperty("webllmEnabled");
     expect(settings).not.toHaveProperty("webllmAutoWarmup");
     expect(settings).not.toHaveProperty("preferredWebllmModel");
-    expect(getFallbackProviderConfig(settings.fallbackTranslation, "webllm")).toEqual(
+    expect(getTranslationProviderConfig(settings.translationProvider, "webllm")).toEqual(
       expect.objectContaining({
         enabled: false,
         model: "custom-webllm",

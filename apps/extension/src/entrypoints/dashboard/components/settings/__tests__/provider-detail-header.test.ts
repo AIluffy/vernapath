@@ -96,7 +96,7 @@ describe("provider detail header", () => {
     expect(wasmPanelSource).not.toContain("{load.detail}</span>");
     expect(wasmPanelSource).not.toContain('<div class="provider-runtime-panel">');
     expect(wasmPanelSource).toContain("{:else if load.action}");
-    expect(wasmPanelSource).toContain("handleRuntimeAction(item.fallbackProvider!)");
+    expect(wasmPanelSource).toContain("handleRuntimeAction(item.translationProvider!)");
     expect(wasmPanelSource).toContain("getProviderRuntimeActionLabel(");
     expect(providerDetailSource).not.toContain('<AccordionItem value="model">');
     expect(modelAccordionSource).not.toContain("wasmNmtModelLoad");

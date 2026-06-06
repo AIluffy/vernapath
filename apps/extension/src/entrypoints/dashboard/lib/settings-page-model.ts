@@ -1,7 +1,7 @@
 import type { AppSettingsSummary } from "./app-settings-summary";
 import { DEFAULT_DASHBOARD_TRANSLATOR } from "./dashboard-i18n";
-import { createFallbackProviderGroups } from "./settings-page-fallback-providers";
-import { createSelectedFallbackProviderConfigFieldModels } from "./settings-page-provider-fields";
+import { createTranslationProviderGroups } from "./settings-page-translation-providers";
+import { createSelectedTranslationProviderConfigFieldModels } from "./settings-page-provider-fields";
 import { createProviderWorkspace } from "./settings-page-provider-workspace";
 import { createReadinessLabel } from "./settings-page-readiness";
 import {
@@ -16,15 +16,15 @@ import {
   createBasicSettingsModel,
   createCacheExperimentalModel,
   createDiagnosticsSettingsModel,
-  createFallbackProviderOptions,
+  createTranslationProviderOptions,
   createGeneralSettingsModel,
   createLanguageBehaviorModel,
   createProviderCollections,
   createProvidersExperimentalModel,
 } from "./settings-page-simple-models";
 import {
-  createWasmNmtFallbackModelLoad,
-  createWebLlmFallbackModelLoad,
+  createWasmNmtTranslationModelLoad,
+  createWebLlmTranslationModelLoad,
   createWebLlmSettingsModel,
 } from "./settings-page-webllm";
 import type { BuildSettingsPageModelOptions, SettingsPageModel } from "./settings-page-model-types";
@@ -45,12 +45,12 @@ export function buildSettingsPageModel(
   const targetLanguageOptions = getLocalizedCommonLanguageOptions(i18n);
   const sourceLanguageOptions = targetLanguageOptions;
   const providerCollections = createProviderCollections(summary);
-  const fallbackProviderOptions = createFallbackProviderOptions(
+  const translationProviderOptions = createTranslationProviderOptions(
     providerCollections.managedProviders,
   );
-  const providerGroups = createFallbackProviderGroups(summary, options, i18n);
+  const providerGroups = createTranslationProviderGroups(summary, options, i18n);
   const providerWorkspace = createProviderWorkspace(summary, providerGroups, options, i18n);
-  const fallbackProviderConfigFields = createSelectedFallbackProviderConfigFieldModels(
+  const activeProviderConfigFields = createSelectedTranslationProviderConfigFieldModels(
     summary,
     options,
     i18n,
@@ -74,17 +74,17 @@ export function buildSettingsPageModel(
     ),
     fallback: {
       nativeFirst: summary.settings.nativeFirst,
-      selectedProviderId: summary.settings.fallbackTranslation.selection.selectedProviderId,
-      selectedProviderName:
-        providerCollections.selectedFallbackProvider?.name ??
-        summary.fallbackProviderDefinition?.name ??
+      activeProviderId: summary.settings.translationProvider.selection.activeProviderId,
+      activeProviderName:
+        providerCollections.activeTranslationProvider?.name ??
+        summary.activeProviderDefinition?.name ??
         i18n.t("settings.provider.notSelected"),
-      fallbackProviderOptions,
+      translationProviderOptions,
       providerGroups,
-      fallbackProviderDefinition: summary.fallbackProviderDefinition,
-      fallbackProviderConfigFields,
-      webllmModelLoad: createWebLlmFallbackModelLoad(summary),
-      wasmNmtModelLoad: createWasmNmtFallbackModelLoad(summary),
+      activeProviderDefinition: summary.activeProviderDefinition,
+      activeProviderConfigFields,
+      webllmModelLoad: createWebLlmTranslationModelLoad(summary),
+      wasmNmtModelLoad: createWasmNmtTranslationModelLoad(summary),
     },
     webllm: createWebLlmSettingsModel(summary, options),
     diagnostics: createDiagnosticsSettingsModel(summary, i18n),

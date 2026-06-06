@@ -38,7 +38,7 @@ export interface WasmNmtRuntimeLoadModel {
 }
 
 export interface WebLlmRuntimeLoadModelInput {
-  selectedProviderId: string | undefined;
+  activeProviderId: string | undefined;
   model: string | undefined;
   runtimeState: StoredWebLlmRuntimeState | null | undefined;
   cachedModels: readonly string[];
@@ -46,7 +46,7 @@ export interface WebLlmRuntimeLoadModelInput {
 }
 
 export interface WasmNmtRuntimeLoadModelInput {
-  selectedProviderId: string | undefined;
+  activeProviderId: string | undefined;
   runtimeState: StoredWasmNmtRuntimeState | null | undefined;
   sourceLanguage?: string;
   targetLanguage: string;
@@ -183,7 +183,7 @@ function getWebLlmDetail(input: {
 export function createWebLlmRuntimeLoadModel(
   input: WebLlmRuntimeLoadModelInput,
 ): WebLlmRuntimeLoadModel | null {
-  if (input.selectedProviderId !== "webllm") {
+  if (input.activeProviderId !== "webllm") {
     return null;
   }
 
@@ -459,7 +459,7 @@ function getWasmNmtDetail(input: {
 export function createWasmNmtRuntimeLoadModel(
   input: WasmNmtRuntimeLoadModelInput,
 ): WasmNmtRuntimeLoadModel | null {
-  if (input.selectedProviderId !== "wasm-nmt") {
+  if (input.activeProviderId !== "wasm-nmt") {
     return null;
   }
 

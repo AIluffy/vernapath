@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   getTranslationSettings: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
-  setFallbackProviderConfigField: vi.fn(),
-  setExclusiveFallbackProvider: vi.fn(),
+  setTranslationProviderConfigField: vi.fn(),
+  setActiveTranslationProvider: vi.fn(),
   setProviderBaseUrl: vi.fn(),
   setProviderContextWindow: vi.fn(),
   setProviderEnabled: vi.fn(),
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   getRuntimeSummary: vi.fn(),
   inferTranslationProviderDefinition: vi.fn(),
   getRegisteredTranslationProviders: vi.fn(),
-  getFallbackProviderConfig: vi.fn(),
+  getTranslationProviderConfig: vi.fn(),
   inspectOllamaEndpoint: vi.fn(async () => ({
     available: false,
     detectedModel: undefined,
@@ -132,7 +132,7 @@ vi.mock("~/lib/domains/settings/store", () => ({
   setDefaultTargetLanguage: vi.fn(),
   setDetectionStrictness: vi.fn(),
   setDiagnosticsEnabled: vi.fn(),
-  setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
+  setActiveTranslationProvider: mocks.setActiveTranslationProvider,
   setLlmRecipeAssistEnabled: vi.fn(),
   setLocaleNormalizationStrategy: vi.fn(),
   setMaxCacheEntries: vi.fn(),
@@ -168,19 +168,18 @@ vi.mock("~/lib/domains/ai/settings-store", () => ({
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
-  getSelectedFallbackProviderId: (settings: {
-    fallbackTranslation: { selection: { selectedProviderId: string } };
-  }) => settings.fallbackTranslation.selection.selectedProviderId,
+  getActiveTranslationProviderId: (settings: {
+    translationProvider: { selection: { activeProviderId: string } };
+  }) => settings.translationProvider.selection.activeProviderId,
   getTranslationSettings: mocks.getTranslationSettings,
-  setExclusiveFallbackProvider: mocks.setExclusiveFallbackProvider,
-  setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
+  setActiveTranslationProvider: mocks.setActiveTranslationProvider,
+  setTranslationProviderConfigField: mocks.setTranslationProviderConfigField,
   setProviderBaseUrl: mocks.setProviderBaseUrl,
   setProviderContextWindow: mocks.setProviderContextWindow,
   setProviderEnabled: mocks.setProviderEnabled,
   setProviderModel: mocks.setProviderModel,
   setProviderTransport: mocks.setProviderTransport,
-  setSelectedFallbackModel: vi.fn(),
-  setSelectedFallbackProvider: vi.fn(),
+  setActiveTranslationProviderModel: vi.fn(),
 }));
 
 vi.mock("~/lib/support/runtime-policy", () => ({
@@ -214,13 +213,13 @@ vi.mock("~/lib/domains/translation/providers/registry", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/selection", () => ({
-  DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
+  DEFAULT_TRANSLATION_PROVIDER_SETTINGS: {
     selection: {
-      selectedProviderId: "wasm-nmt",
+      activeProviderId: "wasm-nmt",
     },
     providerConfigs: {},
   },
-  getFallbackProviderConfig: mocks.getFallbackProviderConfig.mockImplementation(() => ({})),
+  getTranslationProviderConfig: mocks.getTranslationProviderConfig.mockImplementation(() => ({})),
 }));
 
 vi.mock("~/lib/domains/ai/runtime/healthcheck", () => ({
@@ -241,8 +240,8 @@ import {
   disconnectAiProviderAction,
   getAppSettingsSummary,
   requestOpenAiOAuthDeviceCodeAction,
-  saveSelectedFallbackProviderConfigFieldValue,
-  saveSelectedFallbackProviderValue,
+  saveActiveTranslationProviderConfigFieldValue,
+  saveActiveTranslationProviderValue,
 } from "../app-settings-service";
 
 describe("app settings module boundaries", () => {
@@ -272,9 +271,9 @@ function createSettings() {
       timeoutMs: 1_000,
       catalogMaxAgeHours: 24,
     },
-    fallbackTranslation: {
+    translationProvider: {
       selection: {
-        selectedProviderId: "microsoft-translator",
+        activeProviderId: "microsoft-translator",
       },
       providerConfigs: {
         ollama: {
@@ -367,13 +366,13 @@ describe("getAppSettingsSummary", () => {
     vi.clearAllMocks();
     await clearLocalServerInspectionCacheForTest();
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId = "ollama") => {
-      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
+      return settings.translationProvider.providerConfigs[providerId] ?? {};
     });
     const settings = {
       ...createSettings(),
-      fallbackTranslation: {
+      translationProvider: {
         selection: {
-          selectedProviderId: "lmstudio",
+          activeProviderId: "lmstudio",
         },
         providerConfigs: {
           lmstudio: {
@@ -402,7 +401,7 @@ describe("getAppSettingsSummary", () => {
         },
       ],
     });
-    mocks.getFallbackProviderConfig.mockReturnValue({
+    mocks.getTranslationProviderConfig.mockReturnValue({
       baseUrl: "http://localhost:1234/v1",
       model: "",
     });
@@ -460,7 +459,7 @@ describe("getAppSettingsSummary", () => {
       undefined,
       { reportErrors: false },
     );
-    expect(summary.fallbackProviderConfigFields[0]?.suggestions).toEqual([
+    expect(summary.activeProviderConfigFields[0]?.suggestions).toEqual([
       "qwen2.5-7b-instruct",
       "deepseek-r1-distill-qwen-7b",
     ]);
@@ -522,9 +521,9 @@ describe("connectLocalServerProvider", () => {
     await clearLocalServerInspectionCacheForTest();
     const settings = {
       ...createSettings(),
-      fallbackTranslation: {
+      translationProvider: {
         selection: {
-          selectedProviderId: "lmstudio",
+          activeProviderId: "lmstudio",
         },
         providerConfigs: {
           lmstudio: {
@@ -545,7 +544,7 @@ describe("connectLocalServerProvider", () => {
     mocks.inferTranslationProviderDefinition.mockReturnValue({
       configSchema: [],
     });
-    mocks.getFallbackProviderConfig.mockReturnValue({
+    mocks.getTranslationProviderConfig.mockReturnValue({
       baseUrl: "http://localhost:1234/v1",
       model: "",
     });
@@ -616,9 +615,9 @@ describe("connectAiProviderApiKeyValue", () => {
     mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
     mocks.getRegisteredTranslationProviders.mockReturnValue([]);
     mocks.getProviderSettingsEntry.mockImplementation(
-      (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
+      (settings, providerId) => settings.translationProvider.providerConfigs[providerId] ?? {},
     );
-    mocks.getFallbackProviderConfig.mockReturnValue({});
+    mocks.getTranslationProviderConfig.mockReturnValue({});
     mocks.readJsonWithTimeout.mockResolvedValue(null);
     mocks.getAiProviderCredentials.mockResolvedValue(null);
   });
@@ -688,9 +687,9 @@ describe("OpenAI OAuth actions", () => {
     mocks.getRuntimeSummary.mockResolvedValue(createRuntimeSummary());
     mocks.getRegisteredTranslationProviders.mockReturnValue([]);
     mocks.getProviderSettingsEntry.mockImplementation(
-      (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
+      (settings, providerId) => settings.translationProvider.providerConfigs[providerId] ?? {},
     );
-    mocks.getFallbackProviderConfig.mockReturnValue({});
+    mocks.getTranslationProviderConfig.mockReturnValue({});
     mocks.readJsonWithTimeout.mockResolvedValue(null);
     mocks.getAiProviderCredentials.mockResolvedValue(null);
   });
@@ -774,7 +773,7 @@ describe("OpenAI OAuth actions", () => {
   });
 });
 
-describe("saveSelectedFallbackProviderConfigFieldValue", () => {
+describe("saveActiveTranslationProviderConfigFieldValue", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     const settings = createSettings();
@@ -785,13 +784,13 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
   });
 
   it("persists API credential fields for translation API providers", async () => {
-    await saveSelectedFallbackProviderConfigFieldValue(
+    await saveActiveTranslationProviderConfigFieldValue(
       "microsoft-translator",
       "apiKeyRef",
       "azure-key",
     );
 
-    expect(mocks.setFallbackProviderConfigField).toHaveBeenCalledWith(
+    expect(mocks.setTranslationProviderConfigField).toHaveBeenCalledWith(
       "microsoft-translator",
       "apiKeyRef",
       "azure-key",
@@ -799,9 +798,9 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
   });
 
   it("persists provider region fields for translation API providers", async () => {
-    await saveSelectedFallbackProviderConfigFieldValue("microsoft-translator", "region", "eastus");
+    await saveActiveTranslationProviderConfigFieldValue("microsoft-translator", "region", "eastus");
 
-    expect(mocks.setFallbackProviderConfigField).toHaveBeenCalledWith(
+    expect(mocks.setTranslationProviderConfigField).toHaveBeenCalledWith(
       "microsoft-translator",
       "region",
       "eastus",
@@ -809,9 +808,9 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
   });
 
   it("persists selected provider model through provider config fields", async () => {
-    await saveSelectedFallbackProviderConfigFieldValue("ollama", "model", "llama3.2");
+    await saveActiveTranslationProviderConfigFieldValue("ollama", "model", "llama3.2");
 
-    expect(mocks.setFallbackProviderConfigField).toHaveBeenCalledWith(
+    expect(mocks.setTranslationProviderConfigField).toHaveBeenCalledWith(
       "ollama",
       "model",
       "llama3.2",
@@ -819,8 +818,8 @@ describe("saveSelectedFallbackProviderConfigFieldValue", () => {
   });
 
   it("applies provider selection as an exclusive fallback route", async () => {
-    await saveSelectedFallbackProviderValue("webllm");
+    await saveActiveTranslationProviderValue("webllm");
 
-    expect(mocks.setExclusiveFallbackProvider).toHaveBeenCalledWith("webllm");
+    expect(mocks.setActiveTranslationProvider).toHaveBeenCalledWith("webllm");
   });
 });

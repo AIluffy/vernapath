@@ -12,7 +12,7 @@ Callers should continue importing from those public entry points. Internal modul
 - `settings-page-model-types.ts`: public model types re-exported by `settings-page-model.ts`.
 - `settings-page-simple-models.ts`: simple section projections for basic, general, language, diagnostics, cache, and experimental settings.
 - `settings-page-provider-fields.ts`: provider config field controls, hints, placeholders, and select options.
-- `settings-page-fallback-providers.ts`: fallback provider cards and grouped provider lists.
+- `settings-page-translation-providers.ts`: translation provider cards and grouped provider lists.
 - `settings-page-provider-workspace.ts`: workspace card/config item assembly and provider ordering.
 - `settings-page-provider-connect.ts`: provider workspace connection kind, status label, tone, and connected state.
 - `settings-page-local-server-connection.ts`: Ollama and LM Studio connection panel models.

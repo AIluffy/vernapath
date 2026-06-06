@@ -104,19 +104,19 @@ describe("buildProviderSummaries", () => {
 
   it("builds WebLLM summary from stored runtime state without live probing the provider", async () => {
     const settings = createSettingsSnapshot();
-    const webllmConfig = settings.fallbackTranslation.providerConfigs.webllm;
+    const webllmConfig = settings.translationProvider.providerConfigs.webllm;
 
     const summaries = await buildProviderSummaries(
       null,
       {
         ...settings,
-        fallbackTranslation: {
-          ...settings.fallbackTranslation,
+        translationProvider: {
+          ...settings.translationProvider,
           selection: {
-            selectedProviderId: "webllm",
+            activeProviderId: "webllm",
           },
           providerConfigs: {
-            ...settings.fallbackTranslation.providerConfigs,
+            ...settings.translationProvider.providerConfigs,
             webllm: {
               ...webllmConfig,
               enabled: true,

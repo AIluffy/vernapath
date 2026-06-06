@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { normalizeFallbackTranslationSettings } from "~/lib/domains/translation/selection";
+import { normalizeTranslationProviderSettings } from "~/lib/domains/translation/selection";
 import {
   buildProviderScopedTranslationProviderContext,
   type TranslationProviderSettings,
@@ -8,7 +8,7 @@ import {
 describe("buildProviderScopedTranslationProviderContext", () => {
   it("passes translation API credential fields from provider config into provider context", () => {
     const settings = {
-      fallbackTranslation: normalizeFallbackTranslationSettings({
+      translationProvider: normalizeTranslationProviderSettings({
         providerConfigs: {
           "microsoft-translator": {
             enabled: true,
@@ -29,7 +29,7 @@ describe("buildProviderScopedTranslationProviderContext", () => {
 
   it("keeps browser-runtime translation allowed when startup mode is lite", () => {
     const settings = {
-      fallbackTranslation: normalizeFallbackTranslationSettings({
+      translationProvider: normalizeTranslationProviderSettings({
         providerConfigs: {
           webllm: {
             enabled: true,

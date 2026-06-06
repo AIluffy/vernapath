@@ -56,7 +56,7 @@ describe("runTranslationPipeline", () => {
     vi.unstubAllGlobals();
   });
 
-  it("runs the selected-provider pipeline with a single primary candidate", async () => {
+  it("runs the active-provider pipeline with a single active provider candidate", async () => {
     const onProgress = vi.fn();
     const routePlan = {
       request: {
@@ -69,7 +69,7 @@ describe("runTranslationPipeline", () => {
         maxCacheEntries: 25,
         performanceTracingEnabled: true,
       },
-      primary: {
+      activeProvider: {
         providerId: "ollama",
         providerContext: {
           transport: "http-api",
@@ -77,19 +77,17 @@ describe("runTranslationPipeline", () => {
         },
         providerVariant: "http-api|base=http://127.0.0.1:11434",
         selectionReason:
-          "Selected Ollama because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.",
+          "Selected Ollama because it is the active translation provider. Strict active-provider routing does not inspect any other provider.",
         attempts: [],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
     const executionResult = {
-      selectedCandidate: routePlan.primary,
+      selectedCandidate: routePlan.activeProvider,
       translations: new Map([["Hello", "bonjour"]]),
       cacheHits: 0,
       cacheMisses: 1,
       attemptedProviders: [],
-      selectionReason: routePlan.primary.selectionReason,
+      selectionReason: routePlan.activeProvider.selectionReason,
       fallbackTriggered: false,
       pendingCacheWrites: [],
     };
@@ -177,7 +175,7 @@ describe("runTranslationPipeline", () => {
         maxCacheEntries: 25,
         performanceTracingEnabled: true,
       },
-      primary: {
+      activeProvider: {
         providerId: "ollama",
         providerContext: {
           transport: "http-api",
@@ -196,11 +194,9 @@ describe("runTranslationPipeline", () => {
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
     const firstExecutionResult = {
-      selectedCandidate: routePlan.primary,
+      selectedCandidate: routePlan.activeProvider,
       translations: new Map([["First", "Premier"]]),
       cacheHits: 1,
       cacheMisses: 0,
@@ -231,7 +227,7 @@ describe("runTranslationPipeline", () => {
       },
     };
     const secondExecutionResult = {
-      selectedCandidate: routePlan.primary,
+      selectedCandidate: routePlan.activeProvider,
       translations: new Map([["Second", "Deuxieme"]]),
       cacheHits: 0,
       cacheMisses: 1,
@@ -357,7 +353,7 @@ describe("runTranslationPipeline", () => {
     expect(result).toEqual(assembledResult);
   });
 
-  it("stops provider execution across later DOM batches after the selected provider fails", async () => {
+  it("stops provider execution across later DOM batches after the active provider fails", async () => {
     const routePlan = {
       request: {
         sourceLanguage: "en",
@@ -369,7 +365,7 @@ describe("runTranslationPipeline", () => {
         maxCacheEntries: 25,
         performanceTracingEnabled: true,
       },
-      primary: {
+      activeProvider: {
         providerId: "google-translate-free",
         providerContext: {
           transport: "browser-direct",
@@ -388,17 +384,15 @@ describe("runTranslationPipeline", () => {
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
     const failureReason =
       "Google Translate Free stopped because the public endpoint failed or returned a block page.";
     const failedExecutionResult = {
-      selectedCandidate: routePlan.primary,
+      selectedCandidate: routePlan.activeProvider,
       translations: new Map<string, string>(),
       cacheHits: 0,
       cacheMisses: 1,
-      attemptedProviders: routePlan.primary.attempts,
+      attemptedProviders: routePlan.activeProvider.attempts,
       selectionReason: "Selected Google Translate Free.",
       fallbackTriggered: false,
       primaryFailureReason: failureReason,
@@ -470,14 +464,14 @@ describe("runTranslationPipeline", () => {
         maxCacheEntries: 25,
         performanceTracingEnabled: true,
       },
-      primary: {
+      activeProvider: {
         providerId: "ollama",
         providerContext: {
           transport: "http-api",
         },
         providerVariant: "http-api",
         selectionReason:
-          "Selected Ollama because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.",
+          "Selected Ollama because it is the active translation provider. Strict active-provider routing does not inspect any other provider.",
         attempts: [
           {
             providerId: "ollama",
@@ -487,12 +481,10 @@ describe("runTranslationPipeline", () => {
             pairSupported: true,
             reasonCode: "selected",
             stage: "route",
-            reason: "Ollama is the selected fallback provider and is ready for this request.",
+            reason: "Ollama is the active translation provider and is ready for this request.",
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     mocks.planTranslationRoute.mockResolvedValue(routePlan);
@@ -531,7 +523,7 @@ describe("runTranslationPipeline", () => {
       translatedNodes: 0,
       mutations: [],
       selectionReason:
-        "Selected Ollama because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider. The page does not expose a translatable root element.",
+        "Selected Ollama because it is the active translation provider. Strict active-provider routing does not inspect any other provider. The page does not expose a translatable root element.",
       cacheHits: 0,
       cacheMisses: 0,
       latestRouteTrace: {
@@ -541,7 +533,7 @@ describe("runTranslationPipeline", () => {
         selectedTransport: "http-api",
         selectedProviderVariant: "http-api",
         selectionReason:
-          "Selected Ollama because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.",
+          "Selected Ollama because it is the active translation provider. Strict active-provider routing does not inspect any other provider.",
         attempts: [
           {
             providerId: "ollama",
@@ -551,7 +543,7 @@ describe("runTranslationPipeline", () => {
             pairSupported: true,
             reasonCode: "selected",
             stage: "route",
-            reason: "Ollama is the selected fallback provider and is ready for this request.",
+            reason: "Ollama is the active translation provider and is ready for this request.",
           },
         ],
         cacheHits: 0,
@@ -571,7 +563,7 @@ describe("runTranslationPipeline", () => {
           pairSupported: true,
           reasonCode: "selected",
           stage: "route",
-          reason: "Ollama is the selected fallback provider and is ready for this request.",
+          reason: "Ollama is the active translation provider and is ready for this request.",
         },
       ],
     });

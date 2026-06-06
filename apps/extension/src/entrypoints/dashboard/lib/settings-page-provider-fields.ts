@@ -6,11 +6,11 @@ import { getTranslationProviderConfigFieldValue } from "~/lib/domains/translatio
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import type {
   BuildSettingsPageModelOptions,
-  FallbackProviderConfigFieldModel,
+  TranslationProviderConfigFieldModel,
 } from "./settings-page-model-types";
 import { resolveWebLlmModelOptions } from "./settings-page-webllm";
 
-type ProviderConfigField = AppSettingsSummary["fallbackProviderConfigFields"][number];
+type ProviderConfigField = AppSettingsSummary["activeProviderConfigFields"][number];
 
 const HIDDEN_PROVIDER_CONFIG_FIELD_KEYS = new Set(["transport"]);
 
@@ -106,11 +106,11 @@ function createProviderConfigFieldModel(
   options: BuildSettingsPageModelOptions,
   i18n: DashboardTranslator,
   selectedField?: ProviderConfigField,
-): FallbackProviderConfigFieldModel {
+): TranslationProviderConfigFieldModel {
   const value =
     selectedField?.value ??
     getTranslationProviderConfigFieldValue(
-      summary.settings.fallbackTranslation.providerConfigs?.[providerId],
+      summary.settings.translationProvider.providerConfigs?.[providerId],
       field.key,
     );
   const fieldWithValue = {
@@ -139,16 +139,16 @@ export function createProviderConfigFieldModels(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
   i18n: DashboardTranslator,
-): FallbackProviderConfigFieldModel[] {
+): TranslationProviderConfigFieldModel[] {
   const definition = getTranslationProviderDefinition(providerId);
   const configSchema =
     definition?.configSchema ??
-    (summary.fallbackProviderDefinition?.id === providerId
-      ? summary.fallbackProviderDefinition.configSchema
+    (summary.activeProviderDefinition?.id === providerId
+      ? summary.activeProviderDefinition.configSchema
       : []);
   const selectedFieldsByKey = new Map(
-    summary.fallbackProviderDefinition?.id === providerId
-      ? summary.fallbackProviderConfigFields.map((field) => [field.key, field])
+    summary.activeProviderDefinition?.id === providerId
+      ? summary.activeProviderConfigFields.map((field) => [field.key, field])
       : [],
   );
 
@@ -170,14 +170,14 @@ export function createProviderConfigFieldModels(
     );
 }
 
-export function createSelectedFallbackProviderConfigFieldModels(
+export function createSelectedTranslationProviderConfigFieldModels(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
   i18n: DashboardTranslator,
-): FallbackProviderConfigFieldModel[] {
-  const providerId = summary.settings.fallbackTranslation.selection.selectedProviderId;
+): TranslationProviderConfigFieldModel[] {
+  const providerId = summary.settings.translationProvider.selection.activeProviderId;
 
-  return summary.fallbackProviderConfigFields.map((field) =>
+  return summary.activeProviderConfigFields.map((field) =>
     createProviderConfigFieldModel(field, providerId, summary, options, i18n, field),
   );
 }

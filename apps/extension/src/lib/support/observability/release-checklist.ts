@@ -145,7 +145,7 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
             : `Local server setup still needs review for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}.`
           : readyLocalServerProviders.length > 0
             ? `Ready local-server providers: ${readyLocalServerProviders.map((provider) => provider.name).join(", ")}.`
-            : "No enabled local-server fallback provider is currently active.",
+            : "No enabled local-server translation provider is currently active.",
     },
     {
       id: "transport-downgrade-visible",
@@ -226,7 +226,7 @@ export function buildVerificationHighlights(input: VerificationHighlightsInput):
       ? `Local-server setup still needs attention for: ${localServerProvidersNeedingReview.map((provider) => provider.name).join(", ")}.`
       : readyLocalServerProviders.length > 0
         ? `Ready local-server providers: ${readyLocalServerProviders.map((provider) => provider.name).join(", ")}.`
-        : "No enabled local-server fallback provider is currently active.",
+        : "No enabled local-server translation provider is currently active.",
     input.fallbackTranslationState === "restoring"
       ? "Restore-original is still in progress for the current tab; verify the page returns to a clean idle state."
       : "Restore-original is not currently stuck in a restoring state.",

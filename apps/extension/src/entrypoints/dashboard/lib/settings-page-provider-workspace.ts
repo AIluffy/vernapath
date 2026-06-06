@@ -12,7 +12,7 @@ import {
 } from "./settings-page-local-server-connection";
 import type {
   BuildSettingsPageModelOptions,
-  FallbackProviderGroupModel,
+  TranslationProviderGroupModel,
   ProviderWorkspaceCardModel,
   ProviderWorkspaceConfigItemModel,
   ProviderWorkspaceModel,
@@ -53,18 +53,20 @@ function getProviderWorkspaceSelectionBlock(input: {
 
 export function createProviderWorkspace(
   summary: AppSettingsSummary,
-  fallbackProviderGroups: FallbackProviderGroupModel[],
+  translationProviderGroups: TranslationProviderGroupModel[],
   options: BuildSettingsPageModelOptions,
   i18n: DashboardTranslator,
 ): ProviderWorkspaceModel {
-  const fallbackProviders = fallbackProviderGroups.flatMap((group) => group.providers);
-  const fallbackById = new Map(fallbackProviders.map((provider) => [provider.id, provider]));
+  const translationProviders = translationProviderGroups.flatMap((group) => group.providers);
+  const translationProviderById = new Map(
+    translationProviders.map((provider) => [provider.id, provider]),
+  );
   const aiById = new Map(summary.ai.providers.map((provider) => [provider.id, provider]));
   const visibleProviderIds = [
-    ...fallbackProviders.map((provider) => provider.id),
+    ...translationProviders.map((provider) => provider.id),
     ...summary.ai.providers
       .map((provider) => provider.id)
-      .filter((providerId) => !fallbackById.has(providerId as TranslationProviderId)),
+      .filter((providerId) => !translationProviderById.has(providerId as TranslationProviderId)),
   ].filter((providerId) => !HIDDEN_PROVIDER_WORKSPACE_PROVIDER_IDS.has(providerId));
   const providerIds = [
     ...visibleProviderIds.filter(
@@ -76,16 +78,17 @@ export function createProviderWorkspace(
   ];
 
   const configItems = providerIds.map((providerId) => {
-    const fallbackProvider = fallbackById.get(providerId as TranslationProviderId) ?? null;
+    const translationProvider =
+      translationProviderById.get(providerId as TranslationProviderId) ?? null;
     const aiProvider = aiById.get(providerId) ?? null;
-    const label = fallbackProvider?.name ?? aiProvider?.label ?? providerId;
+    const label = translationProvider?.name ?? aiProvider?.label ?? providerId;
     const description =
-      fallbackProvider?.description ??
+      translationProvider?.description ??
       (aiProvider
         ? i18n.t("settings.provider.catalogBackedDescription", { label: aiProvider.label })
         : providerId);
     const badges = [
-      ...(fallbackProvider?.badges ?? []),
+      ...(translationProvider?.badges ?? []),
       aiProvider?.catalogSource,
       aiProvider?.transport,
       aiProvider?.credential.authMode === "oauth" || aiProvider?.credential.hasOAuth
@@ -98,7 +101,7 @@ export function createProviderWorkspace(
     const connect = createProviderWorkspaceConnectModel({
       providerId,
       label,
-      fallbackProvider,
+      translationProvider,
       aiProvider,
       runtimeConnected: hasRuntimeConnection(providerId, summary),
       localServerConnected: hasLocalServerConnection(providerId, summary),
@@ -110,9 +113,9 @@ export function createProviderWorkspace(
       label,
       description,
       badges,
-      statusLabel: getProviderWorkspaceStatusLabel(fallbackProvider, aiProvider, i18n),
-      statusTone: getProviderWorkspaceTone(fallbackProvider, aiProvider),
-      fallbackProvider,
+      statusLabel: getProviderWorkspaceStatusLabel(translationProvider, aiProvider, i18n),
+      statusTone: getProviderWorkspaceTone(translationProvider, aiProvider),
+      translationProvider,
       aiProvider,
       connect,
       ollamaConnection: createOllamaConnectionModel(providerId, summary, i18n),
@@ -121,7 +124,7 @@ export function createProviderWorkspace(
         providerId,
         summary,
         options,
-        fallbackProvider?.webllmModelLoad ?? null,
+        translationProvider?.webllmModelLoad ?? null,
         i18n,
       ),
     } satisfies ProviderWorkspaceConfigItemModel;
@@ -133,7 +136,7 @@ export function createProviderWorkspace(
       summary,
     });
     const connected = isProviderConnected({
-      fallbackProvider: item.fallbackProvider,
+      translationProvider: item.translationProvider,
       aiProvider: item.aiProvider,
       connect: item.connect,
     });
@@ -151,17 +154,19 @@ export function createProviderWorkspace(
       disconnectLabel: i18n.t("provider.connection.disconnect"),
       connectKind: item.connect.kind,
       connected,
-      isSelectedFallback: item.fallbackProvider?.isSelected ?? false,
+      isActiveTranslationProvider: item.translationProvider?.isActive ?? false,
       selectable: selectionBlock.selectable,
       disabledReason: selectionBlock.disabledReason,
-      hasFallbackConfig: Boolean(item.fallbackProvider),
+      hasTranslationProviderConfig: Boolean(item.translationProvider),
       hasAiConfig: Boolean(item.aiProvider),
     } satisfies ProviderWorkspaceCardModel;
   });
 
   return {
-    selectedProviderId:
-      cards.find((card) => card.isSelectedFallback)?.providerId ?? cards[0]?.providerId ?? "",
+    activeProviderId:
+      cards.find((card) => card.isActiveTranslationProvider)?.providerId ??
+      cards[0]?.providerId ??
+      "",
     cards,
     configItems,
   };

@@ -7,7 +7,7 @@ import {
 describe("runtime load models", () => {
   it("exposes WebLLM loading progress for the selected runtime model", () => {
     const model = createWebLlmRuntimeLoadModel({
-      selectedProviderId: "webllm",
+      activeProviderId: "webllm",
       model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
       runtimeState: {
         state: "initializing",
@@ -41,7 +41,7 @@ describe("runtime load models", () => {
 
   it("asks WebLLM to load a cached model that is not attached to the current runtime", () => {
     const model = createWebLlmRuntimeLoadModel({
-      selectedProviderId: "webllm",
+      activeProviderId: "webllm",
       model: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
       runtimeState: {
         state: "ready",
@@ -71,7 +71,7 @@ describe("runtime load models", () => {
 
   it("surfaces unsupported Gemini Nano runtime checks instead of marking it ready", () => {
     const model = createWebLlmRuntimeLoadModel({
-      selectedProviderId: "webllm",
+      activeProviderId: "webllm",
       model: "gemini-nano",
       runtimeState: {
         state: "unsupported",
@@ -102,7 +102,7 @@ describe("runtime load models", () => {
 
   it("exposes WASM NMT loading progress for the active language pair", () => {
     const model = createWasmNmtRuntimeLoadModel({
-      selectedProviderId: "wasm-nmt",
+      activeProviderId: "wasm-nmt",
       runtimeState: {
         state: "downloading",
         supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
@@ -133,7 +133,7 @@ describe("runtime load models", () => {
 
   it("supports caller-specific WASM NMT initialize labels", () => {
     const model = createWasmNmtRuntimeLoadModel({
-      selectedProviderId: "wasm-nmt",
+      activeProviderId: "wasm-nmt",
       runtimeState: {
         state: "download-required",
         supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
@@ -161,7 +161,7 @@ describe("runtime load models", () => {
 
   it("does not offer a WASM NMT download when source and target languages match", () => {
     const model = createWasmNmtRuntimeLoadModel({
-      selectedProviderId: "wasm-nmt",
+      activeProviderId: "wasm-nmt",
       runtimeState: {
         state: "download-required",
         supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],
@@ -188,7 +188,7 @@ describe("runtime load models", () => {
 
   it("does not offer a WASM NMT download for unsupported explicit language pairs", () => {
     const model = createWasmNmtRuntimeLoadModel({
-      selectedProviderId: "wasm-nmt",
+      activeProviderId: "wasm-nmt",
       runtimeState: {
         state: "download-required",
         supportedLanguagePairs: [{ source: "en", target: "zh-CN" }],

@@ -115,6 +115,6 @@ describe("provider list groups", () => {
 
   it("persists provider radio selection as selected fallback enablement", () => {
     expect(providerWorkspaceSectionSource).toContain("async function selectProvider");
-    expect(providerWorkspaceSectionSource).toContain("await actions.onSelectedProviderChange");
+    expect(providerWorkspaceSectionSource).toContain("await actions.onActiveProviderChange");
   });
 });

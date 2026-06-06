@@ -4,7 +4,7 @@
   import AiCatalogProvidersSection from "./AiCatalogProvidersSection.svelte";
   import AiGatewaySettingsSection from "./AiGatewaySettingsSection.svelte";
   import ProviderRouteStatusSection from "./ProviderRouteStatusSection.svelte";
-  import SelectedProviderStatusSection from "./SelectedProviderStatusSection.svelte";
+  import ActiveProviderStatusSection from "./ActiveProviderStatusSection.svelte";
 
   interface Props {
     value: ProvidersExperimentalModel;
@@ -69,7 +69,7 @@
   {onOpenCurrentPageLauncherHint}
 />
 
-<SelectedProviderStatusSection
+<ActiveProviderStatusSection
   {value}
   {onTestOllamaConnection}
   {onRefreshOllamaModels}

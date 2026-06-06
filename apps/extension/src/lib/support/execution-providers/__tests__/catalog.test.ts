@@ -28,10 +28,10 @@ vi.mock("~/lib/domains/settings/store", () => ({
 vi.mock("~/lib/domains/translation/settings-store", () => ({
   getProviderSettingsEntry: () => ({}),
   getTranslationSettings: async () => ({
-    fallbackTranslation: {
+    translationProvider: {
       providerConfigs: {},
       selection: {
-        selectedProviderId: "webllm",
+        activeProviderId: "webllm",
       },
     },
   }),

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getMetricsSnapshot: vi.fn(),
   getRecentLogEvents: vi.fn(),
   getRecipeCacheSnapshot: vi.fn(),
-  getSelectedFallbackProviderId: vi.fn(),
+  getActiveTranslationProviderId: vi.fn(),
   getStoredWebLlmRuntimeState: vi.fn(),
   getTranslationCacheSnapshot: vi.fn(),
   resolveRuntimeMode: vi.fn(),
@@ -64,7 +64,7 @@ vi.mock("~/lib/support/observability/provider-summary", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
-  getSelectedFallbackProviderId: mocks.getSelectedFallbackProviderId,
+  getActiveTranslationProviderId: mocks.getActiveTranslationProviderId,
 }));
 
 vi.mock("~/lib/domains/settings/store", () => ({
@@ -133,7 +133,7 @@ describe("dashboard summary builder", () => {
     mocks.getTranslationCacheSnapshot.mockResolvedValue({ entries: 0 });
     mocks.getStoredWebLlmRuntimeState.mockResolvedValue(null);
     mocks.getDismissedDashboardNoticeIds.mockResolvedValue([]);
-    mocks.getSelectedFallbackProviderId.mockReturnValue("ollama");
+    mocks.getActiveTranslationProviderId.mockReturnValue("ollama");
     mocks.getBrowserTargetCapabilities.mockReturnValue({
       family: "chromium",
       supportsOffscreen: true,

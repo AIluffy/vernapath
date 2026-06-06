@@ -14,9 +14,9 @@ import type {
   BuildSettingsPageModelOptions,
   WebLlmConnectionModel,
   WebLlmConnectionModelItem,
-  WebLlmFallbackModelLoad,
+  WebLlmTranslationModelLoad,
 } from "./settings-page-model-types";
-import { createFallbackWebLlmModelOption } from "./settings-page-webllm";
+import { createTranslationWebLlmModelOption } from "./settings-page-webllm";
 
 const WEBLLM_DISCOVER_URL = "https://webllm.mlc.ai/docs/user/";
 
@@ -51,7 +51,10 @@ function resolveWebLlmConnectionModelOptions(input: {
 }): WebLlmModelOption[] {
   const modelMap = new Map<string, WebLlmModelOption>();
   const catalogLoaded = (input.options.webllmModelOptions?.length ?? 0) > 0;
-  modelMap.set(GEMINI_NANO_WEBLLM_MODEL, createFallbackWebLlmModelOption(GEMINI_NANO_WEBLLM_MODEL));
+  modelMap.set(
+    GEMINI_NANO_WEBLLM_MODEL,
+    createTranslationWebLlmModelOption(GEMINI_NANO_WEBLLM_MODEL),
+  );
 
   for (const option of (input.options.webllmModelOptions ?? []).filter(
     isWebLlmTranslationModelSizeAllowed,
@@ -65,7 +68,7 @@ function resolveWebLlmConnectionModelOptions(input: {
       if (catalogLoaded && isWebLlmTranslationModelId(normalizedModel)) {
         continue;
       }
-      modelMap.set(normalizedModel, createFallbackWebLlmModelOption(normalizedModel));
+      modelMap.set(normalizedModel, createTranslationWebLlmModelOption(normalizedModel));
     }
   }
 
@@ -74,7 +77,7 @@ function resolveWebLlmConnectionModelOptions(input: {
 
 function getWebLlmConnectionAction(
   option: WebLlmModelOption,
-  runtimeLoad: WebLlmFallbackModelLoad | null,
+  runtimeLoad: WebLlmTranslationModelLoad | null,
 ): Pick<WebLlmConnectionModelItem, "action" | "actionLabel"> {
   if (option.browserEmbedded) {
     return { action: null };
@@ -118,14 +121,14 @@ export function createWebLlmConnectionModel(
   providerId: string,
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
-  runtimeLoad: WebLlmFallbackModelLoad | null,
+  runtimeLoad: WebLlmTranslationModelLoad | null,
   i18n: DashboardTranslator,
 ): WebLlmConnectionModel | undefined {
   if (providerId !== "webllm") {
     return undefined;
   }
 
-  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.webllm;
+  const providerConfig = summary.settings.translationProvider.providerConfigs?.webllm;
   const selectedModel =
     providerConfig?.model || runtimeLoad?.model || summary.runtime.webllmRuntimeState?.model || "";
   const runtimeModel = runtimeLoad?.runtimeModel || summary.runtime.webllmRuntimeState?.model || "";

@@ -58,9 +58,9 @@ vi.mock("~/lib/domains/settings/user-settings-store", () => ({
 function createSettingsSnapshot(): AppSettingsSnapshot {
   return {
     defaultTargetLanguage: "zh-CN",
-    fallbackTranslation: {
+    translationProvider: {
       selection: {
-        selectedProviderId: "wasm-nmt",
+        activeProviderId: "wasm-nmt",
       },
       providerConfigs: {
         "wasm-nmt": {

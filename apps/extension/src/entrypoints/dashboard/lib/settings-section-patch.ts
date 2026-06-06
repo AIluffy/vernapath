@@ -8,7 +8,7 @@ const SECTION_FIELD_ALLOWLIST = {
     "nativeFirst",
     "defaultPageBehavior",
     "autoFallback",
-    "fallbackTranslation",
+    "translationProvider",
   ],
   general: [
     "defaultTargetLanguage",
@@ -25,8 +25,8 @@ const SECTION_FIELD_ALLOWLIST = {
     "minConfidenceForSkippingLlm",
     "llmRecipeAssistEnabled",
   ],
-  fallback: ["nativeFirst", "fallbackTranslation"],
-  webllm: ["fallbackTranslation"],
+  fallback: ["nativeFirst", "translationProvider"],
+  webllm: ["translationProvider"],
   diagnostics: ["debug", "diagnosticsEnabled", "performanceTracingEnabled", "maxRecentLogs"],
   experimental: [
     "startupMode",
@@ -37,7 +37,7 @@ const SECTION_FIELD_ALLOWLIST = {
     "maxCacheEntries",
     "ollamaHealthCheckIntervalMinutes",
     "ai",
-    "fallbackTranslation",
+    "translationProvider",
   ],
 } satisfies Record<SettingsLogicalSection, readonly (keyof AppSettingsSnapshot)[]>;
 

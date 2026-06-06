@@ -70,7 +70,7 @@ export const libretranslateTranslationProvider = createAnylangTranslationProvide
       id: "libretranslate-enable",
       label: "Explicit provider enablement",
       description:
-        "LibreTranslate stays off by default until you explicitly allow remote fallback providers.",
+        "LibreTranslate stays off by default until you explicitly allow remote translation providers.",
     },
     {
       id: "libretranslate-endpoint",

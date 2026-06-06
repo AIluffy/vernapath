@@ -400,7 +400,7 @@ const EN_MESSAGES = {
     "Minimum delay before polling local Ollama or LM Studio again.",
   "settings.cache.wasmEnabled.title": "WASM NMT enabled",
   "settings.cache.wasmEnabled.description":
-    "Enable or disable the offline baseline fallback provider.",
+    "Enable or disable the offline baseline translation provider.",
   "settings.cache.wasmAuto.title": "WASM auto initialize",
   "settings.cache.wasmAuto.description":
     "Initialize the offline baseline automatically when the runtime needs it.",
@@ -448,7 +448,7 @@ const EN_MESSAGES = {
   "settings.provider.current": "Current",
   "settings.provider.current.title": "Current enabled engine",
   "settings.provider.current.description":
-    "The fallback engine VernaPath will use when the site language path is unavailable.",
+    "The active translation engine VernaPath will use when the site language path is unavailable.",
   "settings.provider.localEngines.title": "Local engines",
   "settings.provider.localEngines.description":
     "Engines that run in the browser or through a local service on this device.",
@@ -479,7 +479,7 @@ const EN_MESSAGES = {
   "settings.provider.issue.needsConfig": "Configuration is required before this engine can run.",
   "settings.provider.issue.unavailable": "This engine is not available right now.",
   "settings.provider.description.wasmNmt":
-    "Local offline translation, suitable as a privacy-first fallback engine.",
+    "Local offline translation, suitable as a privacy-first active translation engine.",
   "settings.provider.description.webllm":
     "Local LLM translation capability that runs inside the browser.",
   "settings.provider.description.ollama":
@@ -654,7 +654,7 @@ const EN_MESSAGES = {
     "{label} uses a provider-specific API key for model gateway requests.",
   "settings.provider.connect.openAi": "Continue with OpenAI",
   "settings.provider.connect.continue": "Continue",
-  "settings.provider.connect.fallback.description":
+  "settings.provider.connect.translation.description":
     "{label} requires an API key before it can run as a translation provider.",
   "settings.provider.connect.runtime.description":
     "{label} loads its local runtime script when you connect it. Model download is available after the provider is connected.",
@@ -1326,7 +1326,8 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.connect.ai.description": "{label} 使用提供方专用 API 密钥处理模型网关请求。",
   "settings.provider.connect.openAi": "继续使用 OpenAI",
   "settings.provider.connect.continue": "继续",
-  "settings.provider.connect.fallback.description": "{label} 需要 API 密钥才能作为翻译提供方运行。",
+  "settings.provider.connect.translation.description":
+    "{label} 需要 API 密钥才能作为翻译提供方运行。",
   "settings.provider.connect.runtime.description":
     "{label} 会在连接时加载本地运行时脚本。提供方连接后可下载模型。",
   "settings.provider.connect.endpoint.description":

@@ -55,7 +55,7 @@ describe("executeTranslationTexts", () => {
     });
   });
 
-  it("uses provider batch execution once when the selected provider supports translateBatch", async () => {
+  it("uses provider batch execution once when the active provider supports translateBatch", async () => {
     mocks.getTranslationProviderById.mockImplementation((providerId: string) => ({
       id: providerId,
       translateBatch: vi.fn(),
@@ -76,7 +76,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: true,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "gateway",
         providerContext: {
           transport: "http-api",
@@ -96,8 +96,6 @@ describe("executeTranslationTexts", () => {
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World"], {
@@ -159,7 +157,7 @@ describe("executeTranslationTexts", () => {
     );
   });
 
-  it("executes only the primary candidate even when fallbacks are present", async () => {
+  it("executes only the active provider candidate even when another provider is registered", async () => {
     const plan = {
       request: {
         sourceLanguage: "en",
@@ -170,7 +168,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: true,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "ollama",
         providerContext: {
           transport: "http-api",
@@ -189,18 +187,6 @@ describe("executeTranslationTexts", () => {
           },
         ],
       },
-      fallbacks: [
-        {
-          providerId: "wasm-nmt",
-          providerContext: {
-            transport: "local-runtime",
-          },
-          providerVariant: "local-runtime",
-          selectionReason: "WASM NMT is not part of the selected-provider route.",
-          attempts: [],
-        },
-      ],
-      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello"], {
@@ -222,6 +208,7 @@ describe("executeTranslationTexts", () => {
       },
     );
     expect(mocks.dispatchExecutionTranslateBatch).not.toHaveBeenCalled();
+    expect(mocks.getTranslationProviderById).not.toHaveBeenCalledWith("wasm-nmt");
     expect(result.selectedCandidate.providerId).toBe("ollama");
     expect(result.fallbackTriggered).toBe(false);
   });
@@ -237,7 +224,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: false,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "tartu-nlp",
         providerContext: {
           transport: "browser-direct",
@@ -257,8 +244,6 @@ describe("executeTranslationTexts", () => {
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     await executeTranslationTexts(plan as never, ["Hello"], {
@@ -281,7 +266,7 @@ describe("executeTranslationTexts", () => {
     );
   });
 
-  it("keeps serial provider execution when the selected provider does not support translateBatch", async () => {
+  it("keeps serial provider execution when the active provider does not support translateBatch", async () => {
     mocks.dispatchExecutionTranslate
       .mockResolvedValueOnce({
         texts: ["bonjour"],
@@ -304,7 +289,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: true,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "lmstudio",
         providerContext: {
           transport: "http-api",
@@ -324,8 +309,6 @@ describe("executeTranslationTexts", () => {
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World"], {
@@ -428,7 +411,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: true,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "gateway",
         providerContext: {
           transport: "http-api",
@@ -448,8 +431,6 @@ describe("executeTranslationTexts", () => {
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World", "Again"], {
@@ -555,7 +536,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: true,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "gateway",
         providerContext: {
           transport: "http-api",
@@ -565,8 +546,6 @@ describe("executeTranslationTexts", () => {
         selectionReason: "Selected AI Gateway as the configured provider.",
         attempts: [],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Hello", "World"], {
@@ -597,7 +576,7 @@ describe("executeTranslationTexts", () => {
     );
   });
 
-  it("returns a failed result when the selected provider becomes unreachable during execution", async () => {
+  it("returns a failed result when the active provider becomes unreachable during execution", async () => {
     mocks.dispatchExecutionTranslate.mockRejectedValue(
       new Error("No reachable LM Studio server detected at http://localhost:1234/v1."),
     );
@@ -612,7 +591,7 @@ describe("executeTranslationTexts", () => {
         translationCacheEnabled: true,
         maxCacheEntries: 25,
       },
-      primary: {
+      activeProvider: {
         providerId: "lmstudio",
         providerContext: {
           transport: "http-api",
@@ -621,7 +600,7 @@ describe("executeTranslationTexts", () => {
         },
         providerVariant: "http-api|base=http://localhost:1234/v1",
         selectionReason:
-          "Selected LM Studio because it is the configured fallback provider. Strict selected-provider routing does not inspect any other provider.",
+          "Selected LM Studio because it is the active translation provider. Strict active-provider routing does not inspect any other provider.",
         attempts: [
           {
             providerId: "lmstudio",
@@ -631,12 +610,10 @@ describe("executeTranslationTexts", () => {
             pairSupported: true,
             reasonCode: "selected",
             stage: "route",
-            reason: "LM Studio is the selected fallback provider and is ready for this request.",
+            reason: "LM Studio is the active translation provider and is ready for this request.",
           },
         ],
       },
-      fallbacks: [],
-      fallbackPolicy: {},
     };
 
     const result = await executeTranslationTexts(plan as never, ["Apply"], {
@@ -651,6 +628,8 @@ describe("executeTranslationTexts", () => {
     expect(result.primaryFailureReason).toBe(
       "No reachable LM Studio server detected at http://localhost:1234/v1.",
     );
+    expect(mocks.getTranslationProviderById).toHaveBeenCalledTimes(1);
+    expect(mocks.getTranslationProviderById).toHaveBeenCalledWith("lmstudio");
     expect(result.performance).toEqual(
       expect.objectContaining({
         requestedTextCount: 1,

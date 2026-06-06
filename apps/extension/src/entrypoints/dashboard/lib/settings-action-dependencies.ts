@@ -3,17 +3,17 @@ import * as defaultSettingsActions from "./app-settings-actions";
 export type SettingsActionDependencies = typeof defaultSettingsActions;
 
 type SaveProviderConfigFieldAction =
-  SettingsActionDependencies["saveSelectedFallbackProviderConfigFieldValue"];
+  SettingsActionDependencies["saveActiveTranslationProviderConfigFieldValue"];
 type SaveProviderModelAction = SettingsActionDependencies["saveProviderModel"];
 type ProviderConfigProviderId = Parameters<SaveProviderConfigFieldAction>[0];
 type ProviderConfigFieldValue = Parameters<SaveProviderConfigFieldAction>[2];
 
-export type SaveFallbackApiKeyValue = (
+export type SaveTranslationApiKeyValue = (
   providerId: ProviderConfigProviderId,
   apiKeyRef: string,
 ) => ReturnType<SaveProviderConfigFieldAction>;
 
-export type ClearFallbackApiKeyValue = (
+export type ClearTranslationApiKeyValue = (
   providerId: ProviderConfigProviderId,
 ) => ReturnType<SaveProviderConfigFieldAction>;
 
@@ -21,13 +21,13 @@ export type SaveProviderWorkspaceConfigFieldValue = (
   providerId: ProviderConfigProviderId,
   fieldKey: string,
   value: ProviderConfigFieldValue,
-  isSelectedFallback?: boolean,
+  isActiveTranslationProvider?: boolean,
 ) => ReturnType<SaveProviderConfigFieldAction>;
 
 export interface SettingsActionDependencyContext {
   actions: SettingsActionDependencies;
-  saveFallbackApiKeyValue: SaveFallbackApiKeyValue;
-  clearFallbackApiKeyValue: ClearFallbackApiKeyValue;
+  saveTranslationApiKeyValue: SaveTranslationApiKeyValue;
+  clearTranslationApiKeyValue: ClearTranslationApiKeyValue;
   saveProviderWorkspaceConfigFieldValue: SaveProviderWorkspaceConfigFieldValue;
 }
 
@@ -44,27 +44,27 @@ export function createSettingsActionDependencyContext(
   actionOverrides: Partial<SettingsActionDependencies> = {},
 ): SettingsActionDependencyContext {
   const actions = resolveSettingsActionDependencies(actionOverrides);
-  const saveFallbackApiKeyValue: SaveFallbackApiKeyValue = (providerId, apiKeyRef) =>
-    actions.saveSelectedFallbackProviderConfigFieldValue(providerId, "apiKeyRef", apiKeyRef);
-  const clearFallbackApiKeyValue: ClearFallbackApiKeyValue = (providerId) =>
-    actions.saveSelectedFallbackProviderConfigFieldValue(providerId, "apiKeyRef", "");
+  const saveTranslationApiKeyValue: SaveTranslationApiKeyValue = (providerId, apiKeyRef) =>
+    actions.saveActiveTranslationProviderConfigFieldValue(providerId, "apiKeyRef", apiKeyRef);
+  const clearTranslationApiKeyValue: ClearTranslationApiKeyValue = (providerId) =>
+    actions.saveActiveTranslationProviderConfigFieldValue(providerId, "apiKeyRef", "");
   const saveProviderWorkspaceConfigFieldValue: SaveProviderWorkspaceConfigFieldValue = (
     providerId,
     fieldKey,
     value,
-    isSelectedFallback = false,
+    isActiveTranslationProvider = false,
   ) => {
-    if (fieldKey === "model" && !isSelectedFallback) {
+    if (fieldKey === "model" && !isActiveTranslationProvider) {
       return actions.saveProviderModel(providerId, String(value));
     }
 
-    return actions.saveSelectedFallbackProviderConfigFieldValue(providerId, fieldKey, value);
+    return actions.saveActiveTranslationProviderConfigFieldValue(providerId, fieldKey, value);
   };
 
   return {
     actions,
-    saveFallbackApiKeyValue,
-    clearFallbackApiKeyValue,
+    saveTranslationApiKeyValue,
+    clearTranslationApiKeyValue,
     saveProviderWorkspaceConfigFieldValue,
   };
 }

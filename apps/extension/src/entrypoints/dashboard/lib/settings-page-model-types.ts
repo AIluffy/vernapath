@@ -83,25 +83,25 @@ export interface LanguageBehaviorModel {
 
 export interface FallbackSettingsModel {
   nativeFirst: boolean;
-  selectedProviderId: TranslationProviderId;
-  selectedProviderName: string;
-  fallbackProviderOptions: SearchableSelectOption[];
-  providerGroups: FallbackProviderGroupModel[];
-  fallbackProviderDefinition: AppSettingsSummary["fallbackProviderDefinition"];
-  fallbackProviderConfigFields: FallbackProviderConfigFieldModel[];
-  webllmModelLoad: WebLlmFallbackModelLoad | null;
-  wasmNmtModelLoad: WasmNmtFallbackModelLoad | null;
+  activeProviderId: TranslationProviderId;
+  activeProviderName: string;
+  translationProviderOptions: SearchableSelectOption[];
+  providerGroups: TranslationProviderGroupModel[];
+  activeProviderDefinition: AppSettingsSummary["activeProviderDefinition"];
+  activeProviderConfigFields: TranslationProviderConfigFieldModel[];
+  webllmModelLoad: WebLlmTranslationModelLoad | null;
+  wasmNmtModelLoad: WasmNmtTranslationModelLoad | null;
 }
 
-export type FallbackProviderConfigFieldModel =
-  AppSettingsSummary["fallbackProviderConfigFields"][number] & {
+export type TranslationProviderConfigFieldModel =
+  AppSettingsSummary["activeProviderConfigFields"][number] & {
     control: "input" | "select" | "switch" | "textarea";
     hint: string;
     placeholder: string;
     selectOptions?: readonly { value: string; label: string }[];
   };
 
-export interface FallbackProviderCardModel {
+export interface TranslationProviderCardModel {
   id: TranslationProviderId;
   groupId: TranslationProviderGroupId;
   name: string;
@@ -112,30 +112,30 @@ export interface FallbackProviderCardModel {
   detail: string;
   actionLabel: string;
   badges: string[];
-  isSelected: boolean;
+  isActive: boolean;
   isRemote: boolean;
   isEnabled: boolean;
   transport?: AppSettingsSummary["providers"][number]["transport"];
   baseUrl?: string;
   model?: string;
   loadPolicy?: AppSettingsSummary["providers"][number]["configuration"]["loadPolicy"];
-  configFields: FallbackProviderConfigFieldModel[];
-  webllmModelLoad: WebLlmFallbackModelLoad | null;
-  wasmNmtModelLoad: WasmNmtFallbackModelLoad | null;
+  configFields: TranslationProviderConfigFieldModel[];
+  webllmModelLoad: WebLlmTranslationModelLoad | null;
+  wasmNmtModelLoad: WasmNmtTranslationModelLoad | null;
 }
 
-export interface FallbackProviderGroupModel {
+export interface TranslationProviderGroupModel {
   id: TranslationProviderGroupId;
   label: string;
   description: string;
-  providers: FallbackProviderCardModel[];
+  providers: TranslationProviderCardModel[];
 }
 
 export type ProviderWorkspaceTone = StatusTone;
 
 export type ProviderWorkspaceConnectKind =
   | "ai-api-key"
-  | "fallback-api-key"
+  | "translation-api-key"
   | "local-server"
   | "endpoint"
   | "runtime"
@@ -151,7 +151,7 @@ export interface ProviderWorkspaceConnectModel {
   authMode?: "api-key" | "oauth";
   oauthExpiresAt?: string;
   credentialMasked?: string;
-  fallbackApiKeyValue?: string;
+  translationApiKeyValue?: string;
 }
 
 export interface ProviderWorkspaceCardModel {
@@ -165,10 +165,10 @@ export interface ProviderWorkspaceCardModel {
   disconnectLabel: string;
   connectKind: ProviderWorkspaceConnectKind;
   connected: boolean;
-  isSelectedFallback: boolean;
+  isActiveTranslationProvider: boolean;
   selectable: boolean;
   disabledReason?: string;
-  hasFallbackConfig: boolean;
+  hasTranslationProviderConfig: boolean;
   hasAiConfig: boolean;
 }
 
@@ -179,7 +179,7 @@ export interface ProviderWorkspaceConfigItemModel {
   badges: string[];
   statusLabel: string;
   statusTone: ProviderWorkspaceTone;
-  fallbackProvider: FallbackProviderCardModel | null;
+  translationProvider: TranslationProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   connect: ProviderWorkspaceConnectModel;
   ollamaConnection?: OllamaConnectionModel;
@@ -188,7 +188,7 @@ export interface ProviderWorkspaceConfigItemModel {
 }
 
 export interface ProviderWorkspaceModel {
-  selectedProviderId: string;
+  activeProviderId: string;
   cards: ProviderWorkspaceCardModel[];
   configItems: ProviderWorkspaceConfigItemModel[];
 }
@@ -333,7 +333,7 @@ export interface DiagnosticsLogItemModel {
 
 export interface WebLlmSettingsModel {
   enabled: boolean;
-  selectedAsFallback: boolean;
+  selectedAsActiveProvider: boolean;
   autoWarmup: boolean;
   model: string;
   modelOptions: WebLlmModelOption[];
@@ -341,16 +341,16 @@ export interface WebLlmSettingsModel {
   cachedModels: string[];
 }
 
-export type WebLlmFallbackModelLoad = WebLlmRuntimeLoadModel;
+export type WebLlmTranslationModelLoad = WebLlmRuntimeLoadModel;
 
-export type WasmNmtFallbackModelLoad = WasmNmtRuntimeLoadModel;
+export type WasmNmtTranslationModelLoad = WasmNmtRuntimeLoadModel;
 
 export interface ProvidersExperimentalModel {
   nativeFirst: boolean;
   systemProviders: AppSettingsSummary["providers"];
   managedProviders: AppSettingsSummary["providers"];
-  selectedFallbackProvider: AppSettingsSummary["providers"][number] | null;
-  fallbackProviderDefinition: AppSettingsSummary["fallbackProviderDefinition"];
+  activeTranslationProvider: AppSettingsSummary["providers"][number] | null;
+  activeProviderDefinition: AppSettingsSummary["activeProviderDefinition"];
   ai: AppSettingsSummary["ai"];
   ollama: AppSettingsSummary["ollama"];
   customProviders: AppSettingsSummary["settings"]["ai"]["customProviders"];

@@ -52,9 +52,9 @@ function createTranslationSettings({
   loadPolicy?: "manual" | "eager";
 }) {
   return {
-    fallbackTranslation: {
+    translationProvider: {
       selection: {
-        selectedProviderId: "webllm",
+        activeProviderId: "webllm",
       },
       providerConfigs: {
         webllm: {
@@ -106,7 +106,7 @@ describe("webLlmAiProvider", () => {
     );
     mocks.getProviderSettingsEntry.mockImplementation(
       (settings: ReturnType<typeof createTranslationSettings>, providerId: "webllm") =>
-        settings.fallbackTranslation.providerConfigs[providerId],
+        settings.translationProvider.providerConfigs[providerId],
     );
   });
 

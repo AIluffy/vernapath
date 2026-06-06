@@ -18,12 +18,12 @@ import {
   DEFAULT_TRANSLATION_SETTINGS,
   getTranslationSettings,
   normalizeTranslationSettings,
-  setFallbackProviderConfig,
+  setTranslationProviderConfig,
   setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
-  setSelectedFallbackModel,
-  setSelectedFallbackProvider,
+  setActiveTranslationProviderModel,
+  setActiveTranslationProvider,
 } from "../settings-store";
 
 describe("translation settings store", () => {
@@ -36,9 +36,9 @@ describe("translation settings store", () => {
   it("includes fallback translation defaults", async () => {
     const settings = await getTranslationSettings();
 
-    expect(settings.fallbackTranslation).toEqual(DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation);
-    expect(settings.fallbackTranslation.selection.selectedProviderId).toBe("wasm-nmt");
-    expect(settings.fallbackTranslation).not.toHaveProperty("mode");
+    expect(settings.translationProvider).toEqual(DEFAULT_TRANSLATION_SETTINGS.translationProvider);
+    expect(settings.translationProvider.selection.activeProviderId).toBe("wasm-nmt");
+    expect(settings.translationProvider).not.toHaveProperty("mode");
     expect(settings).not.toHaveProperty("ollamaBaseUrl");
     expect(settings).not.toHaveProperty("preferredOllamaModel");
     expect(settings).not.toHaveProperty("ollamaAutoDetect");
@@ -61,22 +61,101 @@ describe("translation settings store", () => {
     } as unknown as Parameters<typeof normalizeTranslationSettings>[0]);
 
     expect(settings).toEqual({
-      fallbackTranslation: DEFAULT_TRANSLATION_SETTINGS.fallbackTranslation,
+      translationProvider: DEFAULT_TRANSLATION_SETTINGS.translationProvider,
     });
-    expect(settings.fallbackTranslation.providerConfigs.ollama?.baseUrl).not.toBe(
+    expect(settings.translationProvider.providerConfigs.ollama?.baseUrl).not.toBe(
       "http://legacy-ollama:11434",
     );
-    expect(settings.fallbackTranslation.providerConfigs.webllm?.model).not.toBe("legacy-webllm");
+    expect(settings.translationProvider.providerConfigs.webllm?.model).not.toBe("legacy-webllm");
   });
 
-  it("sets selectedProviderId", async () => {
-    await setSelectedFallbackProvider("webllm");
+  it("migrates old fallbackTranslation settings when reading", () => {
+    const settings = normalizeTranslationSettings({
+      fallbackTranslation: {
+        selection: {
+          selectedProviderId: "webllm",
+          selectedModel: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        },
+        providerConfigs: {
+          webllm: {
+            enabled: true,
+            model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+          },
+          ollama: {
+            enabled: true,
+            baseUrl: "http://localhost:11434",
+          },
+        },
+      },
+    } as unknown as Parameters<typeof normalizeTranslationSettings>[0]);
+
+    expect(settings.translationProvider.selection.activeProviderId).toBe("webllm");
+    expect(settings.translationProvider.selection.selectedModel).toBe(
+      "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    );
+    expect(settings.translationProvider.providerConfigs.webllm?.enabled).toBe(true);
+    expect(settings.translationProvider.providerConfigs.ollama?.baseUrl).toBe(
+      "http://localhost:11434",
+    );
+  });
+
+  it("sets activeProviderId", async () => {
+    await setActiveTranslationProvider("webllm");
 
     expect(mocks.settingsSetValue).toHaveBeenCalledWith(
       expect.objectContaining({
-        fallbackTranslation: expect.objectContaining({
+        translationProvider: expect.objectContaining({
           selection: expect.objectContaining({
-            selectedProviderId: "webllm",
+            activeProviderId: "webllm",
+          }),
+        }),
+      }),
+    );
+  });
+
+  it("sets activeProviderId without disabling other provider configs", async () => {
+    mocks.settingsGetValue.mockResolvedValue({
+      translationProvider: {
+        selection: {
+          activeProviderId: "ollama",
+        },
+        providerConfigs: {
+          ollama: {
+            enabled: true,
+            baseUrl: "http://localhost:11434",
+          },
+          webllm: {
+            enabled: true,
+            model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+          },
+          deepl: {
+            enabled: false,
+            apiKeyRef: "deepl-key",
+          },
+        },
+      },
+    });
+
+    await setActiveTranslationProvider("deepl");
+
+    const [storedSettings] = mocks.settingsSetValue.mock.lastCall ?? [];
+    expect(storedSettings).toEqual(
+      expect.objectContaining({
+        translationProvider: expect.objectContaining({
+          selection: expect.objectContaining({
+            activeProviderId: "deepl",
+          }),
+          providerConfigs: expect.objectContaining({
+            ollama: expect.objectContaining({
+              enabled: true,
+            }),
+            webllm: expect.objectContaining({
+              enabled: true,
+            }),
+            deepl: expect.objectContaining({
+              enabled: false,
+              apiKeyRef: "deepl-key",
+            }),
           }),
         }),
       }),
@@ -84,11 +163,11 @@ describe("translation settings store", () => {
   });
 
   it("sets selectedModel", async () => {
-    await setSelectedFallbackModel("llama3.2:latest");
+    await setActiveTranslationProviderModel("llama3.2:latest");
 
     expect(mocks.settingsSetValue).toHaveBeenCalledWith(
       expect.objectContaining({
-        fallbackTranslation: expect.objectContaining({
+        translationProvider: expect.objectContaining({
           selection: expect.objectContaining({
             selectedModel: "llama3.2:latest",
           }),
@@ -98,7 +177,7 @@ describe("translation settings store", () => {
   });
 
   it("sets provider config", async () => {
-    await setFallbackProviderConfig("gateway", {
+    await setTranslationProviderConfig("gateway", {
       enabled: true,
       baseUrl: "https://gateway.example.com/v1",
       model: "gpt-4.1-mini",
@@ -106,7 +185,7 @@ describe("translation settings store", () => {
 
     expect(mocks.settingsSetValue).toHaveBeenCalledWith(
       expect.objectContaining({
-        fallbackTranslation: expect.objectContaining({
+        translationProvider: expect.objectContaining({
           providerConfigs: expect.objectContaining({
             gateway: expect.objectContaining({
               baseUrl: "https://gateway.example.com/v1",
@@ -123,9 +202,9 @@ describe("translation settings store", () => {
 
     expect(mocks.settingsSetValue).toHaveBeenCalledWith(
       expect.objectContaining({
-        fallbackTranslation: expect.objectContaining({
+        translationProvider: expect.objectContaining({
           selection: expect.objectContaining({
-            selectedProviderId: "wasm-nmt",
+            activeProviderId: "wasm-nmt",
           }),
           providerConfigs: expect.objectContaining({
             webllm: expect.objectContaining({
@@ -150,5 +229,38 @@ describe("translation settings store", () => {
       expect(storedSettings).not.toHaveProperty("wasmNmtEnabled");
       expect(storedSettings).not.toHaveProperty("wasmNmtAutoInitialize");
     }
+  });
+
+  it("writes only translationProvider and removes old fallbackTranslation settings", async () => {
+    mocks.settingsGetValue.mockResolvedValue({
+      fallbackTranslation: {
+        selection: {
+          selectedProviderId: "webllm",
+        },
+        providerConfigs: {
+          webllm: {
+            enabled: true,
+          },
+        },
+      },
+      preferredOllamaModel: "legacy-model",
+      webllmEnabled: true,
+    });
+
+    await setActiveTranslationProvider("ollama");
+
+    expect(mocks.settingsSetValue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        translationProvider: expect.objectContaining({
+          selection: expect.objectContaining({
+            activeProviderId: "ollama",
+          }),
+        }),
+      }),
+    );
+    const [storedSettings] = mocks.settingsSetValue.mock.lastCall ?? [];
+    expect(storedSettings).not.toHaveProperty("fallbackTranslation");
+    expect(storedSettings).not.toHaveProperty("preferredOllamaModel");
+    expect(storedSettings).not.toHaveProperty("webllmEnabled");
   });
 });

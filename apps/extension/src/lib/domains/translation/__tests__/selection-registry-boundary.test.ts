@@ -32,13 +32,13 @@ vi.mock("~/lib/domains/translation/provider-definitions", () => ({
   listBuiltinTranslationProviderDefinitions: () => mocks.translationProviderDefinitions,
 }));
 
-import { createDefaultFallbackTranslationSettings } from "../selection";
+import { createDefaultTranslationProviderSettings } from "../selection";
 
 describe("fallback selection registry boundary", () => {
   it("builds default fallback settings without initializing execution providers", () => {
-    const settings = createDefaultFallbackTranslationSettings();
+    const settings = createDefaultTranslationProviderSettings();
 
-    expect(settings.selection.selectedProviderId).toBe("wasm-nmt");
+    expect(settings.selection.activeProviderId).toBe("wasm-nmt");
     expect(settings.providerConfigs["wasm-nmt"]).toEqual(
       expect.objectContaining({
         enabled: true,

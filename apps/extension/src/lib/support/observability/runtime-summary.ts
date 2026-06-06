@@ -25,8 +25,8 @@ import {
 } from "~/lib/support/observability/provider-summary";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
 import {
-  getFallbackTranslationProviderIds,
-  getSelectedFallbackProviderId,
+  getActiveTranslationProviderExecutionIds,
+  getActiveTranslationProviderId,
 } from "~/lib/domains/translation/settings-store";
 import { type StartupMode } from "~/lib/domains/settings/store";
 import { getAppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
@@ -85,7 +85,7 @@ function getCounter(metrics: MetricsSnapshot, counterName: string): number {
   return metrics.counters[counterName] ?? 0;
 }
 
-function isReadyFallbackProvider(provider: ProviderSummary): boolean {
+function isReadyTranslationProvider(provider: ProviderSummary): boolean {
   return (
     provider.id !== "native-site-switch" &&
     provider.id !== "browser-built-in-translation" &&
@@ -260,7 +260,7 @@ function createRuntimeSummaryContext(options: RuntimeSummaryOptions = {}) {
   const currentMode = memoizeAsync(async () => {
     const [mode, providerSummaries] = await Promise.all([requestedMode(), providers()]);
     return mode === "enhanced" &&
-      providerSummaries.some((provider) => isReadyFallbackProvider(provider))
+      providerSummaries.some((provider) => isReadyTranslationProvider(provider))
       ? "enhanced"
       : "lite";
   });
@@ -278,11 +278,11 @@ function createRuntimeSummaryContext(options: RuntimeSummaryOptions = {}) {
     return activeTab.sessionState?.latestRouteTrace ?? metricSnapshot.latestRouteTrace;
   });
   const latestRoute = memoizeAsync(async () => buildPageRouteExplanation(await latestRouteTrace()));
-  const selectedFallbackProviderId = memoizeAsync(async () =>
-    getSelectedFallbackProviderId(await settings()),
+  const activeTranslationProviderId = memoizeAsync(async () =>
+    getActiveTranslationProviderId(await settings()),
   );
-  const fallbackProviderOrder = memoizeAsync(async () =>
-    getFallbackTranslationProviderIds(await settings()),
+  const activeTranslationProviderOrder = memoizeAsync(async () =>
+    getActiveTranslationProviderExecutionIds(await settings()),
   );
   const languagePreference = memoizeAsync(async () => {
     const [activeTab, currentSettings] = await Promise.all([activeTabState(), settings()]);
@@ -312,8 +312,8 @@ function createRuntimeSummaryContext(options: RuntimeSummaryOptions = {}) {
     logs,
     latestRouteTrace,
     latestRoute,
-    selectedFallbackProviderId,
-    fallbackProviderOrder,
+    activeTranslationProviderId,
+    activeTranslationProviderOrder,
     languagePreference,
   };
 }
@@ -340,15 +340,15 @@ async function resolveRuntimeSummaryField(
     case "lightweightMode":
       return (await context.extensionState()).lightweightMode;
     case "fallbackAvailable":
-      return (await context.providers()).some((provider) => isReadyFallbackProvider(provider));
+      return (await context.providers()).some((provider) => isReadyTranslationProvider(provider));
     case "defaultTargetLanguage":
       return (await context.settings()).defaultTargetLanguage;
     case "nativeFirst":
       return (await context.settings()).nativeFirst;
     case "debug":
       return (await context.settings()).debug;
-    case "selectedFallbackProviderId":
-      return context.selectedFallbackProviderId();
+    case "activeTranslationProviderId":
+      return context.activeTranslationProviderId();
     case "recipeCacheEnabled":
       return (await context.settings()).recipeCacheEnabled;
     case "recipeCacheTtlHours":
@@ -365,8 +365,8 @@ async function resolveRuntimeSummaryField(
       return context.currentMode();
     case "runtimeMode":
       return (await context.runtimeModeState()).currentMode;
-    case "fallbackProviderOrder":
-      return context.fallbackProviderOrder();
+    case "activeTranslationProviderOrder":
+      return context.activeTranslationProviderOrder();
     case "currentLanguagePair": {
       const preference = await context.languagePreference();
       return {

@@ -5,7 +5,7 @@ import type { SiteLanguageCapability } from "~/lib/domains/language/types";
 import type { AppSettingsSnapshot } from "~/lib/support/app-settings-snapshot";
 import {
   getProviderSettingsEntry,
-  getSelectedFallbackProviderId,
+  getActiveTranslationProviderId,
   type ProviderSettingsEntry,
 } from "~/lib/domains/translation/settings-store";
 import {
@@ -56,7 +56,7 @@ export interface ProviderSummary {
   isEnabled?: boolean;
   isRemote?: boolean;
   fallbackEligible?: boolean;
-  isSelectedProvider?: boolean;
+  isActiveProvider?: boolean;
   transport?: TranslationTransport;
   supportedTransports: TranslationTransport[];
   recommendedTransport?: TranslationTransport;
@@ -144,7 +144,7 @@ function getProviderReadinessSentence(
   const definition = inferTranslationProviderDefinition(provider);
 
   if (isProviderConfigured(definition, settingsEntry) === false) {
-    return `${status.label} still needs setup before it can run as the selected provider.`;
+    return `${status.label} still needs setup before it can run as the active provider.`;
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
@@ -160,11 +160,11 @@ function getProviderReadinessSentence(
   }
 
   if (status.state === "ready") {
-    return `${status.label} is ready to run as the selected provider.`;
+    return `${status.label} is ready to run as the active provider.`;
   }
 
   if (status.state === "checking" || status.state === "initializing") {
-    return `${status.label} is still preparing, so fallback may wait or skip it.`;
+    return `${status.label} is still preparing, so translation may wait or skip it.`;
   }
 
   return `${status.label} is blocked by policy or setup until its requirements are satisfied.`;
@@ -186,7 +186,7 @@ function getProviderNextAction(
   if (providerId === "browser-built-in-translation") {
     return status.available
       ? "Keep page access and permissions available."
-      : "Open a supported page or use another fallback path.";
+      : "Open a supported page or use another translation path.";
   }
 
   if (!provider || !settingsEntry) {
@@ -208,7 +208,7 @@ function getProviderNextAction(
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
-    return "Enable the provider when you want to select it for fallback translation.";
+    return "Enable the provider when you want to select it as the active translation provider.";
   }
 
   if (status.state === "error") {
@@ -519,7 +519,7 @@ function getWebLlmActionLabel(
     return "Retry initialization";
   }
 
-  return getSelectedFallbackProviderId(settings) === "webllm"
+  return getActiveTranslationProviderId(settings) === "webllm"
     ? "Selected enhanced fallback"
     : "Enhanced fallback";
 }
@@ -627,7 +627,7 @@ function getWebLlmDetail(
 }
 
 function getProviderRole(provider: ExtensionTranslationProvider): string {
-  return inferTranslationProviderDefinition(provider).summary?.role ?? "Fallback provider";
+  return inferTranslationProviderDefinition(provider).summary?.role ?? "Translation provider";
 }
 
 function getProviderLevel(provider: ExtensionTranslationProvider): 1 | 2 | 3 {
@@ -779,8 +779,8 @@ function getProviderActionLabel(
     return getWebLlmActionLabel(null, settings);
   }
 
-  if (getSelectedFallbackProviderId(settings) === provider.id) {
-    return "Selected provider";
+  if (getActiveTranslationProviderId(settings) === provider.id) {
+    return "Active provider";
   }
 
   if (!getTranslationProviderEnabled(provider.id, settings)) {
@@ -1006,7 +1006,7 @@ function createRegisteredProviderSummary(
     isEnabled: getTranslationProviderEnabled(provider.id, settings),
     isRemote: provider.kind === "remote-service",
     fallbackEligible: getTranslationProviderEnabled(provider.id, settings),
-    isSelectedProvider: settings.fallbackTranslation.selection.selectedProviderId === provider.id,
+    isActiveProvider: settings.translationProvider.selection.activeProviderId === provider.id,
     transport: configuration.transport ?? status.transport,
     supportedTransports,
     recommendedTransport: provider.meta.recommendedTransport,

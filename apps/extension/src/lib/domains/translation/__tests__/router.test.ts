@@ -93,7 +93,7 @@ function createSettings(
   overrides: Partial<{
     autoFallback: boolean;
     nativeFirst: boolean;
-    selectedProviderId: string;
+    activeProviderId: string;
     providerConfigs: Record<string, Record<string, unknown>>;
   }> = {},
 ): any {
@@ -108,9 +108,9 @@ function createSettings(
     autoFallback: overrides.autoFallback ?? true,
     nativeFirst: overrides.nativeFirst ?? true,
     startupMode: "enhanced",
-    fallbackTranslation: {
+    translationProvider: {
       selection: {
-        selectedProviderId: overrides.selectedProviderId ?? "ollama",
+        activeProviderId: overrides.activeProviderId ?? "ollama",
       },
       providerConfigs,
     },
@@ -178,9 +178,9 @@ vi.mock("~/lib/domains/translation/provider-definitions", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/selection", () => ({
-  DEFAULT_FALLBACK_TRANSLATION_SETTINGS: {
+  DEFAULT_TRANSLATION_PROVIDER_SETTINGS: {
     selection: {
-      selectedProviderId: "wasm-nmt",
+      activeProviderId: "wasm-nmt",
       selectedModel: undefined,
     },
     providerConfigs: {
@@ -204,25 +204,25 @@ vi.mock("~/lib/domains/translation/selection", () => ({
       },
     },
   },
-  getFallbackProviderConfig: (settings: any, providerId: string) =>
+  getTranslationProviderConfig: (settings: any, providerId: string) =>
     settings.providerConfigs[providerId] ?? {},
-  getFallbackProviderPriority: (settings: any) =>
-    settings.providerConfigs[settings.selection.selectedProviderId]?.enabled === false
+  getExecutableTranslationProviderIds: (settings: any) =>
+    settings.providerConfigs[settings.selection.activeProviderId]?.enabled === false
       ? []
-      : [settings.selection.selectedProviderId],
-  normalizeFallbackTranslationSettings: (settings: any) => settings,
+      : [settings.selection.activeProviderId],
+  normalizeTranslationProviderSettings: (settings: any) => settings,
 }));
 
 vi.mock("~/lib/domains/settings/store", () => ({
   DEFAULT_SETTINGS: createSettings(),
-  getFallbackTranslationProviderIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
-    settings.fallbackTranslation.selection.selectedProviderId,
+  getActiveTranslationProviderExecutionIds: vi.fn((settings: ReturnType<typeof createSettings>) => [
+    settings.translationProvider.selection.activeProviderId,
     "wasm-nmt",
     "webllm",
   ]),
-  getSelectedFallbackProviderId: vi.fn(
+  getActiveTranslationProviderId: vi.fn(
     (settings: ReturnType<typeof createSettings>) =>
-      settings.fallbackTranslation.selection.selectedProviderId,
+      settings.translationProvider.selection.activeProviderId,
   ),
   getSettings: vi.fn(async () => createSettings()),
 }));
@@ -273,12 +273,12 @@ vi.mock("~/lib/domains/translation/provider-status", () => ({
       overrides: Record<string, unknown> = {},
     ) => ({
       transport:
-        overrides.transport ?? settings.fallbackTranslation.providerConfigs[providerId]?.transport,
+        overrides.transport ?? settings.translationProvider.providerConfigs[providerId]?.transport,
       baseUrl:
-        overrides.baseUrl ?? settings.fallbackTranslation.providerConfigs[providerId]?.baseUrl,
-      model: overrides.model ?? settings.fallbackTranslation.providerConfigs[providerId]?.model,
+        overrides.baseUrl ?? settings.translationProvider.providerConfigs[providerId]?.baseUrl,
+      model: overrides.model ?? settings.translationProvider.providerConfigs[providerId]?.model,
       enabled:
-        overrides.enabled ?? settings.fallbackTranslation.providerConfigs[providerId]?.enabled,
+        overrides.enabled ?? settings.translationProvider.providerConfigs[providerId]?.enabled,
       eagerLifecycle: false,
       translationTask: "page-fallback",
       autoFallback: overrides.autoFallback,
@@ -292,7 +292,7 @@ vi.mock("~/lib/domains/translation/provider-status", () => ({
   getPassiveTranslationProviderStatus: routeTestState.getManagedTranslationProviderStatus,
   getTranslationProviderEnabled: vi.fn(
     (providerId: string, settings: ReturnType<typeof createSettings>) =>
-      settings.fallbackTranslation.providerConfigs[providerId]?.enabled !== false,
+      settings.translationProvider.providerConfigs[providerId]?.enabled !== false,
   ),
 }));
 
@@ -337,7 +337,7 @@ describe("translation router", () => {
     expect(decision?.providerId).toBe("native-site-switch");
   });
 
-  it("checks only the selected provider", async () => {
+  it("checks only the active provider", async () => {
     routeTestState.statuses.set(
       "ollama",
       createStatus({
@@ -354,7 +354,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          selectedProviderId: "ollama",
+          activeProviderId: "ollama",
         }),
       },
     );
@@ -368,7 +368,7 @@ describe("translation router", () => {
     expect(inspection.attempts).toHaveLength(1);
     expect(inspection.attempts[0]?.providerId).toBe("ollama");
     expect(inspection.decision?.providerId).toBe("ollama");
-    expect(inspection.decision?.reason).toContain("configured fallback provider");
+    expect(inspection.decision?.reason).toContain("active translation provider");
   });
 
   it("reuses provider inspection briefly for the same provider and language pair", async () => {
@@ -384,12 +384,12 @@ describe("translation router", () => {
 
     await inspectTranslationProviderCandidate("ollama", input, {
       settings: createSettings({
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
       }),
     });
     await inspectTranslationProviderCandidate("ollama", input, {
       settings: createSettings({
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
       }),
     });
 
@@ -409,7 +409,7 @@ describe("translation router", () => {
 
     await inspectTranslationProviderCandidate("ollama", input, {
       settings: createSettings({
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
         providerConfigs: {
           ollama: {
             enabled: true,
@@ -422,7 +422,7 @@ describe("translation router", () => {
     });
     await inspectTranslationProviderCandidate("ollama", input, {
       settings: createSettings({
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
         providerConfigs: {
           ollama: {
             enabled: true,
@@ -437,7 +437,7 @@ describe("translation router", () => {
     expect(routeTestState.getManagedTranslationProviderStatus).toHaveBeenCalledTimes(2);
   });
 
-  it("routes directly to a single scoped provider when it differs from the selected provider", async () => {
+  it("routes directly to a single scoped provider when it differs from the active provider", async () => {
     routeTestState.statuses.set(
       "webllm",
       createStatus({
@@ -455,7 +455,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          selectedProviderId: "ollama",
+          activeProviderId: "ollama",
         }),
         allowedProviderIds: ["webllm"],
       },
@@ -470,7 +470,7 @@ describe("translation router", () => {
     expect(inspection.attempts).toHaveLength(1);
     expect(inspection.attempts[0]?.providerId).toBe("webllm");
     expect(inspection.decision?.providerId).toBe("webllm");
-    expect(inspection.decision?.reason).toContain("scoped directly to this fallback provider");
+    expect(inspection.decision?.reason).toContain("scoped directly to this translation provider");
   });
 
   it("selects ready WebLLM fallback without blocking it in lite runtime mode", async () => {
@@ -493,7 +493,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          selectedProviderId: "webllm",
+          activeProviderId: "webllm",
         }),
         currentMode: "lite",
       },
@@ -529,7 +529,7 @@ describe("translation router", () => {
         {
           settings: createSettings({
             autoFallback: false,
-            selectedProviderId: "deepl",
+            activeProviderId: "deepl",
             providerConfigs: {
               deepl: {
                 enabled: true,
@@ -540,7 +540,7 @@ describe("translation router", () => {
         },
       ),
     ).rejects.toThrow(
-      "The selected fallback provider is not ready or compatible with the requested language pair.",
+      "The active translation provider is not ready or compatible with the requested language pair.",
     );
 
     const inspection = await inspectTranslationProviderRoute(
@@ -551,7 +551,7 @@ describe("translation router", () => {
       {
         settings: createSettings({
           autoFallback: false,
-          selectedProviderId: "deepl",
+          activeProviderId: "deepl",
           providerConfigs: {
             deepl: {
               enabled: true,
@@ -598,7 +598,7 @@ describe("translation router", () => {
       {
         settings: createSettings({
           autoFallback: true,
-          selectedProviderId: "deepl",
+          activeProviderId: "deepl",
           providerConfigs: providerConfig,
         }),
       },
@@ -611,7 +611,7 @@ describe("translation router", () => {
       {
         settings: createSettings({
           autoFallback: false,
-          selectedProviderId: "deepl",
+          activeProviderId: "deepl",
           providerConfigs: providerConfig,
         }),
       },
@@ -649,7 +649,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          selectedProviderId: "wasm-nmt",
+          activeProviderId: "wasm-nmt",
         }),
       },
     );
@@ -695,7 +695,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          selectedProviderId: "wasm-nmt",
+          activeProviderId: "wasm-nmt",
         }),
       },
     );
@@ -710,7 +710,7 @@ describe("translation router", () => {
     expect(inspection.decision?.providerId).toBe("wasm-nmt");
   });
 
-  it("fails immediately when the selected provider is unavailable", async () => {
+  it("fails immediately when the active provider is unavailable", async () => {
     routeTestState.statuses.set(
       "ollama",
       createStatus({
@@ -731,12 +731,12 @@ describe("translation router", () => {
         },
         {
           settings: createSettings({
-            selectedProviderId: "ollama",
+            activeProviderId: "ollama",
           }),
         },
       ),
     ).rejects.toThrow(
-      "The selected fallback provider is not ready or compatible with the requested language pair.",
+      "The active translation provider is not ready or compatible with the requested language pair.",
     );
 
     const inspection = await inspectTranslationProviderRoute(
@@ -746,7 +746,7 @@ describe("translation router", () => {
       },
       {
         settings: createSettings({
-          selectedProviderId: "ollama",
+          activeProviderId: "ollama",
         }),
       },
     );
@@ -757,7 +757,7 @@ describe("translation router", () => {
     expect(inspection.decision).toBeUndefined();
   });
 
-  it("includes the selected provider pair support reason when routing cannot use it", async () => {
+  it("includes the active provider pair support reason when routing cannot use it", async () => {
     routeTestState.statuses.set(
       "tartu-nlp",
       createStatus({
@@ -776,7 +776,7 @@ describe("translation router", () => {
         },
         {
           settings: createSettings({
-            selectedProviderId: "tartu-nlp",
+            activeProviderId: "tartu-nlp",
             providerConfigs: {
               "tartu-nlp": {
                 enabled: true,
@@ -815,7 +815,7 @@ describe("translation router", () => {
       {
         sourceLanguage: "en",
         settings: createSettings({
-          selectedProviderId: "tartu-nlp",
+          activeProviderId: "tartu-nlp",
           providerConfigs: {
             "tartu-nlp": {
               enabled: true,
@@ -843,7 +843,7 @@ describe("translation router", () => {
     );
   });
 
-  it("keeps fallback provider status checks independent when one provider fails", async () => {
+  it("keeps active translation provider status checks independent when one provider fails", async () => {
     routeTestState.statuses.set(
       "ollama",
       createStatus({

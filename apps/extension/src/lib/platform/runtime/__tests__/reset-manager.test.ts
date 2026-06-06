@@ -87,9 +87,9 @@ describe("reset manager", () => {
     storedSettings = {
       defaultTargetLanguage: "ja",
       nativeFirst: true,
-      fallbackTranslation: {
+      translationProvider: {
         selection: {
-          selectedProviderId: "webllm",
+          activeProviderId: "webllm",
         },
         providerConfigs: {
           ollama: {
@@ -129,8 +129,8 @@ describe("reset manager", () => {
         ai: DEFAULT_AI_SETTINGS,
       }),
     );
-    expect(storedSettings.fallbackTranslation).toEqual(
-      expectedTranslationSettings.fallbackTranslation,
+    expect(storedSettings.translationProvider).toEqual(
+      expectedTranslationSettings.translationProvider,
     );
     expect(storedSettings.ai).toEqual(DEFAULT_AI_SETTINGS);
     expect(mocks.settingsSetValue).toHaveBeenCalledTimes(1);

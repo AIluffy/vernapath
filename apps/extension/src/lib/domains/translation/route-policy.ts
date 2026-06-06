@@ -68,14 +68,14 @@ export function resolveNativeFirstRoute(
   };
 }
 
-export function resolveSelectedFallbackProvider(
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+export function resolveActiveTranslationProvider(
+  settings: Pick<TranslationSettings, "translationProvider">,
   context?: {
     excludedProviderIds?: TranslationProviderId[];
     allowedProviderIds?: TranslationProviderId[];
   },
 ): TranslationProviderId | null {
-  const providerId = settings.fallbackTranslation.selection.selectedProviderId;
+  const providerId = settings.translationProvider.selection.activeProviderId;
   const allowedProviderIds = context?.allowedProviderIds;
   const excludedProviderIds = context?.excludedProviderIds ?? [];
 
@@ -160,7 +160,7 @@ export function resolveProviderSetupRequirement(
   return {
     reason:
       evaluation.status.detail ||
-      `Configure ${missingRequirements} before using the selected fallback provider.`,
+      `Configure ${missingRequirements} before using the active translation provider.`,
     missingRequirements,
     baseUrl: evaluation.context.baseUrl || "(empty)",
     model: evaluation.context.model || "(empty)",
@@ -207,7 +207,7 @@ export function isProviderReadyForRoute(evaluation: ProviderCandidateEvaluation)
   return evaluation.status.available || canRouteWithOnDemandLoad(evaluation);
 }
 
-export function getSelectedProviderAttemptReason(
+export function getActiveProviderAttemptReason(
   evaluation: ProviderCandidateEvaluation,
   setupRequiredReason?: string,
 ): string {
@@ -224,7 +224,7 @@ export function getSelectedProviderAttemptReason(
   }
 
   if (canRouteWithOnDemandLoad(evaluation)) {
-    return `${evaluation.status.label} is the selected fallback provider and can download the supported language pair on demand.`;
+    return `${evaluation.status.label} is the active translation provider and can download the supported language pair on demand.`;
   }
 
   if (!evaluation.status.available) {
@@ -235,20 +235,22 @@ export function getSelectedProviderAttemptReason(
     return evaluation.pairSupport.reason;
   }
 
-  return `${evaluation.status.label} is the selected fallback provider and is ready for this request.`;
+  return `${evaluation.status.label} is the active translation provider and is ready for this request.`;
 }
 
-export function getSelectedProviderSelectionReason(
+export function getActiveProviderSelectionReason(
   providerId: TranslationProviderId,
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+  settings: Pick<TranslationSettings, "translationProvider">,
 ): string {
   const label = getTranslationProviderSelectionLabel(providerId) ?? providerId;
-  const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
+  const activeProviderId = settings.translationProvider.selection.activeProviderId;
 
-  return selectedProviderId === providerId
-    ? `Selected ${label} because it is the configured fallback provider. No other fallback provider is inspected.`
-    : `Selected ${label} because routing was scoped directly to this fallback provider.`;
+  return activeProviderId === providerId
+    ? `Selected ${label} because it is the active translation provider. No other translation provider is inspected.`
+    : `Selected ${label} because routing was scoped directly to this translation provider.`;
 }
+
+export const resolveSelectedFallbackProvider = resolveActiveTranslationProvider;
 
 export function evaluateProviderPolicy(
   providerId: TranslationProviderId,

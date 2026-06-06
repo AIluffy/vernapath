@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  createExclusiveFallbackTranslationSettings,
-  createDefaultFallbackTranslationSettings,
-  normalizeFallbackTranslationSettings,
+  createActiveTranslationProviderSettings,
+  createDefaultTranslationProviderSettings,
+  normalizeTranslationProviderSettings,
 } from "../selection";
 
-describe("fallback translation selection", () => {
-  it("uses WASM NMT as the default selected fallback provider", () => {
-    const defaults = createDefaultFallbackTranslationSettings();
+describe("translation provider selection", () => {
+  it("uses WASM NMT as the default active translation provider", () => {
+    const defaults = createDefaultTranslationProviderSettings();
 
-    expect(defaults.selection.selectedProviderId).toBe("wasm-nmt");
+    expect(defaults.selection.activeProviderId).toBe("wasm-nmt");
     expect(defaults.providerConfigs["wasm-nmt"]?.enabled).toBe(true);
     expect(defaults.providerConfigs["google-translate-free"]?.enabled).toBe(false);
     expect(defaults.providerConfigs["microsoft-edge-free"]?.enabled).toBe(false);
     expect(defaults.providerConfigs["tartu-nlp"]?.enabled).toBe(false);
   });
 
-  it("keeps only the selected provider enabled for exclusive routing", () => {
-    const current = normalizeFallbackTranslationSettings({
+  it("selects the active provider without mutating other provider enablement", () => {
+    const current = normalizeTranslationProviderSettings({
       selection: {
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
       },
       providerConfigs: {
         ollama: {
@@ -41,20 +41,20 @@ describe("fallback translation selection", () => {
       },
     });
 
-    const next = createExclusiveFallbackTranslationSettings(current, "deepl");
+    const next = createActiveTranslationProviderSettings(current, "deepl");
 
-    expect(next.selection.selectedProviderId).toBe("deepl");
+    expect(next.selection.activeProviderId).toBe("deepl");
     expect(next.providerConfigs.deepl?.enabled).toBe(true);
     expect(next.providerConfigs.deepl?.apiKeyRef).toBe("deepl-key");
-    expect(next.providerConfigs.ollama?.enabled).toBe(false);
+    expect(next.providerConfigs.ollama?.enabled).toBe(true);
     expect(next.providerConfigs.ollama?.model).toBe("llama3.2");
-    expect(next.providerConfigs.webllm?.enabled).toBe(false);
+    expect(next.providerConfigs.webllm?.enabled).toBe(true);
   });
 
   it("preserves explicit provider enabled values during normalization", () => {
-    const settings = normalizeFallbackTranslationSettings({
+    const settings = normalizeTranslationProviderSettings({
       selection: {
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
       },
       providerConfigs: {
         ollama: {
@@ -69,25 +69,25 @@ describe("fallback translation selection", () => {
       },
     });
 
-    expect(settings.selection.selectedProviderId).toBe("ollama");
+    expect(settings.selection.activeProviderId).toBe("ollama");
     expect(settings.providerConfigs.ollama?.enabled).toBe(true);
     expect(settings.providerConfigs.webllm?.enabled).toBe(true);
     expect(settings.providerConfigs["wasm-nmt"]?.enabled).toBe(false);
   });
 
-  it("can exclusively enable a public free provider without enabling the other fallback providers", () => {
-    const current = createDefaultFallbackTranslationSettings();
-    const next = createExclusiveFallbackTranslationSettings(current, "google-translate-free");
+  it("selects a public free provider without changing existing provider enablement", () => {
+    const current = createDefaultTranslationProviderSettings();
+    const next = createActiveTranslationProviderSettings(current, "google-translate-free");
 
-    expect(next.selection.selectedProviderId).toBe("google-translate-free");
-    expect(next.providerConfigs["google-translate-free"]?.enabled).toBe(true);
+    expect(next.selection.activeProviderId).toBe("google-translate-free");
+    expect(next.providerConfigs["google-translate-free"]?.enabled).toBe(false);
     expect(next.providerConfigs.ollama?.enabled).toBe(false);
     expect(next.providerConfigs["microsoft-edge-free"]?.enabled).toBe(false);
     expect(next.providerConfigs["tartu-nlp"]?.enabled).toBe(false);
   });
 
   it("normalizes transports against each provider definition", () => {
-    const settings = normalizeFallbackTranslationSettings({
+    const settings = normalizeTranslationProviderSettings({
       providerConfigs: {
         ollama: {
           transport: "browser-direct",

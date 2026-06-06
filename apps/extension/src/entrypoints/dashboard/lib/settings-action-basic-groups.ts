@@ -29,7 +29,7 @@ export function createBasicSettingsActionGroup({
     ),
     onTranslationEngineChange: bindAction(
       "Translation engine",
-      actions.saveSelectedFallbackProviderValue,
+      actions.saveActiveTranslationProviderValue,
       "Translation engine updated.",
     ),
     onAskBeforeRemoteProvidersChange: bindAction(

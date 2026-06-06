@@ -5,7 +5,7 @@
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type {
-    FallbackProviderCardModel,
+    TranslationProviderCardModel,
     ProviderWorkspaceCardModel,
     ProviderWorkspaceConfigItemModel,
     ProviderWorkspaceModel,
@@ -80,8 +80,8 @@
   let submittingProviderId = $state("");
   let submittingAction = $state<ProviderDisplayPrimaryAction | "save-config">(null);
 
-  const defaultProviderId = $derived(value.selectedProviderId || value.cards[0]?.providerId || "");
-  const selectedProviderId = $derived(
+  const defaultProviderId = $derived(value.activeProviderId || value.cards[0]?.providerId || "");
+  const activeProviderId = $derived(
     value.cards.some((card) => card.providerId === selectedProviderOverride)
       ? selectedProviderOverride
       : defaultProviderId,
@@ -98,18 +98,18 @@
     providerCardViews.filter((card) => matchesProviderQuery(card.providerId)),
   );
   const currentProviderCard = $derived(
-    providerCardViews.find((card) => card.providerId === selectedProviderId) ??
+    providerCardViews.find((card) => card.providerId === activeProviderId) ??
       providerCardViews[0] ??
       null,
   );
   const localProviderCards = $derived(
     filteredProviderCardViews.filter(
-      (card) => card.category === "local" && card.providerId !== selectedProviderId,
+      (card) => card.category === "local" && card.providerId !== activeProviderId,
     ),
   );
   const cloudProviderCards = $derived(
     filteredProviderCardViews.filter(
-      (card) => card.category === "cloud" && card.providerId !== selectedProviderId,
+      (card) => card.category === "cloud" && card.providerId !== activeProviderId,
     ),
   );
   const connectDialogItem = $derived(
@@ -130,7 +130,7 @@
     { id: "llm", label: i18n.t("settings.provider.filter.llm") },
   ] as const satisfies ReadonlyArray<{ id: ProviderFilter; label: string }>);
 
-  function toFallbackProviderId(providerId: string): TranslationProviderId {
+  function toTranslationProviderId(providerId: string): TranslationProviderId {
     return providerId as TranslationProviderId;
   }
 
@@ -145,13 +145,13 @@
     }
 
     selectedProviderOverride = providerId;
-    await actions.onSelectedProviderChange(toFallbackProviderId(providerId));
+    await actions.onActiveProviderChange(toTranslationProviderId(providerId));
   }
 
   function canDisconnect(card: ProviderWorkspaceCardModel): boolean {
     return (
       card.connected &&
-      (card.connectKind === "ai-api-key" || card.connectKind === "fallback-api-key")
+      (card.connectKind === "ai-api-key" || card.connectKind === "translation-api-key")
     );
   }
 
@@ -198,7 +198,7 @@
       if (card.connectKind === "ai-api-key") {
         await actions.onDisconnectAiProvider(card.providerId);
       } else {
-        await actions.onDisconnectFallbackApiKey(toFallbackProviderId(card.providerId));
+        await actions.onDisconnectTranslationApiKey(toTranslationProviderId(card.providerId));
       }
       return;
     }
@@ -209,7 +209,7 @@
     }
   }
 
-  async function handleRuntimeAction(provider: FallbackProviderCardModel) {
+  async function handleRuntimeAction(provider: TranslationProviderCardModel) {
     if (provider.webllmModelLoad?.action === "retry") {
       await actions.onRetryWebLlm();
     } else if (provider.webllmModelLoad?.action === "initialize") {
@@ -225,17 +225,17 @@
 
   async function saveManagedProviderConfig(providerId: string) {
     const item = findConfigItem(providerId);
-    const provider = item?.fallbackProvider;
+    const provider = item?.translationProvider;
     if (!provider) {
       return;
     }
 
     for (const field of provider.configFields) {
       await actions.onProviderConfigFieldChange(
-        toFallbackProviderId(providerId),
+        toTranslationProviderId(providerId),
         field.key,
         field.value,
-        Boolean(provider.isSelected),
+        Boolean(provider.isActive),
       );
     }
   }
@@ -271,8 +271,8 @@
 
       if (action === "download-model") {
         const item = findConfigItem(providerId);
-        if (item?.fallbackProvider) {
-          await handleRuntimeAction(item.fallbackProvider);
+        if (item?.translationProvider) {
+          await handleRuntimeAction(item.translationProvider);
         }
         return;
       }
@@ -366,7 +366,7 @@
       card.label,
       card.providerId,
       card.description,
-      getProviderTypeLabel(item, i18n, { hasFallbackConfig: card.hasFallbackConfig }),
+      getProviderTypeLabel(item, i18n, { hasTranslationProviderConfig: card.hasTranslationProviderConfig }),
       getProviderModelSummary(item, i18n),
       ...card.badges,
     ]
@@ -384,10 +384,10 @@
       providerId: card.providerId,
       name: card.label,
       description: getProviderDisplayDescription(card.providerId, i18n),
-      typeLabel: getProviderTypeLabel(item, i18n, { hasFallbackConfig: card.hasFallbackConfig }),
+      typeLabel: getProviderTypeLabel(item, i18n, { hasTranslationProviderConfig: card.hasTranslationProviderConfig }),
       statusLabel: displayState.label,
       statusTone: displayState.tone,
-      selected: card.providerId === selectedProviderId,
+      selected: card.providerId === activeProviderId,
       category: getProviderCategory({ item }),
       issueLabel: displayState.issueLabel,
       primaryAction: displayState.primaryAction,

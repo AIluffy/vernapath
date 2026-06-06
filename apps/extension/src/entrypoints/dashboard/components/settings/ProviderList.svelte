@@ -19,7 +19,7 @@
 
   interface Props {
     items: ProviderListItem[];
-    selectedProviderId: string;
+    activeProviderId: string;
     search: string;
     filter: ProviderFilter;
     i18n?: DashboardTranslator;
@@ -32,7 +32,7 @@
 
   let {
     items,
-    selectedProviderId,
+    activeProviderId,
     search,
     filter,
     i18n = DEFAULT_DASHBOARD_TRANSLATOR,
@@ -114,7 +114,7 @@
             {#each providerGroups.connected as item (item.providerId)}
               <ProviderRow
                 {...item}
-                selected={selectedProviderId === item.providerId}
+                selected={activeProviderId === item.providerId}
                 onSelect={onSelect}
                 onConnect={onConnect}
                 {i18n}
@@ -133,7 +133,7 @@
             {#each providerGroups.popular as item (item.providerId)}
               <ProviderRow
                 {...item}
-                selected={selectedProviderId === item.providerId}
+                selected={activeProviderId === item.providerId}
                 onSelect={onSelect}
                 onConnect={onConnect}
                 {i18n}
@@ -169,7 +169,7 @@
               {#each providerGroups.visibleAdditional as item (item.providerId)}
                 <ProviderRow
                   {...item}
-                  selected={selectedProviderId === item.providerId}
+                  selected={activeProviderId === item.providerId}
                   onSelect={onSelect}
                   onConnect={onConnect}
                   {i18n}

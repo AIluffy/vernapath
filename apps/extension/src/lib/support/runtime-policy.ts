@@ -6,9 +6,9 @@ import {
   type TranslationSettings,
 } from "~/lib/domains/translation/settings-store";
 import {
-  DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
-  getFallbackProviderConfig,
-  getFallbackProviderPriority,
+  DEFAULT_TRANSLATION_PROVIDER_SETTINGS,
+  getTranslationProviderConfig,
+  getExecutableTranslationProviderIds,
 } from "~/lib/domains/translation/selection";
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/translation/provider-definitions";
 import type {
@@ -32,9 +32,9 @@ export interface ResolvedRuntimePolicy {
     localeNormalizationStrategy: SystemTuning["localeNormalizationStrategy"];
   };
   translation: {
-    selectedProviderId: TranslationProviderId;
+    activeProviderId: TranslationProviderId;
     selectedModel?: string;
-    providerPriority: TranslationProviderId[];
+    executableProviderIds: TranslationProviderId[];
     llmRecipeAssistEnabled: boolean;
     minConfidenceForSkippingLlm: number;
     recipeCacheEnabled: boolean;
@@ -59,7 +59,7 @@ export interface ResolvedRuntimePolicy {
     startupMode: SystemTuning["startupMode"];
     ollamaHealthCheckIntervalMinutes: number;
     ai: AiSettings;
-    fallbackProviderConfigs: typeof DEFAULT_FALLBACK_TRANSLATION_SETTINGS.providerConfigs;
+    translationProviderConfigs: typeof DEFAULT_TRANSLATION_PROVIDER_SETTINGS.providerConfigs;
     ollama: {
       baseUrl: string;
       preferredModel: string;
@@ -86,9 +86,9 @@ export interface ResolvedRuntimePolicy {
 }
 
 export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedRuntimePolicy {
-  const ollamaConfig = getFallbackProviderConfig(settings.fallbackTranslation, "ollama");
-  const webllmConfig = getFallbackProviderConfig(settings.fallbackTranslation, "webllm");
-  const wasmNmtConfig = getFallbackProviderConfig(settings.fallbackTranslation, "wasm-nmt");
+  const ollamaConfig = getTranslationProviderConfig(settings.translationProvider, "ollama");
+  const webllmConfig = getTranslationProviderConfig(settings.translationProvider, "webllm");
+  const wasmNmtConfig = getTranslationProviderConfig(settings.translationProvider, "wasm-nmt");
 
   return {
     nativeLanguage: {
@@ -101,9 +101,9 @@ export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedR
       localeNormalizationStrategy: settings.localeNormalizationStrategy,
     },
     translation: {
-      selectedProviderId: settings.fallbackTranslation.selection.selectedProviderId,
-      selectedModel: settings.fallbackTranslation.selection.selectedModel,
-      providerPriority: getFallbackProviderPriority(settings.fallbackTranslation),
+      activeProviderId: settings.translationProvider.selection.activeProviderId,
+      selectedModel: settings.translationProvider.selection.selectedModel,
+      executableProviderIds: getExecutableTranslationProviderIds(settings.translationProvider),
       llmRecipeAssistEnabled: settings.llmRecipeAssistEnabled,
       minConfidenceForSkippingLlm: settings.minConfidenceForSkippingLlm,
       recipeCacheEnabled: settings.recipeCacheEnabled,
@@ -128,7 +128,7 @@ export function resolveRuntimePolicy(settings: RuntimePolicySettings): ResolvedR
       startupMode: settings.startupMode,
       ollamaHealthCheckIntervalMinutes: settings.ollamaHealthCheckIntervalMinutes,
       ai: settings.ai,
-      fallbackProviderConfigs: settings.fallbackTranslation.providerConfigs,
+      translationProviderConfigs: settings.translationProvider.providerConfigs,
       ollama: {
         baseUrl: ollamaConfig.baseUrl ?? DEFAULT_OLLAMA_BASE_URL,
         preferredModel: ollamaConfig.model ?? "",

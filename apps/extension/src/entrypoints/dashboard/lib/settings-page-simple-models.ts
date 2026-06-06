@@ -5,7 +5,7 @@ import { formatRuntimeError } from "./error-display";
 import type { ErrorDisplaySource } from "./error-display";
 import type { StatusTone } from "./status-display";
 import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
-import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
+import { getTranslationProviderConfig } from "~/lib/domains/translation/selection";
 import type {
   BasicSettingsModel,
   CacheExperimentalModel,
@@ -22,7 +22,7 @@ import type {
 interface ProviderCollections {
   systemProviders: AppSettingsSummary["providers"];
   managedProviders: AppSettingsSummary["providers"];
-  selectedFallbackProvider: AppSettingsSummary["providers"][number] | null;
+  activeTranslationProvider: AppSettingsSummary["providers"][number] | null;
 }
 
 function isLocalTranslationEngine(provider: AppSettingsSummary["providers"][number]): boolean {
@@ -36,20 +36,19 @@ function isRemoteTranslationEngine(provider: AppSettingsSummary["providers"][num
 export function createProviderCollections(summary: AppSettingsSummary): ProviderCollections {
   const systemProviders = summary.providers.filter((provider) => provider.kind === "system");
   const managedProviders = summary.providers.filter((provider) => provider.kind === "provider");
-  const selectedFallbackProvider =
+  const activeTranslationProvider =
     managedProviders.find(
-      (provider) =>
-        provider.id === summary.settings.fallbackTranslation.selection.selectedProviderId,
+      (provider) => provider.id === summary.settings.translationProvider.selection.activeProviderId,
     ) ?? null;
 
   return {
     systemProviders,
     managedProviders,
-    selectedFallbackProvider,
+    activeTranslationProvider,
   };
 }
 
-export function createFallbackProviderOptions(
+export function createTranslationProviderOptions(
   managedProviders: AppSettingsSummary["providers"],
 ): SearchableSelectOption[] {
   return managedProviders.map((provider) => ({
@@ -65,18 +64,18 @@ export function createBasicSettingsModel(
   targetLanguageOptions: Array<{ code: string; label: string }>,
   i18n: DashboardTranslator,
 ): BasicSettingsModel {
-  const selectedProviderId = summary.settings.fallbackTranslation.selection.selectedProviderId;
+  const activeProviderId = summary.settings.translationProvider.selection.activeProviderId;
   const managedProviders = summary.providers.filter((provider) => provider.kind === "provider");
-  const selectedProvider =
-    managedProviders.find((provider) => provider.id === selectedProviderId) ?? null;
-  const selectedProviderIsRemote = selectedProvider?.isRemote === true;
+  const activeProvider =
+    managedProviders.find((provider) => provider.id === activeProviderId) ?? null;
+  const activeProviderIsRemote = activeProvider?.isRemote === true;
   const localTranslationEngine =
     managedProviders.find(
-      (provider) => provider.id === selectedProviderId && isLocalTranslationEngine(provider),
+      (provider) => provider.id === activeProviderId && isLocalTranslationEngine(provider),
     ) ?? managedProviders.find(isLocalTranslationEngine);
   const remoteTranslationEngine =
     managedProviders.find(
-      (provider) => provider.id === selectedProviderId && isRemoteTranslationEngine(provider),
+      (provider) => provider.id === activeProviderId && isRemoteTranslationEngine(provider),
     ) ?? managedProviders.find(isRemoteTranslationEngine);
 
   return {
@@ -92,11 +91,11 @@ export function createBasicSettingsModel(
       useSiteLanguageWhenAvailable: summary.settings.nativeFirst,
     },
     privacy: {
-      preferLocalTranslation: !selectedProviderIsRemote,
+      preferLocalTranslation: !activeProviderIsRemote,
       askBeforeUsingRemoteProviders: !summary.settings.autoFallback,
       selectedTranslationEngineLabel:
-        selectedProvider?.name ??
-        summary.fallbackProviderDefinition?.name ??
+        activeProvider?.name ??
+        summary.activeProviderDefinition?.name ??
         i18n.t("settings.provider.notSelected"),
       localTranslationEngineId:
         (localTranslationEngine?.id as TranslationProviderId | undefined) ?? null,
@@ -387,8 +386,8 @@ export function createProvidersExperimentalModel(
     nativeFirst: summary.settings.nativeFirst,
     systemProviders: collections.systemProviders,
     managedProviders: collections.managedProviders,
-    selectedFallbackProvider: collections.selectedFallbackProvider,
-    fallbackProviderDefinition: summary.fallbackProviderDefinition,
+    activeTranslationProvider: collections.activeTranslationProvider,
+    activeProviderDefinition: summary.activeProviderDefinition,
     ai: summary.ai,
     ollama: summary.ollama,
     customProviders: summary.settings.ai.customProviders,
@@ -399,7 +398,10 @@ export function createCacheExperimentalModel(
   summary: AppSettingsSummary,
   startupBehaviorOptions: SearchableSelectOption[],
 ): CacheExperimentalModel {
-  const wasmNmtConfig = getFallbackProviderConfig(summary.settings.fallbackTranslation, "wasm-nmt");
+  const wasmNmtConfig = getTranslationProviderConfig(
+    summary.settings.translationProvider,
+    "wasm-nmt",
+  );
 
   return {
     startupMode: summary.settings.startupMode,

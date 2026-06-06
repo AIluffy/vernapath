@@ -9,12 +9,12 @@ const mocks = vi.hoisted(() => ({
   getBrowserTargetCapabilities: vi.fn(),
   getCapabilityCacheSnapshot: vi.fn(),
   getExtensionState: vi.fn(),
-  getFallbackTranslationProviderIds: vi.fn(),
+  getActiveTranslationProviderExecutionIds: vi.fn(),
   getMetricsSnapshot: vi.fn(),
   getPermissionStatusSummary: vi.fn(),
   getRecentLogEvents: vi.fn(),
   getRecipeCacheSnapshot: vi.fn(),
-  getSelectedFallbackProviderId: vi.fn(),
+  getActiveTranslationProviderId: vi.fn(),
   getStoredWasmNmtRuntimeState: vi.fn(),
   getStoredWebLlmCachedModels: vi.fn(),
   getStoredWebLlmRuntimeState: vi.fn(),
@@ -67,8 +67,8 @@ vi.mock("~/lib/support/observability/provider-summary", () => ({
 }));
 
 vi.mock("~/lib/domains/translation/settings-store", () => ({
-  getFallbackTranslationProviderIds: mocks.getFallbackTranslationProviderIds,
-  getSelectedFallbackProviderId: mocks.getSelectedFallbackProviderId,
+  getActiveTranslationProviderExecutionIds: mocks.getActiveTranslationProviderExecutionIds,
+  getActiveTranslationProviderId: mocks.getActiveTranslationProviderId,
 }));
 
 vi.mock("~/lib/support/app-settings-snapshot", () => ({

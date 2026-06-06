@@ -11,8 +11,8 @@ import {
 } from "~/lib/domains/translation/route-evaluation";
 import {
   createRouteFailureMessage,
-  getSelectedProviderSelectionReason,
-  resolveSelectedFallbackProvider,
+  getActiveProviderSelectionReason,
+  resolveActiveTranslationProvider,
 } from "~/lib/domains/translation/route-policy";
 import type {
   TranslationRouteDecision,
@@ -41,7 +41,7 @@ export async function inspectTranslationProviderCandidate(
     input,
     settings,
     providerContext,
-    getSelectedProviderSelectionReason(providerId, settings),
+    getActiveProviderSelectionReason(providerId, settings),
   );
 }
 
@@ -50,19 +50,19 @@ export async function inspectTranslationProviderRoute(
   context?: TranslationRouterContext,
 ): Promise<TranslationRouteInspection> {
   const { settings, providerContext } = await buildResolvedProviderContext(input, context);
-  const selectedProviderId = resolveSelectedFallbackProvider(settings, context);
-  if (!selectedProviderId) {
+  const activeProviderId = resolveActiveTranslationProvider(settings, context);
+  if (!activeProviderId) {
     return {
       attempts: [],
     };
   }
 
   return inspectProviderRouteById(
-    selectedProviderId,
+    activeProviderId,
     input,
     settings,
     providerContext,
-    getSelectedProviderSelectionReason(selectedProviderId, settings),
+    getActiveProviderSelectionReason(activeProviderId, settings),
   );
 }
 
@@ -77,13 +77,15 @@ export async function resolveTranslationProviderRoute(
 
   throw new Error(
     createRouteFailureMessage(
-      "The selected fallback provider is not ready or compatible with the requested language pair.",
+      "The active translation provider is not ready or compatible with the requested language pair.",
       inspection,
     ),
   );
 }
 
-export async function getFallbackProviderStatuses(context?: TranslationRouterContext): Promise<
+export async function getActiveTranslationProviderStatuses(
+  context?: TranslationRouterContext,
+): Promise<
   Array<{
     providerId: TranslationProviderId;
     available: boolean;
@@ -97,8 +99,8 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
     routeInput,
     context,
   );
-  const selectedProviderId = resolveSelectedFallbackProvider(settings, context);
-  const providerIds = selectedProviderId ? [selectedProviderId] : [];
+  const activeProviderId = resolveActiveTranslationProvider(settings, context);
+  const providerIds = activeProviderId ? [activeProviderId] : [];
 
   const statusResults = await Promise.allSettled(
     providerIds.map(async (providerId) => {
@@ -120,7 +122,7 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
       return result.value;
     }
 
-    logger.warn("Fallback provider status check failed", {
+    logger.warn("Active translation provider status check failed", {
       providerId,
       error: result.reason instanceof Error ? result.reason.message : String(result.reason),
     });
@@ -131,3 +133,5 @@ export async function getFallbackProviderStatuses(context?: TranslationRouterCon
     };
   });
 }
+
+export const getFallbackProviderStatuses = getActiveTranslationProviderStatuses;

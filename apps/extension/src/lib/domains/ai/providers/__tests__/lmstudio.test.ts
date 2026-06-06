@@ -50,7 +50,7 @@ describe("lmstudio ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getTranslationSettings.mockResolvedValue({
-      fallbackTranslation: {
+      translationProvider: {
         providerConfigs: {
           lmstudio: {
             enabled: false,
@@ -62,7 +62,7 @@ describe("lmstudio ai provider", () => {
       },
     });
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
-      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
+      return settings.translationProvider.providerConfigs[providerId] ?? {};
     });
     mocks.readJsonWithTimeout.mockResolvedValue(null);
     mocks.createOpenAICompatible.mockReturnValue(vi.fn((modelId: string) => ({ modelId })));
@@ -145,7 +145,7 @@ describe("lmstudio ai provider", () => {
 
   it("uses the OpenAI-compatible endpoint when a context window is configured", async () => {
     mocks.getTranslationSettings.mockResolvedValue({
-      fallbackTranslation: {
+      translationProvider: {
         providerConfigs: {
           lmstudio: {
             enabled: true,
@@ -203,7 +203,7 @@ describe("lmstudio ai provider", () => {
 
   it("passes custom headers to the OpenAI-compatible provider", async () => {
     mocks.getTranslationSettings.mockResolvedValue({
-      fallbackTranslation: {
+      translationProvider: {
         providerConfigs: {
           lmstudio: {
             enabled: true,

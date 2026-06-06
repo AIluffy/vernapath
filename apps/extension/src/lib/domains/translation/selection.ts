@@ -21,17 +21,31 @@ export interface TranslationProviderUserConfig {
   registryUrl?: string;
 }
 
-interface FallbackTranslationSelection {
-  selectedProviderId: TranslationProviderId;
+export interface TranslationProviderSelection {
+  activeProviderId: TranslationProviderId;
   selectedModel?: string;
 }
 
-export interface FallbackTranslationSettings {
-  selection: FallbackTranslationSelection;
+export interface TranslationProviderSettings {
+  selection: TranslationProviderSelection;
   providerConfigs: Partial<Record<TranslationProviderId, TranslationProviderUserConfig>>;
 }
 
-const DEFAULT_SELECTED_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
+type TranslationProviderSelectionInput = Partial<TranslationProviderSelection> & {
+  selectedProviderId?: string | null;
+};
+
+type TranslationProviderSettingsInput = Omit<
+  Partial<TranslationProviderSettings>,
+  "selection" | "providerConfigs"
+> & {
+  selection?: TranslationProviderSelectionInput;
+  providerConfigs?: Partial<Record<string, TranslationProviderUserConfig | undefined>>;
+};
+
+export type FallbackTranslationSettings = TranslationProviderSettings;
+
+export const DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
 
 function normalizeConfiguredValue(value: string | undefined): string | undefined {
   const normalizedValue = value?.trim();
@@ -53,7 +67,7 @@ function getRuntimeTranslationProviderIds(): TranslationProviderId[] {
   ) as TranslationProviderId[];
 }
 
-export function normalizeFallbackProviderId(
+export function normalizeTranslationProviderId(
   providerId: string | undefined | null,
 ): TranslationProviderId | undefined {
   const normalizedProviderId = normalizeConfiguredValue(providerId ?? undefined);
@@ -83,7 +97,7 @@ function normalizeTransportSelection(
   return defaultConfig?.transport ?? supportedTransports[0];
 }
 
-function getDefaultFallbackProviderConfig(
+function getDefaultTranslationProviderConfig(
   providerId: TranslationProviderId,
 ): TranslationProviderUserConfig {
   const definition = getTranslationProviderDefinition(providerId);
@@ -104,7 +118,7 @@ function normalizeProviderConfig(
   providerId: TranslationProviderId,
   config: TranslationProviderUserConfig | undefined,
 ): TranslationProviderUserConfig {
-  const defaults = getDefaultFallbackProviderConfig(providerId);
+  const defaults = getDefaultTranslationProviderConfig(providerId);
   const normalized: TranslationProviderUserConfig = {
     enabled: typeof config?.enabled === "boolean" ? config.enabled : defaults.enabled,
     transport: normalizeTransportSelection(providerId, config?.transport ?? defaults.transport),
@@ -125,16 +139,19 @@ function fromEntries<K extends string, V>(entries: readonly (readonly [K, V])[])
   return Object.fromEntries(entries) as Record<K, V>;
 }
 
-function createDefaultProviderConfigs(): FallbackTranslationSettings["providerConfigs"] {
+function createDefaultProviderConfigs(): TranslationProviderSettings["providerConfigs"] {
   return fromEntries(
     getRuntimeTranslationProviderIds().map(
       (providerId): [TranslationProviderId, TranslationProviderUserConfig] => {
-        const config = getDefaultFallbackProviderConfig(providerId);
+        const config = getDefaultTranslationProviderConfig(providerId);
         return [
           providerId,
           {
             ...config,
-            enabled: providerId === DEFAULT_SELECTED_PROVIDER_ID ? config.enabled !== false : false,
+            enabled:
+              providerId === DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID
+                ? config.enabled !== false
+                : false,
           },
         ];
       },
@@ -143,42 +160,44 @@ function createDefaultProviderConfigs(): FallbackTranslationSettings["providerCo
 }
 
 function normalizeSelection(
-  selection: Partial<FallbackTranslationSelection> | undefined,
-): FallbackTranslationSelection {
+  selection: TranslationProviderSelectionInput | undefined,
+): TranslationProviderSelection {
   const runtimeProviderIds = getRuntimeTranslationProviderIds();
-  const preferredProviderId = normalizeFallbackProviderId(selection?.selectedProviderId);
-  const selectedProviderId =
+  const preferredProviderId = normalizeTranslationProviderId(
+    selection?.activeProviderId ?? selection?.selectedProviderId,
+  );
+  const activeProviderId =
     (preferredProviderId && runtimeProviderIds.includes(preferredProviderId)
       ? preferredProviderId
       : undefined) ??
-    (runtimeProviderIds.includes(DEFAULT_SELECTED_PROVIDER_ID)
-      ? DEFAULT_SELECTED_PROVIDER_ID
+    (runtimeProviderIds.includes(DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID)
+      ? DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID
       : undefined) ??
     runtimeProviderIds[0] ??
-    DEFAULT_SELECTED_PROVIDER_ID;
+    DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID;
 
   return {
-    selectedProviderId,
+    activeProviderId,
     selectedModel: normalizeConfiguredValue(selection?.selectedModel),
   };
 }
 
-export function createDefaultFallbackTranslationSettings(): FallbackTranslationSettings {
+export function createDefaultTranslationProviderSettings(): TranslationProviderSettings {
   const providerConfigs = createDefaultProviderConfigs();
 
   return {
     selection: normalizeSelection({
-      selectedProviderId: DEFAULT_SELECTED_PROVIDER_ID,
+      activeProviderId: DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID,
     }),
     providerConfigs,
   };
 }
 
-export const DEFAULT_FALLBACK_TRANSLATION_SETTINGS = createDefaultFallbackTranslationSettings();
+export const DEFAULT_TRANSLATION_PROVIDER_SETTINGS = createDefaultTranslationProviderSettings();
 
-export function normalizeFallbackTranslationSettings(
-  settings: Partial<FallbackTranslationSettings> | undefined,
-): FallbackTranslationSettings {
+export function normalizeTranslationProviderSettings(
+  settings: TranslationProviderSettingsInput | undefined,
+): TranslationProviderSettings {
   const selection = normalizeSelection(settings?.selection);
   const providerConfigs = fromEntries(
     getRuntimeTranslationProviderIds().map(
@@ -192,7 +211,7 @@ export function normalizeFallbackTranslationSettings(
             enabled:
               typeof storedProviderConfig?.enabled === "boolean"
                 ? config.enabled
-                : providerId === selection.selectedProviderId
+                : providerId === selection.activeProviderId
                   ? config.enabled !== false
                   : false,
           },
@@ -207,48 +226,39 @@ export function normalizeFallbackTranslationSettings(
   };
 }
 
-export function createExclusiveFallbackTranslationSettings(
-  settings: FallbackTranslationSettings,
-  selectedProviderId: TranslationProviderId,
-): FallbackTranslationSettings {
-  const normalizedSettings = normalizeFallbackTranslationSettings(settings);
+export function createActiveTranslationProviderSettings(
+  settings: TranslationProviderSettings,
+  activeProviderId: TranslationProviderId,
+): TranslationProviderSettings {
+  const normalizedSettings = normalizeTranslationProviderSettings(settings);
   const runtimeProviderIds = getRuntimeTranslationProviderIds();
-  const normalizedProviderId = normalizeFallbackProviderId(selectedProviderId);
-  const exclusiveProviderId =
+  const normalizedProviderId = normalizeTranslationProviderId(activeProviderId);
+  const nextActiveProviderId =
     normalizedProviderId && runtimeProviderIds.includes(normalizedProviderId)
       ? normalizedProviderId
-      : normalizedSettings.selection.selectedProviderId;
+      : normalizedSettings.selection.activeProviderId;
   const selectedModel =
-    normalizedSettings.selection.selectedProviderId === exclusiveProviderId
+    normalizedSettings.selection.activeProviderId === nextActiveProviderId
       ? normalizedSettings.selection.selectedModel
       : undefined;
-  const providerConfigs = fromEntries(
-    runtimeProviderIds.map((providerId): [TranslationProviderId, TranslationProviderUserConfig] => [
-      providerId,
-      {
-        ...normalizeProviderConfig(providerId, normalizedSettings.providerConfigs[providerId]),
-        enabled: providerId === exclusiveProviderId,
-      },
-    ]),
-  );
 
-  return normalizeFallbackTranslationSettings({
+  return normalizeTranslationProviderSettings({
     selection: {
-      selectedProviderId: exclusiveProviderId,
+      activeProviderId: nextActiveProviderId,
       selectedModel,
     },
-    providerConfigs,
+    providerConfigs: normalizedSettings.providerConfigs,
   });
 }
 
-export function getFallbackProviderConfig(
-  settings: FallbackTranslationSettings,
+export function getTranslationProviderConfig(
+  settings: TranslationProviderSettings,
   providerId: TranslationProviderId,
 ): TranslationProviderUserConfig {
   const normalized = normalizeProviderConfig(providerId, settings.providerConfigs[providerId]);
 
   if (
-    settings.selection.selectedProviderId === providerId &&
+    settings.selection.activeProviderId === providerId &&
     normalizeConfiguredValue(settings.selection.selectedModel)
   ) {
     return {
@@ -260,19 +270,34 @@ export function getFallbackProviderConfig(
   return normalized;
 }
 
-function getEnabledFallbackProviderIds(
-  settings: FallbackTranslationSettings,
+function getEnabledTranslationProviderIds(
+  settings: TranslationProviderSettings,
 ): TranslationProviderId[] {
   return getRuntimeTranslationProviderIds().filter(
-    (providerId) => getFallbackProviderConfig(settings, providerId).enabled !== false,
+    (providerId) => getTranslationProviderConfig(settings, providerId).enabled !== false,
   );
 }
 
-export function getFallbackProviderPriority(
-  settings: FallbackTranslationSettings,
-): TranslationProviderId[] {
-  const enabledProviderIds = getEnabledFallbackProviderIds(settings);
-  const selectedProviderId = settings.selection.selectedProviderId;
-
-  return enabledProviderIds.includes(selectedProviderId) ? [selectedProviderId] : [];
+export function getActiveTranslationProviderId(
+  settings: TranslationProviderSettings,
+): TranslationProviderId {
+  return settings.selection.activeProviderId;
 }
+
+export function getExecutableTranslationProviderIds(
+  settings: TranslationProviderSettings,
+): TranslationProviderId[] {
+  const enabledProviderIds = getEnabledTranslationProviderIds(settings);
+  const activeProviderId = settings.selection.activeProviderId;
+
+  return enabledProviderIds.includes(activeProviderId) ? [activeProviderId] : [];
+}
+
+export const normalizeFallbackProviderId = normalizeTranslationProviderId;
+export const createDefaultFallbackTranslationSettings = createDefaultTranslationProviderSettings;
+export const DEFAULT_FALLBACK_TRANSLATION_SETTINGS = DEFAULT_TRANSLATION_PROVIDER_SETTINGS;
+export const normalizeFallbackTranslationSettings = normalizeTranslationProviderSettings;
+export const createExclusiveTranslationProviderSettings = createActiveTranslationProviderSettings;
+export const createExclusiveFallbackTranslationSettings = createActiveTranslationProviderSettings;
+export const getFallbackProviderConfig = getTranslationProviderConfig;
+export const getFallbackProviderPriority = getExecutableTranslationProviderIds;

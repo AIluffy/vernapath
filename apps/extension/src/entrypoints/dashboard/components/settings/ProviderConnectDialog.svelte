@@ -38,13 +38,13 @@
   let submitting = $state(false);
 
   const baseUrlField = $derived(
-    item.fallbackProvider?.configFields.find((field) => field.key === "baseUrl"),
+    item.translationProvider?.configFields.find((field) => field.key === "baseUrl"),
   );
   const modelField = $derived(
-    item.fallbackProvider?.configFields.find((field) => field.key === "model"),
+    item.translationProvider?.configFields.find((field) => field.key === "model"),
   );
   const runtimeLoad = $derived(
-    item.fallbackProvider?.webllmModelLoad ?? item.fallbackProvider?.wasmNmtModelLoad ?? null,
+    item.translationProvider?.webllmModelLoad ?? item.translationProvider?.wasmNmtModelLoad ?? null,
   );
   const apiKeyValue = $derived(apiKeyDraft ?? getInitialApiKeyValue(item));
   const baseUrlValue = $derived(baseUrlDraft ?? getInitialConfigFieldValue(item, "baseUrl"));
@@ -55,8 +55,8 @@
       : i18n.t("settings.provider.runtime.browserTitle"),
   );
   const runtimeSubject = $derived(
-    item.fallbackProvider?.wasmNmtModelLoad?.pairLabel ??
-      item.fallbackProvider?.webllmModelLoad?.model ??
+    item.translationProvider?.wasmNmtModelLoad?.pairLabel ??
+      item.translationProvider?.webllmModelLoad?.model ??
       item.label,
   );
   const runtimeTone = $derived(getRuntimeStatusTone(runtimeLoad?.status));
@@ -93,8 +93,8 @@
   );
 
   function getInitialApiKeyValue(nextItem: ProviderWorkspaceConfigItemModel): string {
-    return nextItem.connect.kind === "fallback-api-key"
-      ? nextItem.connect.fallbackApiKeyValue ?? ""
+    return nextItem.connect.kind === "translation-api-key"
+      ? nextItem.connect.translationApiKeyValue ?? ""
       : "";
   }
 
@@ -103,7 +103,7 @@
     fieldKey: string,
   ): string {
     return String(
-      nextItem.fallbackProvider?.configFields.find((field) => field.key === fieldKey)?.value ?? "",
+      nextItem.translationProvider?.configFields.find((field) => field.key === fieldKey)?.value ?? "",
     );
   }
 
@@ -151,7 +151,7 @@
         providerId(),
         "model",
         modelValue,
-        Boolean(item.fallbackProvider?.isSelected),
+        Boolean(item.translationProvider?.isActive),
       );
       if (!didActionSucceed(result)) {
         return false;
@@ -217,9 +217,9 @@
         succeeded = didActionSucceed(
           await actions.onConnectAiProviderApiKey(item.providerId, apiKeyValue),
         );
-      } else if (item.connect.kind === "fallback-api-key") {
+      } else if (item.connect.kind === "translation-api-key") {
         succeeded = didActionSucceed(
-          await actions.onConnectFallbackApiKey(providerId(), apiKeyValue),
+          await actions.onConnectTranslationApiKey(providerId(), apiKeyValue),
         );
       } else if (item.connect.kind === "runtime") {
         succeeded = await runRuntimeAction();
@@ -326,7 +326,7 @@
       </div>
     {/if}
 
-    {#if (item.connect.kind === "ai-api-key" && showApiKeyForm) || item.connect.kind === "fallback-api-key"}
+    {#if (item.connect.kind === "ai-api-key" && showApiKeyForm) || item.connect.kind === "translation-api-key"}
       {#if item.connect.credentialMasked}
         <p class="provider-connect-note">
           {i18n.t("settings.provider.storedKey", { key: item.connect.credentialMasked })}

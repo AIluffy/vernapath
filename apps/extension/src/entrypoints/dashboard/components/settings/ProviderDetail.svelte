@@ -15,7 +15,7 @@
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import type { createSettingsActionHandlers } from "../../lib/settings-action-handlers";
   import type {
-    FallbackProviderCardModel,
+    TranslationProviderCardModel,
     OllamaConnectionModelItem,
     ProviderWorkspaceConfigItemModel,
     ProvidersExperimentalModel,
@@ -82,7 +82,7 @@
   const shouldAutoInitializeWasmNmt = $derived(shouldAutoInitializeWasmNmtProvider(item, busy));
   const wasmNmtAutoInitializeKey = $derived(getWasmNmtAutoInitializeKey(item, busy));
 
-  function toFallbackProviderId(providerId: string): TranslationProviderId {
+  function toTranslationProviderId(providerId: string): TranslationProviderId {
     return providerId as TranslationProviderId;
   }
 
@@ -94,7 +94,7 @@
     return i18n.t(checked ? "settings.toggle.disable" : "settings.toggle.enable");
   }
 
-  async function handleRuntimeAction(provider: FallbackProviderCardModel) {
+  async function handleRuntimeAction(provider: TranslationProviderCardModel) {
     if (provider.webllmModelLoad?.action === "retry") {
       await actions.onRetryWebLlm();
     } else if (provider.webllmModelLoad?.action === "initialize") {
@@ -114,10 +114,10 @@
     nextValue: string | boolean | number,
   ) {
     return actions.onProviderConfigFieldChange(
-      toFallbackProviderId(nextItem.providerId),
+      toTranslationProviderId(nextItem.providerId),
       fieldKey,
       nextValue,
-      Boolean(nextItem.fallbackProvider?.isSelected),
+      Boolean(nextItem.translationProvider?.isActive),
     );
   }
 
@@ -321,8 +321,8 @@
               </div>
             {/if}
 
-            {#if item.fallbackProvider?.wasmNmtModelLoad}
-              {@const load = item.fallbackProvider.wasmNmtModelLoad}
+            {#if item.translationProvider?.wasmNmtModelLoad}
+              {@const load = item.translationProvider.wasmNmtModelLoad}
               <div class="settings-list provider-config-list">
                 <SettingRow
                   title={i18n.t("settings.provider.wasmPair")}
@@ -353,11 +353,11 @@
                           class="settings-action-button settings-action-button--primary"
                           type="button"
                           disabled={busy}
-                          onclick={() => handleRuntimeAction(item.fallbackProvider!)}
+                          onclick={() => handleRuntimeAction(item.translationProvider!)}
                         >
                           <RefreshCw />
                           {getProviderRuntimeActionLabel(
-                            load.actionLabel ?? getProviderRuntimeStatusLabel(item.fallbackProvider!, i18n),
+                            load.actionLabel ?? getProviderRuntimeStatusLabel(item.translationProvider!, i18n),
                             i18n,
                           )}
                         </button>
@@ -368,8 +368,8 @@
               </div>
             {/if}
 
-            {#if item.fallbackProvider?.webllmModelLoad}
-              {@const load = item.fallbackProvider.webllmModelLoad}
+            {#if item.translationProvider?.webllmModelLoad}
+              {@const load = item.translationProvider.webllmModelLoad}
               <div class="provider-management-runtime-card">
                 <div class="settings-status-header">
                   <div class="min-w-0">
@@ -608,9 +608,9 @@
                 </div>
               </div>
             </div>
-          {:else if item.fallbackProvider && item.fallbackProvider.configFields.length > 0}
+          {:else if item.translationProvider && item.translationProvider.configFields.length > 0}
             <div class="settings-list provider-config-list">
-              {#each item.fallbackProvider.configFields as field (field.key)}
+              {#each item.translationProvider.configFields as field (field.key)}
                 <SettingRow
                   title={getProviderFieldLabel(field.key, field.label, i18n)}
                   description={getProviderFieldHint(field.key, field.hint, i18n)}
@@ -728,8 +728,8 @@
             </div>
           {/if}
 
-          {#if item.fallbackProvider?.webllmModelLoad && webllmConnection}
-            {@const load = item.fallbackProvider.webllmModelLoad}
+          {#if item.translationProvider?.webllmModelLoad && webllmConnection}
+            {@const load = item.translationProvider.webllmModelLoad}
             <div class="webllm-model-management">
               <SettingRow
                 title={i18n.t("settings.provider.webllmEffectivePrompt.title")}
@@ -849,18 +849,18 @@
               <span>{i18n.t("settings.provider.connection")}</span>
               <strong>{item.connect.hasCredential ? i18n.t("provider.connection.configured") : item.connect.title}</strong>
             </div>
-            {#if item.fallbackProvider}
+            {#if item.translationProvider}
               <div class="settings-status-kv-row">
                 <span>{i18n.t("settings.provider.class")}</span>
                 <strong>{getProviderTypeLabel(item, i18n)}</strong>
               </div>
               <div class="settings-status-kv-row">
                 <span>{i18n.t("settings.provider.model")}</span>
-                <strong>{item.fallbackProvider.model || i18n.t("settings.provider.notConfigured")}</strong>
+                <strong>{item.translationProvider.model || i18n.t("settings.provider.notConfigured")}</strong>
               </div>
               <div class="settings-status-kv-row">
                 <span>{i18n.t("settings.provider.runtimeDetail")}</span>
-                <strong>{item.fallbackProvider.detail}</strong>
+                <strong>{item.translationProvider.detail}</strong>
               </div>
             {/if}
             {#if item.aiProvider?.healthError}

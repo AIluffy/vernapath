@@ -19,11 +19,11 @@ type ProviderSettingsWithExecutionHints = ReturnType<typeof getProviderSettingsE
 };
 
 export type TranslationProviderSettings = Pick<SettingsState, "startupMode"> &
-  Pick<TranslationSettings, "fallbackTranslation">;
+  Pick<TranslationSettings, "translationProvider">;
 
 export function getTranslationProviderEnabled(
   providerId: TranslationProviderId,
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+  settings: Pick<TranslationSettings, "translationProvider">,
 ): boolean {
   const provider = getTranslationProviderById(providerId);
   const providerSettings = getProviderSettingsEntry(settings, providerId);
@@ -92,7 +92,7 @@ export function buildProviderScopedTranslationProviderContext(
 
 function resolveProviderEnabled(
   providerId: TranslationProviderId,
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+  settings: Pick<TranslationSettings, "translationProvider">,
   context: TranslationProviderContext,
 ): boolean {
   return context.enabled ?? getTranslationProviderEnabled(providerId, settings);

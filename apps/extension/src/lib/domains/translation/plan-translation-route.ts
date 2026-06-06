@@ -5,28 +5,23 @@ import {
   type TranslationProviderId,
 } from "~/lib/domains/translation/providers/registry";
 import { resolveTranslationProviderRoute } from "~/lib/domains/translation/router";
-import type {
-  TranslationFallbackExecutionPlan,
-  TranslationFallbackRouteCandidate,
-} from "./fallback-policy";
+import type { ActiveTranslationProviderRouteCandidate } from "./active-provider-plan";
 import type { TranslationRouterSettings } from "~/lib/domains/translation/router-types";
 import type { TranslationRequest } from "~/lib/domains/translation/types";
 
 export interface TranslationRoutePlan {
   request: TranslationRequest;
   settings: TranslationRouterSettings;
-  primary: TranslationFallbackRouteCandidate;
-  fallbacks: TranslationFallbackRouteCandidate[];
+  activeProvider: ActiveTranslationProviderRouteCandidate;
   allowedProviderIds?: TranslationProviderId[];
-  fallbackPolicy: TranslationFallbackExecutionPlan;
 }
 
 function createRouteCandidatePlan(
   providerId: TranslationProviderId,
-  providerContext: TranslationFallbackRouteCandidate["providerContext"],
+  providerContext: ActiveTranslationProviderRouteCandidate["providerContext"],
   selectionReason: string,
-  attempts: TranslationFallbackRouteCandidate["attempts"],
-): TranslationFallbackRouteCandidate {
+  attempts: ActiveTranslationProviderRouteCandidate["attempts"],
+): ActiveTranslationProviderRouteCandidate {
   return {
     providerId,
     providerContext: { ...providerContext },
@@ -36,11 +31,11 @@ function createRouteCandidatePlan(
   };
 }
 
-async function createSelectedProviderExecutionPlan(
+async function createActiveProviderExecutionPlan(
   input: TranslationRequest,
   settings: TranslationRouterSettings,
   allowedProviderIds: TranslationProviderId[] | undefined,
-): Promise<TranslationFallbackExecutionPlan> {
+): Promise<ActiveTranslationProviderRouteCandidate> {
   const route = await resolveTranslationProviderRoute(input, {
     settings,
     sourceLanguage: input.sourceLanguage,
@@ -53,11 +48,7 @@ async function createSelectedProviderExecutionPlan(
     route.reason,
     route.attempts,
   );
-
-  return {
-    primary,
-    fallbacks: [],
-  };
+  return primary;
 }
 
 export async function planTranslationRoute(
@@ -73,7 +64,7 @@ export async function planTranslationRoute(
       ...(await getSettings()),
       ...(await getTranslationSettings()),
     } satisfies TranslationRouterSettings);
-  const fallbackPolicy = await createSelectedProviderExecutionPlan(
+  const activeProvider = await createActiveProviderExecutionPlan(
     input,
     settings,
     options.allowedProviderIds,
@@ -82,9 +73,7 @@ export async function planTranslationRoute(
   return {
     request: input,
     settings,
-    primary: fallbackPolicy.primary,
-    fallbacks: fallbackPolicy.fallbacks,
+    activeProvider,
     allowedProviderIds: options.allowedProviderIds,
-    fallbackPolicy,
   };
 }

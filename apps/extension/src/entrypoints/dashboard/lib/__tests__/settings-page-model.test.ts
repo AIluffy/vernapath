@@ -35,9 +35,9 @@ describe("settings page model", () => {
       minConfidenceForSkippingLlm: 0.74,
       llmRecipeAssistEnabled: true,
       autoFallback: true,
-      fallbackTranslation: {
+      translationProvider: {
         selection: {
-          selectedProviderId: "ollama",
+          activeProviderId: "ollama",
         },
         providerConfigs: {
           ollama: {
@@ -94,7 +94,7 @@ describe("settings page model", () => {
         },
       },
     },
-    fallbackProviderDefinition: {
+    activeProviderDefinition: {
       id: "ollama",
       name: "Ollama",
       role: "Fallback provider",
@@ -102,7 +102,7 @@ describe("settings page model", () => {
       providerClass: "local-server",
       badges: ["local"],
     },
-    fallbackProviderConfigFields: [
+    activeProviderConfigFields: [
       {
         key: "baseUrl",
         label: "Base URL",
@@ -317,18 +317,18 @@ describe("settings page model", () => {
     ]);
     expect(Object.keys(model.fallback)).toEqual([
       "nativeFirst",
-      "selectedProviderId",
-      "selectedProviderName",
-      "fallbackProviderOptions",
+      "activeProviderId",
+      "activeProviderName",
+      "translationProviderOptions",
       "providerGroups",
-      "fallbackProviderDefinition",
-      "fallbackProviderConfigFields",
+      "activeProviderDefinition",
+      "activeProviderConfigFields",
       "webllmModelLoad",
       "wasmNmtModelLoad",
     ]);
     expect(Object.keys(model.webllm)).toEqual([
       "enabled",
-      "selectedAsFallback",
+      "selectedAsActiveProvider",
       "autoWarmup",
       "model",
       "modelOptions",
@@ -343,7 +343,7 @@ describe("settings page model", () => {
       "maxRecentLogs",
     ]);
     expect(Object.keys(model.providerWorkspace)).toEqual([
-      "selectedProviderId",
+      "activeProviderId",
       "cards",
       "configItems",
     ]);
@@ -351,8 +351,8 @@ describe("settings page model", () => {
       "nativeFirst",
       "systemProviders",
       "managedProviders",
-      "selectedFallbackProvider",
-      "fallbackProviderDefinition",
+      "activeTranslationProvider",
+      "activeProviderDefinition",
       "ai",
       "ollama",
       "customProviders",
@@ -397,10 +397,10 @@ describe("settings page model", () => {
     expect(model.basic.privacy.askBeforeUsingRemoteProviders).toBe(false);
     expect(model.basic.privacy.selectedTranslationEngineLabel).toBe("Ollama");
     expect(model.basic.privacy).not.toHaveProperty("nativeFirst");
-    expect(model.basic.privacy).not.toHaveProperty("fallbackProvider");
+    expect(model.basic.privacy).not.toHaveProperty("translationProvider");
     expect(model.readinessLabel).toBe("1 environment issue needs attention");
     expect(model.language.sourceLanguage).toBe("auto");
-    expect(model.fallback.fallbackProviderDefinition?.id).toBe("ollama");
+    expect(model.fallback.activeProviderDefinition?.id).toBe("ollama");
     expect(model.providersExperimental.customProviders.mygateway.baseUrl).toBe(
       "https://example.com/v1",
     );
@@ -456,7 +456,7 @@ describe("settings page model", () => {
       code: "zh-CN",
       label: "简体中文",
     });
-    expect(model.fallback.fallbackProviderConfigFields[0]).toEqual(
+    expect(model.fallback.activeProviderConfigFields[0]).toEqual(
       expect.objectContaining({
         key: "baseUrl",
         hint: "HTTP endpoint 必填。",
@@ -542,7 +542,7 @@ describe("settings page model", () => {
     const lmstudio = localLlm?.providers.find((provider) => provider.id === "lmstudio");
     expect(lmstudio).toEqual(
       expect.objectContaining({
-        isSelected: false,
+        isActive: false,
         groupId: "local-llm",
       }),
     );
@@ -599,10 +599,10 @@ describe("settings page model", () => {
         ...summary.settings,
         sourceLanguage: "en",
         defaultTargetLanguage: "zh-CN",
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             "tartu-nlp": {
               enabled: true,
               transport: "browser-direct",
@@ -650,10 +650,10 @@ describe("settings page model", () => {
         ...summary.settings,
         sourceLanguage: "en-US",
         defaultTargetLanguage: "et",
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             "tartu-nlp": {
               enabled: true,
               transport: "browser-direct",
@@ -700,10 +700,10 @@ describe("settings page model", () => {
         ...summary.settings,
         sourceLanguage: "auto",
         defaultTargetLanguage: "et",
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             "tartu-nlp": {
               enabled: true,
               transport: "browser-direct",
@@ -777,7 +777,7 @@ describe("settings page model", () => {
     });
 
     expect(model.providerWorkspace.cards[0]?.providerId).toBe("wasm-nmt");
-    expect(model.providerWorkspace.selectedProviderId).toBe("ollama");
+    expect(model.providerWorkspace.activeProviderId).toBe("ollama");
     expect(model.providerWorkspace.cards.map((card) => card.providerId)).toEqual(
       expect.arrayContaining(["wasm-nmt", "ollama", "openai"]),
     );
@@ -798,7 +798,7 @@ describe("settings page model", () => {
     expect(openAiConfig).toEqual(
       expect.objectContaining({
         providerId: "openai",
-        fallbackProvider: null,
+        translationProvider: null,
         aiProvider: expect.objectContaining({ id: "openai" }),
       }),
     );
@@ -945,12 +945,12 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             ollama: {
-              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              ...summary.settings.translationProvider.providerConfigs.ollama,
               baseUrl: "http://localhost:11434",
             },
           },
@@ -1027,12 +1027,12 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             lmstudio: {
-              ...summary.settings.fallbackTranslation.providerConfigs.lmstudio,
+              ...summary.settings.translationProvider.providerConfigs.lmstudio,
               baseUrl: "http://localhost:1234/v1",
               model: "qwen2.5-7b-instruct",
             },
@@ -1091,12 +1091,12 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             ollama: {
-              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              ...summary.settings.translationProvider.providerConfigs.ollama,
               model: "",
             },
           },
@@ -1214,12 +1214,12 @@ describe("settings page model", () => {
         ...summary,
         settings: {
           ...summary.settings,
-          fallbackTranslation: {
-            ...summary.settings.fallbackTranslation,
+          translationProvider: {
+            ...summary.settings.translationProvider,
             providerConfigs: {
-              ...summary.settings.fallbackTranslation.providerConfigs,
+              ...summary.settings.translationProvider.providerConfigs,
               webllm: {
-                ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+                ...summary.settings.translationProvider.providerConfigs.webllm,
                 model: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
               },
             },
@@ -1269,12 +1269,12 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             webllm: {
-              ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+              ...summary.settings.translationProvider.providerConfigs.webllm,
               model: "gemini-nano",
             },
           },
@@ -1299,7 +1299,7 @@ describe("settings page model", () => {
     );
     const geminiNano = webllmConfig?.webllmConnection?.models[0];
 
-    expect(webllmConfig?.fallbackProvider?.webllmModelLoad).toEqual(
+    expect(webllmConfig?.translationProvider?.webllmModelLoad).toEqual(
       expect.objectContaining({
         model: "gemini-nano",
         status: "unsupported",
@@ -1338,7 +1338,7 @@ describe("settings page model", () => {
       (item) => item.providerId === "webllm",
     );
 
-    expect(webllmConfig?.fallbackProvider?.configFields.map((field) => field.key)).not.toContain(
+    expect(webllmConfig?.translationProvider?.configFields.map((field) => field.key)).not.toContain(
       "model",
     );
     expect(webllmConfig?.webllmConnection?.models).toEqual(
@@ -1363,12 +1363,12 @@ describe("settings page model", () => {
         ...summary,
         settings: {
           ...summary.settings,
-          fallbackTranslation: {
-            ...summary.settings.fallbackTranslation,
+          translationProvider: {
+            ...summary.settings.translationProvider,
             providerConfigs: {
-              ...summary.settings.fallbackTranslation.providerConfigs,
+              ...summary.settings.translationProvider.providerConfigs,
               webllm: {
-                ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+                ...summary.settings.translationProvider.providerConfigs.webllm,
                 model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
               },
             },
@@ -1471,12 +1471,12 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             ollama: {
-              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              ...summary.settings.translationProvider.providerConfigs.ollama,
               contextWindow: undefined,
             },
           },
@@ -1559,19 +1559,19 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "webllm",
+            activeProviderId: "webllm",
           },
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             ollama: {
-              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              ...summary.settings.translationProvider.providerConfigs.ollama,
               enabled: false,
             },
             webllm: {
-              ...summary.settings.fallbackTranslation.providerConfigs.webllm,
+              ...summary.settings.translationProvider.providerConfigs.webllm,
               enabled: true,
             },
           },
@@ -1606,7 +1606,7 @@ describe("settings page model", () => {
 
     expect(webllmCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: true,
+        isActiveTranslationProvider: true,
         connected: false,
         connectLabel: "Connect",
       }),
@@ -1624,23 +1624,23 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "wasm-nmt",
+            activeProviderId: "wasm-nmt",
           },
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             ollama: {
-              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              ...summary.settings.translationProvider.providerConfigs.ollama,
               enabled: false,
             },
             lmstudio: {
-              ...summary.settings.fallbackTranslation.providerConfigs.lmstudio,
+              ...summary.settings.translationProvider.providerConfigs.lmstudio,
               enabled: false,
             },
             "wasm-nmt": {
-              ...summary.settings.fallbackTranslation.providerConfigs["wasm-nmt"],
+              ...summary.settings.translationProvider.providerConfigs["wasm-nmt"],
               enabled: true,
             },
           },
@@ -1684,11 +1684,11 @@ describe("settings page model", () => {
     );
     const lmstudioModelField = model.providerWorkspace.configItems
       .find((item) => item.providerId === "lmstudio")
-      ?.fallbackProvider?.configFields.find((field) => field.key === "model");
+      ?.translationProvider?.configFields.find((field) => field.key === "model");
 
     expect(ollamaCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: false,
+        isActiveTranslationProvider: false,
         connected: true,
         connectLabel: "Connected",
       }),
@@ -1696,7 +1696,7 @@ describe("settings page model", () => {
     expect(ollamaConfig?.connect.kind).toBe("local-server");
     expect(lmstudioCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: false,
+        isActiveTranslationProvider: false,
         connected: true,
         connectLabel: "Connected",
       }),
@@ -1735,7 +1735,7 @@ describe("settings page model", () => {
 
     expect(webllmCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: false,
+        isActiveTranslationProvider: false,
         connected: true,
         connectLabel: "Connected",
       }),
@@ -1746,7 +1746,7 @@ describe("settings page model", () => {
         hasCredential: true,
       }),
     );
-    expect(webllmConfig?.fallbackProvider?.webllmModelLoad).toEqual(
+    expect(webllmConfig?.translationProvider?.webllmModelLoad).toEqual(
       expect.objectContaining({
         action: "initialize",
         ready: false,
@@ -1781,7 +1781,7 @@ describe("settings page model", () => {
 
     expect(webllmCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: false,
+        isActiveTranslationProvider: false,
         connected: true,
         connectLabel: "Connected",
       }),
@@ -1799,19 +1799,19 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "wasm-nmt",
+            activeProviderId: "wasm-nmt",
           },
           providerConfigs: {
-            ...summary.settings.fallbackTranslation.providerConfigs,
+            ...summary.settings.translationProvider.providerConfigs,
             ollama: {
-              ...summary.settings.fallbackTranslation.providerConfigs.ollama,
+              ...summary.settings.translationProvider.providerConfigs.ollama,
               enabled: false,
             },
             "wasm-nmt": {
-              ...summary.settings.fallbackTranslation.providerConfigs["wasm-nmt"],
+              ...summary.settings.translationProvider.providerConfigs["wasm-nmt"],
               enabled: true,
             },
           },
@@ -1863,13 +1863,13 @@ describe("settings page model", () => {
 
     expect(selectedWasmCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: true,
+        isActiveTranslationProvider: true,
         connected: false,
       }),
     );
     expect(connectedWasmCard).toEqual(
       expect.objectContaining({
-        isSelectedFallback: false,
+        isActiveTranslationProvider: false,
         connected: true,
       }),
     );
@@ -1881,14 +1881,14 @@ describe("settings page model", () => {
       settings: {
         ...summary.settings,
         autoFallback: false,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "deepl",
+            activeProviderId: "deepl",
           },
         },
       },
-      fallbackProviderDefinition: {
+      activeProviderDefinition: {
         id: "deepl",
         name: "DeepL",
         role: "Curated remote fallback",
@@ -1954,14 +1954,14 @@ describe("settings page model", () => {
         ...summary,
         settings: {
           ...summary.settings,
-          fallbackTranslation: {
-            ...summary.settings.fallbackTranslation,
+          translationProvider: {
+            ...summary.settings.translationProvider,
             selection: {
-              selectedProviderId: "webllm",
+              activeProviderId: "webllm",
             },
           },
         },
-        fallbackProviderDefinition: {
+        activeProviderDefinition: {
           id: "webllm",
           name: "WebLLM",
           role: "Browser runtime fallback",
@@ -1969,7 +1969,7 @@ describe("settings page model", () => {
           providerClass: "Browser Runtime",
           badges: ["browser"],
         },
-        fallbackProviderConfigFields: [
+        activeProviderConfigFields: [
           {
             key: "model",
             label: "Model",
@@ -1994,7 +1994,7 @@ describe("settings page model", () => {
       },
     );
 
-    expect(model.fallback.fallbackProviderConfigFields[0]).toEqual(
+    expect(model.fallback.activeProviderConfigFields[0]).toEqual(
       expect.objectContaining({
         control: "select",
         selectOptions: [
@@ -2012,14 +2012,14 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "webllm",
+            activeProviderId: "webllm",
           },
         },
       },
-      fallbackProviderDefinition: {
+      activeProviderDefinition: {
         id: "webllm",
         name: "WebLLM",
         role: "Browser runtime fallback",
@@ -2027,7 +2027,7 @@ describe("settings page model", () => {
         providerClass: "Browser Runtime",
         badges: ["browser"],
       },
-      fallbackProviderConfigFields: [
+      activeProviderConfigFields: [
         {
           key: "model",
           label: "Model",
@@ -2069,14 +2069,14 @@ describe("settings page model", () => {
       ...summary,
       settings: {
         ...summary.settings,
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "webllm",
+            activeProviderId: "webllm",
           },
         },
       },
-      fallbackProviderDefinition: {
+      activeProviderDefinition: {
         id: "webllm",
         name: "WebLLM",
         role: "Browser runtime fallback",
@@ -2084,7 +2084,7 @@ describe("settings page model", () => {
         providerClass: "Browser Runtime",
         badges: ["browser"],
       },
-      fallbackProviderConfigFields: [
+      activeProviderConfigFields: [
         {
           key: "model",
           label: "Model",
@@ -2125,14 +2125,14 @@ describe("settings page model", () => {
       settings: {
         ...summary.settings,
         defaultTargetLanguage: "zh-CN",
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "wasm-nmt",
+            activeProviderId: "wasm-nmt",
           },
         },
       },
-      fallbackProviderDefinition: {
+      activeProviderDefinition: {
         id: "wasm-nmt",
         name: "WASM NMT",
         role: "Offline baseline fallback",
@@ -2140,7 +2140,7 @@ describe("settings page model", () => {
         providerClass: "Offline Engine",
         badges: ["offline"],
       },
-      fallbackProviderConfigFields: [],
+      activeProviderConfigFields: [],
       runtime: {
         ...summary.runtime,
         currentLanguagePair: {
@@ -2180,14 +2180,14 @@ describe("settings page model", () => {
       settings: {
         ...summary.settings,
         defaultTargetLanguage: "zh-CN",
-        fallbackTranslation: {
-          ...summary.settings.fallbackTranslation,
+        translationProvider: {
+          ...summary.settings.translationProvider,
           selection: {
-            selectedProviderId: "wasm-nmt",
+            activeProviderId: "wasm-nmt",
           },
         },
       },
-      fallbackProviderDefinition: {
+      activeProviderDefinition: {
         id: "wasm-nmt",
         name: "WASM NMT",
         role: "Offline baseline fallback",
@@ -2195,7 +2195,7 @@ describe("settings page model", () => {
         providerClass: "Offline Engine",
         badges: ["offline"],
       },
-      fallbackProviderConfigFields: [],
+      activeProviderConfigFields: [],
       runtime: {
         ...summary.runtime,
         currentLanguagePair: {

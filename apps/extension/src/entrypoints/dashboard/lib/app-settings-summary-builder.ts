@@ -11,7 +11,7 @@ import { resolveRuntimePolicy } from "~/lib/support/runtime-policy";
 import { inferTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
 import { getTranslationProviderConfigFieldValue } from "~/lib/domains/translation/provider-config-fields";
 import { getRegisteredTranslationProviders } from "~/lib/domains/translation/providers/registry";
-import { getFallbackProviderConfig } from "~/lib/domains/translation/selection";
+import { getTranslationProviderConfig } from "~/lib/domains/translation/selection";
 import { getProviderSettingsEntry } from "~/lib/domains/translation/settings-store";
 import {
   getAppSettingsSnapshot,
@@ -174,15 +174,15 @@ function createDiagnostics(summary: RuntimeSummary): AppSettingsSummary["diagnos
   });
 }
 
-function buildFallbackProviderDefinition(
+function buildActiveProviderDefinition(
   settings: AppSettingsSnapshot,
   providers: ProviderSummary[],
-): AppSettingsSummary["fallbackProviderDefinition"] {
-  const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
+): AppSettingsSummary["activeProviderDefinition"] {
+  const activeProviderId = settings.translationProvider.selection.activeProviderId;
   const provider = getRegisteredTranslationProviders().find(
-    (candidate) => candidate.id === selectedProviderId,
+    (candidate) => candidate.id === activeProviderId,
   );
-  const providerSummary = providers.find((candidate) => candidate.id === selectedProviderId);
+  const providerSummary = providers.find((candidate) => candidate.id === activeProviderId);
   if (!provider || !providerSummary) {
     return null;
   }
@@ -190,7 +190,7 @@ function buildFallbackProviderDefinition(
   const definition = inferTranslationProviderDefinition(provider);
 
   return {
-    id: selectedProviderId,
+    id: activeProviderId,
     name: providerSummary.name,
     role: providerSummary.role,
     description: providerSummary.description,
@@ -200,23 +200,23 @@ function buildFallbackProviderDefinition(
   };
 }
 
-function buildFallbackProviderConfigFields(
+function buildActiveProviderConfigFields(
   settings: AppSettingsSnapshot,
   ollamaModelOptions: string[],
   lmstudioModelOptions: string[],
-): AppSettingsSummary["fallbackProviderConfigFields"] {
-  const selectedProviderId = settings.fallbackTranslation.selection.selectedProviderId;
+): AppSettingsSummary["activeProviderConfigFields"] {
+  const activeProviderId = settings.translationProvider.selection.activeProviderId;
   const provider = getRegisteredTranslationProviders().find(
-    (candidate) => candidate.id === selectedProviderId,
+    (candidate) => candidate.id === activeProviderId,
   );
   if (!provider) {
     return [];
   }
 
   const definition = inferTranslationProviderDefinition(provider);
-  const providerConfig = getFallbackProviderConfig(
-    settings.fallbackTranslation,
-    selectedProviderId,
+  const providerConfig = getTranslationProviderConfig(
+    settings.translationProvider,
+    activeProviderId,
   );
 
   return (definition.configSchema ?? []).map((field) => ({
@@ -224,9 +224,9 @@ function buildFallbackProviderConfigFields(
     value: getTranslationProviderConfigFieldValue(providerConfig, field.key),
     suggestions:
       field.key === "model"
-        ? selectedProviderId === "ollama"
+        ? activeProviderId === "ollama"
           ? ollamaModelOptions
-          : selectedProviderId === "lmstudio"
+          : activeProviderId === "lmstudio"
             ? lmstudioModelOptions
             : undefined
         : undefined,
@@ -269,8 +269,8 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
       return createSyntheticAiModelOption(provider, model.id, settings);
     })
     .filter((model): model is AppSettingsAiModelOption => Boolean(model));
-  const fallbackProviderDefinition = buildFallbackProviderDefinition(settings, providers);
-  const fallbackProviderConfigFields = buildFallbackProviderConfigFields(
+  const activeProviderDefinition = buildActiveProviderDefinition(settings, providers);
+  const activeProviderConfigFields = buildActiveProviderConfigFields(
     settings,
     ollamaInspection.models,
     lmstudioInspection.models,
@@ -280,8 +280,8 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
     settings,
     runtime,
     providers,
-    fallbackProviderDefinition,
-    fallbackProviderConfigFields,
+    activeProviderDefinition,
+    activeProviderConfigFields,
     ai: buildAiSummary({
       settings,
       catalogProviders,

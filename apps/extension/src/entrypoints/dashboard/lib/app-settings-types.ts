@@ -32,8 +32,8 @@ export interface AppSettingsSummary {
   settings: AppSettingsSnapshot;
   runtime: RuntimeSummary;
   providers: ProviderSummary[];
-  fallbackProviderDefinition: AppSettingsFallbackProviderDefinition | null;
-  fallbackProviderConfigFields: AppSettingsFallbackProviderConfigField[];
+  activeProviderDefinition: AppSettingsTranslationProviderDefinition | null;
+  activeProviderConfigFields: AppSettingsTranslationProviderConfigField[];
   ai: AppSettingsAiSummary;
   ollama: {
     baseUrl: string;
@@ -64,7 +64,7 @@ export interface AppSettingsSummary {
   };
 }
 
-export interface AppSettingsFallbackProviderDefinition {
+export interface AppSettingsTranslationProviderDefinition {
   id: TranslationProviderId;
   name: string;
   role: string;
@@ -74,7 +74,7 @@ export interface AppSettingsFallbackProviderDefinition {
   configSchema: readonly TranslationProviderConfigField[];
 }
 
-export interface AppSettingsFallbackProviderConfigField extends TranslationProviderConfigField {
+export interface AppSettingsTranslationProviderConfigField extends TranslationProviderConfigField {
   value: string | boolean | number;
   suggestions?: string[];
 }

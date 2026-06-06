@@ -61,7 +61,7 @@ export interface DashboardSummary {
     sourceLanguage: string;
     nativeFirst: boolean;
     autoSwitchToDefaultLanguage: boolean;
-    selectedFallbackProviderId: string;
+    activeTranslationProviderId: string;
   };
   pageSummary: {
     pageLanguage: string;
@@ -87,7 +87,7 @@ export interface DashboardSummary {
   };
   providerSummary: {
     routingMode: string;
-    selectedFallbackProvider: string;
+    activeTranslationProvider: string;
     nativeSwitchAvailability: string;
     activeProvider: string;
     providers: ProviderSummary[];

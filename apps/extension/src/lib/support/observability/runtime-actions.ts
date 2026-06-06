@@ -39,11 +39,11 @@ import {
 import {
   getProviderSettingsEntry,
   getTranslationSettings,
-  setFallbackProviderConfigField,
+  setTranslationProviderConfigField,
   setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
-  setSelectedFallbackProvider,
+  setActiveTranslationProvider,
 } from "~/lib/domains/translation/settings-store";
 import { DEFAULT_WEBLLM_MODEL } from "~/lib/domains/translation/provider-definitions";
 import { setLightweightMode } from "~/lib/platform/storage/state";
@@ -101,7 +101,7 @@ async function getCurrentLanguagePairProviderContext(): Promise<
 
 export async function connectWebLlm(): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setSelectedFallbackProvider("webllm");
+    await setActiveTranslationProvider("webllm");
     await getProviderRuntimeStatus("webllm", {
       enabled: true,
     });
@@ -111,7 +111,7 @@ export async function connectWebLlm(): Promise<RuntimeSummary> {
 export async function connectWasmNmt(): Promise<RuntimeSummary> {
   const providerContext = await getCurrentLanguagePairProviderContext();
   return refreshRuntimeSummaryAfter(async () => {
-    await setSelectedFallbackProvider("wasm-nmt");
+    await setActiveTranslationProvider("wasm-nmt");
     await getProviderRuntimeStatus("wasm-nmt", {
       enabled: true,
       ...providerContext,
@@ -143,11 +143,11 @@ export async function saveLightweightMode(lightweightMode: boolean): Promise<Run
   });
 }
 
-export async function saveSelectedFallbackProvider(
-  selectedFallbackProviderId: TranslationProviderId,
+export async function saveActiveTranslationProvider(
+  activeProviderId: TranslationProviderId,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setSelectedFallbackProvider(selectedFallbackProviderId);
+    await setActiveTranslationProvider(activeProviderId);
   });
 }
 
@@ -205,7 +205,7 @@ export async function saveWasmNmtAutoInitialize(
   wasmNmtAutoInitialize: boolean,
 ): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setFallbackProviderConfigField(
+    await setTranslationProviderConfigField(
       "wasm-nmt",
       "loadPolicy",
       wasmNmtAutoInitialize ? "eager" : "on-select",
@@ -221,7 +221,7 @@ export async function saveWebllmEnabled(webllmEnabled: boolean): Promise<Runtime
 
 export async function saveWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setFallbackProviderConfigField(
+    await setTranslationProviderConfigField(
       "webllm",
       "loadPolicy",
       webllmAutoWarmup ? "eager" : "manual",

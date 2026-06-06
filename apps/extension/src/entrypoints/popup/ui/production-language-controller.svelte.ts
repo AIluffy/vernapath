@@ -355,7 +355,7 @@ export function createProductionLanguageController(
     createProductionLanguageActionModel({
       capability: currentCapability,
       entries: currentEntries,
-      fallbackTranslation: currentSettings?.fallbackTranslation,
+      translationProvider: currentSettings?.translationProvider,
       operationInFlight,
       operationStatus,
       statusDetail,

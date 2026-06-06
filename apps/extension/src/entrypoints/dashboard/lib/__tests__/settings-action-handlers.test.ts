@@ -66,10 +66,10 @@ describe("createSettingsActionHandlers", () => {
       "onRemoveAiCustomProvider",
     ]);
     expect(Object.keys(handlers.providerWorkspace)).toEqual([
-      "onSelectedProviderChange",
+      "onActiveProviderChange",
       "onProviderConfigFieldChange",
-      "onConnectFallbackApiKey",
-      "onDisconnectFallbackApiKey",
+      "onConnectTranslationApiKey",
+      "onDisconnectTranslationApiKey",
       "onConnectAiProviderApiKey",
       "onDisconnectAiProvider",
       "onConnectOpenAiOAuth",
@@ -105,7 +105,7 @@ describe("createSettingsActionHandlers", () => {
       "onEnabledChange",
       "onAutoWarmupChange",
       "onModelChange",
-      "onUseAsFallback",
+      "onUseAsActiveProvider",
       "onInitialize",
       "onWarmup",
       "onRetry",
@@ -121,7 +121,7 @@ describe("createSettingsActionHandlers", () => {
     ]);
     expect(Object.keys(handlers.fallback)).toEqual([
       "onNativeFirstChange",
-      "onSelectedProviderChange",
+      "onActiveProviderChange",
       "onProviderConfigFieldChange",
       "onInitializeWebLlm",
       "onRetryWebLlm",
@@ -286,7 +286,7 @@ describe("createSettingsActionHandlers", () => {
     const runAction: RunSettingsAction = (label, action, successMessage) => {
       capturedActions.push({ label, action, successMessage });
     };
-    const saveSelectedFallbackProviderConfigFieldValue = vi.fn(async () => savedSummary);
+    const saveActiveTranslationProviderConfigFieldValue = vi.fn(async () => savedSummary);
     const saveProviderModel = vi.fn(async () => savedSummary);
     const connectAiProviderApiKeyValue = vi.fn(async () => savedSummary);
     const connectOpenAiOAuthValue = vi.fn(async () => savedSummary);
@@ -307,7 +307,7 @@ describe("createSettingsActionHandlers", () => {
     const initializeWebLlmProvider = vi.fn(async () => savedSummary);
     const initializeWasmNmtProvider = vi.fn(async () => savedSummary);
     const handlers = createSettingsActionHandlers(runAction, {
-      saveSelectedFallbackProviderConfigFieldValue,
+      saveActiveTranslationProviderConfigFieldValue,
       saveProviderModel,
       connectAiProviderApiKeyValue,
       connectOpenAiOAuthValue,
@@ -323,7 +323,7 @@ describe("createSettingsActionHandlers", () => {
       initializeWasmNmtProvider,
     });
 
-    void handlers.providerWorkspace.onConnectFallbackApiKey("deepl", "deepl-key");
+    void handlers.providerWorkspace.onConnectTranslationApiKey("deepl", "deepl-key");
     void handlers.providerWorkspace.onConnectAiProviderApiKey("openai", "sk-openai");
     void handlers.providerWorkspace.onDisconnectAiProvider("openai");
     void handlers.providerWorkspace.onConnectOpenAiOAuth();
@@ -373,7 +373,7 @@ describe("createSettingsActionHandlers", () => {
     for (const action of capturedActions) {
       await expect(action.action()).resolves.toEqual(savedSummary);
     }
-    expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
+    expect(saveActiveTranslationProviderConfigFieldValue).toHaveBeenCalledWith(
       "deepl",
       "apiKeyRef",
       "deepl-key",
@@ -391,12 +391,12 @@ describe("createSettingsActionHandlers", () => {
     expect(initializeWebLlmProvider).not.toHaveBeenCalled();
     expect(initializeWasmNmtProvider).not.toHaveBeenCalled();
     expect(saveProviderModel).toHaveBeenCalledWith("lmstudio", "qwen2.5");
-    expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
+    expect(saveActiveTranslationProviderConfigFieldValue).toHaveBeenCalledWith(
       "ollama",
       "model",
       "llama3.2",
     );
-    expect(saveSelectedFallbackProviderConfigFieldValue).toHaveBeenCalledWith(
+    expect(saveActiveTranslationProviderConfigFieldValue).toHaveBeenCalledWith(
       "webllm",
       "prompt",
       "Translate directly.",

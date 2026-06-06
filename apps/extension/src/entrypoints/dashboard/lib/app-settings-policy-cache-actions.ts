@@ -26,7 +26,7 @@ import {
 import {
   getProviderSettingsEntry,
   getTranslationSettings,
-  setFallbackProviderConfigField,
+  setTranslationProviderConfigField,
   setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
@@ -141,7 +141,7 @@ export async function saveWebllmAutoWarmupValue(
   webllmAutoWarmup: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setFallbackProviderConfigField(
+    await setTranslationProviderConfigField(
       "webllm",
       "loadPolicy",
       webllmAutoWarmup ? "eager" : "manual",
@@ -167,7 +167,7 @@ export async function saveWasmNmtAutoInitializeValue(
   wasmNmtAutoInitialize: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setFallbackProviderConfigField(
+    await setTranslationProviderConfigField(
       "wasm-nmt",
       "loadPolicy",
       wasmNmtAutoInitialize ? "eager" : "on-select",

@@ -8,9 +8,9 @@ import {
   getLocaleLabel,
 } from "~/lib/domains/language/normalization/locale-matcher";
 import {
-  getFallbackProviderConfig,
-  normalizeFallbackProviderId,
-  type FallbackTranslationSettings,
+  getTranslationProviderConfig,
+  normalizeTranslationProviderId,
+  type TranslationProviderSettings,
   type TranslationProviderUserConfig,
 } from "~/lib/domains/translation/selection";
 import { getTranslationProviderDefinition } from "~/lib/domains/translation/provider-definitions";
@@ -42,7 +42,7 @@ export interface ProductionLanguageActionModel {
 export interface ProductionLanguageActionModelInput {
   capability: SiteLanguageCapability;
   entries: readonly ResolvedLanguageEntry[];
-  fallbackTranslation?: FallbackTranslationSettings | null;
+  translationProvider?: TranslationProviderSettings | null;
   operationInFlight?: boolean;
   operationStatus?: LanguageUiStatus | "checking";
   statusDetail?: string;
@@ -133,21 +133,21 @@ function requiresConfiguredField(
 }
 
 function isFallbackTranslationReady(
-  fallbackTranslation: FallbackTranslationSettings | null | undefined,
+  translationProvider: TranslationProviderSettings | null | undefined,
 ): boolean {
-  const selectedProviderId = normalizeFallbackProviderId(
-    fallbackTranslation?.selection.selectedProviderId,
+  const activeProviderId = normalizeTranslationProviderId(
+    translationProvider?.selection.activeProviderId,
   );
-  if (!fallbackTranslation || !selectedProviderId) {
+  if (!translationProvider || !activeProviderId) {
     return false;
   }
 
-  const providerConfig = getFallbackProviderConfig(fallbackTranslation, selectedProviderId);
+  const providerConfig = getTranslationProviderConfig(translationProvider, activeProviderId);
   if (providerConfig.enabled === false) {
     return false;
   }
 
-  const definition = getTranslationProviderDefinition(selectedProviderId);
+  const definition = getTranslationProviderDefinition(activeProviderId);
   if (!definition) {
     return false;
   }
@@ -166,16 +166,16 @@ function isFallbackTranslationReady(
 }
 
 function isLocalFallbackTranslation(
-  fallbackTranslation: FallbackTranslationSettings | null | undefined,
+  translationProvider: TranslationProviderSettings | null | undefined,
 ): boolean {
-  const selectedProviderId = normalizeFallbackProviderId(
-    fallbackTranslation?.selection.selectedProviderId,
+  const activeProviderId = normalizeTranslationProviderId(
+    translationProvider?.selection.activeProviderId,
   );
-  if (!fallbackTranslation || !selectedProviderId) {
+  if (!translationProvider || !activeProviderId) {
     return false;
   }
 
-  const definition = getTranslationProviderDefinition(selectedProviderId);
+  const definition = getTranslationProviderDefinition(activeProviderId);
   return Boolean(definition && definition.kind !== "remote-service");
 }
 
@@ -307,7 +307,7 @@ export function createProductionLanguageActionModel(
 ): ProductionLanguageActionModel {
   const targetLanguageLabel = getProductionTargetLanguageLabel(input.targetLanguage, input.entries);
   const operationStatus = input.operationStatus ?? "checking";
-  const localFallbackTranslation = isLocalFallbackTranslation(input.fallbackTranslation);
+  const localFallbackTranslation = isLocalFallbackTranslation(input.translationProvider);
 
   if (!input.targetLanguage || operationStatus === "checking") {
     return createCheckingModel(targetLanguageLabel);
@@ -344,7 +344,7 @@ export function createProductionLanguageActionModel(
     return createNativeReadyModel(targetLanguageLabel);
   }
 
-  if (!isFallbackTranslationReady(input.fallbackTranslation)) {
+  if (!isFallbackTranslationReady(input.translationProvider)) {
     return createSetupModel(targetLanguageLabel);
   }
 

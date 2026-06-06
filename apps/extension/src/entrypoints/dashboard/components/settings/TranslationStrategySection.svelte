@@ -103,7 +103,7 @@
         </div>
         <div class="active-engine-copy">
           <span>{i18n.t("settings.strategy.activeFallback.engine")}</span>
-          <strong>{fallback.selectedProviderName}</strong>
+          <strong>{fallback.activeProviderName}</strong>
           <small>{i18n.t("settings.strategy.activeFallback.detail")}</small>
         </div>
         <StatusBadge label={i18n.t("settings.strategy.activeFallback.active")} tone="success" />

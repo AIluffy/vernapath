@@ -13,24 +13,24 @@ import type { AppSettingsSummary } from "./app-settings-summary";
 import type { DashboardMessageKey, DashboardTranslator } from "./dashboard-i18n";
 import type {
   BuildSettingsPageModelOptions,
-  FallbackProviderCardModel,
-  FallbackProviderGroupModel,
-  WasmNmtFallbackModelLoad,
-  WebLlmFallbackModelLoad,
+  TranslationProviderCardModel,
+  TranslationProviderGroupModel,
+  WasmNmtTranslationModelLoad,
+  WebLlmTranslationModelLoad,
 } from "./settings-page-model-types";
 import { createProviderConfigFieldModels } from "./settings-page-provider-fields";
 
 function createProviderWebLlmModelLoad(
   providerId: TranslationProviderId,
   summary: AppSettingsSummary,
-): WebLlmFallbackModelLoad | null {
+): WebLlmTranslationModelLoad | null {
   if (providerId !== "webllm") {
     return null;
   }
 
-  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.webllm;
+  const providerConfig = summary.settings.translationProvider.providerConfigs?.webllm;
   return createWebLlmRuntimeLoadModel({
-    selectedProviderId: "webllm",
+    activeProviderId: "webllm",
     model: providerConfig?.model,
     runtimeState: summary.runtime.webllmRuntimeState,
     cachedModels: summary.webllmCachedModels,
@@ -41,28 +41,28 @@ function createProviderWebLlmModelLoad(
 function createProviderWasmNmtModelLoad(
   providerId: TranslationProviderId,
   summary: AppSettingsSummary,
-): WasmNmtFallbackModelLoad | null {
+): WasmNmtTranslationModelLoad | null {
   if (providerId !== "wasm-nmt") {
     return null;
   }
 
   return createWasmNmtRuntimeLoadModel({
-    selectedProviderId: "wasm-nmt",
+    activeProviderId: "wasm-nmt",
     runtimeState: summary.runtime.wasmNmtRuntimeState,
     sourceLanguage:
       summary.runtime.currentLanguagePair?.source || summary.settings.sourceLanguage || "auto",
     targetLanguage:
       summary.runtime.currentLanguagePair?.target || summary.settings.defaultTargetLanguage,
-    registryUrl: summary.settings.fallbackTranslation.providerConfigs?.["wasm-nmt"]?.registryUrl,
+    registryUrl: summary.settings.translationProvider.providerConfigs?.["wasm-nmt"]?.registryUrl,
   });
 }
 
-function createFallbackProviderCardModel(
+function createTranslationProviderCardModel(
   provider: AppSettingsSummary["providers"][number],
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
   i18n: DashboardTranslator,
-): FallbackProviderCardModel | null {
+): TranslationProviderCardModel | null {
   if (provider.kind !== "provider") {
     return null;
   }
@@ -74,7 +74,7 @@ function createFallbackProviderCardModel(
     return null;
   }
 
-  const providerConfig = summary.settings.fallbackTranslation.providerConfigs?.[providerId];
+  const providerConfig = summary.settings.translationProvider.providerConfigs?.[providerId];
   return {
     id: providerId,
     groupId: presentation.groupId,
@@ -86,7 +86,7 @@ function createFallbackProviderCardModel(
     detail: provider.detail,
     actionLabel: provider.actionLabel,
     badges: provider.badges,
-    isSelected: summary.settings.fallbackTranslation.selection.selectedProviderId === providerId,
+    isActive: summary.settings.translationProvider.selection.activeProviderId === providerId,
     isRemote: provider.isRemote === true,
     isEnabled: provider.isEnabled ?? providerConfig?.enabled !== false,
     transport: providerConfig?.transport ?? provider.transport,
@@ -128,14 +128,14 @@ function getProviderGroupMessageKey(
   return keyByGroupId[groupId][field];
 }
 
-export function createFallbackProviderGroups(
+export function createTranslationProviderGroups(
   summary: AppSettingsSummary,
   options: BuildSettingsPageModelOptions,
   i18n: DashboardTranslator,
-): FallbackProviderGroupModel[] {
+): TranslationProviderGroupModel[] {
   const providers = summary.providers
-    .map((provider) => createFallbackProviderCardModel(provider, summary, options, i18n))
-    .filter((provider): provider is FallbackProviderCardModel => Boolean(provider))
+    .map((provider) => createTranslationProviderCardModel(provider, summary, options, i18n))
+    .filter((provider): provider is TranslationProviderCardModel => Boolean(provider))
     .sort((left, right) => {
       const leftPresentation = getTranslationProviderPresentation(
         getTranslationProviderDefinition(left.id),
@@ -148,7 +148,7 @@ export function createFallbackProviderGroups(
         left.name.localeCompare(right.name)
       );
     });
-  const groupsById = new Map<TranslationProviderGroupId, FallbackProviderCardModel[]>();
+  const groupsById = new Map<TranslationProviderGroupId, TranslationProviderCardModel[]>();
 
   for (const provider of providers) {
     groupsById.set(provider.groupId, [...(groupsById.get(provider.groupId) ?? []), provider]);

@@ -1,7 +1,7 @@
 import type { StoredWasmNmtRuntimeState } from "~/lib/domains/translation/providers/wasm-nmt-runtime";
 import {
-  getFallbackProviderConfig,
-  type FallbackTranslationSettings,
+  getTranslationProviderConfig,
+  type TranslationProviderSettings,
 } from "~/lib/domains/translation/selection";
 import {
   createWasmNmtRuntimeLoadModel,
@@ -12,32 +12,32 @@ import { reportSuppressedError } from "~/lib/support/shared/errors";
 
 export type FloatingWasmNmtModelLoad = WasmNmtRuntimeLoadModel;
 
-function getFallbackTranslationSettings(
+function getTranslationProviderSettings(
   settings:
-    | Pick<AppSettingsSnapshot, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "translationProvider">
     | {
-        fallbackTranslation: FallbackTranslationSettings;
+        translationProvider: TranslationProviderSettings;
       },
-): FallbackTranslationSettings {
-  return settings.fallbackTranslation;
+): TranslationProviderSettings {
+  return settings.translationProvider;
 }
 
 export function createFloatingWasmNmtModelLoad(
   settings:
-    | Pick<AppSettingsSnapshot, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "translationProvider">
     | {
-        fallbackTranslation: FallbackTranslationSettings;
+        translationProvider: TranslationProviderSettings;
       },
   runtimeState: StoredWasmNmtRuntimeState | null,
   languagePair: { sourceLanguage?: string; targetLanguage: string },
 ): FloatingWasmNmtModelLoad | null {
-  const fallbackTranslation = getFallbackTranslationSettings(settings);
-  if (fallbackTranslation.selection.selectedProviderId !== "wasm-nmt") {
+  const translationProvider = getTranslationProviderSettings(settings);
+  if (translationProvider.selection.activeProviderId !== "wasm-nmt") {
     return null;
   }
 
   return createWasmNmtRuntimeLoadModel({
-    selectedProviderId: fallbackTranslation.selection.selectedProviderId,
+    activeProviderId: translationProvider.selection.activeProviderId,
     runtimeState,
     ...languagePair,
     initializeActionLabels: {
@@ -49,17 +49,17 @@ export function createFloatingWasmNmtModelLoad(
 
 export function shouldAutoLoadFloatingWasmNmtModel(
   settings:
-    | Pick<AppSettingsSnapshot, "fallbackTranslation">
+    | Pick<AppSettingsSnapshot, "translationProvider">
     | {
-        fallbackTranslation: FallbackTranslationSettings;
+        translationProvider: TranslationProviderSettings;
       },
   modelLoad: FloatingWasmNmtModelLoad | null,
 ): boolean {
-  const fallbackTranslation = getFallbackTranslationSettings(settings);
-  const providerConfig = getFallbackProviderConfig(fallbackTranslation, "wasm-nmt");
+  const translationProvider = getTranslationProviderSettings(settings);
+  const providerConfig = getTranslationProviderConfig(translationProvider, "wasm-nmt");
 
   return (
-    fallbackTranslation.selection.selectedProviderId === "wasm-nmt" &&
+    translationProvider.selection.activeProviderId === "wasm-nmt" &&
     providerConfig.loadPolicy === "on-select" &&
     modelLoad?.action === "initialize" &&
     !modelLoad.busy &&

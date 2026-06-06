@@ -21,7 +21,7 @@ describe("WebLLM observability actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getTranslationSettings.mockResolvedValue({
-      fallbackTranslation: {
+      translationProvider: {
         providerConfigs: {
           webllm: {
             model: "SmolLM2-360M-Instruct-q4f16_1-MLC",
@@ -30,7 +30,7 @@ describe("WebLLM observability actions", () => {
       },
     });
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
-      return settings.fallbackTranslation.providerConfigs[providerId];
+      return settings.translationProvider.providerConfigs[providerId];
     });
   });
 

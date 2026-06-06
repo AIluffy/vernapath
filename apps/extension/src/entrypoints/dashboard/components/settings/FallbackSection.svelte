@@ -4,10 +4,10 @@
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
   import type {
-    FallbackProviderCardModel,
+    TranslationProviderCardModel,
     FallbackSettingsModel,
-    WasmNmtFallbackModelLoad,
-    WebLlmFallbackModelLoad,
+    WasmNmtTranslationModelLoad,
+    WebLlmTranslationModelLoad,
   } from "../../lib/settings-page-model";
   import type { TranslationProviderId } from "~/lib/domains/translation/providers/registry";
   import {
@@ -25,7 +25,7 @@
     value: FallbackSettingsModel;
     busy?: boolean;
     onNativeFirstChange: (value: boolean) => void | Promise<void>;
-    onSelectedProviderChange: (value: TranslationProviderId) => void | Promise<void>;
+    onActiveProviderChange: (value: TranslationProviderId) => void | Promise<void>;
     onProviderConfigFieldChange: (
       providerId: TranslationProviderId,
       fieldKey: string,
@@ -42,7 +42,7 @@
     value,
     busy = false,
     onNativeFirstChange,
-    onSelectedProviderChange,
+    onActiveProviderChange,
     onProviderConfigFieldChange,
     onInitializeWebLlm,
     onRetryWebLlm,
@@ -53,29 +53,28 @@
 
   type ProviderGroupId = FallbackSettingsModel["providerGroups"][number]["id"];
 
-  let selectedGroupOverride = $state<ProviderGroupId | null>(null);
+  let activeGroupOverride = $state<ProviderGroupId | null>(null);
   let expandedProviderIds = $state<TranslationProviderId[]>([]);
-  const selectedGroupId = $derived(resolveSelectedProviderGroupId(value));
+  const defaultActiveGroupId = $derived(resolveActiveProviderGroupId(value));
   const activeGroupId = $derived(
-    selectedGroupOverride &&
-      value.providerGroups.some((group) => group.id === selectedGroupOverride)
-      ? selectedGroupOverride
-      : selectedGroupId,
+    activeGroupOverride && value.providerGroups.some((group) => group.id === activeGroupOverride)
+      ? activeGroupOverride
+      : defaultActiveGroupId,
   );
   const activeGroup = $derived(
     value.providerGroups.find((group) => group.id === activeGroupId) ?? value.providerGroups[0],
   );
 
-  function resolveSelectedProviderGroupId(model: FallbackSettingsModel): ProviderGroupId {
-    const selectedGroup = model.providerGroups.find((group) =>
-      group.providers.some((provider) => provider.id === model.selectedProviderId),
+  function resolveActiveProviderGroupId(model: FallbackSettingsModel): ProviderGroupId {
+    const activeGroup = model.providerGroups.find((group) =>
+      group.providers.some((provider) => provider.id === model.activeProviderId),
     );
 
-    return selectedGroup?.id ?? model.providerGroups[0]?.id ?? "local-llm";
+    return activeGroup?.id ?? model.providerGroups[0]?.id ?? "local-llm";
   }
 
-  function isProviderExpanded(provider: FallbackProviderCardModel): boolean {
-    return provider.isSelected || expandedProviderIds.includes(provider.id);
+  function isProviderExpanded(provider: TranslationProviderCardModel): boolean {
+    return provider.isActive || expandedProviderIds.includes(provider.id);
   }
 
   function toggleProvider(providerId: TranslationProviderId) {
@@ -84,7 +83,7 @@
       : [...expandedProviderIds, providerId];
   }
 
-  function handleWasmNmtLoadAction(loadModel: WasmNmtFallbackModelLoad) {
+  function handleWasmNmtLoadAction(loadModel: WasmNmtTranslationModelLoad) {
     if (loadModel.action === "retry") {
       return onRetryWasmNmt?.();
     }
@@ -94,7 +93,7 @@
     }
   }
 
-  function handleWebLlmLoadAction(loadModel: WebLlmFallbackModelLoad) {
+  function handleWebLlmLoadAction(loadModel: WebLlmTranslationModelLoad) {
     if (loadModel.action === "retry") {
       return onRetryWebLlm?.();
     }
@@ -125,7 +124,7 @@
       hint="Only this provider runs when page language switching is not available."
     >
       <div class="settings-toggle-cell">
-        <StatusBadge label={value.selectedProviderName} tone="accent" />
+        <StatusBadge label={value.activeProviderName} tone="accent" />
       </div>
     </SettingRow>
   </div>
@@ -141,7 +140,7 @@
     <div class="settings-summary-panel">
       <p class="settings-summary-title">No providers available</p>
       <div class="settings-summary-lines">
-        <p class="settings-summary-line">No fallback providers are available in this runtime.</p>
+        <p class="settings-summary-line">No translation providers are available in this runtime.</p>
       </div>
     </div>
   {:else}
@@ -152,7 +151,7 @@
           type="button"
           role="tab"
           aria-selected={activeGroupId === group.id}
-          onclick={() => (selectedGroupOverride = group.id)}
+          onclick={() => (activeGroupOverride = group.id)}
         >
           {group.label}
           <span class="ml-2 text-muted-foreground">{group.providers.length}</span>
@@ -169,7 +168,7 @@
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="settings-status-title">{provider.name}</p>
-                  {#if provider.isSelected}
+                  {#if provider.isActive}
                     <span class="settings-status-role">In use</span>
                   {/if}
                   {#each provider.badges as badge (badge)}
@@ -264,10 +263,10 @@
               <button
                 class="settings-action-button settings-action-button--primary"
                 type="button"
-                disabled={provider.isSelected || busy}
-                onclick={() => onSelectedProviderChange(provider.id)}
+                disabled={provider.isActive || busy}
+                onclick={() => onActiveProviderChange(provider.id)}
               >
-                {provider.isSelected ? "In use" : "Use as fallback"}
+                {provider.isActive ? "In use" : "Make active"}
               </button>
               <button
                 class="settings-action-button settings-action-button--secondary"

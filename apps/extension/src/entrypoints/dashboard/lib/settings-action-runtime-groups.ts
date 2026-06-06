@@ -22,10 +22,10 @@ export function createWebLlmSettingsActionGroup({
       actions.savePreferredWebllmModelValue,
       "WebLLM model updated.",
     ),
-    onUseAsFallback: bindAction(
-      "WebLLM fallback",
-      () => actions.saveSelectedFallbackProviderValue("webllm"),
-      "WebLLM selected for fallback translation.",
+    onUseAsActiveProvider: bindAction(
+      "WebLLM active provider",
+      () => actions.saveActiveTranslationProviderValue("webllm"),
+      "WebLLM selected as the active translation provider.",
     ),
     onInitialize: bindAction(
       "WebLLM download",
@@ -54,16 +54,16 @@ export function createFallbackSettingsActionGroup({
       actions.saveNativeFirstEnabled,
       "Site language preference updated.",
     ),
-    onSelectedProviderChange: bindAction(
-      "Selected fallback provider",
-      actions.saveSelectedFallbackProviderValue,
-      "Selected fallback provider updated.",
+    onActiveProviderChange: bindAction(
+      "Active translation provider",
+      actions.saveActiveTranslationProviderValue,
+      "Active translation provider updated.",
     ),
     onProviderConfigFieldChange: bindAction<
-      Parameters<typeof actions.saveSelectedFallbackProviderConfigFieldValue>
+      Parameters<typeof actions.saveActiveTranslationProviderConfigFieldValue>
     >(
       (providerId, fieldKey) => `${providerId} ${fieldKey}`,
-      actions.saveSelectedFallbackProviderConfigFieldValue,
+      actions.saveActiveTranslationProviderConfigFieldValue,
       (_providerId, fieldKey) => `${fieldKey} updated.`,
     ),
     onInitializeWebLlm: bindAction(

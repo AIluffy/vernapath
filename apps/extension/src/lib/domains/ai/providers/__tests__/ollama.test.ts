@@ -65,9 +65,9 @@ function createTranslationSettings({
   contextWindow?: number;
 } = {}) {
   return {
-    fallbackTranslation: {
+    translationProvider: {
       selection: {
-        selectedProviderId: "ollama",
+        activeProviderId: "ollama",
       },
       providerConfigs: {
         ollama: {
@@ -91,7 +91,7 @@ describe("ollama ai provider", () => {
     mocks.getTranslationSettings.mockResolvedValue(createTranslationSettings());
     mocks.getProviderSettingsEntry.mockImplementation(
       (settings: ReturnType<typeof createTranslationSettings>, providerId: "ollama") =>
-        settings.fallbackTranslation.providerConfigs[providerId],
+        settings.translationProvider.providerConfigs[providerId],
     );
     mocks.readJsonWithTimeout.mockResolvedValue(null);
   });

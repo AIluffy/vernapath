@@ -1,8 +1,8 @@
 import type { AppSettingsSummary } from "./app-settings-summary";
 import type { DashboardTranslator } from "./dashboard-i18n";
 import type {
-  FallbackProviderCardModel,
-  FallbackProviderConfigFieldModel,
+  TranslationProviderCardModel,
+  TranslationProviderConfigFieldModel,
   ProviderWorkspaceConnectModel,
   ProviderWorkspaceTone,
 } from "./settings-page-model-types";
@@ -10,19 +10,19 @@ import { isLocalServerProvider } from "./settings-page-local-server-connection";
 import { getProviderStatusLabel, getProviderStatusTone } from "./status-display";
 
 export function getProviderWorkspaceTone(
-  fallbackProvider: FallbackProviderCardModel | null,
+  translationProvider: TranslationProviderCardModel | null,
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null,
 ): ProviderWorkspaceTone {
-  return getProviderStatusTone(fallbackProvider?.state ?? aiProvider?.healthStatus);
+  return getProviderStatusTone(translationProvider?.state ?? aiProvider?.healthStatus);
 }
 
 export function getProviderWorkspaceStatusLabel(
-  fallbackProvider: FallbackProviderCardModel | null,
+  translationProvider: TranslationProviderCardModel | null,
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null,
   i18n: DashboardTranslator,
 ): string {
-  if (fallbackProvider) {
-    return getProviderStatusLabel(fallbackProvider.state, i18n);
+  if (translationProvider) {
+    return getProviderStatusLabel(translationProvider.state, i18n);
   }
 
   if (aiProvider) {
@@ -32,19 +32,23 @@ export function getProviderWorkspaceStatusLabel(
   return i18n.t("provider.state.unknown");
 }
 
-function getFallbackApiKeyField(
-  fallbackProvider: FallbackProviderCardModel | null,
-): FallbackProviderConfigFieldModel | undefined {
-  return fallbackProvider?.configFields.find((field) => field.key === "apiKeyRef");
+function getTranslationApiKeyField(
+  translationProvider: TranslationProviderCardModel | null,
+): TranslationProviderConfigFieldModel | undefined {
+  return translationProvider?.configFields.find((field) => field.key === "apiKeyRef");
 }
 
-function hasConfiguredFallbackApiKey(fallbackProvider: FallbackProviderCardModel | null): boolean {
-  return Boolean(String(getFallbackApiKeyField(fallbackProvider)?.value ?? "").trim());
+function hasConfiguredTranslationApiKey(
+  translationProvider: TranslationProviderCardModel | null,
+): boolean {
+  return Boolean(String(getTranslationApiKeyField(translationProvider)?.value ?? "").trim());
 }
 
-function hasConfigurableEndpoint(fallbackProvider: FallbackProviderCardModel | null): boolean {
+function hasConfigurableEndpoint(
+  translationProvider: TranslationProviderCardModel | null,
+): boolean {
   return Boolean(
-    fallbackProvider?.configFields.some(
+    translationProvider?.configFields.some(
       (field) => field.key === "baseUrl" || field.key === "model",
     ),
   );
@@ -95,16 +99,19 @@ export function hasRuntimeConnection(providerId: string, summary: AppSettingsSum
 export function createProviderWorkspaceConnectModel(input: {
   providerId: string;
   label: string;
-  fallbackProvider: FallbackProviderCardModel | null;
+  translationProvider: TranslationProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   runtimeConnected: boolean;
   localServerConnected: boolean;
   i18n: DashboardTranslator;
 }): ProviderWorkspaceConnectModel {
-  const fallbackApiKeyField = getFallbackApiKeyField(input.fallbackProvider);
-  const fallbackApiKeyValue = String(fallbackApiKeyField?.value ?? "");
+  const translationApiKeyField = getTranslationApiKeyField(input.translationProvider);
+  const translationApiKeyValue = String(translationApiKeyField?.value ?? "");
 
-  if (isLocalServerProvider(input.providerId) && hasConfigurableEndpoint(input.fallbackProvider)) {
+  if (
+    isLocalServerProvider(input.providerId) &&
+    hasConfigurableEndpoint(input.translationProvider)
+  ) {
     return {
       kind: "local-server",
       title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
@@ -136,20 +143,20 @@ export function createProviderWorkspaceConnectModel(input: {
     };
   }
 
-  if (fallbackApiKeyField) {
+  if (translationApiKeyField) {
     return {
-      kind: "fallback-api-key",
+      kind: "translation-api-key",
       title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
-      description: input.i18n.t("settings.provider.connect.fallback.description", {
+      description: input.i18n.t("settings.provider.connect.translation.description", {
         label: input.label,
       }),
       primaryLabel: input.i18n.t("settings.provider.connect.continue"),
-      hasCredential: Boolean(fallbackApiKeyValue.trim()),
-      fallbackApiKeyValue,
+      hasCredential: Boolean(translationApiKeyValue.trim()),
+      translationApiKeyValue,
     };
   }
 
-  if (input.fallbackProvider?.webllmModelLoad || input.fallbackProvider?.wasmNmtModelLoad) {
+  if (input.translationProvider?.webllmModelLoad || input.translationProvider?.wasmNmtModelLoad) {
     return {
       kind: "runtime",
       title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
@@ -161,7 +168,7 @@ export function createProviderWorkspaceConnectModel(input: {
     };
   }
 
-  if (hasConfigurableEndpoint(input.fallbackProvider)) {
+  if (hasConfigurableEndpoint(input.translationProvider)) {
     return {
       kind: "endpoint",
       title: input.i18n.t("settings.provider.connect.localServer.title", { label: input.label }),
@@ -169,7 +176,7 @@ export function createProviderWorkspaceConnectModel(input: {
         label: input.label,
       }),
       primaryLabel: input.i18n.t("settings.provider.connect.continue"),
-      hasCredential: input.localServerConnected || input.fallbackProvider?.state === "ready",
+      hasCredential: input.localServerConnected || input.translationProvider?.state === "ready",
     };
   }
 
@@ -185,7 +192,7 @@ export function createProviderWorkspaceConnectModel(input: {
 }
 
 export function isProviderConnected(input: {
-  fallbackProvider: FallbackProviderCardModel | null;
+  translationProvider: TranslationProviderCardModel | null;
   aiProvider: AppSettingsSummary["ai"]["providers"][number] | null;
   connect: ProviderWorkspaceConnectModel;
 }): boolean {
@@ -197,8 +204,8 @@ export function isProviderConnected(input: {
     return Boolean(input.aiProvider?.credential.hasApiKey || input.aiProvider?.credential.hasOAuth);
   }
 
-  if (input.connect.kind === "fallback-api-key") {
-    return hasConfiguredFallbackApiKey(input.fallbackProvider);
+  if (input.connect.kind === "translation-api-key") {
+    return hasConfiguredTranslationApiKey(input.translationProvider);
   }
 
   if (input.connect.kind === "runtime") {
@@ -213,5 +220,5 @@ export function isProviderConnected(input: {
     return input.connect.hasCredential;
   }
 
-  return input.fallbackProvider?.state === "ready" || input.aiProvider?.healthStatus === "ready";
+  return input.translationProvider?.state === "ready" || input.aiProvider?.healthStatus === "ready";
 }

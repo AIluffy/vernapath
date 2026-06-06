@@ -8,7 +8,7 @@ export function shouldAutoInitializeWasmNmtProvider(
     return false;
   }
 
-  const provider = item?.fallbackProvider;
+  const provider = item?.translationProvider;
   const modelLoad = provider?.wasmNmtModelLoad;
   const loadPolicy = provider?.loadPolicy ?? "on-select";
 
@@ -29,7 +29,7 @@ export function getWasmNmtAutoInitializeKey(
     return "";
   }
 
-  const modelLoad = item?.fallbackProvider?.wasmNmtModelLoad;
+  const modelLoad = item?.translationProvider?.wasmNmtModelLoad;
 
   return `${item?.providerId ?? "wasm-nmt"}:${modelLoad?.pairLabel ?? ""}:${
     modelLoad?.status ?? "pending"

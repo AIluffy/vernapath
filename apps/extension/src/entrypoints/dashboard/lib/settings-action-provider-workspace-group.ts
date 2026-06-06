@@ -6,16 +6,16 @@ export function createProviderWorkspaceSettingsActionGroup({
 }: SettingsActionGroupContext) {
   const {
     actions,
-    clearFallbackApiKeyValue,
-    saveFallbackApiKeyValue,
+    clearTranslationApiKeyValue,
+    saveTranslationApiKeyValue,
     saveProviderWorkspaceConfigFieldValue,
   } = dependencies;
 
   return {
-    onSelectedProviderChange: bindResultAction(
-      "Selected fallback provider",
-      actions.saveSelectedFallbackProviderValue,
-      "Selected fallback provider updated.",
+    onActiveProviderChange: bindResultAction(
+      "Active translation provider",
+      actions.saveActiveTranslationProviderValue,
+      "Active translation provider updated.",
     ),
     onProviderConfigFieldChange: bindResultAction<
       Parameters<typeof saveProviderWorkspaceConfigFieldValue>
@@ -24,14 +24,14 @@ export function createProviderWorkspaceSettingsActionGroup({
       saveProviderWorkspaceConfigFieldValue,
       (_providerId, fieldKey) => `${fieldKey} updated.`,
     ),
-    onConnectFallbackApiKey: bindResultAction(
+    onConnectTranslationApiKey: bindResultAction(
       (providerId) => `${providerId} API key`,
-      saveFallbackApiKeyValue,
+      saveTranslationApiKeyValue,
       (providerId) => `${providerId} API key saved.`,
     ),
-    onDisconnectFallbackApiKey: bindResultAction(
+    onDisconnectTranslationApiKey: bindResultAction(
       (providerId) => `${providerId} API key`,
-      clearFallbackApiKeyValue,
+      clearTranslationApiKeyValue,
       (providerId) => `${providerId} API key cleared.`,
     ),
     onConnectAiProviderApiKey: bindResultAction<

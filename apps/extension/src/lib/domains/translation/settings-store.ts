@@ -5,12 +5,12 @@ import {
 } from "~/lib/domains/settings/document-store";
 import { normalizeProviderString } from "~/lib/domains/settings/index";
 import {
-  createExclusiveFallbackTranslationSettings,
-  DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
-  getFallbackProviderConfig,
-  getFallbackProviderPriority,
-  normalizeFallbackTranslationSettings,
-  type FallbackTranslationSettings,
+  createActiveTranslationProviderSettings,
+  DEFAULT_TRANSLATION_PROVIDER_SETTINGS,
+  getExecutableTranslationProviderIds,
+  getTranslationProviderConfig,
+  normalizeTranslationProviderSettings,
+  type TranslationProviderSettings,
   type TranslationProviderUserConfig,
 } from "~/lib/domains/translation/selection";
 import {
@@ -22,30 +22,34 @@ import { isTranslationProviderConfigFieldKey } from "./provider-config-fields";
 export type ProviderSettingsEntry = TranslationProviderUserConfig;
 
 export interface TranslationSettings {
-  fallbackTranslation: FallbackTranslationSettings;
+  translationProvider: TranslationProviderSettings;
 }
 
 export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = {
-  fallbackTranslation: DEFAULT_FALLBACK_TRANSLATION_SETTINGS,
+  translationProvider: DEFAULT_TRANSLATION_PROVIDER_SETTINGS,
 };
 
-type FallbackTranslationPatch = Omit<
-  Partial<FallbackTranslationSettings>,
+export type LegacyTranslationSettings = Partial<TranslationSettings> & {
+  fallbackTranslation?: TranslationProviderSettings;
+};
+
+type TranslationProviderPatch = Omit<
+  Partial<TranslationProviderSettings>,
   "selection" | "providerConfigs"
 > & {
-  selection?: Partial<FallbackTranslationSettings["selection"]>;
+  selection?: Partial<TranslationProviderSettings["selection"]>;
   providerConfigs?: Partial<Record<string, Partial<TranslationProviderUserConfig>>>;
 };
 
-function mergeFallbackTranslationPatch(
-  current: FallbackTranslationSettings,
-  patch: FallbackTranslationPatch | undefined,
-): FallbackTranslationSettings {
+function mergeTranslationProviderPatch(
+  current: TranslationProviderSettings,
+  patch: TranslationProviderPatch | undefined,
+): TranslationProviderSettings {
   if (!patch) {
     return current;
   }
 
-  return normalizeFallbackTranslationSettings({
+  return normalizeTranslationProviderSettings({
     ...current,
     ...patch,
     selection: patch.selection
@@ -68,7 +72,7 @@ function mergeFallbackTranslationPatch(
               ]),
             ),
           }),
-        ) as FallbackTranslationSettings["providerConfigs"])
+        ) as TranslationProviderSettings["providerConfigs"])
       : current.providerConfigs,
   });
 }
@@ -97,6 +101,7 @@ function normalizeProviderBaseUrl(
 
 function removeLegacyTranslationSettingsFields(document: SettingsDocument): SettingsDocument {
   const {
+    fallbackTranslation: _fallbackTranslation,
     ollamaBaseUrl: _ollamaBaseUrl,
     preferredOllamaModel: _preferredOllamaModel,
     ollamaAutoDetect: _ollamaAutoDetect,
@@ -111,11 +116,21 @@ function removeLegacyTranslationSettingsFields(document: SettingsDocument): Sett
   return nextDocument;
 }
 
-export function normalizeTranslationSettings(
-  storedSettings: Partial<TranslationSettings> | undefined,
-): TranslationSettings {
+export function sanitizeTranslationSettingsDocument(document: SettingsDocument): SettingsDocument {
   return {
-    fallbackTranslation: normalizeFallbackTranslationSettings(storedSettings?.fallbackTranslation),
+    ...removeLegacyTranslationSettingsFields(document),
+    ...normalizeTranslationSettings(document as LegacyTranslationSettings),
+  };
+}
+
+export function normalizeTranslationSettings(
+  storedSettings: LegacyTranslationSettings | undefined,
+): TranslationSettings {
+  const translationProvider =
+    storedSettings?.translationProvider ?? storedSettings?.fallbackTranslation;
+
+  return {
+    translationProvider: normalizeTranslationProviderSettings(translationProvider),
   };
 }
 
@@ -124,22 +139,22 @@ export async function getTranslationSettings(): Promise<TranslationSettings> {
 }
 
 async function updateTranslationSettings(patch: {
-  fallbackTranslation?: FallbackTranslationPatch;
+  translationProvider?: TranslationProviderPatch;
 }): Promise<TranslationSettings> {
   return updateSettingsDocument((document) => {
     const currentSettings = normalizeTranslationSettings(document);
     const nextSettings = normalizeTranslationSettings({
       ...currentSettings,
       ...patch,
-      fallbackTranslation: mergeFallbackTranslationPatch(
-        currentSettings.fallbackTranslation,
-        patch.fallbackTranslation,
+      translationProvider: mergeTranslationProviderPatch(
+        currentSettings.translationProvider,
+        patch.translationProvider,
       ),
     });
 
     return {
       settings: {
-        ...removeLegacyTranslationSettingsFields(document),
+        ...sanitizeTranslationSettingsDocument(document),
         ...nextSettings,
       },
       result: nextSettings,
@@ -148,50 +163,46 @@ async function updateTranslationSettings(patch: {
 }
 
 export function getProviderSettingsEntry(
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+  settings: Pick<TranslationSettings, "translationProvider">,
   providerId: TranslationProviderId,
 ): ProviderSettingsEntry {
-  return getFallbackProviderConfig(settings.fallbackTranslation, providerId);
+  return getTranslationProviderConfig(settings.translationProvider, providerId);
 }
 
-export function getFallbackTranslationProviderIds(
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+export function getActiveTranslationProviderExecutionIds(
+  settings: Pick<TranslationSettings, "translationProvider">,
 ): TranslationProviderId[] {
-  return getFallbackProviderPriority(settings.fallbackTranslation);
+  return getExecutableTranslationProviderIds(settings.translationProvider);
 }
 
-export function getSelectedFallbackProviderId(
-  settings: Pick<TranslationSettings, "fallbackTranslation">,
+export function getActiveTranslationProviderId(
+  settings: Pick<TranslationSettings, "translationProvider">,
 ): TranslationProviderId {
-  return settings.fallbackTranslation.selection.selectedProviderId;
+  return settings.translationProvider.selection.activeProviderId;
 }
 
-export async function setSelectedFallbackProvider(
-  providerId: TranslationProviderId,
-): Promise<TranslationSettings> {
-  return setExclusiveFallbackProvider(providerId);
-}
-
-export async function setExclusiveFallbackProvider(
+export async function setActiveTranslationProvider(
   providerId: TranslationProviderId,
 ): Promise<TranslationSettings> {
   const settings = await getTranslationSettings();
-  const nextFallback = createExclusiveFallbackTranslationSettings(
-    settings.fallbackTranslation,
+  const nextTranslationProvider = createActiveTranslationProviderSettings(
+    settings.translationProvider,
     providerId,
   );
 
   return updateTranslationSettings({
-    fallbackTranslation: {
-      selection: nextFallback.selection,
-      providerConfigs: nextFallback.providerConfigs,
+    translationProvider: {
+      selection: nextTranslationProvider.selection,
+      providerConfigs: nextTranslationProvider.providerConfigs,
     },
   });
 }
 
-export async function setSelectedFallbackModel(model: string): Promise<TranslationSettings> {
+export async function setActiveTranslationProviderModel(
+  model: string,
+): Promise<TranslationSettings> {
   return updateTranslationSettings({
-    fallbackTranslation: {
+    translationProvider: {
       selection: {
         selectedModel: normalizeProviderString(model),
       },
@@ -199,12 +210,12 @@ export async function setSelectedFallbackModel(model: string): Promise<Translati
   });
 }
 
-export async function setFallbackProviderConfig(
+export async function setTranslationProviderConfig(
   providerId: TranslationProviderId,
   patch: Partial<TranslationProviderUserConfig>,
 ): Promise<TranslationSettings> {
   return updateTranslationSettings({
-    fallbackTranslation: {
+    translationProvider: {
       providerConfigs: {
         [providerId]: patch,
       },
@@ -216,7 +227,7 @@ export async function setProviderEnabled(
   providerId: TranslationProviderId,
   enabled: boolean,
 ): Promise<TranslationSettings> {
-  return setFallbackProviderConfig(providerId, {
+  return setTranslationProviderConfig(providerId, {
     enabled,
   });
 }
@@ -225,7 +236,7 @@ export async function setProviderTransport(
   providerId: TranslationProviderId,
   transport: TranslationTransport,
 ): Promise<TranslationSettings> {
-  return setFallbackProviderConfig(providerId, {
+  return setTranslationProviderConfig(providerId, {
     transport,
   });
 }
@@ -236,7 +247,7 @@ export async function setProviderBaseUrl(
 ): Promise<TranslationSettings> {
   const normalizedBaseUrl = normalizeProviderBaseUrl(providerId, baseUrl);
   return updateTranslationSettings({
-    fallbackTranslation: {
+    translationProvider: {
       providerConfigs: {
         [providerId]: {
           baseUrl: normalizedBaseUrl,
@@ -250,7 +261,7 @@ export async function setProviderContextWindow(
   providerId: TranslationProviderId,
   contextWindow: number | undefined,
 ): Promise<TranslationSettings> {
-  return setFallbackProviderConfig(providerId, {
+  return setTranslationProviderConfig(providerId, {
     contextWindow: normalizeContextWindow(contextWindow),
   });
 }
@@ -261,7 +272,7 @@ export async function setProviderModel(
 ): Promise<TranslationSettings> {
   const normalizedModel = normalizeProviderString(model);
   return updateTranslationSettings({
-    fallbackTranslation: {
+    translationProvider: {
       providerConfigs: {
         [providerId]: {
           model: normalizedModel,
@@ -271,7 +282,7 @@ export async function setProviderModel(
   });
 }
 
-export async function setFallbackProviderConfigField(
+export async function setTranslationProviderConfigField(
   providerId: TranslationProviderId,
   fieldKey: string,
   value: string | boolean | number,
@@ -294,7 +305,7 @@ export async function setFallbackProviderConfigField(
     case "model": {
       const normalizedModel = normalizeProviderString(String(value));
       return updateTranslationSettings({
-        fallbackTranslation: {
+        translationProvider: {
           selection: {
             selectedModel: normalizedModel,
           },
@@ -307,26 +318,34 @@ export async function setFallbackProviderConfigField(
       });
     }
     case "loadPolicy":
-      return setFallbackProviderConfig(providerId, {
+      return setTranslationProviderConfig(providerId, {
         loadPolicy: (String(value) || undefined) as TranslationProviderUserConfig["loadPolicy"],
       });
     case "prompt":
-      return setFallbackProviderConfig(providerId, {
+      return setTranslationProviderConfig(providerId, {
         prompt: normalizeProviderString(String(value)),
       });
     case "registryUrl":
-      return setFallbackProviderConfig(providerId, {
+      return setTranslationProviderConfig(providerId, {
         registryUrl: normalizeProviderString(String(value)),
       });
     case "apiKeyRef":
-      return setFallbackProviderConfig(providerId, {
+      return setTranslationProviderConfig(providerId, {
         apiKeyRef: normalizeProviderString(String(value)),
       });
     case "region":
-      return setFallbackProviderConfig(providerId, {
+      return setTranslationProviderConfig(providerId, {
         region: normalizeProviderString(String(value)),
       });
     default:
       return getTranslationSettings();
   }
 }
+
+export const getFallbackTranslationProviderIds = getActiveTranslationProviderExecutionIds;
+export const getSelectedFallbackProviderId = getActiveTranslationProviderId;
+export const setSelectedFallbackProvider = setActiveTranslationProvider;
+export const setExclusiveFallbackProvider = setActiveTranslationProvider;
+export const setSelectedFallbackModel = setActiveTranslationProviderModel;
+export const setFallbackProviderConfig = setTranslationProviderConfig;
+export const setFallbackProviderConfigField = setTranslationProviderConfigField;

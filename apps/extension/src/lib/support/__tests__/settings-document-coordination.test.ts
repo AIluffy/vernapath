@@ -48,7 +48,7 @@ describe("settings document coordination", () => {
     expect((storedSettings.ai as typeof DEFAULT_AI_SETTINGS).retryCount).toBe(5);
     expect(storedSettings).not.toHaveProperty("ollamaBaseUrl");
     expect(
-      normalizeTranslationSettings(storedSettings).fallbackTranslation.providerConfigs.ollama
+      normalizeTranslationSettings(storedSettings).translationProvider.providerConfigs.ollama
         ?.baseUrl,
     ).toBe("http://127.0.0.1:11435");
   });

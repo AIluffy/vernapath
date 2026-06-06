@@ -9,7 +9,7 @@ export function providerRole(
 ): string {
   return (
     providersValue.managedProviders.find((provider) => provider.id === providerId)?.role ??
-    "Fallback provider"
+    "Translation provider"
   );
 }
 

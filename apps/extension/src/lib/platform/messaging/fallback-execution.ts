@@ -34,7 +34,7 @@ import {
 
 const logger = createLogger("tab-fallback-execution");
 
-async function restoreFallbackInTab(
+async function restorePageTranslationFallbackInTab(
   target: TargetTabContext,
 ): Promise<TranslationRestoreResponse["data"]> {
   const response = await sendTabMessage(target.tabId, {
@@ -48,7 +48,7 @@ async function restoreFallbackInTab(
   return response.data as TranslationRestoreResponse["data"];
 }
 
-async function fallbackInTab(
+async function runPageTranslationFallbackInTab(
   target: TargetTabContext,
   targetLanguage: string,
   sourceLanguage?: string,
@@ -59,7 +59,7 @@ async function fallbackInTab(
 ): Promise<TranslationFallbackResponse["data"]> {
   if (!options.skipRestore) {
     await markFallbackTranslationRestoring(target);
-    await restoreFallbackInTab(target);
+    await restorePageTranslationFallbackInTab(target);
   }
 
   const payload: TranslationFallbackLocalPayload = {
@@ -89,11 +89,11 @@ async function restoreTranslatedFallbackBeforeResolve(target: TargetTabContext):
     return false;
   }
 
-  await restoreFallbackInTab(target);
+  await restorePageTranslationFallbackInTab(target);
   return true;
 }
 
-async function restoreFallbackBeforePageOperation(
+async function restorePageTranslationFallbackBeforePageOperation(
   target: TargetTabContext,
   alreadyRestored: boolean,
 ): Promise<void> {
@@ -102,7 +102,7 @@ async function restoreFallbackBeforePageOperation(
   }
 
   await markFallbackTranslationRestoring(target);
-  await restoreFallbackInTab(target);
+  await restorePageTranslationFallbackInTab(target);
 }
 
 function getFallbackTranslationFailureDetail(
@@ -117,7 +117,7 @@ function getFallbackTranslationFailureDetail(
   );
 }
 
-async function finishFallbackSwitch(
+async function finishPageTranslationFallbackSwitch(
   target: TargetTabContext,
   targetLanguage: string,
   fallbackResult: TranslationFallbackResponse["data"],
@@ -361,7 +361,7 @@ export async function switchLanguageForTab(
     return finishSameLanguageSwitch(target, targetLanguage, resolvedPage);
   }
 
-  await restoreFallbackBeforePageOperation(target, restoredBeforeResolve);
+  await restorePageTranslationFallbackBeforePageOperation(target, restoredBeforeResolve);
 
   if (!settings.nativeFirst) {
     logger.info("Site language first disabled, starting translation fallback", {
@@ -374,7 +374,7 @@ export async function switchLanguageForTab(
       detail: "Site language first is disabled, using translation fallback.",
     });
 
-    const fallbackResult = await fallbackInTab(
+    const fallbackResult = await runPageTranslationFallbackInTab(
       target,
       targetLanguage,
       languagePreference.sourceLanguage,
@@ -384,7 +384,7 @@ export async function switchLanguageForTab(
       },
     );
 
-    return finishFallbackSwitch(target, targetLanguage, fallbackResult, {
+    return finishPageTranslationFallbackSwitch(target, targetLanguage, fallbackResult, {
       capability: resolvedPage.capability,
       sourceLanguage: languagePreference.sourceLanguage,
     });
@@ -422,7 +422,7 @@ export async function switchLanguageForTab(
     detail: "Native switch failed, using translation fallback.",
   });
 
-  const fallbackResult = await fallbackInTab(
+  const fallbackResult = await runPageTranslationFallbackInTab(
     target,
     targetLanguage,
     languagePreference.sourceLanguage,
@@ -432,7 +432,7 @@ export async function switchLanguageForTab(
     },
   );
 
-  return finishFallbackSwitch(target, targetLanguage, fallbackResult, {
+  return finishPageTranslationFallbackSwitch(target, targetLanguage, fallbackResult, {
     capability: resolvedPage.capability,
     sourceLanguage: languagePreference.sourceLanguage,
   });

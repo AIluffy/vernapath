@@ -21,7 +21,7 @@ describe("gateway ai provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getTranslationSettings.mockResolvedValue({
-      fallbackTranslation: {
+      translationProvider: {
         providerConfigs: {
           gateway: {
             enabled: false,
@@ -33,7 +33,7 @@ describe("gateway ai provider", () => {
       },
     });
     mocks.getProviderSettingsEntry.mockImplementation((settings, providerId) => {
-      return settings.fallbackTranslation.providerConfigs[providerId] ?? {};
+      return settings.translationProvider.providerConfigs[providerId] ?? {};
     });
   });
 

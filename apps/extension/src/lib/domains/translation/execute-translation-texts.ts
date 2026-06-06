@@ -11,7 +11,7 @@ import {
 } from "~/lib/domains/translation/providers/registry";
 import type { LatestRouteTraceAttempt } from "~/lib/domains/translation/types";
 import { normalizeWhitespace } from "~/utils";
-import type { TranslationFallbackRouteCandidate } from "./fallback-policy";
+import type { ActiveTranslationProviderRouteCandidate } from "./active-provider-plan";
 import type { TranslationRoutePlan } from "./plan-translation-route";
 
 const logger = createLogger("translation-execution");
@@ -24,7 +24,7 @@ interface PendingTranslationCacheWrite {
 }
 
 export interface TranslationExecutionTextsResult {
-  selectedCandidate: TranslationFallbackRouteCandidate;
+  selectedCandidate: ActiveTranslationProviderRouteCandidate;
   translations: Map<string, string>;
   cacheHits: number;
   cacheMisses: number;
@@ -110,7 +110,7 @@ function normalizeExecutionError(error: unknown): string {
 
 function resolveCandidateSourceLanguage(
   plan: TranslationRoutePlan,
-  candidate: TranslationFallbackRouteCandidate,
+  candidate: ActiveTranslationProviderRouteCandidate,
 ): string | undefined {
   const candidateSourceLanguage = candidate.providerContext.sourceLanguage?.trim();
   if (candidateSourceLanguage && candidateSourceLanguage !== "auto") {
@@ -129,12 +129,12 @@ function createFailedExecutionResult(
   performance: TranslationExecutionPerformance,
 ): TranslationExecutionTextsResult {
   return {
-    selectedCandidate: plan.primary,
+    selectedCandidate: plan.activeProvider,
     translations: new Map(),
     cacheHits: 0,
     cacheMisses: uniqueTextCount,
     attemptedProviders,
-    selectionReason: plan.primary.selectionReason,
+    selectionReason: plan.activeProvider.selectionReason,
     fallbackTriggered,
     primaryFailureReason: failureReason,
     pendingCacheWrites: [],
@@ -144,7 +144,7 @@ function createFailedExecutionResult(
 
 async function executeCandidateTexts(
   plan: TranslationRoutePlan,
-  candidate: TranslationFallbackRouteCandidate,
+  candidate: ActiveTranslationProviderRouteCandidate,
   uniqueTexts: string[],
   cacheContext: TranslationExecutionCacheContext,
   performance: TranslationExecutionPerformance,
@@ -272,12 +272,12 @@ async function executeCandidateTexts(
 
 function createEmptyExecutionResult(plan: TranslationRoutePlan): TranslationExecutionTextsResult {
   return {
-    selectedCandidate: plan.primary,
+    selectedCandidate: plan.activeProvider,
     translations: new Map(),
     cacheHits: 0,
     cacheMisses: 0,
-    attemptedProviders: plan.primary.attempts.map((attempt) => ({ ...attempt })),
-    selectionReason: plan.primary.selectionReason,
+    attemptedProviders: plan.activeProvider.attempts.map((attempt) => ({ ...attempt })),
+    selectionReason: plan.activeProvider.selectionReason,
     fallbackTriggered: false,
     pendingCacheWrites: [],
     performance: createExecutionPerformance(0, 0),
@@ -304,7 +304,7 @@ export async function executeTranslationTexts(
   try {
     result = await executeCandidateTexts(
       plan,
-      plan.primary,
+      plan.activeProvider,
       uniqueTexts,
       cacheContext,
       performance,
@@ -312,13 +312,13 @@ export async function executeTranslationTexts(
   } catch (error: unknown) {
     const failureReason = normalizeExecutionError(error);
     logger.warn("Selected translation provider execution failed", {
-      providerId: plan.primary.providerId,
+      providerId: plan.activeProvider.providerId,
       error: failureReason,
     });
 
     return createFailedExecutionResult(
       plan,
-      markFailedAttempt(plan.primary.attempts, failureReason),
+      markFailedAttempt(plan.activeProvider.attempts, failureReason),
       failureReason,
       uniqueTexts.length,
       false,
@@ -327,12 +327,12 @@ export async function executeTranslationTexts(
   }
 
   return {
-    selectedCandidate: plan.primary,
+    selectedCandidate: plan.activeProvider,
     translations: result.translations,
     cacheHits: result.cacheHits,
     cacheMisses: result.cacheMisses,
-    attemptedProviders: plan.primary.attempts.map((attempt) => ({ ...attempt })),
-    selectionReason: plan.primary.selectionReason,
+    attemptedProviders: plan.activeProvider.attempts.map((attempt) => ({ ...attempt })),
+    selectionReason: plan.activeProvider.selectionReason,
     fallbackTriggered: false,
     executionHost: result.executionHost,
     executionMode: result.executionMode,

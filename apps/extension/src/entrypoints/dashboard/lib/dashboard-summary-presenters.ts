@@ -116,7 +116,7 @@ export function buildTimeline(
     items.push({
       id: "fallback-selected",
       type: "fallback-selected",
-      title: "Fallback provider chosen",
+      title: "Active translation provider chosen",
       detail: session.providerSelectionReason ?? formatProviderId(session.activeProvider),
       createdAt: session.lastSwitchAt,
     });
@@ -124,7 +124,7 @@ export function buildTimeline(
       id: "translation-applied",
       type: "translation-applied",
       title: "Translation applied",
-      detail: `${formatProviderId(session.activeProvider)} handled the latest fallback path.`,
+      detail: `${formatProviderId(session.activeProvider)} handled the latest translation path.`,
       createdAt: session.lastSwitchAt,
     });
   }
@@ -152,16 +152,16 @@ export function buildProviderSummary(
   providers: ProviderSummary[],
   capabilitySnapshot: DashboardCapabilitySnapshot,
   nativeFirst: boolean,
-  selectedFallbackProviderId: string,
+  activeTranslationProviderId: string,
 ): DashboardSummary["providerSummary"] {
   const activeProvider =
     capabilitySnapshot.activeSession?.activeProvider ??
-    (nativeFirst ? "native-site-switch" : selectedFallbackProviderId);
+    (nativeFirst ? "native-site-switch" : activeTranslationProviderId);
   const nativeProvider = providers.find((provider) => provider.id === "native-site-switch");
 
   return {
-    routingMode: "Selected provider only",
-    selectedFallbackProvider: formatProviderId(selectedFallbackProviderId),
+    routingMode: "Active provider only",
+    activeTranslationProvider: formatProviderId(activeTranslationProviderId),
     nativeSwitchAvailability:
       nativeProvider?.state === "ready" ? "Available on this page" : "Unavailable on this page",
     activeProvider: formatProviderId(activeProvider),

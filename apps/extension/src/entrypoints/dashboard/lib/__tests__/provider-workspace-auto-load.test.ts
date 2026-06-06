@@ -8,7 +8,7 @@ import {
 function createProviderItem(overrides: Record<string, unknown> = {}) {
   return {
     providerId: "wasm-nmt",
-    fallbackProvider: {
+    translationProvider: {
       id: "wasm-nmt",
       loadPolicy: "on-select",
       wasmNmtModelLoad: {
@@ -29,7 +29,7 @@ describe("provider workspace auto load", () => {
     expect(
       shouldAutoInitializeWasmNmtProvider(
         createProviderItem({
-          fallbackProvider: {
+          translationProvider: {
             id: "wasm-nmt",
             loadPolicy: "manual",
             wasmNmtModelLoad: {
@@ -45,7 +45,7 @@ describe("provider workspace auto load", () => {
     expect(
       shouldAutoInitializeWasmNmtProvider(
         createProviderItem({
-          fallbackProvider: {
+          translationProvider: {
             id: "wasm-nmt",
             loadPolicy: "on-select",
             wasmNmtModelLoad: {
@@ -65,7 +65,7 @@ describe("provider workspace auto load", () => {
     expect(
       shouldAutoInitializeWasmNmtProvider(
         createProviderItem({
-          fallbackProvider: {
+          translationProvider: {
             id: "wasm-nmt",
             wasmNmtModelLoad: {
               action: "initialize",

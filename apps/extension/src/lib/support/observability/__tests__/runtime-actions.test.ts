@@ -15,11 +15,11 @@ const mocks = vi.hoisted(() => ({
   setProviderBaseUrl: vi.fn(),
   setProviderEnabled: vi.fn(),
   setProviderModel: vi.fn(),
-  setFallbackProviderConfigField: vi.fn(),
+  setTranslationProviderConfigField: vi.fn(),
   setRecipeCacheEnabled: vi.fn(),
   setRecipeCacheTtlHours: vi.fn(),
   setRuntimeMode: vi.fn(),
-  setSelectedFallbackProvider: vi.fn(),
+  setActiveTranslationProvider: vi.fn(),
   setStartupMode: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
 }));
@@ -71,11 +71,11 @@ vi.mock("~/lib/domains/settings/store", () => ({
 vi.mock("~/lib/domains/translation/settings-store", () => ({
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
   getTranslationSettings: mocks.getTranslationSettings,
-  setFallbackProviderConfigField: mocks.setFallbackProviderConfigField,
+  setTranslationProviderConfigField: mocks.setTranslationProviderConfigField,
   setProviderBaseUrl: mocks.setProviderBaseUrl,
   setProviderEnabled: mocks.setProviderEnabled,
   setProviderModel: mocks.setProviderModel,
-  setSelectedFallbackProvider: mocks.setSelectedFallbackProvider,
+  setActiveTranslationProvider: mocks.setActiveTranslationProvider,
 }));
 
 vi.mock("~/lib/platform/storage/state", () => ({
@@ -114,7 +114,7 @@ describe("runtime connect actions", () => {
       },
     });
     mocks.getTranslationSettings.mockResolvedValue({
-      fallbackTranslation: {
+      translationProvider: {
         providerConfigs: {
           webllm: {
             enabled: false,
@@ -123,12 +123,12 @@ describe("runtime connect actions", () => {
           },
         },
         selection: {
-          selectedProviderId: "webllm",
+          activeProviderId: "webllm",
         },
       },
     });
     mocks.getProviderSettingsEntry.mockImplementation(
-      (settings, providerId) => settings.fallbackTranslation.providerConfigs[providerId] ?? {},
+      (settings, providerId) => settings.translationProvider.providerConfigs[providerId] ?? {},
     );
     mocks.getProviderRuntimeStatus.mockResolvedValue({
       task: "execution.provider-task",
@@ -143,7 +143,7 @@ describe("runtime connect actions", () => {
   it("connects WebLLM by selecting it and probing status without initializing the model", async () => {
     await connectWebLlm();
 
-    expect(mocks.setSelectedFallbackProvider).toHaveBeenCalledWith("webllm");
+    expect(mocks.setActiveTranslationProvider).toHaveBeenCalledWith("webllm");
     expect(mocks.getProviderRuntimeStatus).toHaveBeenCalledWith("webllm", {
       enabled: true,
     });
@@ -155,7 +155,7 @@ describe("runtime connect actions", () => {
 
     expect(mocks.pickSummary).toHaveBeenCalledWith("currentLanguagePair");
     expect(mocks.getRuntimeSummary).toHaveBeenCalledOnce();
-    expect(mocks.setSelectedFallbackProvider).toHaveBeenCalledWith("wasm-nmt");
+    expect(mocks.setActiveTranslationProvider).toHaveBeenCalledWith("wasm-nmt");
     expect(mocks.getProviderRuntimeStatus).toHaveBeenCalledWith("wasm-nmt", {
       enabled: true,
       sourceLanguage: "en",

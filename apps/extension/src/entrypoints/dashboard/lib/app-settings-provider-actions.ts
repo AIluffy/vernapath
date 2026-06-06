@@ -4,14 +4,14 @@ import type { TranslationProviderId } from "~/lib/domains/translation/providers/
 import {
   getProviderSettingsEntry,
   getTranslationSettings,
-  setExclusiveFallbackProvider,
-  setFallbackProviderConfigField,
+  setActiveTranslationProvider,
+  setTranslationProviderConfigField,
   setProviderBaseUrl,
   setProviderContextWindow,
   setProviderEnabled,
   setProviderModel,
   setProviderTransport,
-  setSelectedFallbackModel,
+  setActiveTranslationProviderModel,
 } from "~/lib/domains/translation/settings-store";
 import { isTranslationProviderConfigFieldKey } from "~/lib/domains/translation/provider-config-fields";
 import type { RuntimeSummary } from "~/lib/support/observability/runtime-summary";
@@ -70,11 +70,11 @@ async function refreshLocalServerInspection(providerId: LocalServerProviderId): 
   });
 }
 
-export async function saveSelectedFallbackProviderValue(
+export async function saveActiveTranslationProviderValue(
   providerId: TranslationProviderId,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setExclusiveFallbackProvider(providerId);
+    await setActiveTranslationProvider(providerId);
   });
 }
 
@@ -95,9 +95,11 @@ export async function connectLocalServerProvider(
   throw new Error(`${reachability.message} ${getLocalServerStartPrompt(providerId)}`);
 }
 
-export async function saveSelectedFallbackModelValue(model: string): Promise<AppSettingsSummary> {
+export async function saveActiveTranslationProviderModelValue(
+  model: string,
+): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setSelectedFallbackModel(model);
+    await setActiveTranslationProviderModel(model);
   });
 }
 
@@ -141,7 +143,7 @@ export async function saveProviderModel(
   });
 }
 
-export async function saveSelectedFallbackProviderConfigFieldValue(
+export async function saveActiveTranslationProviderConfigFieldValue(
   providerId: TranslationProviderId,
   fieldKey: string,
   value: string | boolean | number,
@@ -170,7 +172,7 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
       });
     case "model":
       return refreshAfter(async () => {
-        await setFallbackProviderConfigField(providerId, fieldKey, value);
+        await setTranslationProviderConfigField(providerId, fieldKey, value);
       });
     case "loadPolicy":
     case "prompt":
@@ -178,7 +180,7 @@ export async function saveSelectedFallbackProviderConfigFieldValue(
     case "apiKeyRef":
     case "region":
       return refreshAfter(async () => {
-        await setFallbackProviderConfigField(providerId, fieldKey, value);
+        await setTranslationProviderConfigField(providerId, fieldKey, value);
       });
     default:
       return getAppSettingsSummary();

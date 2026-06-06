@@ -27,7 +27,7 @@ export interface RuntimeSummary {
   defaultTargetLanguage: string;
   nativeFirst: boolean;
   debug: boolean;
-  selectedFallbackProviderId: TranslationProviderId;
+  activeTranslationProviderId: TranslationProviderId;
   recipeCacheEnabled: boolean;
   recipeCacheTtlHours: number;
   llmRecipeAssistEnabled: boolean;
@@ -36,7 +36,7 @@ export interface RuntimeSummary {
   startupMode: StartupMode;
   currentMode: "lite" | "enhanced";
   runtimeMode: RuntimeMode;
-  fallbackProviderOrder: TranslationProviderId[];
+  activeTranslationProviderOrder: TranslationProviderId[];
   currentLanguagePair: {
     source?: string;
     target: string;
@@ -130,7 +130,7 @@ export const RUNTIME_SUMMARY_FIELDS = [
   "defaultTargetLanguage",
   "nativeFirst",
   "debug",
-  "selectedFallbackProviderId",
+  "activeTranslationProviderId",
   "recipeCacheEnabled",
   "recipeCacheTtlHours",
   "llmRecipeAssistEnabled",
@@ -139,7 +139,7 @@ export const RUNTIME_SUMMARY_FIELDS = [
   "startupMode",
   "currentMode",
   "runtimeMode",
-  "fallbackProviderOrder",
+  "activeTranslationProviderOrder",
   "currentLanguagePair",
   "currentCapabilitySource",
   "recipeMatched",
