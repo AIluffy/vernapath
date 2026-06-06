@@ -159,6 +159,7 @@
       capability={resolvePayload.capability}
       entries={resolvePayload.entries}
       {defaultTargetLanguage}
+      isInitializing={loading}
     />
 
     {#if errorMessage}

@@ -26,6 +26,7 @@ describe("popup entrypoint boundary", () => {
   it("keeps the popup chrome compact around an SVG title, settings, and language list", () => {
     expect(popupMainSource).toContain('import "~/assets/styles/app.css"');
     expect(popupAppSource).toContain("requestLanguageResolve");
+    expect(popupAppSource).toContain("isInitializing={loading}");
     expect(popupAppSource).not.toContain('requestOpenDashboard("dashboard")');
     expect(popupAppSource).toContain('requestOpenDashboard("settings")');
     expect(popupAppSource).not.toContain("LayoutDashboardIcon");
@@ -44,6 +45,12 @@ describe("popup entrypoint boundary", () => {
     expect(popupLauncherSource).not.toContain("toastModel={productionController.toastModel}");
     expect(popupLauncherSource).toContain("<ProductionLanguageEntry");
     expect(popupLauncherSource).toContain("popup-language-list-shell");
+    expect(popupLauncherSource).toContain("popup-language-loading-scrim");
+    expect(popupLauncherSource).toContain("data-initializing={isInitializing}");
+    expect(popupLauncherSource).toContain("popup-language-scrim-flow");
+    expect(popupLauncherSource).toContain("mask-image: linear-gradient");
+    expect(popupLauncherSource).not.toContain("Checking languages");
+    expect(popupLauncherSource).not.toContain("LoaderCircleIcon");
     expect(popupLauncherSource).not.toContain("当前页面阅读语言");
     expect(popupLauncherSource).not.toContain("popup-status-pill");
     expect(popupLauncherSource).not.toContain("popup-language-list-hint");
