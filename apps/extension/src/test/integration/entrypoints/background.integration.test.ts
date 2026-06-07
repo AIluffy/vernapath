@@ -74,7 +74,7 @@ describe("background entrypoint", () => {
   });
 
   it("does not open the dashboard when the extension is installed", async () => {
-    await import("../background");
+    await import("~/entrypoints/background");
 
     expect(mocks.registerOllamaCorsBypassRule).toHaveBeenCalledTimes(1);
     expect(mocks.installedListener).not.toBeNull();
@@ -82,7 +82,7 @@ describe("background entrypoint", () => {
   });
 
   it("uses the toolbar popup instead of a direct browser action click handler", async () => {
-    await import("../background");
+    await import("~/entrypoints/background");
 
     expect(mocks.logger.info).toHaveBeenCalledWith("Toolbar popup registered");
   });

@@ -204,6 +204,10 @@ export async function handleTranslationBackgroundMessage(
         latestRouteTrace: data.translationResult?.latestRouteTrace,
         uiStatus: fallbackSucceeded ? "fallback" : "failed",
         fallbackTranslationState: fallbackSucceeded ? "translated" : "idle",
+        lastLanguageStatus: {
+          status: fallbackSucceeded ? "fallback" : "failed",
+          targetLanguage: message.payload.targetLanguage,
+        },
       });
       if (data.translationResult?.latestRouteTrace) {
         recordLatestRouteTrace(data.translationResult.latestRouteTrace);

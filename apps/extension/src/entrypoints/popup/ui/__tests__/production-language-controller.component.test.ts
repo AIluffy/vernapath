@@ -296,11 +296,11 @@ describe("production language controller", () => {
     expect(mocks.requestLanguageSwitch).not.toHaveBeenCalled();
     expect(controller.languageOptions.find((option) => option.code === "zh-CN")).toEqual(
       expect.objectContaining({
-        busy: false,
+        busy: true,
         current: false,
         progressPercent: undefined,
         selected: false,
-        statusLabel: undefined,
+        statusLabel: "Loading",
       }),
     );
 
@@ -317,7 +317,7 @@ describe("production language controller", () => {
     );
   });
 
-  it("keeps the default language row quiet while its WASM NMT package is loading", async () => {
+  it("shows loading on the default target language row while its WASM NMT package is loading", async () => {
     let resolveModelLoad: (() => void) | undefined;
     mocks.initializeProviderRuntime.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -355,9 +355,9 @@ describe("production language controller", () => {
     });
     expect(controller.languageOptions.find((option) => option.code === "zh-CN")).toEqual(
       expect.objectContaining({
-        busy: false,
+        busy: true,
         progressPercent: undefined,
-        statusLabel: undefined,
+        statusLabel: "Loading",
       }),
     );
     expect(mocks.requestLanguageSwitch).not.toHaveBeenCalled();
@@ -590,7 +590,7 @@ describe("production language controller", () => {
     cleanup();
   });
 
-  it("keeps the current page language selected when stored fallback status targets the default language", async () => {
+  it("selects the stored fallback target language when no progress is active", async () => {
     let statusListener: ((payload: LanguageStatusMessage["payload"]) => void) | undefined;
     mocks.subscribeActiveTabLanguageStatus.mockImplementation(
       (listener: (payload: LanguageStatusMessage["payload"]) => void) => {
@@ -615,14 +615,17 @@ describe("production language controller", () => {
 
     expect(controller.languageOptions.find((option) => option.code === "en")).toEqual(
       expect.objectContaining({
-        current: true,
-        selected: true,
+        current: false,
+        selected: false,
       }),
     );
     expect(controller.languageOptions.find((option) => option.code === "zh-CN")).toEqual(
       expect.objectContaining({
-        current: false,
-        selected: false,
+        busy: false,
+        current: true,
+        progressPercent: undefined,
+        selected: true,
+        statusLabel: undefined,
       }),
     );
     expect(controller.selectedTargetLanguage).toBe("zh-CN");
@@ -852,7 +855,7 @@ describe("production language controller", () => {
     cleanup();
   });
 
-  it("does not show progress copy on the default language row while translating", async () => {
+  it("shows progress on the default target language row while translating", async () => {
     let statusListener: ((payload: LanguageStatusMessage["payload"]) => void) | undefined;
     mocks.subscribeActiveTabLanguageStatus.mockImplementation(
       (listener: (payload: LanguageStatusMessage["payload"]) => void) => {
@@ -882,8 +885,58 @@ describe("production language controller", () => {
 
     expect(controller.languageOptions.find((option) => option.code === "zh-CN")).toEqual(
       expect.objectContaining({
+        busy: true,
+        progressPercent: 40,
+        statusLabel: "40%",
+      }),
+    );
+
+    cleanup();
+  });
+
+  it("selects the completed fallback target and clears stale completed progress", async () => {
+    let statusListener: ((payload: LanguageStatusMessage["payload"]) => void) | undefined;
+    mocks.subscribeActiveTabLanguageStatus.mockImplementation(
+      (listener: (payload: LanguageStatusMessage["payload"]) => void) => {
+        statusListener = listener;
+        return vi.fn();
+      },
+    );
+    const { createProductionLanguageController } =
+      await import("../production-language-controller.svelte");
+    const controller = createProductionLanguageController(() => ({
+      capability: createCapability(),
+      defaultTargetLanguage: "zh-CN",
+      entries: [],
+    }));
+
+    const cleanup = controller.mount();
+    statusListener?.({
+      status: "fallback",
+      targetLanguage: "zh-CN",
+      translationProgress: {
+        state: "complete",
+        translatedNodes: 10,
+        totalNodes: 10,
+        percentage: 100,
+      },
+    });
+
+    expect(controller.progressPercent).toBeUndefined();
+    expect(controller.languageOptions.find((option) => option.code === "en")).toEqual(
+      expect.objectContaining({
         busy: false,
+        current: false,
+        selected: false,
+        statusLabel: undefined,
+      }),
+    );
+    expect(controller.languageOptions.find((option) => option.code === "zh-CN")).toEqual(
+      expect.objectContaining({
+        busy: false,
+        current: true,
         progressPercent: undefined,
+        selected: true,
         statusLabel: undefined,
       }),
     );

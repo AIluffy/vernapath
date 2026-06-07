@@ -52,7 +52,7 @@ describe("tab session proxying", () => {
       },
     });
 
-    const { updateTabSessionState } = await import("../session-state");
+    const { updateTabSessionState } = await import("~/lib/platform/runtime/session-state");
 
     const result = await updateTabSessionState(22, {
       url: "https://example.test",

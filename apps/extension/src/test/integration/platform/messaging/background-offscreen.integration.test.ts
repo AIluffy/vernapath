@@ -34,7 +34,7 @@ vi.mock("~/lib/support/shared/logger", () => ({
   }),
 }));
 
-import { handleOffscreenBackgroundMessage } from "../background/offscreen";
+import { handleOffscreenBackgroundMessage } from "~/lib/platform/messaging/background/offscreen";
 
 describe("background offscreen message handler", () => {
   beforeEach(() => {

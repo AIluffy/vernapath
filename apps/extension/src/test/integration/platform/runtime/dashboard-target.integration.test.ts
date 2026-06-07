@@ -20,7 +20,7 @@ vi.mock("~/lib/support/shared/errors", () => ({
   reportSuppressedError: mocks.reportSuppressedError,
 }));
 
-import { getLiveDashboardTargetTab } from "../dashboard-target";
+import { getLiveDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
 
 describe("dashboard target tab", () => {
   beforeEach(() => {

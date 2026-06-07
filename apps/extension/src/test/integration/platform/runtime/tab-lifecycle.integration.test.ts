@@ -20,7 +20,7 @@ vi.mock("~/lib/support/shared/errors", () => ({
   reportSuppressedError: mocks.reportSuppressedError,
 }));
 
-import { registerTabRuntimeLifecycleHandlers } from "../tab-lifecycle";
+import { registerTabRuntimeLifecycleHandlers } from "~/lib/platform/runtime/tab-lifecycle";
 
 async function flushPromises() {
   await new Promise((resolve) => setTimeout(resolve, 0));

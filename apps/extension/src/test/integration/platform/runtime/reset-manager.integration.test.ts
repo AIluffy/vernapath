@@ -77,7 +77,7 @@ vi.mock("~/app.config", () => ({
 import { DEFAULT_AI_SETTINGS } from "~/lib/domains/ai/settings-store";
 import { normalizeTranslationSettings } from "~/lib/domains/translation/settings-store";
 import { DEFAULT_SETTINGS } from "~/lib/domains/settings/store";
-import { resetAllSettings } from "../reset-manager";
+import { resetAllSettings } from "~/lib/platform/runtime/reset-manager";
 
 describe("reset manager", () => {
   let storedSettings: Record<string, unknown>;

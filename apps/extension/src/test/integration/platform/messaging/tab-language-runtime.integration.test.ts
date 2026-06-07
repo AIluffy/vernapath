@@ -64,7 +64,10 @@ vi.mock("~/lib/domains/translation/route-trace", () => ({
   getTranslationResultSelectionReason: vi.fn(),
 }));
 
-import { resolveLanguageForTab, switchLanguageForTab } from "../tab-language-runtime";
+import {
+  resolveLanguageForTab,
+  switchLanguageForTab,
+} from "~/lib/platform/messaging/tab-language-runtime";
 
 describe("resolveLanguageForTab", () => {
   beforeEach(() => {
@@ -221,6 +224,17 @@ describe("switchLanguageForTab", () => {
         resolvedCapability,
       },
     });
+    expect(mocks.updateTabSessionState).toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({
+        fallbackTranslationState: "translated",
+        fallbackTranslationTarget: "fr",
+        lastLanguageStatus: {
+          status: "fallback",
+          targetLanguage: "fr",
+        },
+      }),
+    );
   });
 
   it("keeps the pre-native source language when a native switch failure falls back to translation", async () => {

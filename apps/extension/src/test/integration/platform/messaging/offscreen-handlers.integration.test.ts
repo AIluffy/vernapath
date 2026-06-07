@@ -99,7 +99,7 @@ vi.mock("~/lib/support/shared/logger", () => ({
   }),
 }));
 
-import { registerOffscreenHandlers } from "../offscreen-handlers";
+import { registerOffscreenHandlers } from "~/lib/platform/messaging/offscreen-handlers";
 
 describe("registerOffscreenHandlers", () => {
   beforeEach(() => {

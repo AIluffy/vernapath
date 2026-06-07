@@ -57,6 +57,17 @@ Current expectations:
 - Keep browser capability and permission checks inside [src/lib/platform/browser](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/lib/platform/browser).
 - Keep UI surfaces focused on display and user actions. Heavy logic belongs in `lib`, `background`, or `offscreen`.
 
+## Testing Layout
+
+- Keep pure unit tests close to their owning module in a sibling `__tests__` directory.
+- Use `*.unit.test.ts` for pure logic tests with no browser, storage, or runtime wiring.
+- Use `*.contract.test.ts` for protocol, storage shape, route-trace, and schema compatibility tests.
+- Use `*.integration.test.ts` for tests that cross two or more boundaries such as messaging, storage, session state, browser APIs, dashboard orchestration, or provider runtime state.
+- Use `*.component.test.ts` for Svelte component and UI presenter tests.
+- Put cross-boundary integration tests under [src/test/integration](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/test/integration) instead of hiding them in a domain or platform `__tests__` directory.
+- Put reusable test data builders under [src/test/factories](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/test/factories) and shared module/browser mocks under [src/test/mocks](/Users/zhangxueai/Projects/idea/translate/apps/extension/src/test/mocks).
+- Do not add new large inline fixture objects to individual tests when a focused factory can express the scenario.
+
 ## Verification Expectations
 
 Before wrapping up extension code changes, prefer running:

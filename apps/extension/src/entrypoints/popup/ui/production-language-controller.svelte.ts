@@ -202,11 +202,6 @@ function applyLanguageOptionState(
     state.displayLanguage &&
     options.some((option) => isSameLanguageOption(option.code, state.displayLanguage)),
   );
-  const hasExactDefaultTargetLanguage = Boolean(
-    state.defaultTargetLanguage &&
-    options.some((option) => isSameLanguageOption(option.code, state.defaultTargetLanguage)),
-  );
-
   return options.map((option) => {
     const current = Boolean(
       state.displayLanguage &&
@@ -216,17 +211,8 @@ function applyLanguageOptionState(
       state.targetLanguage &&
       matchesLanguageOption(option.code, state.targetLanguage, hasExactTargetLanguage),
     );
-    const matchesDefaultTarget = Boolean(
-      state.defaultTargetLanguage &&
-      matchesLanguageOption(
-        option.code,
-        state.defaultTargetLanguage,
-        hasExactDefaultTargetLanguage,
-      ),
-    );
-
     const failed = matchesTarget && state.operationStatus === "failed";
-    const busy = matchesTarget && targetBusy && !matchesDefaultTarget;
+    const busy = matchesTarget && targetBusy;
     const showBusyStatus = busy;
     const progressPercentForOption = matchesTarget && showBusyStatus ? progressPercent : undefined;
 
@@ -248,6 +234,13 @@ function applyLanguageOptionState(
           : undefined,
     };
   });
+}
+
+function isCompleteTranslationProgress(progress: TranslationProgress | undefined): boolean {
+  return (
+    progress?.state === "complete" ||
+    (typeof progress?.percentage === "number" && progress.percentage >= 100)
+  );
 }
 
 function createProductionLanguageOptions(
@@ -488,10 +481,17 @@ export function createProductionLanguageController(
   }
 
   function handleStatus(payload: LanguageStatusMessage["payload"]): void {
+    const completedFallbackProgress =
+      payload.status === "fallback" && isCompleteTranslationProgress(payload.translationProgress);
     operationStatus = payload.status;
     targetLanguage = payload.targetLanguage ?? targetLanguage;
     statusDetail = payload.detail ?? "";
-    translationProgress = payload.translationProgress ?? null;
+    translationProgress = completedFallbackProgress ? null : (payload.translationProgress ?? null);
+
+    if (payload.status === "fallback" && payload.targetLanguage && !translationProgress) {
+      displayLanguage = payload.targetLanguage;
+      operationInFlight = false;
+    }
 
     if (payload.status === "failed") {
       operationInFlight = false;

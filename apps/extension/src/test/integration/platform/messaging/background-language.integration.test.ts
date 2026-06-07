@@ -54,7 +54,8 @@ describe("language background messages", () => {
   });
 
   it("resolves against the active page tab when runtime sender lacks tab context", async () => {
-    const { handleLanguageBackgroundMessage } = await import("../background/language");
+    const { handleLanguageBackgroundMessage } =
+      await import("~/lib/platform/messaging/background/language");
     mocks.getActiveTab.mockResolvedValue({
       id: 42,
       url: "https://example.test/docs",
@@ -97,7 +98,8 @@ describe("language background messages", () => {
   });
 
   it("captures the active page tab before opening the dashboard from popup context", async () => {
-    const { handleLanguageBackgroundMessage } = await import("../background/language");
+    const { handleLanguageBackgroundMessage } =
+      await import("~/lib/platform/messaging/background/language");
     mocks.getActiveTab.mockResolvedValue({
       id: 42,
       url: "https://example.test/docs",

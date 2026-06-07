@@ -151,6 +151,10 @@ async function finishPageTranslationFallbackSwitch(
       latestRouteTrace: fallbackResult.translationResult?.latestRouteTrace,
       uiStatus: "fallback",
       fallbackTranslationState: "translated",
+      lastLanguageStatus: {
+        status: "fallback",
+        targetLanguage,
+      },
     });
     recordSessionRouteTrace(fallbackResult.translationResult?.latestRouteTrace);
     await recordRuntimeSuccess("provider");

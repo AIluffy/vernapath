@@ -151,7 +151,7 @@ describe("content handlers", () => {
   });
 
   it("keeps fallback-only modules off the local resolve path", async () => {
-    const { registerContentHandlers } = await import("../content-handlers");
+    const { registerContentHandlers } = await import("~/lib/platform/messaging/content-handlers");
     registerContentHandlers();
 
     const handler = mocks.messageHandler;
@@ -188,7 +188,7 @@ describe("content handlers", () => {
   });
 
   it("resolves page source language when local fallback requests omit source", async () => {
-    const { registerContentHandlers } = await import("../content-handlers");
+    const { registerContentHandlers } = await import("~/lib/platform/messaging/content-handlers");
     registerContentHandlers();
 
     const handler = mocks.messageHandler;
@@ -233,7 +233,7 @@ describe("content handlers", () => {
 
   it("publishes fallback translation progress through local language status subscribers", async () => {
     const { registerContentHandlers, subscribeLanguageStatus } =
-      await import("../content-handlers");
+      await import("~/lib/platform/messaging/content-handlers");
     const statusListener = vi.fn();
     subscribeLanguageStatus(statusListener);
     mocks.runTranslationPipeline.mockImplementation(async (_request, _document, options) => {
@@ -298,7 +298,7 @@ describe("content handlers", () => {
   });
 
   it("uses resolved capability and skips restore for orchestrated local fallback", async () => {
-    const { registerContentHandlers } = await import("../content-handlers");
+    const { registerContentHandlers } = await import("~/lib/platform/messaging/content-handlers");
     const existingSession = {
       restore: vi.fn(),
     };
@@ -398,7 +398,7 @@ describe("content handlers", () => {
   });
 
   it("skips restore but still resolves capability when only skipRestore is provided", async () => {
-    const { registerContentHandlers } = await import("../content-handlers");
+    const { registerContentHandlers } = await import("~/lib/platform/messaging/content-handlers");
     const existingSession = {
       restore: vi.fn(),
     };

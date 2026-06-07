@@ -63,7 +63,8 @@ describe("translation background messages", () => {
   });
 
   it("clears stale fallback state when restore finds no active content session", async () => {
-    const { handleTranslationBackgroundMessage } = await import("../background/translation");
+    const { handleTranslationBackgroundMessage } =
+      await import("~/lib/platform/messaging/background/translation");
     mocks.getTabSessionState
       .mockResolvedValueOnce({
         fallbackTranslationState: "translated",
@@ -118,7 +119,8 @@ describe("translation background messages", () => {
   });
 
   it("reuses an existing fallback translation for the same target language", async () => {
-    const { handleTranslationBackgroundMessage } = await import("../background/translation");
+    const { handleTranslationBackgroundMessage } =
+      await import("~/lib/platform/messaging/background/translation");
     const preFallbackCapability = {
       pageLang: "en",
       supportedLanguages: [],
@@ -190,6 +192,94 @@ describe("translation background messages", () => {
       12,
       expect.objectContaining({
         type: "translation.fallback.local",
+      }),
+    );
+  });
+
+  it("stores a clean fallback status after a new fallback translation succeeds", async () => {
+    const { handleTranslationBackgroundMessage } =
+      await import("~/lib/platform/messaging/background/translation");
+    const capability = {
+      pageLang: "en",
+      supportedLanguages: [],
+      switchMode: "unknown",
+      confidence: 0.9,
+    };
+    mocks.getTabSessionState.mockResolvedValue(null);
+    mocks.sendTabMessage.mockImplementation(async (_tabId, message) => {
+      if (message.type === "language.status") {
+        return {
+          ok: true,
+          type: "language.status",
+          data: message.payload,
+        };
+      }
+
+      if (message.type === "translation.restore.local") {
+        return {
+          ok: true,
+          type: "translation.restore.local",
+          data: {
+            restored: false,
+          },
+        };
+      }
+
+      if (message.type === "translation.fallback.local") {
+        return {
+          ok: true,
+          type: "translation.fallback.local",
+          data: {
+            status: "fallback",
+            targetLanguage: "zh",
+            capability,
+            entries: [],
+            translationResult: {
+              status: "success",
+              provider: "wasm-nmt",
+              sourceLanguage: "en",
+              targetLanguage: "zh",
+              translatedNodes: 10,
+              mutations: [],
+            },
+          },
+        };
+      }
+
+      throw new Error(`Unexpected message ${message.type}`);
+    });
+
+    const response = await handleTranslationBackgroundMessage(
+      {
+        type: "translation.fallback",
+        payload: {
+          targetLanguage: "zh",
+        },
+      },
+      {
+        tab: {
+          id: 12,
+          url: "https://example.test/docs",
+          title: "Example",
+        },
+      },
+    );
+
+    expect(response).toEqual(
+      expect.objectContaining({
+        ok: true,
+        type: "translation.fallback",
+      }),
+    );
+    expect(mocks.updateTabSessionState).toHaveBeenLastCalledWith(
+      12,
+      expect.objectContaining({
+        fallbackTranslationState: "translated",
+        fallbackTranslationTarget: "zh",
+        lastLanguageStatus: {
+          status: "fallback",
+          targetLanguage: "zh",
+        },
       }),
     );
   });
