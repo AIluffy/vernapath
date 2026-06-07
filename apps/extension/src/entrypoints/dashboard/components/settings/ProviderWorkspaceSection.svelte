@@ -17,7 +17,6 @@
   import ProviderDetail from "./ProviderDetail.svelte";
   import ProviderEngineCard from "./ProviderEngineCard.svelte";
   import StatusBadge from "../StatusBadge.svelte";
-  import type { ProviderFilter } from "./provider-list-groups";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
@@ -35,6 +34,7 @@
   } from "../../lib/settings-page-provider-display";
 
   type ProviderWorkspaceActions = ReturnType<typeof createSettingsActionHandlers>["providerWorkspace"];
+  type ProviderFilter = "all" | "local" | "cloud" | "llm";
 
   interface ProviderEngineCardView {
     providerId: string;

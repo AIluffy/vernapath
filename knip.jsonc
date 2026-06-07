@@ -1,8 +1,20 @@
 {
   "$schema": "https://unpkg.com/knip/schema-jsonc.json",
   "workspaces": {
+    ".": {
+      "entry": ["vite.config.ts"],
+    },
     "apps/extension": {
-      "entry": ["src/entrypoints/**/*.{ts,svelte}", "src/**/*.test.ts"],
+      "entry": [
+        "src/app.config.ts",
+        "src/entrypoints/background.ts",
+        "src/entrypoints/dashboard/main.ts",
+        "src/entrypoints/offscreen/main.ts",
+        "src/entrypoints/options/main.ts",
+        "src/entrypoints/page-language.content/index.ts",
+        "src/entrypoints/popup/main.ts",
+        "src/**/*.test.ts",
+      ],
       "project": ["src/**/*.{ts,svelte}"],
       "paths": {
         "~": ["src"],

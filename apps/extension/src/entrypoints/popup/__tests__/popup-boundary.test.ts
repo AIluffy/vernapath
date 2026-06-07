@@ -41,7 +41,6 @@ describe("popup entrypoint boundary", () => {
     expect(popupAppSource).not.toContain("popup-title-accent");
     expect(popupAppSource).not.toContain('aria-hidden="true">V</span>');
     expect(popupAppSource).toContain("<PopupLanguageLauncher");
-    expect(popupLauncherSource).not.toContain("LanguageProgressToast");
     expect(popupLauncherSource).not.toContain("toastModel={productionController.toastModel}");
     expect(popupLauncherSource).toContain("<ProductionLanguageEntry");
     expect(popupLauncherSource).toContain("popup-language-list-shell");

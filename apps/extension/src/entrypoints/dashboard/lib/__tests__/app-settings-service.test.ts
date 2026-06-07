@@ -238,11 +238,11 @@ import {
   connectOpenAiOAuthValue,
   connectAiProviderApiKeyValue,
   disconnectAiProviderAction,
-  getAppSettingsSummary,
   requestOpenAiOAuthDeviceCodeAction,
   saveActiveTranslationProviderConfigFieldValue,
   saveActiveTranslationProviderValue,
-} from "../app-settings-service";
+} from "../app-settings-actions";
+import { getAppSettingsSummary } from "../app-settings-summary";
 
 describe("app settings module boundaries", () => {
   it("keeps summary and action exports separated", async () => {

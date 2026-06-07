@@ -13,9 +13,12 @@
     "build:extension": "vp run extension#build",
     "check:extension": "vp run extension#check",
     "zip:extension": "vp run extension#zip",
+    "knip": "knip",
+    "knip:production": "knip --production --exclude dependencies",
     "prepare": "vp config"
   },
   "devDependencies": {
+    "knip": "catalog:",
     "vite-plus": "catalog:"
   },
   "engines": {
