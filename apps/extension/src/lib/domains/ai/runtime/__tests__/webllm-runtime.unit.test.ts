@@ -80,6 +80,7 @@ describe("WebLLM background runtime state", () => {
         sourceLang: "en",
         targetLang: "fr",
         text: "Hello",
+        model: runtimeState.model,
       }),
     ).resolves.toEqual({
       text: "Bonjour",

@@ -117,6 +117,26 @@ describe("settings page provider display", () => {
 
     expect(
       getProviderDisplayState({
+        card: createCard({
+          connected: false,
+          connectKind: "translation-api-key",
+          statusLabel: "Checking",
+          statusTone: "accent",
+        }),
+        item: createItem({
+          statusLabel: "Checking",
+          statusTone: "accent",
+          translationProvider: {
+            ...createItem().translationProvider!,
+            state: "checking",
+          },
+        }),
+        i18n,
+      }),
+    ).toEqual(expect.objectContaining({ kind: "disconnected", primaryAction: "connect" }));
+
+    expect(
+      getProviderDisplayState({
         card: createCard(),
         item: createItem({
           translationProvider: {

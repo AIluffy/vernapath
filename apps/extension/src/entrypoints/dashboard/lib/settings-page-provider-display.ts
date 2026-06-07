@@ -133,6 +133,10 @@ function getProviderIssueLabel(input: {
   return "";
 }
 
+function needsProviderConnection(card: ProviderWorkspaceCardModel): boolean {
+  return !card.connected && card.connectKind !== "none";
+}
+
 export function getProviderDisplayState(input: {
   card: ProviderWorkspaceCardModel;
   item: ProviderWorkspaceConfigItemModel | null;
@@ -142,7 +146,7 @@ export function getProviderDisplayState(input: {
   const rawState = getProviderRawState(input.item);
   const issueLabel = getProviderIssueLabel(input);
 
-  if (runtimeLoad?.busy || isCheckingProviderState(rawState)) {
+  if (runtimeLoad?.busy) {
     return createProviderDisplayState(
       {
         kind: "checking",
@@ -199,7 +203,7 @@ export function getProviderDisplayState(input: {
     );
   }
 
-  if (!input.card.connected && input.card.connectKind !== "none") {
+  if (needsProviderConnection(input.card)) {
     return createProviderDisplayState(
       {
         kind: "disconnected",
@@ -208,6 +212,20 @@ export function getProviderDisplayState(input: {
         issueLabel,
         primaryAction: "connect",
         primaryActionLabelKey: "provider.connection.connect",
+      },
+      input.i18n,
+    );
+  }
+
+  if (isCheckingProviderState(rawState)) {
+    return createProviderDisplayState(
+      {
+        kind: "checking",
+        labelKey: "settings.provider.state.checking",
+        tone: "accent",
+        primaryAction: "download-model",
+        primaryActionLabelKey: "settings.provider.state.checking",
+        primaryActionDisabled: true,
       },
       input.i18n,
     );

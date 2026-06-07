@@ -150,12 +150,12 @@ describe("production language controller", () => {
     vi.unstubAllGlobals();
   });
 
-  it("does not auto-load a WASM NMT pair while the page source language is the selected target", async () => {
+  it("does not auto-load a WASM NMT pair when the default target matches the page source", async () => {
     const { createProductionLanguageController } =
       await import("../production-language-controller.svelte");
     const controller = createProductionLanguageController(() => ({
       capability: createCapability(),
-      defaultTargetLanguage: "zh-CN",
+      defaultTargetLanguage: "en",
       entries: [],
     }));
 
@@ -165,6 +165,27 @@ describe("production language controller", () => {
     });
     expect(controller.selectedTargetLanguage).toBe("en");
     expect(mocks.initializeProviderRuntime).not.toHaveBeenCalled();
+
+    cleanup();
+  });
+
+  it("auto-loads the default WASM NMT language pair after settings sync", async () => {
+    const { createProductionLanguageController } =
+      await import("../production-language-controller.svelte");
+    const controller = createProductionLanguageController(() => ({
+      capability: createCapability(),
+      defaultTargetLanguage: "zh-CN",
+      entries: [],
+    }));
+
+    const cleanup = controller.mount();
+
+    await vi.waitFor(() => {
+      expect(mocks.initializeProviderRuntime).toHaveBeenCalledWith("wasm-nmt", {
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      });
+    });
 
     cleanup();
   });

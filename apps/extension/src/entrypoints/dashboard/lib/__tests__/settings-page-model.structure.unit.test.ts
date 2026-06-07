@@ -166,6 +166,62 @@ describe("settings page model structure", () => {
     expect(model.webllm.cachedModels).toContain("SmolLM2-360M-Instruct-q4f16_1-MLC");
   });
 
+  it("defaults supported WebLLM setup to the browser embedded Gemini Nano model", () => {
+    const model = buildSettingsPageModel(
+      createDashboardSettingsSummary({
+        settings: {
+          translationProvider: {
+            providerConfigs: {
+              webllm: {
+                model: undefined,
+              },
+            },
+          },
+        },
+        runtime: {
+          webllmRuntimeState: {
+            state: "ready",
+            model: "gemini-nano",
+            supported: true,
+            host: "offscreen",
+            transport: "external",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+      }),
+    );
+    const webllmConfig = model.providerWorkspace.configItems.find(
+      (item) => item.providerId === "webllm",
+    );
+    const webllmCard = model.providerWorkspace.cards.find((card) => card.providerId === "webllm");
+
+    expect(model.webllm.model).toBe("gemini-nano");
+    expect(model.webllm.state).toEqual(
+      expect.objectContaining({
+        state: "ready",
+        model: "gemini-nano",
+        supported: true,
+        host: "offscreen",
+        transport: "external",
+      }),
+    );
+    expect(webllmConfig?.webllmConnection?.selectedModel).toBe("gemini-nano");
+    expect(webllmConfig?.webllmConnection?.models[0]).toEqual(
+      expect.objectContaining({
+        value: "gemini-nano",
+        selected: true,
+        browserEmbedded: true,
+        cached: true,
+      }),
+    );
+    expect(webllmCard).toEqual(
+      expect.objectContaining({
+        connected: true,
+        connectLabel: "Connected",
+      }),
+    );
+  });
+
   it("removes automatic detection from source language options", () => {
     const model = buildSettingsPageModel(summary);
 

@@ -73,6 +73,7 @@
           {i18n.t("settings.provider.current")}
         </span>
       {/if}
+      <StatusBadge label={statusLabel} tone={statusTone} />
     </div>
     <p class="provider-engine-type">{typeLabel}</p>
     <p class="provider-engine-description">{description}</p>
@@ -82,7 +83,6 @@
   </div>
 
   <div class="provider-engine-card-side">
-    <StatusBadge label={statusLabel} tone={statusTone} />
     <div class="provider-engine-actions">
       {#if primaryActionLabel && onPrimaryAction}
         <button

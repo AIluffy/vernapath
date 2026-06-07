@@ -417,16 +417,20 @@ export function createProductionLanguageController(
     return createWasmNmtLanguagePackageToastModel() ?? createProductionLanguageToastModel(model);
   }
 
-  async function loadWasmNmtModelForCurrentPair(settings: AppSettingsSnapshot): Promise<void> {
+  async function loadWasmNmtModelForPair(
+    settings: AppSettingsSnapshot,
+    selectedTargetLanguage: string,
+  ): Promise<void> {
     const sourceLanguage = sourcePageLanguage || currentCapability.pageLang || "";
+    const nextTargetLanguage = selectedTargetLanguage.trim();
     if (
-      !targetLanguage.trim() ||
-      (sourceLanguage && areLocalesEquivalent(sourceLanguage, targetLanguage))
+      !nextTargetLanguage ||
+      (sourceLanguage && areLocalesEquivalent(sourceLanguage, nextTargetLanguage))
     ) {
       return;
     }
 
-    const pairKey = getWasmNmtAutoLoadPairKey(sourceLanguage, targetLanguage);
+    const pairKey = getWasmNmtAutoLoadPairKey(sourceLanguage, nextTargetLanguage);
     if (wasmNmtAutoLoadPromise) {
       if (wasmNmtAutoLoadKey === pairKey) {
         await wasmNmtAutoLoadPromise;
@@ -441,7 +445,7 @@ export function createProductionLanguageController(
       const runtimeState = await getStoredWasmNmtRuntimeState();
       const modelLoad = createWasmNmtAutoLoadRequest(settings, runtimeState, {
         sourceLanguage,
-        targetLanguage,
+        targetLanguage: nextTargetLanguage,
       });
       if (!modelLoad) {
         return;
@@ -470,7 +474,7 @@ export function createProductionLanguageController(
 
   async function maybeAutoLoadWasmNmtModel(settings: AppSettingsSnapshot): Promise<void> {
     try {
-      await loadWasmNmtModelForCurrentPair(settings);
+      await loadWasmNmtModelForPair(settings, defaultTargetLanguage || targetLanguage);
     } catch (error: unknown) {
       reportSuppressedError(
         "production-language-controller",
@@ -570,7 +574,7 @@ export function createProductionLanguageController(
 
     try {
       currentSettings ??= await getAppSettingsSnapshot();
-      await loadWasmNmtModelForCurrentPair(currentSettings);
+      await loadWasmNmtModelForPair(currentSettings, targetLanguage);
       await completeLanguageSwitch(nextTargetLanguage);
     } catch (error: unknown) {
       operationStatus = "failed";

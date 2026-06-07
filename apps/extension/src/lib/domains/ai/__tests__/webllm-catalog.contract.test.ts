@@ -77,9 +77,16 @@ describe("WebLLM catalog", () => {
     );
   });
 
-  it("keeps the default WebLLM model inside the translation-capable set", () => {
-    expect(DEFAULT_WEBLLM_MODEL).toBe("Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
-    expect(isWebLlmTranslationModelId(DEFAULT_WEBLLM_MODEL)).toBe(true);
+  it("keeps the default WebLLM model inside the selectable browser model set", async () => {
+    const options = await getWebLlmModelOptions();
+
+    expect(DEFAULT_WEBLLM_MODEL).toBe("gemini-nano");
+    expect(options).toContainEqual(
+      expect.objectContaining({
+        value: DEFAULT_WEBLLM_MODEL,
+        browserEmbedded: true,
+      }),
+    );
   });
 
   it("classifies WebLLM model ids for translation fallback", () => {

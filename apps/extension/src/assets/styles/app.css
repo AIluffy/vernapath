@@ -2044,7 +2044,7 @@
     @apply grid gap-3;
   }
 
-  @media (min-width: 900px) {
+  @media (min-width: 1080px) {
     .provider-engine-card-list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2057,7 +2057,7 @@
   .provider-engine-card {
     background-color: hsl(var(--panel-muted));
     border-radius: var(--surface-radius);
-    @apply relative isolate grid min-h-[100px] gap-3 overflow-hidden border border-border/60 p-3 transition-colors hover:border-primary/20 hover:bg-accent/30 md:min-h-[104px] md:max-h-[116px];
+    @apply relative isolate grid min-h-[100px] gap-3 overflow-visible border border-border/60 p-3 transition-colors hover:border-primary/20 hover:bg-accent/30 md:min-h-[104px];
   }
 
   .provider-engine-card::before {
@@ -2071,7 +2071,7 @@
 
   @media (min-width: 720px) {
     .provider-engine-card {
-      @apply grid-cols-[minmax(0,1fr)_132px] items-start;
+      @apply grid-cols-[minmax(0,1fr)_132px] items-center;
     }
   }
 
@@ -2089,7 +2089,7 @@
   }
 
   .provider-engine-card-title-row {
-    @apply flex min-w-0 items-center gap-2;
+    @apply flex min-w-0 flex-wrap items-center gap-2;
   }
 
   .provider-engine-card-title-row h3 {
@@ -2121,11 +2121,11 @@
   }
 
   .provider-engine-card-side {
-    @apply flex min-w-0 flex-wrap items-center justify-between gap-2 md:min-w-[132px] md:flex-col md:items-end;
+    @apply flex min-w-0 flex-wrap items-center justify-center gap-2 md:min-w-[132px] md:flex-col md:items-stretch;
   }
 
   .provider-engine-actions {
-    @apply flex w-full flex-wrap justify-end gap-1.5 md:flex-col md:items-stretch;
+    @apply flex w-full flex-wrap justify-center gap-1.5 md:flex-col md:items-stretch;
   }
 
   .provider-engine-primary,

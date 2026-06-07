@@ -79,8 +79,8 @@ export interface ExecutionProviderDefinition {
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 export const DEFAULT_LM_STUDIO_BASE_URL = "http://localhost:1234/api/v1";
-export const DEFAULT_WEBLLM_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 export const GEMINI_NANO_WEBLLM_MODEL = "gemini-nano";
+export const DEFAULT_WEBLLM_MODEL = GEMINI_NANO_WEBLLM_MODEL;
 export const DEFAULT_WEBLLM_TRANSLATION_PROMPT =
   "Translate the user-provided text only. Return only the translated result, with no explanation, labels, quotes, or repeated input.";
 const DEFAULT_WASM_NMT_REGISTRY_URL = "https://bergamot.s3.amazonaws.com/models/index.json";
