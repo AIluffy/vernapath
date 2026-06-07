@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { CacheExperimentalModel } from "../../lib/settings-page-model";
+  import type { CacheRuntimeModel } from "../../lib/settings-page-model";
   import type { StartupMode } from "~/lib/domains/settings/store";
-  import ExperimentalSection from "./ExperimentalSection.svelte";
+  import CacheRuntimeOperationsSection from "./CacheRuntimeOperationsSection.svelte";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../../lib/dashboard-i18n";
 
   interface Props {
-    value: CacheExperimentalModel;
+    value: CacheRuntimeModel;
     i18n?: DashboardTranslator;
     onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;
@@ -46,9 +46,8 @@
   }: Props = $props();
 </script>
 
-<ExperimentalSection
-  variant="cache"
-  cacheValue={value}
+<CacheRuntimeOperationsSection
+  {value}
   {i18n}
   {onStartupModeChange}
   {onCacheEnabledChange}

@@ -21,7 +21,7 @@ export interface TranslationProviderUserConfig {
   registryUrl?: string;
 }
 
-export interface TranslationProviderSelection {
+interface TranslationProviderSelection {
   activeProviderId: TranslationProviderId;
   selectedModel?: string;
 }
@@ -41,7 +41,7 @@ type TranslationProviderSettingsInput = Omit<
   providerConfigs?: Partial<Record<string, TranslationProviderUserConfig | undefined>>;
 };
 
-export const DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
+const DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
 
 function normalizeConfiguredValue(value: string | undefined): string | undefined {
   const normalizedValue = value?.trim();
@@ -270,12 +270,6 @@ function getEnabledTranslationProviderIds(
   return getRuntimeTranslationProviderIds().filter(
     (providerId) => getTranslationProviderConfig(settings, providerId).enabled !== false,
   );
-}
-
-export function getActiveTranslationProviderId(
-  settings: TranslationProviderSettings,
-): TranslationProviderId {
-  return settings.selection.activeProviderId;
 }
 
 export function getExecutableTranslationProviderIds(

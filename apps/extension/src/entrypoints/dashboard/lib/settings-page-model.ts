@@ -14,13 +14,13 @@ import {
 } from "./settings-page-select-options";
 import {
   createBasicSettingsModel,
-  createCacheExperimentalModel,
+  createCacheRuntimeModel,
   createDiagnosticsSettingsModel,
   createTranslationProviderOptions,
   createGeneralSettingsModel,
   createLanguageBehaviorModel,
   createProviderCollections,
-  createProvidersExperimentalModel,
+  createProviderOperationsModel,
 } from "./settings-page-simple-models";
 import {
   createWasmNmtTranslationModelLoad,
@@ -89,7 +89,7 @@ export function buildSettingsPageModel(
     webllm: createWebLlmSettingsModel(summary, options),
     diagnostics: createDiagnosticsSettingsModel(summary, i18n),
     providerWorkspace,
-    providersExperimental: createProvidersExperimentalModel(summary, providerCollections),
-    cacheExperimental: createCacheExperimentalModel(summary, startupBehaviorOptions),
+    providerOperations: createProviderOperationsModel(summary, providerCollections),
+    cacheRuntime: createCacheRuntimeModel(summary, startupBehaviorOptions),
   };
 }

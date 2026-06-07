@@ -61,12 +61,7 @@ import {
 } from "./runtime-summary-types";
 
 export type { ProviderSummary } from "~/lib/support/observability/provider-summary";
-export { DEFAULT_RUNTIME_SUMMARY_LIMITS, RUNTIME_SUMMARY_FIELDS } from "./runtime-summary-types";
-export type {
-  RuntimeSummary,
-  RuntimeSummaryField,
-  RuntimeSummaryLimits,
-} from "./runtime-summary-types";
+export type { RuntimeSummary, RuntimeSummaryField } from "./runtime-summary-types";
 
 function createNeutralPermissionSummary(): PermissionStatusSummary {
   return {

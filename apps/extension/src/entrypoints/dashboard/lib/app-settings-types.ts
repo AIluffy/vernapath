@@ -11,21 +11,14 @@ import type {
   OllamaRunningModelMetadata,
 } from "~/lib/domains/ai/providers/ollama";
 
-export interface LanguageOption {
+interface LanguageOption {
   code: string;
   label: string;
 }
 
-export interface ThemeOption {
+interface ThemeOption {
   value: ThemePreference;
   label: string;
-}
-
-export interface WebLlmModelPreset {
-  id: "lite" | "balanced" | "quality";
-  label: string;
-  model: string;
-  description: string;
 }
 
 export interface AppSettingsSummary {
@@ -64,7 +57,7 @@ export interface AppSettingsSummary {
   };
 }
 
-export interface AppSettingsTranslationProviderDefinition {
+interface AppSettingsTranslationProviderDefinition {
   id: TranslationProviderId;
   name: string;
   role: string;
@@ -74,7 +67,7 @@ export interface AppSettingsTranslationProviderDefinition {
   configSchema: readonly TranslationProviderConfigField[];
 }
 
-export interface AppSettingsTranslationProviderConfigField extends TranslationProviderConfigField {
+interface AppSettingsTranslationProviderConfigField extends TranslationProviderConfigField {
   value: string | boolean | number;
   suggestions?: string[];
 }
@@ -128,27 +121,6 @@ export interface AppSettingsAiSummary {
   modelOptions: AppSettingsAiModelOption[];
   providers: AppSettingsAiProviderSummary[];
 }
-
-export const WEBLLM_MODEL_PRESETS: WebLlmModelPreset[] = [
-  {
-    id: "lite",
-    label: "Lite",
-    model: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
-    description: "Smallest translation-capable multilingual local model.",
-  },
-  {
-    id: "balanced",
-    label: "Balanced",
-    model: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
-    description: "Recommended default for local translation quality and responsiveness.",
-  },
-  {
-    id: "quality",
-    label: "Quality",
-    model: "Qwen2.5-7B-Instruct-q4f16_1-MLC",
-    description: "Heavier local model tier for users prioritizing output quality.",
-  },
-];
 
 export const START_BEHAVIOR_OPTIONS: Array<{ value: StartupMode; label: string }> = [
   { value: "lite", label: "Minimal" },

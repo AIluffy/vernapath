@@ -8,7 +8,7 @@ import type { TranslationProviderId } from "~/lib/domains/translation/providers/
 import { getTranslationProviderConfig } from "~/lib/domains/translation/selection";
 import type {
   BasicSettingsModel,
-  CacheExperimentalModel,
+  CacheRuntimeModel,
   DiagnosticsCheckItemModel,
   DiagnosticsHealthState,
   DiagnosticsIssueModel,
@@ -16,7 +16,7 @@ import type {
   DiagnosticsSettingsModel,
   GeneralSettingsModel,
   LanguageBehaviorModel,
-  ProvidersExperimentalModel,
+  ProviderOperationsModel,
 } from "./settings-page-model-types";
 
 interface ProviderCollections {
@@ -378,10 +378,10 @@ function getChecklistDescription(id: string, fallback: string, i18n: DashboardTr
   return translated.startsWith("settings.diagnostics.issue.") ? fallback : translated;
 }
 
-export function createProvidersExperimentalModel(
+export function createProviderOperationsModel(
   summary: AppSettingsSummary,
   collections: ProviderCollections,
-): ProvidersExperimentalModel {
+): ProviderOperationsModel {
   return {
     nativeFirst: summary.settings.nativeFirst,
     systemProviders: collections.systemProviders,
@@ -394,10 +394,10 @@ export function createProvidersExperimentalModel(
   };
 }
 
-export function createCacheExperimentalModel(
+export function createCacheRuntimeModel(
   summary: AppSettingsSummary,
   startupBehaviorOptions: SearchableSelectOption[],
-): CacheExperimentalModel {
+): CacheRuntimeModel {
   const wasmNmtConfig = getTranslationProviderConfig(
     summary.settings.translationProvider,
     "wasm-nmt",

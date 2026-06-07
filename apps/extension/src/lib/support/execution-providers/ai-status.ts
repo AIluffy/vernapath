@@ -2,7 +2,7 @@ import type { AiProviderState } from "~/lib/domains/ai/types";
 import type { ExecutionProviderStatus } from "./types";
 import { inferExecutionProviderDefinition, type ExecutionProviderDefinition } from "./definitions";
 
-export function createExecutionProviderStatus(
+function createExecutionProviderStatus(
   definition: Pick<ExecutionProviderDefinition, "kind" | "meta">,
   input: {
     state: ExecutionProviderStatus["state"];

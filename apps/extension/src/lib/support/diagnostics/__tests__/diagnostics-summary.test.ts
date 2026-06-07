@@ -7,16 +7,16 @@ function createProviderSummary(overrides: Partial<ProviderSummary> = {}): Provid
   return {
     id: "gateway",
     kind: "provider",
-    role: "Remote gateway fallback",
-    name: "AI Gateway",
+    role: "Hosted LLM fallback",
+    name: "Hosted LLM routing",
     state: "unavailable",
-    description: "Remote gateway fallback.",
+    description: "Hosted LLM fallback.",
     detail:
-      "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.",
+      "Remote fallback. Page text may leave your device. Add a hosted model endpoint and model before enabling this provider.",
     supportingDetail: "Transport http-api. Base URL missing. Model missing.",
-    readinessSentence: "AI Gateway is setup required before it can join fallback routing.",
+    readinessSentence: "Hosted LLM routing is setup required before it can join fallback routing.",
     actionLabel: "Configure provider",
-    nextAction: "Add a gateway/base URL and model, then enable the provider.",
+    nextAction: "Add a hosted model endpoint and model, then enable the provider.",
     providerClass: "Gateway",
     supported: true,
     pairSupported: true,
@@ -47,10 +47,11 @@ function createProviderSummary(overrides: Partial<ProviderSummary> = {}): Provid
 
 function createRouteSummary(overrides: Partial<RouteTraceSummary> = {}): RouteTraceSummary {
   return {
-    latestRoute: "AI Gateway won the latest route because it was the only ready provider.",
-    mainExplanation: "AI Gateway won the latest route because it was the only ready provider.",
-    selectedProvider: "AI Gateway",
-    selectionReason: "AI Gateway stayed eligible after local providers were skipped.",
+    latestRoute: "Hosted LLM routing won the latest route because it was the only ready provider.",
+    mainExplanation:
+      "Hosted LLM routing won the latest route because it was the only ready provider.",
+    selectedProvider: "Hosted LLM routing",
+    selectionReason: "Hosted LLM routing stayed eligible after local providers were skipped.",
     failureReason: "WebLLM was unsupported here.",
     primaryFailureReason: "WebLLM was unsupported here.",
     supportingDetail: "Transport http-api. Model gpt-4.1-mini.",
@@ -87,14 +88,15 @@ describe("runtime diagnostics summary", () => {
 
     expect(diagnostics.providerSummary).toEqual([
       expect.objectContaining({
-        readinessSentence: "AI Gateway is setup required before it can join fallback routing.",
-        nextAction: "Add a gateway/base URL and model, then enable the provider.",
+        readinessSentence:
+          "Hosted LLM routing is setup required before it can join fallback routing.",
+        nextAction: "Add a hosted model endpoint and model, then enable the provider.",
         providerClass: "Gateway",
         supportingDetail: "Transport http-api. Base URL missing. Model missing.",
       }),
     ]);
-    expect(diagnostics.runtimeSummary.latestRoute).toContain("AI Gateway");
-    expect(diagnostics.runtimeSummary.selectedProvider).toBe("AI Gateway");
+    expect(diagnostics.runtimeSummary.latestRoute).toContain("Hosted LLM routing");
+    expect(diagnostics.runtimeSummary.selectedProvider).toBe("Hosted LLM routing");
     expect(diagnostics.runtimeSummary.primaryFailureReason).toBe("WebLLM was unsupported here.");
     expect(diagnostics.runtimeSummary.failureReason).toBe("WebLLM was unsupported here.");
   });

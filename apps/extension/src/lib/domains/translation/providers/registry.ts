@@ -52,7 +52,7 @@ export function isManagedAiTranslationProviderId(providerId: TranslationProvider
   return provider ? hasExecutionCapability(provider, "generate-text") : false;
 }
 
-export function normalizeRegisteredTranslationProviderId(
+function normalizeRegisteredTranslationProviderId(
   providerId: string | undefined | null,
 ): TranslationProviderId | undefined {
   const normalizedProviderId = normalizeExecutionProviderId(providerId);

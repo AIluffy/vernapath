@@ -67,7 +67,7 @@ export async function resetTranslationCacheOnly(): Promise<void> {
   await resetMetrics();
 }
 
-export async function resetCaches(): Promise<void> {
+async function resetCaches(): Promise<void> {
   await resetCapabilityCache();
   await clearRecipeCache();
   await clearTranslationCache();

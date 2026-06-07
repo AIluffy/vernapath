@@ -13,7 +13,7 @@ describe("provider detail gateway policy", () => {
   it("does not render the gateway policy module inside provider details", () => {
     expect(providerDetailSource).not.toContain('value="gateway-policy"');
     expect(providerDetailSource).not.toContain("Gateway policy");
-    expect(providerDetailSource).not.toContain("AiGatewaySettingsSection");
+    expect(providerDetailSource).not.toContain("Hosted LLM routing");
   });
 
   it("does not pass gateway policy props through the provider workspace", () => {

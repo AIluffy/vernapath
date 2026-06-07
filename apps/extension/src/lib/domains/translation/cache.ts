@@ -273,16 +273,3 @@ export async function clearTranslationCache(): Promise<void> {
   translationCacheHydrated = true;
   await setStoredTranslationCache({});
 }
-
-export async function clearTranslationCacheScope(url: string): Promise<void> {
-  await hydrateTranslationCache();
-
-  const scope = createScope(url);
-  for (const [key, entry] of translationCache.entries()) {
-    if (entry.scope === scope) {
-      translationCache.delete(key);
-    }
-  }
-
-  await persistTranslationCache();
-}

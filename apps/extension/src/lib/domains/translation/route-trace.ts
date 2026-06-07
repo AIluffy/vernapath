@@ -27,7 +27,7 @@ function toFriendlyProviderLabel(providerId: string | undefined): string | undef
   const knownLabels: Record<string, string> = {
     "native-site-switch": "Native Site Switch",
     "browser-built-in-translation": "Browser Built-in Translation",
-    gateway: "AI Gateway",
+    gateway: "Hosted LLM routing",
     lmstudio: "LM Studio",
     webllm: "WebLLM",
     "wasm-nmt": "WASM NMT",

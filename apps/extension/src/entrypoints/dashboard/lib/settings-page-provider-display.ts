@@ -8,7 +8,7 @@ import { getRuntimeStatusLabel, getRuntimeStatusTone, type StatusTone } from "./
 
 export type ProviderEngineCategory = "local" | "cloud";
 export type ProviderDisplayFilter = "all" | "local" | "cloud" | "llm";
-export type ProviderDisplayStateKind =
+type ProviderDisplayStateKind =
   | "current_default"
   | "enabled"
   | "enableable"
@@ -25,7 +25,7 @@ export type ProviderDisplayPrimaryAction =
   | "download-model"
   | "view-reason"
   | null;
-export type ProviderDisplaySecondaryAction = "configure" | null;
+type ProviderDisplaySecondaryAction = "configure" | null;
 
 export interface ProviderDisplayState {
   kind: ProviderDisplayStateKind;
@@ -373,19 +373,6 @@ export function matchesProviderFilter(input: {
     translationProvider?.id === "webllm" ||
     Boolean(input.item?.aiProvider)
   );
-}
-
-export function getProviderConnectionLabel(
-  item: ProviderWorkspaceConfigItemModel,
-  i18n: DashboardTranslator,
-): string {
-  return item.connect.hasCredential
-    ? i18n.t("provider.connection.configured")
-    : i18n.t("status.notConfigured");
-}
-
-export function getProviderConnectionTone(item: ProviderWorkspaceConfigItemModel): StatusTone {
-  return item.connect.hasCredential ? "success" : "warning";
 }
 
 export function getProviderEnabledLabel(

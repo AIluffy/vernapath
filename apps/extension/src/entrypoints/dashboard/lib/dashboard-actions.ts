@@ -1,17 +1,6 @@
-import { removeCachedCapability } from "~/lib/domains/language/capability-cache";
-import { invalidateRecipe } from "~/lib/domains/language/recipe-cache";
-import type { LanguageResolvePayload } from "~/lib/platform/messaging/protocol";
-import { sendTabMessage } from "~/lib/platform/messaging/rpc";
 import { switchLanguageForTab } from "~/lib/platform/messaging/tab-language-runtime";
 import { getLiveDashboardTargetTab } from "~/lib/platform/runtime/dashboard-target";
-import { updateTabSessionState } from "~/lib/platform/runtime/session-state";
 import { dismissDashboardNotice as persistDismissedDashboardNotice } from "~/lib/platform/storage/state";
-import {
-  createRecipeSiteHost,
-  disableRecipeForHost,
-  enableRecipeForHost,
-} from "~/lib/domains/settings/store";
-import { clearTranslationCacheScope } from "~/lib/domains/translation/cache";
 import {
   buildNoticeScope,
   getDashboardSummary,
@@ -51,74 +40,6 @@ export async function rerunNativeSwitchTest(): Promise<DashboardSummary> {
   }
 
   return runQuickLanguageAction(targetCode);
-}
-
-export async function clearCurrentPageCaches(): Promise<DashboardSummary> {
-  const target = await getLiveDashboardTargetTab();
-  const url = target?.liveTab?.url ?? target?.stored.url;
-  if (!target?.stored || !url) {
-    return getDashboardSummary();
-  }
-
-  await Promise.all([
-    removeCachedCapability(url),
-    invalidateRecipe(url),
-    clearTranslationCacheScope(url),
-    updateTabSessionState(target.stored.tabId, {
-      url,
-      title: target.liveTab?.title ?? target.stored.title,
-      lastCapability: undefined,
-      lastCapabilityAt: undefined,
-    }),
-  ]);
-
-  return getDashboardSummary({ forceFresh: true });
-}
-
-export async function disableRecipeForSite(): Promise<DashboardSummary> {
-  const target = await getLiveDashboardTargetTab();
-  const url = target?.liveTab?.url ?? target?.stored.url;
-  const host = url ? createRecipeSiteHost(url) : null;
-
-  if (!url || !host) {
-    return getDashboardSummary();
-  }
-
-  await disableRecipeForHost(host);
-  await invalidateRecipe(url);
-  await removeCachedCapability(url);
-
-  return getDashboardSummary({ forceFresh: true });
-}
-
-export async function promoteCurrentRecipe(): Promise<DashboardSummary> {
-  const target = await getLiveDashboardTargetTab();
-  const url = target?.liveTab?.url ?? target?.stored.url;
-  const host = url ? createRecipeSiteHost(url) : null;
-  if (!target?.stored || !target.liveTab?.id || !url) {
-    return getDashboardSummary();
-  }
-
-  if (host) {
-    await enableRecipeForHost(host);
-  }
-
-  const response = await sendTabMessage(target.liveTab.id, {
-    type: "recipe.promote.local",
-  });
-  if (!response.ok) {
-    throw new Error(response.error);
-  }
-
-  const data = response.data as LanguageResolvePayload;
-  await updateTabSessionState(target.liveTab.id, {
-    url,
-    title: target.liveTab.title ?? target.stored.title,
-    lastCapability: data.capability,
-    lastCapabilityAt: new Date().toISOString(),
-  });
-
-  return getDashboardSummary({ forceFresh: true });
 }
 
 export async function dismissDashboardNotice(noticeId: string): Promise<DashboardSummary> {

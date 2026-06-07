@@ -5,11 +5,7 @@ import {
   isWebLlmTranslationModelSizeAllowed,
 } from "./webllm-model-filters";
 
-export {
-  MAX_WEBLLM_TRANSLATION_MODEL_VRAM_MB,
-  isWebLlmTranslationModelId,
-  isWebLlmTranslationModelSizeAllowed,
-} from "./webllm-model-filters";
+export { isWebLlmTranslationModelId } from "./webllm-model-filters";
 
 export interface WebLlmModelOption {
   value: string;

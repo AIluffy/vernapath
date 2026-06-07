@@ -1,11 +1,5 @@
 import { reportSuppressedError } from "~/lib/support/shared/errors";
-import { dedupe } from "~/utils";
-import {
-  createDirectSettingSetter,
-  getSettings,
-  updateSettings,
-  type SettingsState,
-} from "~/lib/domains/settings/store-core";
+import { createDirectSettingSetter, type SettingsState } from "~/lib/domains/settings/store-core";
 
 export const setDefaultTargetLanguage = createDirectSettingSetter("defaultTargetLanguage");
 
@@ -36,30 +30,6 @@ export function isRecipeSiteDisabled(
 ): boolean {
   const host = createRecipeSiteHost(url);
   return Boolean(host && settings.disabledRecipeHosts.includes(host));
-}
-
-async function setDisabledRecipeHosts(disabledRecipeHosts: string[]): Promise<SettingsState> {
-  return updateSettings({
-    disabledRecipeHosts: dedupe(disabledRecipeHosts.filter(Boolean)),
-  });
-}
-
-export async function disableRecipeForHost(host: string): Promise<SettingsState> {
-  const settings = await getSettings();
-  if (!host || settings.disabledRecipeHosts.includes(host)) {
-    return settings;
-  }
-
-  return setDisabledRecipeHosts([...settings.disabledRecipeHosts, host]);
-}
-
-export async function enableRecipeForHost(host: string): Promise<SettingsState> {
-  const settings = await getSettings();
-  if (!host) {
-    return settings;
-  }
-
-  return setDisabledRecipeHosts(settings.disabledRecipeHosts.filter((value) => value !== host));
 }
 
 export const setDebug = createDirectSettingSetter("debug");

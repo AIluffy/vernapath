@@ -86,7 +86,7 @@ export function createProvidersSettingsActionGroup({
     onAiProviderEnabledChange: bindAction<Parameters<typeof actions.saveAiProviderEnabledValue>>(
       (providerId) => `${providerId} availability`,
       actions.saveAiProviderEnabledValue,
-      (providerId) => `${providerId} gateway availability updated.`,
+      (providerId) => `${providerId} AI routing availability updated.`,
     ),
     onAiCustomProviderChange: bindAction<Parameters<typeof actions.saveAiCustomProviderValue>>(
       (config) => `Custom provider ${config.providerId}`,

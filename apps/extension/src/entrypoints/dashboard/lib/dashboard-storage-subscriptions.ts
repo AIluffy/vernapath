@@ -19,7 +19,7 @@ function isSettingsUpdate(value: unknown): value is AppShellSettingsUpdate {
   return Boolean(value && typeof value === "object");
 }
 
-export function getRuntimeStateFingerprint(value: unknown): string {
+function getRuntimeStateFingerprint(value: unknown): string {
   if (!value || typeof value !== "object") {
     return "";
   }

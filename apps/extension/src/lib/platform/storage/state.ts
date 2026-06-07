@@ -128,10 +128,6 @@ export async function updateExtensionState(
   return updateExtensionStateDirect(patch);
 }
 
-export async function setLightweightMode(lightweightMode: boolean): Promise<ExtensionState> {
-  return updateExtensionState({ lightweightMode });
-}
-
 export async function storeRecentProviderSummary(
   recentProviderSummary: RecentProviderSummary,
 ): Promise<ExtensionState> {

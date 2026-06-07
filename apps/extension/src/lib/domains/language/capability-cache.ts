@@ -105,7 +105,7 @@ export function getCachedCapability(url: string): SiteLanguageCapability | null 
   return entry.capability;
 }
 
-export async function hydrateCapabilityCache(url: string): Promise<void> {
+async function hydrateCapabilityCache(url: string): Promise<void> {
   const cacheKey = createCapabilityCacheKey(url);
   if (!cacheKey || capabilityCache.has(cacheKey)) {
     return;

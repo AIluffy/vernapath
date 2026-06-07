@@ -106,14 +106,14 @@
     {:else if controller.activeSection === "engines"}
       <ProviderWorkspaceSection
         value={controller.pageModel.providerWorkspace}
-        customProviders={controller.pageModel.providersExperimental.customProviders}
+        customProviders={controller.pageModel.providerOperations.customProviders}
         actions={controller.settingsActions.providerWorkspace}
         busy={controller.busyAction.startsWith("WebLLM") || controller.busyAction.startsWith("WASM")}
         {i18n}
       />
     {:else if controller.activeSection === "cache-runtime"}
       <CacheSection
-        value={controller.pageModel.cacheExperimental}
+        value={controller.pageModel.cacheRuntime}
         {i18n}
         {...controller.settingsActions.cache}
       />

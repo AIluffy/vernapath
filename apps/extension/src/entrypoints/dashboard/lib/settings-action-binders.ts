@@ -1,6 +1,6 @@
 import type { AppSettingsSummary } from "./app-settings-summary";
 
-export type SettingsActionResult = boolean | void;
+type SettingsActionResult = boolean | void;
 
 export type RunSettingsAction = (
   label: string,
@@ -8,24 +8,20 @@ export type RunSettingsAction = (
   successMessage?: string,
 ) => SettingsActionResult | Promise<SettingsActionResult>;
 
-export type ActionText<TArgs extends unknown[]> = string | ((...args: TArgs) => string);
-export type SummaryAction<TArgs extends unknown[]> = (
-  ...args: TArgs
-) => Promise<AppSettingsSummary>;
-export type SettingsActionHandler<TArgs extends unknown[]> = (
-  ...args: TArgs
-) => void | Promise<void>;
-export type ResultSettingsActionHandler<TArgs extends unknown[]> = (
+type ActionText<TArgs extends unknown[]> = string | ((...args: TArgs) => string);
+type SummaryAction<TArgs extends unknown[]> = (...args: TArgs) => Promise<AppSettingsSummary>;
+type SettingsActionHandler<TArgs extends unknown[]> = (...args: TArgs) => void | Promise<void>;
+type ResultSettingsActionHandler<TArgs extends unknown[]> = (
   ...args: TArgs
 ) => SettingsActionResult | Promise<SettingsActionResult>;
 
-export type BindSettingsAction = <TArgs extends unknown[]>(
+type BindSettingsAction = <TArgs extends unknown[]>(
   label: ActionText<TArgs>,
   action: SummaryAction<TArgs>,
   successMessage?: ActionText<TArgs>,
 ) => SettingsActionHandler<TArgs>;
 
-export type BindResultSettingsAction = <TArgs extends unknown[]>(
+type BindResultSettingsAction = <TArgs extends unknown[]>(
   label: ActionText<TArgs>,
   action: SummaryAction<TArgs>,
   successMessage?: ActionText<TArgs>,

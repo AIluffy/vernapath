@@ -17,7 +17,7 @@ import { getTranslationProviderDefinition } from "~/lib/domains/translation/prov
 import type { TranslationProviderConfigField } from "~/lib/domains/translation/provider-config-schema";
 import type { TranslationProgress } from "~/lib/domains/translation/types";
 
-export type ProductionLanguageActionState =
+type ProductionLanguageActionState =
   | "checking"
   | "native-switch-ready"
   | "local-translation-ready"

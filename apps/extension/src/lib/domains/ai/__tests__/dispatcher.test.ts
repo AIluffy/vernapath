@@ -136,8 +136,8 @@ describe("ai dispatcher", () => {
       status: {
         id: "gateway",
         kind: "remote-service",
-        label: "AI Gateway",
-        description: "Remote gateway provider.",
+        label: "Hosted LLM routing",
+        description: "Hosted model routing provider.",
         transport: "http-api",
         state: "ready",
         available: true,

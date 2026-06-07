@@ -2,7 +2,7 @@ import type { DashboardTranslator } from "./dashboard-i18n";
 
 export type StatusTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
-export type UiStatusKind =
+type UiStatusKind =
   | "ready"
   | "not_ready"
   | "disabled"
@@ -14,7 +14,7 @@ export type UiStatusKind =
   | "not_downloaded"
   | "loading";
 
-export interface StatusPresentation {
+interface StatusPresentation {
   kind: UiStatusKind;
   label: string;
   tone: StatusTone;
@@ -92,7 +92,7 @@ function normalizeStatusValue(status: string | null | undefined): string {
     .toLowerCase();
 }
 
-export function getStatusKind(status: string | null | undefined): UiStatusKind {
+function getStatusKind(status: string | null | undefined): UiStatusKind {
   const normalized = normalizeStatusValue(status);
   if (!normalized) {
     return "not_ready";
@@ -101,7 +101,7 @@ export function getStatusKind(status: string | null | undefined): UiStatusKind {
   return STATUS_ALIASES[normalized] ?? "not_ready";
 }
 
-export function getStatusPresentation(
+function getStatusPresentation(
   status: string | null | undefined,
   i18n: DashboardTranslator,
 ): StatusPresentation {

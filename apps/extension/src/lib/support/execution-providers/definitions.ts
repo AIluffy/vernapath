@@ -31,7 +31,7 @@ const PROVIDER_CAPABILITY_USE_HTTP_API_WITH_BASE_URL = "useHttpApiWithBaseUrl";
 const ANYLANG_PROVIDER_FAMILY = "anylang";
 
 type ExecutionProviderFamily = string;
-export type ExecutionProviderExecutionHost = "background" | "offscreen";
+type ExecutionProviderExecutionHost = "background" | "offscreen";
 export type ExecutionProviderGroupId = "local-llm" | "offline" | "remote-api" | "remote-llm";
 
 export interface ExecutionProviderPresentation {
@@ -41,7 +41,7 @@ export interface ExecutionProviderPresentation {
   sortOrder: number;
 }
 
-export interface ExecutionProviderDefinitionDefaultConfig {
+interface ExecutionProviderDefinitionDefaultConfig {
   enabled?: boolean;
   transport?: TranslationTransport;
   supportedTransports?: readonly TranslationTransport[];
@@ -110,7 +110,7 @@ export const EXECUTION_PROVIDER_GROUPS: Record<
   "remote-llm": {
     groupId: "remote-llm",
     groupLabel: "Remote LLM",
-    groupDescription: "Hosted LLM gateway providers configured by endpoint and model.",
+    groupDescription: "Hosted LLM providers configured by endpoint and model.",
     sortOrder: 40,
   },
 };
@@ -548,22 +548,22 @@ const BUILTIN_EXECUTION_PROVIDER_DEFINITIONS: Record<string, ExecutionProviderDe
     kind: "remote-service",
     meta: {
       id: "gateway",
-      label: "AI Gateway",
+      label: "Hosted LLM routing",
       description:
-        "Remote AI gateway provider for explicitly configured hosted models over http-api transport.",
+        "Hosted model routing for explicitly configured OpenAI-compatible endpoints over http-api transport.",
       transport: "http-api",
       recommendedTransport: "http-api",
       setupRequirements: [
         {
           id: "gateway-base-url",
-          label: "Gateway base URL",
+          label: "Hosted model base URL",
           description:
-            "Provide the compatible gateway base URL that will receive remote model requests.",
+            "Provide the compatible hosted model base URL that will receive remote model requests.",
         },
         {
           id: "gateway-model",
-          label: "Gateway model",
-          description: "Enter the hosted gateway model id to use for fallback translation.",
+          label: "Hosted model",
+          description: "Enter the hosted model id to use for fallback translation.",
         },
       ],
       capabilities: {
@@ -586,8 +586,8 @@ const BUILTIN_EXECUTION_PROVIDER_DEFINITIONS: Record<string, ExecutionProviderDe
     },
     configSchema: [TRANSPORT_CONFIG_FIELD, BASE_URL_CONFIG_FIELD, MODEL_CONFIG_FIELD],
     summary: {
-      role: "Remote gateway fallback",
-      providerClass: "Gateway",
+      role: "Hosted LLM fallback",
+      providerClass: "Hosted LLM",
       level: 3,
     },
     presentation: createProviderPresentation("remote-llm", 10),

@@ -16,7 +16,6 @@ import {
   inferExecutionProviderDefinition,
   listBuiltinExecutionProviderDefinitions,
   type ExecutionProviderDefinition,
-  type ExecutionProviderDefinitionDefaultConfig,
   type ExecutionProviderGroupId,
   type ExecutionProviderPresentation,
 } from "~/lib/support/execution-providers/definitions";
@@ -31,7 +30,6 @@ export {
 
 export type TranslationProviderGroupId = ExecutionProviderGroupId;
 export type TranslationProviderPresentation = ExecutionProviderPresentation;
-export type TranslationProviderDefinitionDefaultConfig = ExecutionProviderDefinitionDefaultConfig;
 
 export type TranslationProviderDefinition = Omit<
   ExecutionProviderDefinition,

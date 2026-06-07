@@ -157,7 +157,7 @@ export function createProviderWorkspaceSettingsActionGroup({
     >(
       (providerId) => `${providerId} availability`,
       actions.saveAiProviderEnabledValue,
-      (providerId) => `${providerId} gateway availability updated.`,
+      (providerId) => `${providerId} AI routing availability updated.`,
     ),
     onAiCustomProviderChange: bindResultAction<
       Parameters<typeof actions.saveAiCustomProviderValue>

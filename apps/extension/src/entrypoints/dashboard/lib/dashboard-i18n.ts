@@ -1,7 +1,7 @@
 import { getLocaleNativeLabel } from "~/lib/domains/language/normalization/locale-matcher";
 import { normalizeLocaleCode } from "~/lib/domains/language/normalization/locale-normalizer";
 
-export const DASHBOARD_LOCALES = ["en", "zh-CN", "ja", "ko", "fr", "de", "es"] as const;
+const DASHBOARD_LOCALES = ["en", "zh-CN", "ja", "ko", "fr", "de", "es"] as const;
 
 export type DashboardLocale = (typeof DASHBOARD_LOCALES)[number];
 
@@ -601,13 +601,13 @@ const EN_MESSAGES = {
   "settings.provider.wasmPair": "Language pair",
   "settings.provider.allow.title": "Allow provider",
   "settings.provider.allow.description":
-    "Updates the gateway allow and deny lists without touching credentials.",
+    "Updates the AI routing allow and deny lists without touching credentials.",
   "settings.provider.label.title": "Label",
   "settings.provider.label.description":
     "Display label for this custom OpenAI-compatible provider.",
   "settings.provider.baseUrl.title": "Base URL",
   "settings.provider.baseUrl.description":
-    "Provider endpoint used by gateway execution and health checks.",
+    "Provider endpoint used by hosted model routing and health checks.",
   "settings.provider.apiKey.title": "API key",
   "settings.provider.apiKey.description":
     "Secrets are stored separately from provider config. Enter a new key to replace the current one.",
@@ -651,7 +651,7 @@ const EN_MESSAGES = {
   "settings.provider.connect.ai.description.oauth":
     "{label} can connect with OpenAI OAuth or a provider-specific API key.",
   "settings.provider.connect.ai.description":
-    "{label} uses a provider-specific API key for model gateway requests.",
+    "{label} uses a provider-specific API key for hosted model requests.",
   "settings.provider.connect.openAi": "Continue with OpenAI",
   "settings.provider.connect.continue": "Continue",
   "settings.provider.connect.translation.description":
@@ -675,7 +675,7 @@ const EN_MESSAGES = {
     "Hosted translation APIs and curated translation services.",
   "settings.provider.group.remoteLlm.label": "Remote LLM",
   "settings.provider.group.remoteLlm.description":
-    "Hosted LLM gateway providers configured by endpoint and model.",
+    "Hosted LLM providers configured by endpoint and model.",
 
   "settings.option.theme.system": "System",
   "settings.option.theme.light": "Light",
@@ -1280,11 +1280,11 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.selectPlaceholder": "选择 {label}",
   "settings.provider.wasmPair": "语言对",
   "settings.provider.allow.title": "允许提供方",
-  "settings.provider.allow.description": "更新网关允许和拒绝列表，不触碰凭据。",
+  "settings.provider.allow.description": "更新 AI 路由允许和拒绝列表，不触碰凭据。",
   "settings.provider.label.title": "标签",
   "settings.provider.label.description": "此自定义 OpenAI 兼容提供方的显示标签。",
   "settings.provider.baseUrl.title": "Base URL",
-  "settings.provider.baseUrl.description": "网关执行和健康检查使用的提供方端点。",
+  "settings.provider.baseUrl.description": "托管模型路由和健康检查使用的提供方端点。",
   "settings.provider.apiKey.title": "API 密钥",
   "settings.provider.apiKey.description": "密钥与提供方配置分开保存。输入新密钥会替换当前密钥。",
   "settings.provider.apiKey.enter": "输入 API 密钥",
@@ -1323,7 +1323,7 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.connect.localServer.primary": "检查本地服务",
   "settings.provider.connect.ai.description.oauth":
     "{label} 可通过 OpenAI OAuth 或提供方专用 API 密钥连接。",
-  "settings.provider.connect.ai.description": "{label} 使用提供方专用 API 密钥处理模型网关请求。",
+  "settings.provider.connect.ai.description": "{label} 使用提供方专用 API 密钥处理托管模型请求。",
   "settings.provider.connect.openAi": "继续使用 OpenAI",
   "settings.provider.connect.continue": "继续",
   "settings.provider.connect.translation.description":
@@ -1341,7 +1341,7 @@ const ZH_MESSAGES: DashboardMessages = {
   "settings.provider.group.remoteApi.label": "远程 API",
   "settings.provider.group.remoteApi.description": "托管翻译 API 和精选翻译服务。",
   "settings.provider.group.remoteLlm.label": "远程 LLM",
-  "settings.provider.group.remoteLlm.description": "按端点和模型配置的托管 LLM 网关提供方。",
+  "settings.provider.group.remoteLlm.description": "按端点和模型配置的托管 LLM 提供方。",
   "settings.option.theme.system": "跟随系统",
   "settings.option.theme.light": "浅色",
   "settings.option.theme.dark": "深色",

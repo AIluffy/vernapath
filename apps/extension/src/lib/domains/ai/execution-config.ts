@@ -131,7 +131,7 @@ export async function resolveExecutionConfig(
 
 function getSyntheticProviderLabel(providerId: string): string {
   if (providerId === "gateway") {
-    return "AI Gateway";
+    return "Hosted LLM routing";
   }
 
   if (providerId === "lmstudio") {

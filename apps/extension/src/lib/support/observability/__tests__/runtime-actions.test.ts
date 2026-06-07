@@ -1,26 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  clearRuntimeModeOverride: vi.fn(),
   getRuntimeSummary: vi.fn(),
   getProviderRuntimeStatus: vi.fn(),
   initializeProviderRuntime: vi.fn(),
   pickSummary: vi.fn(),
   getTranslationSettings: vi.fn(),
-  resetRuntimeModeState: vi.fn(),
-  setDefaultTargetLanguage: vi.fn(),
-  setLightweightMode: vi.fn(),
-  setNativeFirst: vi.fn(),
-  setPerformanceTracingEnabled: vi.fn(),
-  setProviderBaseUrl: vi.fn(),
-  setProviderEnabled: vi.fn(),
   setProviderModel: vi.fn(),
-  setTranslationProviderConfigField: vi.fn(),
-  setRecipeCacheEnabled: vi.fn(),
-  setRecipeCacheTtlHours: vi.fn(),
-  setRuntimeMode: vi.fn(),
   setActiveTranslationProvider: vi.fn(),
-  setStartupMode: vi.fn(),
   getProviderSettingsEntry: vi.fn(),
 }));
 
@@ -35,51 +22,19 @@ vi.mock("~/lib/platform/browser/language-switcher-tab", () => ({
   focusActiveTabForLanguageSwitcher: vi.fn(),
 }));
 
-vi.mock("~/lib/platform/runtime/mode-manager", () => ({
-  clearRuntimeModeOverride: mocks.clearRuntimeModeOverride,
-  resetRuntimeModeState: mocks.resetRuntimeModeState,
-  setRuntimeMode: mocks.setRuntimeMode,
-}));
-
 vi.mock("~/lib/platform/runtime/reset-manager", () => ({
   resetAllSettings: vi.fn(),
-  resetCaches: vi.fn(),
   resetCapabilityCache: vi.fn(),
   resetProviderStates: vi.fn(),
   resetRecipeCacheOnly: vi.fn(),
   resetTranslationCacheOnly: vi.fn(),
 }));
 
-vi.mock("~/lib/domains/settings/store", () => ({
-  setAllowRecipeAutoPromote: vi.fn(),
-  setCacheEnabled: vi.fn(),
-  setDebug: vi.fn(),
-  setDefaultTargetLanguage: mocks.setDefaultTargetLanguage,
-  setDiagnosticsEnabled: vi.fn(),
-  setLlmRecipeAssistEnabled: vi.fn(),
-  setMaxCacheEntries: vi.fn(),
-  setMaxRecentLogs: vi.fn(),
-  setMinConfidenceForSkippingLlm: vi.fn(),
-  setNativeFirst: mocks.setNativeFirst,
-  setPerformanceTracingEnabled: mocks.setPerformanceTracingEnabled,
-  setRecipeCacheEnabled: mocks.setRecipeCacheEnabled,
-  setRecipeCacheTtlHours: mocks.setRecipeCacheTtlHours,
-  setStartupMode: mocks.setStartupMode,
-  setTranslationCacheEnabled: vi.fn(),
-}));
-
 vi.mock("~/lib/domains/translation/settings-store", () => ({
   getProviderSettingsEntry: mocks.getProviderSettingsEntry,
   getTranslationSettings: mocks.getTranslationSettings,
-  setTranslationProviderConfigField: mocks.setTranslationProviderConfigField,
-  setProviderBaseUrl: mocks.setProviderBaseUrl,
-  setProviderEnabled: mocks.setProviderEnabled,
   setProviderModel: mocks.setProviderModel,
   setActiveTranslationProvider: mocks.setActiveTranslationProvider,
-}));
-
-vi.mock("~/lib/platform/storage/state", () => ({
-  setLightweightMode: mocks.setLightweightMode,
 }));
 
 vi.mock("~/lib/support/observability/runtime-summary", () => ({

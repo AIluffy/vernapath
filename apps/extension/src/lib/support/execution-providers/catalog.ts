@@ -1,16 +1,13 @@
 import type { TranslationProvider } from "~/lib/domains/translation-runtime/index.js";
-import type { AiProvider } from "~/lib/domains/ai/types";
 import { gatewayAiProvider } from "~/lib/domains/ai/providers/gateway";
 import { lmStudioAiProvider } from "~/lib/domains/ai/providers/lmstudio";
 import { deeplTranslationProvider } from "~/lib/domains/translation/providers/anylang/deepl";
 import { FREE_ANYLANG_TRANSLATION_PROVIDERS } from "~/lib/domains/translation/providers/anylang/free";
 import { libretranslateTranslationProvider } from "~/lib/domains/translation/providers/anylang/libretranslate";
 import { microsoftTranslationProvider } from "~/lib/domains/translation/providers/anylang/microsoft";
-import type { ExecutionProvider, ExecutionProviderContext, ExecutionProviderStatus } from "./types";
-import { toExecutionProviderStatusFromAiState } from "./ai-status";
+import type { ExecutionProvider, ExecutionProviderStatus } from "./types";
+import { createAiProviderExecutionAdapter } from "./ai-provider-execution-adapter";
 import { getExecutionProviderDefinition, type ExecutionProviderDefinition } from "./definitions";
-
-type LegacyAiProvider = AiProvider;
 
 type OllamaProviderModule = typeof import("~/lib/domains/ai/providers/ollama");
 type WasmNmtProviderModule = typeof import("~/lib/domains/translation/providers/wasm-nmt");
@@ -20,7 +17,7 @@ let ollamaProviderModulePromise: Promise<OllamaProviderModule> | undefined;
 let wasmNmtProviderModulePromise: Promise<WasmNmtProviderModule> | undefined;
 let webLlmProviderModulePromise: Promise<WebLlmProviderModule> | undefined;
 
-async function loadOllamaAiProvider(): Promise<LegacyAiProvider> {
+async function loadOllamaAiProvider() {
   ollamaProviderModulePromise ??= import("~/lib/domains/ai/providers/ollama").catch(
     (error: unknown) => {
       ollamaProviderModulePromise = undefined;
@@ -42,7 +39,7 @@ async function loadWasmNmtTranslationProvider(): Promise<ExecutionProvider> {
   return wasmNmtTranslationProvider;
 }
 
-async function loadWebLlmAiProvider(): Promise<LegacyAiProvider> {
+async function loadWebLlmAiProvider() {
   webLlmProviderModulePromise ??= import("~/lib/domains/ai/providers/webllm").catch(
     (error: unknown) => {
       webLlmProviderModulePromise = undefined;
@@ -75,138 +72,6 @@ function mergeExecutionProviderStatusDefinition(
     setupRequirements: status.setupRequirements ?? definition.meta.setupRequirements,
     supportedLanguagePairs: status.supportedLanguagePairs ?? definition.meta.supportedLanguagePairs,
     capabilities: status.capabilities ?? definition.meta.capabilities,
-  };
-}
-
-function createAiExecutionProvider(
-  providerId: string,
-  loadProvider: () => Promise<LegacyAiProvider>,
-): ExecutionProvider {
-  const definition = requireExecutionProviderDefinition(providerId);
-
-  return {
-    id: definition.id,
-    kind: definition.kind,
-    meta: definition.meta,
-    executionCapabilities: definition.executionCapabilities,
-    async getStatus(context?: ExecutionProviderContext) {
-      const legacyProvider = await loadProvider();
-      return toExecutionProviderStatusFromAiState(
-        await legacyProvider.getStatus({
-          model: context?.model,
-          baseUrl: context?.baseUrl,
-          contextWindow: context?.contextWindow,
-          transport: context?.transport,
-          currentHost: context?.currentHost,
-        }),
-      );
-    },
-    async initialize(context?: ExecutionProviderContext) {
-      const legacyProvider = await loadProvider();
-      if (legacyProvider.runTask) {
-        return toExecutionProviderStatusFromAiState(
-          await legacyProvider.runTask({
-            task: "provider.initialize",
-            model: context?.model,
-            baseUrl: context?.baseUrl,
-            contextWindow: context?.contextWindow,
-            transport: context?.transport,
-            currentHost: context?.currentHost,
-          }),
-        );
-      }
-
-      await legacyProvider.ensureReady?.({
-        model: context?.model,
-        baseUrl: context?.baseUrl,
-        contextWindow: context?.contextWindow,
-        transport: context?.transport,
-        currentHost: context?.currentHost,
-      });
-      return this.getStatus(context);
-    },
-    async warmup(context?: ExecutionProviderContext) {
-      const legacyProvider = await loadProvider();
-      if (legacyProvider.runTask) {
-        return toExecutionProviderStatusFromAiState(
-          await legacyProvider.runTask({
-            task: "provider.warmup",
-            model: context?.model,
-            baseUrl: context?.baseUrl,
-            contextWindow: context?.contextWindow,
-            transport: context?.transport,
-            currentHost: context?.currentHost,
-          }),
-        );
-      }
-
-      await legacyProvider.ensureReady?.({
-        model: context?.model,
-        baseUrl: context?.baseUrl,
-        contextWindow: context?.contextWindow,
-        transport: context?.transport,
-        currentHost: context?.currentHost,
-      });
-      return this.getStatus(context);
-    },
-    async supportsPair() {
-      return {
-        supported: true,
-        reason: `${definition.meta.label} is treated as broadly capable when the provider is ready.`,
-      };
-    },
-    async translate(request, context) {
-      const legacyProvider = await loadProvider();
-      const result = await legacyProvider.translate({
-        sourceLang: request.sourceLanguage,
-        targetLang: request.targetLanguage,
-        text: request.text,
-        model: context?.model,
-        prompt: context?.prompt,
-        baseUrl: context?.baseUrl,
-        contextWindow: context?.contextWindow,
-        transport: context?.transport,
-        currentHost: context?.currentHost,
-        timeoutMs: context?.timeoutMs,
-      });
-
-      return result.text;
-    },
-    translateBatch: definition.executionCapabilities.includes("translate-batch")
-      ? async (request, context) => {
-          const legacyProvider = await loadProvider();
-          if (!legacyProvider.translateBatch) {
-            throw new Error(`${definition.meta.label} does not implement batch translation.`);
-          }
-
-          const result = await legacyProvider.translateBatch({
-            sourceLang: request.sourceLanguage,
-            targetLang: request.targetLanguage,
-            texts: request.texts,
-            model: context?.model,
-            prompt: context?.prompt,
-            baseUrl: context?.baseUrl,
-            contextWindow: context?.contextWindow,
-            transport: context?.transport,
-            currentHost: context?.currentHost,
-            timeoutMs: context?.timeoutMs,
-          });
-
-          return result.texts;
-        }
-      : undefined,
-    async generate(input, context) {
-      const legacyProvider = await loadProvider();
-      return legacyProvider.generate({
-        ...input,
-        model: input.model ?? context?.model,
-        baseUrl: input.baseUrl ?? context?.baseUrl,
-        contextWindow: input.contextWindow ?? context?.contextWindow,
-        transport: input.transport ?? context?.transport,
-        currentHost: input.currentHost ?? context?.currentHost,
-        timeoutMs: input.timeoutMs ?? context?.timeoutMs,
-      });
-    },
   };
 }
 
@@ -307,12 +172,12 @@ function createLazyTranslationExecutionProvider(
 }
 
 export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
-  createAiExecutionProvider("ollama", loadOllamaAiProvider),
+  createAiProviderExecutionAdapter("ollama", loadOllamaAiProvider),
   createLazyTranslationExecutionProvider(
     requireExecutionProviderDefinition("wasm-nmt"),
     loadWasmNmtTranslationProvider,
   ),
-  createAiExecutionProvider("webllm", loadWebLlmAiProvider),
+  createAiProviderExecutionAdapter("webllm", loadWebLlmAiProvider),
   ...FREE_ANYLANG_TRANSLATION_PROVIDERS.map((provider) =>
     createTranslationExecutionProvider(provider, requireExecutionProviderDefinition(provider.id)),
   ),
@@ -328,6 +193,6 @@ export const BUILTIN_EXECUTION_PROVIDERS: ExecutionProvider[] = [
     libretranslateTranslationProvider,
     requireExecutionProviderDefinition("libretranslate"),
   ),
-  createAiExecutionProvider("lmstudio", async () => lmStudioAiProvider),
-  createAiExecutionProvider("gateway", async () => gatewayAiProvider),
+  createAiProviderExecutionAdapter("lmstudio", async () => lmStudioAiProvider),
+  createAiProviderExecutionAdapter("gateway", async () => gatewayAiProvider),
 ];

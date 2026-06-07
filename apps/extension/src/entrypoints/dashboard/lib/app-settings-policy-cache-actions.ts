@@ -1,7 +1,6 @@
 import { DEFAULT_OLLAMA_BASE_URL } from "~/lib/domains/ai/providers/ollama";
 import {
   setAutoFallback,
-  setAutoVerify,
   setCacheEnabled,
   setDebug,
   setDetectionStrictness,
@@ -11,7 +10,6 @@ import {
   setLocaleNormalizationStrategy,
   setMaxCacheEntries,
   setMaxRecentLogs,
-  setMaxRetry,
   setMinConfidenceForSkippingLlm,
   setOllamaHealthCheckIntervalMinutes,
   setPerformanceTracingEnabled,
@@ -27,7 +25,6 @@ import {
   getProviderSettingsEntry,
   getTranslationSettings,
   setTranslationProviderConfigField,
-  setProviderBaseUrl,
   setProviderEnabled,
   setProviderModel,
 } from "~/lib/domains/translation/settings-store";
@@ -38,7 +35,6 @@ import {
   getCachedOllamaEndpointInspection,
   getLocalServerInspectionCacheTtlMs,
 } from "./app-settings-local-server-inspections";
-import { buildOllamaBaseUrl } from "./app-settings-parsers";
 import { refreshAfter } from "./app-settings-action-refresh";
 
 export async function saveQualityStrategyValue(
@@ -46,12 +42,6 @@ export async function saveQualityStrategyValue(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setQualityStrategy(qualityStrategy);
-  });
-}
-
-export async function saveMaxRetryCount(maxRetry: number): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setMaxRetry(maxRetry);
   });
 }
 
@@ -92,12 +82,6 @@ export async function saveMinConfidenceValue(
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setMinConfidenceForSkippingLlm(minConfidenceForSkippingLlm);
-  });
-}
-
-export async function saveAutoVerifyValue(autoVerify: boolean): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setAutoVerify(autoVerify);
   });
 }
 
@@ -202,21 +186,6 @@ export async function savePerformanceTracingEnabledValue(
 export async function saveMaxRecentLogsValue(maxRecentLogs: number): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setMaxRecentLogs(maxRecentLogs);
-  });
-}
-
-export async function saveOllamaProviderBaseUrlAndPort(
-  baseUrl: string,
-  port: string,
-): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setProviderBaseUrl("ollama", buildOllamaBaseUrl(baseUrl, port));
-  });
-}
-
-export async function saveOllamaModelValue(ollamaModel: string): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setProviderModel("ollama", ollamaModel);
   });
 }
 

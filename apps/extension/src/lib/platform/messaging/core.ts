@@ -26,7 +26,7 @@ export type ExtensionMessageResponse<TType extends ExtensionMessageType> =
   | ResponseMatchingMessageType<TType>
   | (MessageErrorResponse & { type: TType });
 
-export type ExtensionProtocolMap = {
+type ExtensionProtocolMap = {
   [TType in ExtensionMessageType]: (
     data: ExtensionMessageData<TType>,
   ) => ExtensionMessageResponse<TType>;
@@ -34,8 +34,9 @@ export type ExtensionProtocolMap = {
 
 export type ExtensionSendTarget = number | SendMessageOptions;
 
-export const { sendMessage, onMessage, removeAllListeners } =
-  defineExtensionMessaging<ExtensionProtocolMap>();
+const extensionMessaging = defineExtensionMessaging<ExtensionProtocolMap>();
+
+export const { onMessage } = extensionMessaging;
 
 export function createExtensionMessage<TType extends ExtensionMessageType>(
   type: TType,
@@ -64,10 +65,12 @@ export async function sendExtensionProtocolMessage<TType extends ExtensionMessag
   const data = getExtensionMessageData(message);
 
   if (target === undefined) {
-    return sendMessage(message.type, data as never) as Promise<ExtensionMessageResponse<TType>>;
+    return extensionMessaging.sendMessage(message.type, data as never) as Promise<
+      ExtensionMessageResponse<TType>
+    >;
   }
 
-  return sendMessage(message.type, data as never, target) as Promise<
+  return extensionMessaging.sendMessage(message.type, data as never, target) as Promise<
     ExtensionMessageResponse<TType>
   >;
 }

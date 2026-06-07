@@ -34,7 +34,6 @@ export type {
   DashboardNotice,
   DashboardQuickAction,
   DashboardSummary,
-  DashboardTimelineItem,
 } from "./dashboard-summary-types";
 export { buildNoticeScope } from "./dashboard-summary-presenters";
 

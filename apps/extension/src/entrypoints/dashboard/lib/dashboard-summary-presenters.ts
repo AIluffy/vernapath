@@ -15,7 +15,7 @@ import type {
   SiteClassification,
 } from "./dashboard-summary-types";
 
-export function formatProviderId(providerId?: string): string {
+function formatProviderId(providerId?: string): string {
   if (!providerId) {
     return "Not selected";
   }

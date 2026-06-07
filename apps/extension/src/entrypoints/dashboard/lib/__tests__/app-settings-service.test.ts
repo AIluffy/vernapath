@@ -125,19 +125,16 @@ vi.mock("~/lib/domains/settings/store", () => ({
   getSettings: mocks.getSettings,
   setAutoFallback: vi.fn(),
   setAutoSwitchToDefaultLanguage: vi.fn(),
-  setAutoVerify: vi.fn(),
   setCacheEnabled: vi.fn(),
   setDebug: vi.fn(),
   setDefaultPageBehavior: vi.fn(),
   setDefaultTargetLanguage: vi.fn(),
   setDetectionStrictness: vi.fn(),
   setDiagnosticsEnabled: vi.fn(),
-  setActiveTranslationProvider: mocks.setActiveTranslationProvider,
   setLlmRecipeAssistEnabled: vi.fn(),
   setLocaleNormalizationStrategy: vi.fn(),
   setMaxCacheEntries: vi.fn(),
   setMaxRecentLogs: vi.fn(),
-  setMaxRetry: vi.fn(),
   setMinConfidenceForSkippingLlm: vi.fn(),
   setNativeFirst: vi.fn(),
   setOllamaHealthCheckIntervalMinutes: vi.fn(),
@@ -190,10 +187,6 @@ vi.mock("~/lib/support/runtime-policy", () => ({
       },
     },
   })),
-}));
-
-vi.mock("~/lib/platform/storage/state", () => ({
-  setLightweightMode: vi.fn(),
 }));
 
 vi.mock("~/lib/domains/translation/provider-definitions", () => ({
@@ -353,12 +346,9 @@ function createRuntimeSummary() {
 }
 
 async function clearLocalServerInspectionCacheForTest(): Promise<void> {
-  const summaryBuilder = await import("../app-settings-summary-builder");
-  (
-    summaryBuilder as {
-      clearLocalServerInspectionCache?: () => void;
-    }
-  ).clearLocalServerInspectionCache?.();
+  const { clearLocalServerInspectionCache } =
+    await import("../app-settings-local-server-inspections");
+  clearLocalServerInspectionCache();
 }
 
 describe("getAppSettingsSummary", () => {

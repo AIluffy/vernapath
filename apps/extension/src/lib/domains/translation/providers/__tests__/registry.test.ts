@@ -103,8 +103,8 @@ const mocks = vi.hoisted(() => {
       kind: "remote-service",
       meta: {
         id: "gateway",
-        label: "AI Gateway",
-        description: "Remote gateway provider.",
+        label: "Hosted LLM routing",
+        description: "Hosted model routing provider.",
         transport: "http-api",
         capabilities: {
           providerFamily: "anylang",
@@ -112,7 +112,7 @@ const mocks = vi.hoisted(() => {
         setupRequirements: [
           {
             id: "gateway-base-url",
-            label: "Gateway base URL",
+            label: "Hosted model endpoint",
           },
           {
             id: "gateway-model",
@@ -212,7 +212,7 @@ describe("translation provider registry facade", () => {
     expect(gateway?.meta.setupRequirements).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: expect.stringMatching(/base url/i),
+          label: expect.stringMatching(/endpoint/i),
         }),
         expect.objectContaining({
           label: expect.stringMatching(/model/i),

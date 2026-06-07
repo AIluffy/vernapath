@@ -6,8 +6,8 @@ import type { getTabSessionState } from "~/lib/platform/runtime/session-state";
 import type { TranslationPerformanceDashboardSummary } from "~/lib/support/shared/metrics";
 
 export type SiteClassification = "locale-driven" | "mixed" | "server-region-driven" | "unknown";
-export type NoticeAction = "retry-switch" | "open-settings" | "dismiss";
-export type TimelineType =
+type NoticeAction = "retry-switch" | "open-settings" | "dismiss";
+type TimelineType =
   | "capability-resolved"
   | "recipe-hit"
   | "recipe-miss"

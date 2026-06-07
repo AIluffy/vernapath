@@ -4,7 +4,7 @@
   import SettingSection from "../SettingSection.svelte";
   import StatusBadge from "../StatusBadge.svelte";
   import ToggleSwitch from "../ToggleSwitch.svelte";
-  import type { CacheExperimentalModel } from "../../lib/settings-page-model";
+  import type { CacheRuntimeModel } from "../../lib/settings-page-model";
   import type { StartupMode } from "~/lib/domains/settings/store";
   import type { StatusTone } from "../../lib/status-display";
   import {
@@ -13,7 +13,7 @@
   } from "../../lib/dashboard-i18n";
 
   interface Props {
-    value: CacheExperimentalModel;
+    value: CacheRuntimeModel;
     i18n?: DashboardTranslator;
     onStartupModeChange?: (value: StartupMode) => void | Promise<void>;
     onCacheEnabledChange?: (value: boolean) => void | Promise<void>;

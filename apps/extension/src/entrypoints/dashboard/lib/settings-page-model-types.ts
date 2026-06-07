@@ -27,8 +27,8 @@ export interface SettingsPageModel {
   webllm: WebLlmSettingsModel;
   diagnostics: DiagnosticsSettingsModel;
   providerWorkspace: ProviderWorkspaceModel;
-  providersExperimental: ProvidersExperimentalModel;
-  cacheExperimental: CacheExperimentalModel;
+  providerOperations: ProviderOperationsModel;
+  cacheRuntime: CacheRuntimeModel;
 }
 
 export interface BasicSettingsModel {
@@ -133,7 +133,7 @@ export interface TranslationProviderGroupModel {
 
 export type ProviderWorkspaceTone = StatusTone;
 
-export type ProviderWorkspaceConnectKind =
+type ProviderWorkspaceConnectKind =
   | "ai-api-key"
   | "translation-api-key"
   | "local-server"
@@ -233,7 +233,7 @@ export interface LmStudioConnectionModel {
 
 export type LocalServerConnectionModel = OllamaConnectionModel | LmStudioConnectionModel;
 
-export interface LocalServerConnectionModelSection {
+interface LocalServerConnectionModelSection {
   id: "running" | "downloaded" | "available";
   label: string;
   icon: "bot" | "hard-drive";
@@ -292,7 +292,7 @@ export interface DiagnosticsSettingsModel {
 
 export type DiagnosticsHealthState = "ok" | "issue" | "checking";
 
-export interface DiagnosticsHealthModel {
+interface DiagnosticsHealthModel {
   state: DiagnosticsHealthState;
   statusLabel: string;
   issueCount: number;
@@ -345,7 +345,7 @@ export type WebLlmTranslationModelLoad = WebLlmRuntimeLoadModel;
 
 export type WasmNmtTranslationModelLoad = WasmNmtRuntimeLoadModel;
 
-export interface ProvidersExperimentalModel {
+export interface ProviderOperationsModel {
   nativeFirst: boolean;
   systemProviders: AppSettingsSummary["providers"];
   managedProviders: AppSettingsSummary["providers"];
@@ -356,7 +356,7 @@ export interface ProvidersExperimentalModel {
   customProviders: AppSettingsSummary["settings"]["ai"]["customProviders"];
 }
 
-export interface CacheExperimentalModel {
+export interface CacheRuntimeModel {
   startupMode: StartupMode;
   startupBehaviorOptions: SearchableSelectOption[];
   cacheStats: {

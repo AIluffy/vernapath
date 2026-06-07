@@ -169,8 +169,8 @@ describe("settings page model", () => {
       {
         id: "gateway",
         kind: "provider",
-        name: "AI Gateway",
-        role: "Remote gateway fallback",
+        name: "Hosted LLM routing",
+        role: "Hosted LLM fallback",
         description: "Remote model gateway",
         providerClass: "Gateway",
         state: "checking",
@@ -272,8 +272,8 @@ describe("settings page model", () => {
       "webllm",
       "diagnostics",
       "providerWorkspace",
-      "providersExperimental",
-      "cacheExperimental",
+      "providerOperations",
+      "cacheRuntime",
     ]);
     expect(Object.keys(model.basic)).toEqual(["language", "behavior", "privacy"]);
     expect(Object.keys(model.basic.language)).toEqual([
@@ -347,7 +347,7 @@ describe("settings page model", () => {
       "cards",
       "configItems",
     ]);
-    expect(Object.keys(model.providersExperimental)).toEqual([
+    expect(Object.keys(model.providerOperations)).toEqual([
       "nativeFirst",
       "systemProviders",
       "managedProviders",
@@ -357,7 +357,7 @@ describe("settings page model", () => {
       "ollama",
       "customProviders",
     ]);
-    expect(Object.keys(model.cacheExperimental)).toEqual([
+    expect(Object.keys(model.cacheRuntime)).toEqual([
       "startupMode",
       "startupBehaviorOptions",
       "cacheStats",
@@ -401,16 +401,16 @@ describe("settings page model", () => {
     expect(model.readinessLabel).toBe("1 environment issue needs attention");
     expect(model.language.sourceLanguage).toBe("auto");
     expect(model.fallback.activeProviderDefinition?.id).toBe("ollama");
-    expect(model.providersExperimental.customProviders.mygateway.baseUrl).toBe(
+    expect(model.providerOperations.customProviders.mygateway.baseUrl).toBe(
       "https://example.com/v1",
     );
-    expect(model.cacheExperimental.startupMode).toBe("auto");
-    expect(model.cacheExperimental.startupBehaviorOptions).toEqual([
+    expect(model.cacheRuntime.startupMode).toBe("auto");
+    expect(model.cacheRuntime.startupBehaviorOptions).toEqual([
       expect.objectContaining({ value: "lite", label: "Minimal" }),
       expect.objectContaining({ value: "auto", label: "Adaptive" }),
       expect.objectContaining({ value: "enhanced", label: "Eager" }),
     ]);
-    expect(model.cacheExperimental.recipeCacheTtlHours).toBe(168);
+    expect(model.cacheRuntime.recipeCacheTtlHours).toBe(168);
     expect(model.webllm.modelOptions[0].lowResource).toBe(true);
     expect(model.webllm.state.state).toBe("download-required");
     expect(model.webllm.enabled).toBe(true);
@@ -503,14 +503,14 @@ describe("settings page model", () => {
     );
   });
 
-  it("classifies experimental items into provider and cache groups", () => {
+  it("classifies provider operations and cache runtime data", () => {
     const model = buildSettingsPageModel(summary);
 
-    expect(model.providersExperimental.systemProviders).toHaveLength(1);
-    expect(model.providersExperimental.managedProviders.map((provider) => provider.id)).toContain(
+    expect(model.providerOperations.systemProviders).toHaveLength(1);
+    expect(model.providerOperations.managedProviders.map((provider) => provider.id)).toContain(
       "lmstudio",
     );
-    expect(model.cacheExperimental.wasmNmtProviderEnabled).toBe(true);
+    expect(model.cacheRuntime.wasmNmtProviderEnabled).toBe(true);
   });
 
   it("groups translation providers and exposes non-active provider configuration", () => {
@@ -733,7 +733,7 @@ describe("settings page model", () => {
     expect(tartuNlpCard?.disabledReason).toBeUndefined();
   });
 
-  it("builds a provider-centric workspace without showing AI Gateway as a provider row", () => {
+  it("builds a provider-centric workspace without showing Hosted LLM routing as a provider row", () => {
     const model = buildSettingsPageModel({
       ...summary,
       ai: {
@@ -741,7 +741,7 @@ describe("settings page model", () => {
         providers: [
           {
             id: "gateway",
-            label: "AI Gateway",
+            label: "Hosted LLM routing",
             transport: "http-api",
             catalogSource: "local-overlay",
             baseUrl: "https://gateway.example.com/v1",

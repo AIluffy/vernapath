@@ -27,16 +27,47 @@ function getEnabledRemoteProviders(providers: ProviderSummary[]): ProviderSummar
   );
 }
 
+function hasMissingRemoteConfiguration(provider: ProviderSummary): boolean {
+  return Boolean(
+    (provider.configuration.canConfigureBaseUrl && !provider.configuration.baseUrl?.trim()) ||
+    (provider.configuration.canConfigureModel && !provider.configuration.model?.trim()),
+  );
+}
+
+function hasRemoteSetupGapText(provider: ProviderSummary): boolean {
+  const text = [provider.detail, provider.readinessSentence, provider.nextAction]
+    .join(" ")
+    .toLowerCase();
+
+  return (
+    text.includes("setup") ||
+    text.includes("required") ||
+    text.includes("missing") ||
+    text.includes("before enabling") ||
+    text.includes("blocked by policy") ||
+    text.includes("blocked until") ||
+    text.includes("add a base url") ||
+    text.includes("add a hosted model endpoint") ||
+    text.includes("configure base url") ||
+    text.includes("configure hosted model")
+  );
+}
+
 function getRemoteSetupBlockedProviders(providers: ProviderSummary[]): ProviderSummary[] {
-  return getEnabledRemoteProviders(providers).filter(
-    (provider) =>
+  return getEnabledRemoteProviders(providers).filter((provider) => {
+    if (provider.state === "ready") {
+      return false;
+    }
+
+    return (
       provider.state === "error" ||
       provider.state === "download-required" ||
       provider.state === "unsupported" ||
-      provider.detail.toLowerCase().includes("setup") ||
-      provider.detail.toLowerCase().includes("base url") ||
-      provider.detail.toLowerCase().includes("gateway"),
-  );
+      provider.state === "unavailable" ||
+      hasMissingRemoteConfiguration(provider) ||
+      hasRemoteSetupGapText(provider)
+    );
+  });
 }
 
 function getEnabledLocalServerProviders(providers: ProviderSummary[]): ProviderSummary[] {
@@ -123,12 +154,12 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
       id: "remote-gateway-setup",
       title: "Remote-provider setup is explicit before ship",
       description:
-        "Gateway/base URL requirements, privacy impact, and setup-required provider states must remain visible before remote providers are considered release-ready.",
+        "Hosted model endpoint requirements, privacy impact, and setup-required provider states must remain visible before remote providers are considered release-ready.",
       severity: "warning",
       status: remoteSetupBlockedProviders.length > 0 ? "needs-review" : "ready",
       detail:
         remoteSetupBlockedProviders.length > 0
-          ? `Expected blocked or setup-required posture for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}. Keep gateway/base URL, privacy posture, and model guidance visible before ship.`
+          ? `Expected blocked or setup-required posture for: ${remoteSetupBlockedProviders.map((provider) => provider.name).join(", ")}. Keep hosted model endpoint, privacy posture, and model guidance visible before ship.`
           : "No enabled remote provider is currently blocked by missing setup.",
     },
     {
@@ -184,7 +215,7 @@ export function buildReleaseChecklist(input: ReleaseChecklistInput): ReleaseChec
       severity: "warning",
       status: "needs-review",
       detail:
-        "Manual milestone-close verification should still cover dynamic DOM updates, restore-original, ChatGPT gateway posture, local-first ordering, and provider-variant cache isolation.",
+        "Manual milestone-close verification should still cover dynamic DOM updates, restore-original, hosted model routing posture, local-first ordering, and provider-variant cache isolation.",
     },
     {
       id: "build-ready",
@@ -234,6 +265,6 @@ export function buildVerificationHighlights(input: VerificationHighlightsInput):
       ? "WebLLM is unsupported in this environment; verify the UI stays truthful and fallback routing remains explainable."
       : input.webllmRuntimeState?.state === "error"
         ? "WebLLM is degraded; verify retry and downgrade traces remain truthful."
-        : "Manual verification should still cover local-first ordering, dynamic DOM updates, restore-original, and gateway-backed remote-provider posture.",
+        : "Manual verification should still cover local-first ordering, dynamic DOM updates, restore-original, and hosted remote-provider posture.",
   ];
 }

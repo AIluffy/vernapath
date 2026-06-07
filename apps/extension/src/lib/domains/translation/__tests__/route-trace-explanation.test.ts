@@ -28,7 +28,7 @@ function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrac
         pairSupported: true,
         reasonCode: "blocked-by-policy",
         stage: "fallback",
-        reason: "AI Gateway is blocked by policy until remote routing is enabled.",
+        reason: "Hosted LLM routing is blocked by policy until remote routing is enabled.",
       },
     ],
     outcome: "translation-success",
@@ -42,8 +42,8 @@ describe("route trace explanation", () => {
   it("keeps the selected provider human-readable and adds reason-code summaries for skipped attempts", () => {
     const explanation = buildPageRouteExplanation(createTrace());
 
-    expect(explanation.selectedProvider).toBe("AI Gateway");
-    expect(explanation.mainExplanation).toContain("AI Gateway");
+    expect(explanation.selectedProvider).toBe("Hosted LLM routing");
+    expect(explanation.mainExplanation).toContain("Hosted LLM routing");
     expect(explanation.attempts).toEqual([
       expect.objectContaining({
         reasonCode: "not-ready",
@@ -51,7 +51,7 @@ describe("route trace explanation", () => {
       }),
       expect.objectContaining({
         reasonCode: "blocked-by-policy",
-        humanReadable: "AI Gateway was blocked by policy, so the route skipped it.",
+        humanReadable: "Hosted LLM routing was blocked by policy, so the route skipped it.",
       }),
     ]);
     expect(explanation.supportingDetail).toContain("Transport http-api");

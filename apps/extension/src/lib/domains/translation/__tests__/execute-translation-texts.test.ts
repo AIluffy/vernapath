@@ -83,7 +83,7 @@ describe("executeTranslationTexts", () => {
           model: "openai/gpt-4.1-mini",
         },
         providerVariant: "http-api|model=openai/gpt-4.1-mini",
-        selectionReason: "Selected AI Gateway as the configured provider.",
+        selectionReason: "Selected Hosted LLM routing as the configured provider.",
         attempts: [
           {
             providerId: "gateway",
@@ -92,7 +92,7 @@ describe("executeTranslationTexts", () => {
             pairSupported: true,
             reasonCode: "selected",
             stage: "route",
-            reason: "AI Gateway is ready.",
+            reason: "Hosted LLM routing is ready.",
           },
         ],
       },
@@ -418,7 +418,7 @@ describe("executeTranslationTexts", () => {
           model: "openai/gpt-4.1-mini",
         },
         providerVariant: "http-api|model=openai/gpt-4.1-mini",
-        selectionReason: "Selected AI Gateway as the configured provider.",
+        selectionReason: "Selected Hosted LLM routing as the configured provider.",
         attempts: [
           {
             providerId: "gateway",
@@ -427,7 +427,7 @@ describe("executeTranslationTexts", () => {
             pairSupported: true,
             reasonCode: "selected",
             stage: "route",
-            reason: "AI Gateway is ready.",
+            reason: "Hosted LLM routing is ready.",
           },
         ],
       },
@@ -543,7 +543,7 @@ describe("executeTranslationTexts", () => {
           model: "openai/gpt-4.1-mini",
         },
         providerVariant: "http-api|model=openai/gpt-4.1-mini",
-        selectionReason: "Selected AI Gateway as the configured provider.",
+        selectionReason: "Selected Hosted LLM routing as the configured provider.",
         attempts: [],
       },
     };

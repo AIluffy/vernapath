@@ -31,13 +31,10 @@ import {
 } from "./app-settings-types";
 import { dedupeStrings, parseOllamaBaseUrl } from "./app-settings-parsers";
 import {
-  clearLocalServerInspectionCache,
   getCachedLmStudioEndpointInspection,
   getCachedOllamaEndpointInspection,
   getLocalServerInspectionCacheTtlMs,
 } from "./app-settings-local-server-inspections";
-
-export { clearLocalServerInspectionCache };
 
 function resolveAiProviderBaseUrl(
   settings: AppSettingsSnapshot,

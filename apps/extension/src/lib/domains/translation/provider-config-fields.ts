@@ -1,6 +1,6 @@
 import type { TranslationProviderUserConfig } from "./selection";
 
-export const TRANSLATION_PROVIDER_CONFIG_FIELD_KEYS = [
+const TRANSLATION_PROVIDER_CONFIG_FIELD_KEYS = [
   "enabled",
   "transport",
   "baseUrl",

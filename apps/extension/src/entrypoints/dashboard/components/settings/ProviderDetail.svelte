@@ -8,7 +8,7 @@
   } from "~/components/ui/accordion/index.js";
   import type {
     ProviderWorkspaceConfigItemModel,
-    ProvidersExperimentalModel,
+    ProviderOperationsModel,
   } from "../../lib/settings-page-model";
   import {
     createProviderDetailRuntimeController,
@@ -35,7 +35,7 @@
 
   interface Props {
     item: ProviderWorkspaceConfigItemModel | null;
-    customProviders: ProvidersExperimentalModel["customProviders"];
+    customProviders: ProviderOperationsModel["customProviders"];
     actions: ProviderWorkspaceActions;
     busy?: boolean;
     i18n?: DashboardTranslator;

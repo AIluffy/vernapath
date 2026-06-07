@@ -27,15 +27,9 @@ export const setMinConfidenceForSkippingLlm = createDirectSettingSetter(
   "minConfidenceForSkippingLlm",
 );
 
-export const setAutoVerify = createDirectSettingSetter("autoVerify");
-
 export const setAutoFallback = createDirectSettingSetter("autoFallback");
 
 export const setQualityStrategy = createDirectSettingSetter("qualityStrategy");
-
-export const setMaxRetry = createDirectSettingSetter("maxRetry");
-
-export const setAllowRecipeAutoPromote = createDirectSettingSetter("allowRecipeAutoPromote");
 
 export const setDiagnosticsEnabled = createDirectSettingSetter("diagnosticsEnabled");
 

@@ -5,7 +5,7 @@ import {
 } from "./settings-action-dependencies";
 import { createSettingsActionGroups } from "./settings-action-groups";
 
-export type { RunSettingsAction, SettingsActionResult } from "./settings-action-binders";
+export type { RunSettingsAction } from "./settings-action-binders";
 export type { SettingsActionDependencies } from "./settings-action-dependencies";
 
 export function createSettingsActionHandlers(

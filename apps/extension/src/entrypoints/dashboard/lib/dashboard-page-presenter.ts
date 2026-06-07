@@ -9,7 +9,7 @@ export interface DashboardStatusDetail {
   value: string;
 }
 
-export interface DashboardPageStaticText {
+interface DashboardPageStaticText {
   pageTitle: string;
   pageDescription: string;
   loadingBadge: string;
@@ -21,7 +21,7 @@ export interface DashboardPageStaticText {
   diagnosticsClean: string;
 }
 
-export interface DashboardActionText {
+interface DashboardActionText {
   setupEngine: string;
   fixIssue: string;
   translateLocally: string;
@@ -31,7 +31,7 @@ export interface DashboardActionText {
   dismiss: string;
 }
 
-export interface DashboardUpdateText {
+interface DashboardUpdateText {
   translationRouteRequested: string;
   siteSwitchRequested: string;
   analysisRefreshed: string;
@@ -80,7 +80,7 @@ function createStaticText(i18n: DashboardTranslator): DashboardPageStaticText {
   };
 }
 
-export function createDashboardActionText(i18n: DashboardTranslator): DashboardActionText {
+function createDashboardActionText(i18n: DashboardTranslator): DashboardActionText {
   return {
     setupEngine: i18n.t("dashboard.action.setupEngine"),
     fixIssue: i18n.t("dashboard.action.fixIssue"),
@@ -92,7 +92,7 @@ export function createDashboardActionText(i18n: DashboardTranslator): DashboardA
   };
 }
 
-export function createDashboardUpdateText(i18n: DashboardTranslator): DashboardUpdateText {
+function createDashboardUpdateText(i18n: DashboardTranslator): DashboardUpdateText {
   return {
     translationRouteRequested: i18n.t("dashboard.update.translationRouteRequested"),
     siteSwitchRequested: i18n.t("dashboard.update.siteSwitchRequested"),

@@ -8,14 +8,14 @@ function createProviderSummary(overrides: Partial<ProviderSummary> = {}): Provid
     id: "gateway",
     kind: "provider",
     role: "fallback",
-    name: "AI Gateway",
+    name: "Hosted LLM routing",
     state: "error",
     providerClass: "Remote Service",
-    readinessSentence: "AI Gateway is setup required before it can join fallback routing.",
+    readinessSentence: "Hosted LLM routing is setup required before it can join fallback routing.",
     description: "Gateway-backed remote provider.",
-    detail: "A configured gateway/base URL is required.",
+    detail: "A configured hosted model endpoint is required.",
     supportingDetail: "Transport http-api. Model gpt-4.1-mini.",
-    nextAction: "Add a gateway/base URL and model, then enable the provider.",
+    nextAction: "Add a hosted model endpoint and model, then enable the provider.",
     actionLabel: "Configure",
     supported: true,
     pairSupported: true,
@@ -62,7 +62,7 @@ function createTrace(overrides: Partial<LatestRouteTrace> = {}): LatestRouteTrac
         pairSupported: true,
         reasonCode: "setup-required",
         stage: "route",
-        reason: "AI Gateway is blocked until a gateway/base URL is configured.",
+        reason: "Hosted LLM routing is blocked until a hosted model endpoint is configured.",
       },
     ],
     fallbackTriggered: false,
@@ -113,17 +113,17 @@ describe("release checklist builders", () => {
     ).toBe(true);
   });
 
-  it("names AI Gateway and gateway/base URL guidance in the remote setup checklist", () => {
+  it("names Hosted LLM routing and hosted model endpoint guidance in the remote setup checklist", () => {
     const checklist = buildReleaseChecklist({
       nativeSupported: false,
       providers: [
         createProviderSummary({
           id: "gateway",
-          name: "AI Gateway",
-          role: "Remote gateway fallback",
-          description: "Remote gateway provider.",
+          name: "Hosted LLM routing",
+          role: "Hosted LLM fallback",
+          description: "Hosted model routing provider.",
           detail:
-            "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.",
+            "Remote fallback. Page text may leave your device. Add a hosted model endpoint and model before enabling this provider.",
         }),
       ],
       latestRouteTrace: createTrace({
@@ -137,7 +137,7 @@ describe("release checklist builders", () => {
             reasonCode: "setup-required",
             stage: "route",
             reason:
-              "Remote fallback. Page text may leave your device. Add a gateway/base URL and model before enabling this provider.",
+              "Remote fallback. Page text may leave your device. Add a hosted model endpoint and model before enabling this provider.",
           },
         ],
       }),
@@ -145,8 +145,63 @@ describe("release checklist builders", () => {
     });
 
     const gatewayItem = checklist.find((item) => item.id === "remote-gateway-setup");
-    expect(gatewayItem?.detail).toContain("AI Gateway");
-    expect(gatewayItem?.detail).toContain("gateway/base URL");
+    expect(gatewayItem?.detail).toContain("Hosted LLM routing");
+    expect(gatewayItem?.detail).toContain("hosted model endpoint");
+  });
+
+  it("does not flag ready remote providers only because their healthy detail mentions an endpoint", () => {
+    const checklist = buildReleaseChecklist({
+      nativeSupported: false,
+      providers: [
+        createProviderSummary({
+          id: "google-translate-free",
+          name: "Google Translate Free",
+          state: "ready",
+          detail:
+            "Google Translate free public endpoint is ready. Requests leave the browser and may be rate-limited.",
+          readinessSentence: "Google Translate Free is ready to run as the active provider.",
+          nextAction: "Opt-in remote fallback",
+          configuration: {
+            enabled: true,
+            transport: "browser-direct",
+            canConfigureTransport: false,
+            canConfigureBaseUrl: false,
+            canConfigureModel: false,
+          },
+        }),
+      ],
+      latestRouteTrace: createTrace({ attempts: [] }),
+      fallbackTranslationState: "idle",
+    });
+    const highlights = buildVerificationHighlights({
+      latestRouteTrace: createTrace({ attempts: [] }),
+      providers: [
+        createProviderSummary({
+          id: "google-translate-free",
+          name: "Google Translate Free",
+          state: "ready",
+          detail:
+            "Google Translate free public endpoint is ready. Requests leave the browser and may be rate-limited.",
+          readinessSentence: "Google Translate Free is ready to run as the active provider.",
+          nextAction: "Opt-in remote fallback",
+          configuration: {
+            enabled: true,
+            transport: "browser-direct",
+            canConfigureTransport: false,
+            canConfigureBaseUrl: false,
+            canConfigureModel: false,
+          },
+        }),
+      ],
+      fallbackTranslationState: "idle",
+      webllmRuntimeState: null,
+    });
+
+    const gatewayItem = checklist.find((item) => item.id === "remote-gateway-setup");
+    expect(gatewayItem?.status).toBe("ready");
+    expect(
+      highlights.some((line) => line.includes("Remote provider setup still needs attention")),
+    ).toBe(false);
   });
 
   it("tracks LM Studio setup or readiness as a review item in the release checklist", () => {
@@ -192,13 +247,13 @@ describe("release checklist builders", () => {
       providers: [
         createProviderSummary({
           id: "gateway",
-          name: "AI Gateway",
+          name: "Hosted LLM routing",
           state: "unavailable",
           detail:
-            "Remote fallback is blocked by policy until remote routing is enabled and a gateway/base URL is configured.",
+            "Remote fallback is blocked by policy until remote routing is enabled and a hosted model endpoint is configured.",
           readinessSentence:
-            "AI Gateway is blocked by policy or setup until its requirements are satisfied.",
-          nextAction: "Enable remote routing and add a gateway/base URL and model.",
+            "Hosted LLM routing is blocked by policy or setup until its requirements are satisfied.",
+          nextAction: "Enable remote routing and add a hosted model endpoint and model.",
         }),
       ],
       latestRouteTrace: createTrace({
@@ -212,7 +267,7 @@ describe("release checklist builders", () => {
             reasonCode: "blocked-by-policy",
             stage: "route",
             reason:
-              "AI Gateway is blocked by policy until remote routing is enabled for this page.",
+              "Hosted LLM routing is blocked by policy until remote routing is enabled for this page.",
           },
         ],
       }),

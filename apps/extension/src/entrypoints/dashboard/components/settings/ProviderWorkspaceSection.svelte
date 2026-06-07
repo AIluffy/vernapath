@@ -9,7 +9,7 @@
     ProviderWorkspaceCardModel,
     ProviderWorkspaceConfigItemModel,
     ProviderWorkspaceModel,
-    ProvidersExperimentalModel,
+    ProviderOperationsModel,
   } from "../../lib/settings-page-model";
   import SettingSection from "../SettingSection.svelte";
   import AiCustomProviderForm from "./AiCustomProviderForm.svelte";
@@ -56,7 +56,7 @@
 
   interface Props {
     value: ProviderWorkspaceModel;
-    customProviders: ProvidersExperimentalModel["customProviders"];
+    customProviders: ProviderOperationsModel["customProviders"];
     actions: ProviderWorkspaceActions;
     busy?: boolean;
     i18n?: DashboardTranslator;

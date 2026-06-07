@@ -8,16 +8,16 @@ type SaveProviderModelAction = SettingsActionDependencies["saveProviderModel"];
 type ProviderConfigProviderId = Parameters<SaveProviderConfigFieldAction>[0];
 type ProviderConfigFieldValue = Parameters<SaveProviderConfigFieldAction>[2];
 
-export type SaveTranslationApiKeyValue = (
+type SaveTranslationApiKeyValue = (
   providerId: ProviderConfigProviderId,
   apiKeyRef: string,
 ) => ReturnType<SaveProviderConfigFieldAction>;
 
-export type ClearTranslationApiKeyValue = (
+type ClearTranslationApiKeyValue = (
   providerId: ProviderConfigProviderId,
 ) => ReturnType<SaveProviderConfigFieldAction>;
 
-export type SaveProviderWorkspaceConfigFieldValue = (
+type SaveProviderWorkspaceConfigFieldValue = (
   providerId: ProviderConfigProviderId,
   fieldKey: string,
   value: ProviderConfigFieldValue,
@@ -31,7 +31,7 @@ export interface SettingsActionDependencyContext {
   saveProviderWorkspaceConfigFieldValue: SaveProviderWorkspaceConfigFieldValue;
 }
 
-export function resolveSettingsActionDependencies(
+function resolveSettingsActionDependencies(
   actionOverrides: Partial<SettingsActionDependencies> = {},
 ): SettingsActionDependencies {
   return {

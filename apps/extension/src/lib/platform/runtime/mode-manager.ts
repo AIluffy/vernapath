@@ -76,26 +76,6 @@ export async function resolveRuntimeMode(
   return nextState;
 }
 
-export async function setRuntimeMode(
-  currentMode: RuntimeMode,
-  reason: string,
-  manual = true,
-): Promise<RuntimeModeState> {
-  const state = await getRuntimeModeState();
-  const nextState: RuntimeModeState = {
-    ...state,
-    currentMode,
-    manualModeOverride: manual ? currentMode : undefined,
-    lastModeReason: reason,
-    updatedAt: new Date().toISOString(),
-  };
-
-  await updateExtensionState({
-    runtimeModeState: nextState,
-  });
-  return nextState;
-}
-
 export async function clearRuntimeModeOverride(): Promise<RuntimeModeState> {
   const state = await getRuntimeModeState();
   const nextState: RuntimeModeState = {
