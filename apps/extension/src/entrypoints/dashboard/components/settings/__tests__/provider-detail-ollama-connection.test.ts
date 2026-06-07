@@ -3,39 +3,47 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
 const providerDetailPath = fileURLToPath(new URL("../ProviderDetail.svelte", import.meta.url));
+const localServerPanelPath = fileURLToPath(
+  new URL("../LocalServerAdvancedPanel.svelte", import.meta.url),
+);
+const runtimeControllerPath = fileURLToPath(
+  new URL("../../../lib/provider-detail-runtime-controller.svelte.ts", import.meta.url),
+);
 const providerDetailSource = readFileSync(providerDetailPath, "utf8");
+const localServerPanelSource = readFileSync(localServerPanelPath, "utf8");
+const runtimeControllerSource = readFileSync(runtimeControllerPath, "utf8");
 
 describe("provider detail local server connection panel", () => {
   it("does not render generic AI provider connection fields for local server providers", () => {
-    expect(providerDetailSource).toContain("{#if genericAiProviderConnection}");
-    expect(providerDetailSource).toContain(
-      "const genericAiProviderConnection = $derived(localServerConnection ? null : item?.aiProvider);",
+    expect(providerDetailSource).toContain("{#if controller.genericAiProviderConnection}");
+    expect(runtimeControllerSource).toContain(
+      "localServerConnection ? null : getInput().item?.aiProvider",
     );
   });
 
   it("renders local server model rows as selection controls", () => {
-    expect(providerDetailSource).toContain("function selectLocalServerModel(");
-    expect(providerDetailSource).toContain('updateFallbackField(nextItem, "model", model.name)');
-    expect(providerDetailSource).toContain("aria-pressed={model.selected}");
-    expect(providerDetailSource).toContain("onclick={() => selectLocalServerModel(item, model)}");
+    expect(runtimeControllerSource).toContain("function selectLocalServerModel(");
+    expect(runtimeControllerSource).toContain('updateFallbackField(nextItem, "model", model.name)');
+    expect(localServerPanelSource).toContain("aria-pressed={model.selected}");
+    expect(localServerPanelSource).toContain("onclick={() => onModelSelect(item, model)}");
   });
 
   it("distinguishes selected models from currently running models", () => {
-    expect(providerDetailSource).toContain("{#each localServer.modelSections as section");
-    expect(providerDetailSource).toContain("section.emptyWhenReachable");
-    expect(providerDetailSource).toContain("section.emptyWhenUnavailable");
-    expect(providerDetailSource).toContain(
+    expect(localServerPanelSource).toContain("{#each localServer.modelSections as section");
+    expect(localServerPanelSource).toContain("section.emptyWhenReachable");
+    expect(localServerPanelSource).toContain("section.emptyWhenUnavailable");
+    expect(localServerPanelSource).toContain(
       '<span class="ollama-model-selected-label">{i18n.t("settings.provider.selected")}</span>',
     );
-    expect(providerDetailSource).not.toContain("currently active");
-    expect(providerDetailSource).not.toContain(
+    expect(localServerPanelSource).not.toContain("currently active");
+    expect(localServerPanelSource).not.toContain(
       '<span class="ollama-model-selected-label">Active</span>',
     );
   });
 
   it("does not repeat the local server inspection message inside the connection panel", () => {
-    expect(providerDetailSource).toContain("{#if localServerConnection}");
-    expect(providerDetailSource).not.toContain("<p>{localServer.message}</p>");
+    expect(providerDetailSource).toContain("{#if controller.localServerConnection}");
+    expect(localServerPanelSource).not.toContain("<p>{localServer.message}</p>");
   });
 
   it("does not render provider default model controls in provider detail", () => {

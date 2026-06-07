@@ -12,24 +12,13 @@
   import CacheSection from "../components/settings/CacheSection.svelte";
   import DiagnosticsSection from "../components/settings/DiagnosticsSection.svelte";
   import ProviderWorkspaceSection from "../components/settings/ProviderWorkspaceSection.svelte";
-  import type { WebLlmModelOption } from "~/lib/domains/ai/webllm-catalog";
   import {
     DEFAULT_DASHBOARD_TRANSLATOR,
     type DashboardTranslator,
   } from "../lib/dashboard-i18n";
-  import type { AlertAction, AlertMessage, ErrorDisplaySource } from "../lib/error-display";
-  import { formatProviderError, formatRuntimeError } from "../lib/error-display";
   import type { ToastMessageInput } from "../lib/toast";
-  import { getAppSettingsSummary, type AppSettingsSummary } from "../lib/app-settings-summary";
-  import { registerDashboardTabSync } from "../lib/dashboard-tab-sync";
+  import { createSettingsPageController } from "../lib/settings-page-controller.svelte";
   import {
-    buildSettingsPageModel,
-    type SettingsPageModel,
-  } from "../lib/settings-page-model";
-  import { createSettingsActionHandlers } from "../lib/settings-action-handlers";
-  import { subscribeSettingsSummaryInvalidations } from "../lib/dashboard-storage-subscriptions";
-  import {
-    DEFAULT_SETTINGS_SECTION_ID,
     getSettingsSections,
     type SettingsSectionId,
   } from "../settings-sections";
@@ -38,9 +27,6 @@
     i18n?: DashboardTranslator;
     onToast?: (message: ToastMessageInput) => void;
   }
-
-  type WebLlmModelCatalogStatus = "idle" | "loading" | "loaded";
-  const WEBLLM_CONNECT_ACTION_LABEL = "WebLLM connect";
 
   const sectionIcons = {
     general: Globe2,
@@ -51,13 +37,7 @@
   } satisfies Record<SettingsSectionId, typeof Route>;
 
   let { i18n = DEFAULT_DASHBOARD_TRANSLATOR, onToast }: Props = $props();
-  let summary = $state<AppSettingsSummary | null>(null);
-  let busyAction = $state("");
-  let errorNotice = $state<AlertMessage | null>(null);
-  let activeSection = $state<SettingsSectionId>(DEFAULT_SETTINGS_SECTION_ID);
-  let summaryRefreshTimer: number | undefined;
-  let webllmModelOptions = $state<WebLlmModelOption[]>([]);
-  let webllmModelCatalogStatus = $state<WebLlmModelCatalogStatus>("idle");
+  const controller = createSettingsPageController(() => ({ i18n, onToast }));
 
   const sectionItems = $derived(
     getSettingsSections(i18n).map((section) => ({
@@ -66,186 +46,35 @@
     })),
   );
   const activeSectionMeta = $derived(
-    sectionItems.find((section) => section.id === activeSection) ?? sectionItems[0],
+    sectionItems.find((section) => section.id === controller.activeSection) ?? sectionItems[0],
   );
-  const pageModel = $derived<SettingsPageModel | null>(
-    summary ? buildSettingsPageModel(summary, { i18n, webllmModelOptions }) : null,
-  );
-  const settingsIssueCount = $derived(
-    summary
-      ? summary.runtime.releaseChecklist.filter(
-          (item) => item.status === "blocked" || item.status === "needs-review",
-        ).length
-      : 0,
-  );
-  const settingsIssueLabel = $derived(
-    settingsIssueCount > 0 ? pageModel?.readinessLabel : undefined,
-  );
-
-  async function loadSummary() {
-    summary = await getAppSettingsSummary();
-  }
-
-  async function loadWebLlmModelOptions() {
-    if (webllmModelCatalogStatus !== "idle") {
-      return;
-    }
-
-    webllmModelCatalogStatus = "loading";
-    try {
-      const { getWebLlmModelOptions } = await import("~/lib/domains/ai/webllm-catalog");
-      webllmModelOptions = await getWebLlmModelOptions();
-      webllmModelCatalogStatus = "loaded";
-    } catch (error) {
-      webllmModelCatalogStatus = "idle";
-      errorNotice = withErrorActions(formatRuntimeError(error, i18n), () =>
-        loadWebLlmModelOptions(),
-      );
-    }
-  }
-
-  function setActiveSection(sectionId: SettingsSectionId) {
-    activeSection = sectionId;
-    if (sectionId === "engines") {
-      void loadWebLlmModelOptions();
-    }
-  }
-
-  function scheduleSummaryLoad() {
-    if (summaryRefreshTimer) {
-      window.clearTimeout(summaryRefreshTimer);
-    }
-
-    summaryRefreshTimer = window.setTimeout(() => {
-      summaryRefreshTimer = undefined;
-      void loadSummary();
-    }, 100);
-  }
-
-  function shouldUseRuntimeError(label: string): boolean {
-    return (
-      label.endsWith(" local server") ||
-      label.startsWith("WASM ") ||
-      label.startsWith("WebLLM ")
-    );
-  }
-
-  function createRetryAction(retry: () => void | Promise<void>): AlertAction {
-    return {
-      label: i18n.t("alert.action.retry"),
-      onClick: retry,
-      disabled: Boolean(busyAction),
-    };
-  }
-
-  function createDiagnosticsAction(): AlertAction {
-    return {
-      label: i18n.t("alert.action.viewDiagnostics"),
-      onClick: () => setActiveSection("diagnostics"),
-    };
-  }
-
-  function withErrorActions(
-    message: AlertMessage,
-    retry?: () => void | Promise<void>,
-  ): AlertMessage {
-    return {
-      ...message,
-      actions: [
-        ...(retry ? [createRetryAction(retry)] : []),
-        createDiagnosticsAction(),
-      ],
-    };
-  }
-
-  function getActionErrorSource(label: string): ErrorDisplaySource {
-    if (label.startsWith("WASM ")) {
-      return "wasm-nmt-registry";
-    }
-
-    if (label.endsWith(" local server") || label.startsWith("WebLLM ")) {
-      return "runtime";
-    }
-
-    return activeSection === "engines" ? "provider-save" : "provider";
-  }
-
-  async function runAction(
-    label: string,
-    action: () => Promise<AppSettingsSummary>,
-    successMessage?: string,
-  ) {
-    busyAction = label;
-    errorNotice = null;
-
-    try {
-      summary = await action();
-      if (label === WEBLLM_CONNECT_ACTION_LABEL) {
-        void loadWebLlmModelOptions();
-      }
-      if (successMessage) {
-        onToast?.({
-          variant: "success",
-          title: i18n.t("alert.success.title"),
-          description: successMessage,
-        });
-      }
-      return true;
-    } catch (error) {
-      const source = getActionErrorSource(label);
-      const formattedError = shouldUseRuntimeError(label)
-        ? formatRuntimeError(error, i18n, source)
-        : formatProviderError(error, i18n, source);
-      errorNotice = withErrorActions(formattedError, async () => {
-        await runAction(label, action, successMessage);
-      });
-      return false;
-    } finally {
-      busyAction = "";
-    }
-  }
-
-  const settingsActions = createSettingsActionHandlers(runAction);
 
   onMount(() => {
-    void loadSummary();
-
-    const unsubscribeStorage = subscribeSettingsSummaryInvalidations(scheduleSummaryLoad);
-    const stopTabSync = registerDashboardTabSync(() => loadSummary());
-
-    return () => {
-      if (summaryRefreshTimer) {
-        window.clearTimeout(summaryRefreshTimer);
-      }
-
-      unsubscribeStorage();
-      stopTabSync();
-    };
+    return controller.mount();
   });
-
 </script>
 
-<div class="settings-shell" data-section={activeSection}>
+<div class="settings-shell" data-section={controller.activeSection}>
   <SettingsSidebar
     items={sectionItems}
-    activeId={activeSection}
+    activeId={controller.activeSection}
     {i18n}
-    onSelect={setActiveSection}
+    onSelect={controller.setActiveSection}
   />
 
   <SettingsContent
     eyebrow={activeSectionMeta.eyebrow}
     title={activeSectionMeta.title}
     description={activeSectionMeta.description}
-    notice={errorNotice}
-    onNoticeDismiss={() => (errorNotice = null)}
-    issueCount={settingsIssueCount || undefined}
-    issueLabel={settingsIssueLabel}
-    onIssueClick={() => setActiveSection("diagnostics")}
-    wide={activeSection === "engines"}
+    notice={controller.errorNotice}
+    onNoticeDismiss={controller.dismissErrorNotice}
+    issueCount={controller.settingsIssueCount || undefined}
+    issueLabel={controller.settingsIssueLabel}
+    onIssueClick={() => controller.setActiveSection("diagnostics")}
+    wide={controller.activeSection === "engines"}
     {i18n}
   >
-    {#if !summary || !pageModel}
+    {#if !controller.summary || !controller.pageModel}
       <div class="settings-summary-panel">
         <p class="settings-summary-title">{i18n.t("settings.loading.title")}</p>
         <div class="settings-summary-lines">
@@ -254,46 +83,46 @@
           </p>
         </div>
       </div>
-    {:else if activeSection === "general"}
+    {:else if controller.activeSection === "general"}
       <BasicSettingsSection
-        value={pageModel.basic}
+        value={controller.pageModel.basic}
         {i18n}
-        {...settingsActions.basic}
-        onOpenAdvancedEngineSettings={() => setActiveSection("engines")}
+        {...controller.settingsActions.basic}
+        onOpenAdvancedEngineSettings={() => controller.setActiveSection("engines")}
       />
-    {:else if activeSection === "translation-strategy"}
+    {:else if controller.activeSection === "translation-strategy"}
       <TranslationStrategySection
-        fallback={pageModel.fallback}
-        language={pageModel.language}
+        fallback={controller.pageModel.fallback}
+        language={controller.pageModel.language}
         {i18n}
-        onNativeFirstChange={settingsActions.fallback.onNativeFirstChange}
-        onDefaultPageBehaviorChange={settingsActions.language.onDefaultPageBehaviorChange}
-        onDetectionStrictnessChange={settingsActions.language.onDetectionStrictnessChange}
-        onLocaleNormalizationChange={settingsActions.language.onLocaleNormalizationChange}
-        onMinConfidenceChange={settingsActions.language.onMinConfidenceChange}
-        onLlmAssistChange={settingsActions.language.onLlmAssistChange}
-        onOpenEngines={() => setActiveSection("engines")}
+        onNativeFirstChange={controller.settingsActions.fallback.onNativeFirstChange}
+        onDefaultPageBehaviorChange={controller.settingsActions.language.onDefaultPageBehaviorChange}
+        onDetectionStrictnessChange={controller.settingsActions.language.onDetectionStrictnessChange}
+        onLocaleNormalizationChange={controller.settingsActions.language.onLocaleNormalizationChange}
+        onMinConfidenceChange={controller.settingsActions.language.onMinConfidenceChange}
+        onLlmAssistChange={controller.settingsActions.language.onLlmAssistChange}
+        onOpenEngines={() => controller.setActiveSection("engines")}
       />
-    {:else if activeSection === "engines"}
+    {:else if controller.activeSection === "engines"}
       <ProviderWorkspaceSection
-        value={pageModel.providerWorkspace}
-        customProviders={pageModel.providersExperimental.customProviders}
-        actions={settingsActions.providerWorkspace}
-        busy={busyAction.startsWith("WebLLM") || busyAction.startsWith("WASM")}
+        value={controller.pageModel.providerWorkspace}
+        customProviders={controller.pageModel.providersExperimental.customProviders}
+        actions={controller.settingsActions.providerWorkspace}
+        busy={controller.busyAction.startsWith("WebLLM") || controller.busyAction.startsWith("WASM")}
         {i18n}
       />
-    {:else if activeSection === "cache-runtime"}
+    {:else if controller.activeSection === "cache-runtime"}
       <CacheSection
-        value={pageModel.cacheExperimental}
+        value={controller.pageModel.cacheExperimental}
         {i18n}
-        {...settingsActions.cache}
+        {...controller.settingsActions.cache}
       />
-    {:else if activeSection === "diagnostics"}
+    {:else if controller.activeSection === "diagnostics"}
       <DiagnosticsSection
-        value={pageModel.diagnostics}
+        value={controller.pageModel.diagnostics}
         {i18n}
-        onRefresh={loadSummary}
-        {...settingsActions.diagnostics}
+        onRefresh={controller.loadSummary}
+        {...controller.settingsActions.diagnostics}
       />
     {/if}
   </SettingsContent>

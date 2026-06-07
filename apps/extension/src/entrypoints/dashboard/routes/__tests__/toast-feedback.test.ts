@@ -4,14 +4,22 @@ import { describe, expect, it } from "vite-plus/test";
 
 const appPath = fileURLToPath(new URL("../../App.svelte", import.meta.url));
 const dashboardPagePath = fileURLToPath(new URL("../DashboardPage.svelte", import.meta.url));
+const dashboardControllerPath = fileURLToPath(
+  new URL("../../lib/dashboard-page-controller.svelte.ts", import.meta.url),
+);
 const settingsPagePath = fileURLToPath(new URL("../SettingsPage.svelte", import.meta.url));
+const settingsControllerPath = fileURLToPath(
+  new URL("../../lib/settings-page-controller.svelte.ts", import.meta.url),
+);
 const toastViewportPath = fileURLToPath(
   new URL("../../components/ToastViewport.svelte", import.meta.url),
 );
 
 const appSource = readFileSync(appPath, "utf8");
 const dashboardPageSource = readFileSync(dashboardPagePath, "utf8");
+const dashboardControllerSource = readFileSync(dashboardControllerPath, "utf8");
 const settingsPageSource = readFileSync(settingsPagePath, "utf8");
+const settingsControllerSource = readFileSync(settingsControllerPath, "utf8");
 const toastViewportSource = readFileSync(toastViewportPath, "utf8");
 
 describe("toast feedback", () => {
@@ -33,20 +41,20 @@ describe("toast feedback", () => {
 
   it("sends dashboard success feedback to toast while retaining persistent errors", () => {
     expect(dashboardPageSource).toContain("onToast?: (message: ToastMessageInput) => void;");
-    expect(dashboardPageSource).toContain("function createSuccessToast(");
-    expect(dashboardPageSource).toContain("onToast?.(");
-    expect(dashboardPageSource).not.toContain("updateNotice = createSuccessNotice");
-    expect(dashboardPageSource).toContain("updateNotice = createErrorNotice");
+    expect(dashboardControllerSource).toContain("function createSuccessToast(");
+    expect(dashboardControllerSource).toContain("getInput().onToast?.(");
+    expect(dashboardControllerSource).not.toContain("updateNotice = createSuccessNotice");
+    expect(dashboardControllerSource).toContain("updateNotice = createErrorNotice");
     expect(dashboardPageSource).toContain("<ErrorBanner");
   });
 
   it("sends settings success messages to toast without using the error notice region", () => {
     expect(settingsPageSource).toContain("onToast?: (message: ToastMessageInput) => void;");
-    expect(settingsPageSource).toContain("successMessage?: string");
-    expect(settingsPageSource).toContain("if (successMessage)");
-    expect(settingsPageSource).toContain("onToast?.({");
-    expect(settingsPageSource).toContain("await runAction(label, action, successMessage)");
-    expect(settingsPageSource).not.toContain("errorNotice = successMessage");
-    expect(settingsPageSource).toContain("errorNotice = withErrorActions");
+    expect(settingsControllerSource).toContain("successMessage?: string");
+    expect(settingsControllerSource).toContain("if (successMessage)");
+    expect(settingsControllerSource).toContain("getInput().onToast?.({");
+    expect(settingsControllerSource).toContain("await runAction(label, action, successMessage)");
+    expect(settingsControllerSource).not.toContain("errorNotice = successMessage");
+    expect(settingsControllerSource).toContain("errorNotice = withErrorActions");
   });
 });
