@@ -1,6 +1,6 @@
 import type { ProviderWorkspaceConfigItemModel } from "./settings-page-model";
 
-export function shouldAutoInitializeWasmNmtProvider(
+export function shouldAutoLoadWasmNmtProvider(
   item: ProviderWorkspaceConfigItemModel | null,
   busy: boolean,
 ): boolean {
@@ -21,11 +21,11 @@ export function shouldAutoInitializeWasmNmtProvider(
   );
 }
 
-export function getWasmNmtAutoInitializeKey(
+export function getWasmNmtAutoLoadKey(
   item: ProviderWorkspaceConfigItemModel | null,
   busy: boolean,
 ): string {
-  if (!shouldAutoInitializeWasmNmtProvider(item, busy)) {
+  if (!shouldAutoLoadWasmNmtProvider(item, busy)) {
     return "";
   }
 

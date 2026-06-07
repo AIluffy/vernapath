@@ -417,7 +417,7 @@ export function createCacheExperimentalModel(
     recipeCacheTtlHours: summary.settings.recipeCacheTtlHours,
     maxCacheEntries: summary.settings.maxCacheEntries,
     ollamaHealthCheckIntervalMinutes: summary.settings.ollamaHealthCheckIntervalMinutes,
-    wasmNmtEnabled: wasmNmtConfig.enabled !== false,
-    wasmNmtAutoInitialize: wasmNmtConfig.loadPolicy === "eager",
+    wasmNmtProviderEnabled: wasmNmtConfig.enabled !== false,
+    wasmNmtAutoLoad: wasmNmtConfig.loadPolicy === "eager",
   };
 }

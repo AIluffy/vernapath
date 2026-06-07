@@ -23,7 +23,7 @@
     onMaxCacheEntriesChange?: (value: number) => void | Promise<void>;
     onOllamaHealthCheckIntervalChange?: (value: number) => void | Promise<void>;
     onWasmEnabledChange?: (value: boolean) => void | Promise<void>;
-    onWasmAutoInitializeChange?: (value: boolean) => void | Promise<void>;
+    onWasmAutoLoadChange?: (value: boolean) => void | Promise<void>;
     onResetCapabilityCache?: () => void | Promise<void>;
     onResetRecipeCache?: () => void | Promise<void>;
     onResetTranslationCache?: () => void | Promise<void>;
@@ -42,7 +42,7 @@
     onMaxCacheEntriesChange,
     onOllamaHealthCheckIntervalChange,
     onWasmEnabledChange,
-    onWasmAutoInitializeChange,
+    onWasmAutoLoadChange,
     onResetCapabilityCache,
     onResetRecipeCache,
     onResetTranslationCache,
@@ -202,9 +202,9 @@
   >
     <div class="settings-toggle-cell">
       <ToggleSwitch
-        checked={value.wasmNmtAutoInitialize}
-        ariaLabel={getToggleAriaLabel(value.wasmNmtAutoInitialize)}
-        onToggle={(nextValue) => onWasmAutoInitializeChange?.(nextValue)}
+        checked={value.wasmNmtAutoLoad}
+        ariaLabel={getToggleAriaLabel(value.wasmNmtAutoLoad)}
+        onToggle={(nextValue) => onWasmAutoLoadChange?.(nextValue)}
       />
     </div>
   </SettingRow>
@@ -304,8 +304,8 @@
   >
     <div class="settings-toggle-cell">
       <ToggleSwitch
-        checked={value.wasmNmtEnabled}
-        ariaLabel={getToggleAriaLabel(value.wasmNmtEnabled)}
+        checked={value.wasmNmtProviderEnabled}
+        ariaLabel={getToggleAriaLabel(value.wasmNmtProviderEnabled)}
         onToggle={(nextValue) => onWasmEnabledChange?.(nextValue)}
       />
     </div>

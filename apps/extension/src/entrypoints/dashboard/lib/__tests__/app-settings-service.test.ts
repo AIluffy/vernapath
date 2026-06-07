@@ -113,7 +113,7 @@ vi.mock("~/lib/support/observability/runtime-actions", () => ({
   runResetProviderStates: vi.fn(),
   runResetRecipeCache: vi.fn(),
   runResetTranslationCache: vi.fn(),
-  switchPreferredWebllmModel: vi.fn(),
+  switchWebllmModel: vi.fn(),
   warmupWebLlm: vi.fn(),
 }));
 

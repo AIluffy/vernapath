@@ -103,7 +103,7 @@ describe("createSettingsActionHandlers", () => {
     ]);
     expect(Object.keys(handlers.webllm)).toEqual([
       "onEnabledChange",
-      "onAutoWarmupChange",
+      "onAutoLoadChange",
       "onModelChange",
       "onUseAsActiveProvider",
       "onInitialize",
@@ -138,7 +138,7 @@ describe("createSettingsActionHandlers", () => {
       "onMaxCacheEntriesChange",
       "onOllamaHealthCheckIntervalChange",
       "onWasmEnabledChange",
-      "onWasmAutoInitializeChange",
+      "onWasmAutoLoadChange",
       "onResetCapabilityCache",
       "onResetRecipeCache",
       "onResetTranslationCache",

@@ -151,9 +151,11 @@ export async function saveActiveTranslationProvider(
   });
 }
 
-export async function saveOllamaBaseUrl(ollamaBaseUrl: string): Promise<RuntimeSummary> {
+export async function saveOllamaProviderBaseUrl(
+  ollamaProviderBaseUrl: string,
+): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setProviderBaseUrl("ollama", ollamaBaseUrl);
+    await setProviderBaseUrl("ollama", ollamaProviderBaseUrl);
   });
 }
 
@@ -195,68 +197,66 @@ export async function saveAllowRecipeAutoPromote(
   });
 }
 
-export async function saveWasmNmtEnabled(wasmNmtEnabled: boolean): Promise<RuntimeSummary> {
+export async function saveWasmNmtProviderEnabled(
+  wasmNmtProviderEnabled: boolean,
+): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setProviderEnabled("wasm-nmt", wasmNmtEnabled);
+    await setProviderEnabled("wasm-nmt", wasmNmtProviderEnabled);
   });
 }
 
-export async function saveWasmNmtAutoInitialize(
-  wasmNmtAutoInitialize: boolean,
-): Promise<RuntimeSummary> {
+export async function saveWasmNmtAutoLoad(wasmNmtAutoLoad: boolean): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await setTranslationProviderConfigField(
       "wasm-nmt",
       "loadPolicy",
-      wasmNmtAutoInitialize ? "eager" : "on-select",
+      wasmNmtAutoLoad ? "eager" : "on-select",
     );
   });
 }
 
-export async function saveWebllmEnabled(webllmEnabled: boolean): Promise<RuntimeSummary> {
+export async function saveWebllmProviderEnabled(
+  webllmProviderEnabled: boolean,
+): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setProviderEnabled("webllm", webllmEnabled);
+    await setProviderEnabled("webllm", webllmProviderEnabled);
   });
 }
 
-export async function saveWebllmAutoWarmup(webllmAutoWarmup: boolean): Promise<RuntimeSummary> {
+export async function saveWebllmAutoLoad(webllmAutoLoad: boolean): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     await setTranslationProviderConfigField(
       "webllm",
       "loadPolicy",
-      webllmAutoWarmup ? "eager" : "manual",
+      webllmAutoLoad ? "eager" : "manual",
     );
   });
 }
 
-export async function savePreferredWebllmModel(
-  preferredWebllmModel: string,
-): Promise<RuntimeSummary> {
+export async function saveWebllmModel(webllmModel: string): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
-    await setProviderModel("webllm", preferredWebllmModel);
+    await setProviderModel("webllm", webllmModel);
   });
 }
 
-export async function switchPreferredWebllmModel(
-  preferredWebllmModel: string,
-): Promise<RuntimeSummary> {
+export async function switchWebllmModel(webllmModel: string): Promise<RuntimeSummary> {
   return refreshRuntimeSummaryAfter(async () => {
     const settings = await getTranslationSettings();
     const webllmConfig = getProviderSettingsEntry(settings, "webllm");
     const { ensureWebLlmInitialized, unloadWebLlmRuntime } = await loadWebLlmRuntime();
     await unloadWebLlmRuntime(webllmConfig.model ?? DEFAULT_WEBLLM_MODEL);
-    await setProviderModel("webllm", preferredWebllmModel);
+    await setProviderModel("webllm", webllmModel);
 
     if (webllmConfig.enabled === false) {
       return;
     }
 
     if (webllmConfig.loadPolicy === "eager") {
-      await ensureWebLlmInitialized(preferredWebllmModel);
+      await ensureWebLlmInitialized(webllmModel);
       return;
     }
 
-    await unloadWebLlmRuntime(preferredWebllmModel);
+    await unloadWebLlmRuntime(webllmModel);
   });
 }
 

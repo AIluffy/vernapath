@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  getWasmNmtAutoInitializeKey,
-  shouldAutoInitializeWasmNmtProvider,
+  getWasmNmtAutoLoadKey,
+  shouldAutoLoadWasmNmtProvider,
 } from "../provider-workspace-auto-load";
 
 function createProviderItem(overrides: Record<string, unknown> = {}) {
@@ -25,9 +25,9 @@ function createProviderItem(overrides: Record<string, unknown> = {}) {
 
 describe("provider workspace auto load", () => {
   it("auto-initializes WASM NMT only when on-select has a pending initialize action", () => {
-    expect(shouldAutoInitializeWasmNmtProvider(createProviderItem(), false)).toBe(true);
+    expect(shouldAutoLoadWasmNmtProvider(createProviderItem(), false)).toBe(true);
     expect(
-      shouldAutoInitializeWasmNmtProvider(
+      shouldAutoLoadWasmNmtProvider(
         createProviderItem({
           translationProvider: {
             id: "wasm-nmt",
@@ -43,7 +43,7 @@ describe("provider workspace auto load", () => {
       ),
     ).toBe(false);
     expect(
-      shouldAutoInitializeWasmNmtProvider(
+      shouldAutoLoadWasmNmtProvider(
         createProviderItem({
           translationProvider: {
             id: "wasm-nmt",
@@ -58,12 +58,12 @@ describe("provider workspace auto load", () => {
         false,
       ),
     ).toBe(false);
-    expect(shouldAutoInitializeWasmNmtProvider(createProviderItem(), true)).toBe(false);
+    expect(shouldAutoLoadWasmNmtProvider(createProviderItem(), true)).toBe(false);
   });
 
   it("uses the WASM NMT default on-select policy when no override is stored", () => {
     expect(
-      shouldAutoInitializeWasmNmtProvider(
+      shouldAutoLoadWasmNmtProvider(
         createProviderItem({
           translationProvider: {
             id: "wasm-nmt",
@@ -80,9 +80,9 @@ describe("provider workspace auto load", () => {
   });
 
   it("uses the requested pair as the repeat guard key", () => {
-    expect(getWasmNmtAutoInitializeKey(createProviderItem(), false)).toBe(
+    expect(getWasmNmtAutoLoadKey(createProviderItem(), false)).toBe(
       "wasm-nmt:en -> zh-CN:download-required",
     );
-    expect(getWasmNmtAutoInitializeKey(createProviderItem(), true)).toBe("");
+    expect(getWasmNmtAutoLoadKey(createProviderItem(), true)).toBe("");
   });
 });

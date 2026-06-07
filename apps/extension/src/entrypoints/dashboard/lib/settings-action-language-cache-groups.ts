@@ -84,13 +84,13 @@ export function createCacheSettingsActionGroup({
     ),
     onWasmEnabledChange: bindAction(
       "WASM enable",
-      actions.saveWasmNmtEnabledValue,
+      actions.saveWasmNmtProviderEnabledValue,
       "WASM NMT enabled state updated.",
     ),
-    onWasmAutoInitializeChange: bindAction(
-      "WASM auto init",
-      actions.saveWasmNmtAutoInitializeValue,
-      "WASM auto initialize updated.",
+    onWasmAutoLoadChange: bindAction(
+      "WASM auto load",
+      actions.saveWasmNmtAutoLoadValue,
+      "WASM auto load updated.",
     ),
     onResetCapabilityCache: bindAction(
       "Reset capability cache",

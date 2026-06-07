@@ -29,10 +29,6 @@ export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = {
   translationProvider: DEFAULT_TRANSLATION_PROVIDER_SETTINGS,
 };
 
-export type LegacyTranslationSettings = Partial<TranslationSettings> & {
-  fallbackTranslation?: TranslationProviderSettings;
-};
-
 type TranslationProviderPatch = Omit<
   Partial<TranslationProviderSettings>,
   "selection" | "providerConfigs"
@@ -99,38 +95,18 @@ function normalizeProviderBaseUrl(
   return rootBaseUrl.endsWith("/api") ? rootBaseUrl.slice(0, -"/api".length) : rootBaseUrl;
 }
 
-function removeLegacyTranslationSettingsFields(document: SettingsDocument): SettingsDocument {
-  const {
-    fallbackTranslation: _fallbackTranslation,
-    ollamaBaseUrl: _ollamaBaseUrl,
-    preferredOllamaModel: _preferredOllamaModel,
-    ollamaAutoDetect: _ollamaAutoDetect,
-    webllmEnabled: _webllmEnabled,
-    webllmAutoWarmup: _webllmAutoWarmup,
-    preferredWebllmModel: _preferredWebllmModel,
-    wasmNmtEnabled: _wasmNmtEnabled,
-    wasmNmtAutoInitialize: _wasmNmtAutoInitialize,
-    ...nextDocument
-  } = document;
-
-  return nextDocument;
-}
-
 export function sanitizeTranslationSettingsDocument(document: SettingsDocument): SettingsDocument {
   return {
-    ...removeLegacyTranslationSettingsFields(document),
-    ...normalizeTranslationSettings(document as LegacyTranslationSettings),
+    ...document,
+    ...normalizeTranslationSettings(document),
   };
 }
 
 export function normalizeTranslationSettings(
-  storedSettings: LegacyTranslationSettings | undefined,
+  storedSettings: Partial<TranslationSettings> | undefined,
 ): TranslationSettings {
-  const translationProvider =
-    storedSettings?.translationProvider ?? storedSettings?.fallbackTranslation;
-
   return {
-    translationProvider: normalizeTranslationProviderSettings(translationProvider),
+    translationProvider: normalizeTranslationProviderSettings(storedSettings?.translationProvider),
   };
 }
 
@@ -341,11 +317,3 @@ export async function setTranslationProviderConfigField(
       return getTranslationSettings();
   }
 }
-
-export const getFallbackTranslationProviderIds = getActiveTranslationProviderExecutionIds;
-export const getSelectedFallbackProviderId = getActiveTranslationProviderId;
-export const setSelectedFallbackProvider = setActiveTranslationProvider;
-export const setExclusiveFallbackProvider = setActiveTranslationProvider;
-export const setSelectedFallbackModel = setActiveTranslationProviderModel;
-export const setFallbackProviderConfig = setTranslationProviderConfig;
-export const setFallbackProviderConfigField = setTranslationProviderConfigField;

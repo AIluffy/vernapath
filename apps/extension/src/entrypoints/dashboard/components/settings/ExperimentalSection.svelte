@@ -49,7 +49,7 @@
     onMaxCacheEntriesChange?: (value: number) => void | Promise<void>;
     onOllamaHealthCheckIntervalChange?: (value: number) => void | Promise<void>;
     onWasmEnabledChange?: (value: boolean) => void | Promise<void>;
-    onWasmAutoInitializeChange?: (value: boolean) => void | Promise<void>;
+    onWasmAutoLoadChange?: (value: boolean) => void | Promise<void>;
     onResetCapabilityCache?: () => void | Promise<void>;
     onResetRecipeCache?: () => void | Promise<void>;
     onResetTranslationCache?: () => void | Promise<void>;
@@ -94,7 +94,7 @@
     onMaxCacheEntriesChange,
     onOllamaHealthCheckIntervalChange,
     onWasmEnabledChange,
-    onWasmAutoInitializeChange,
+    onWasmAutoLoadChange,
     onResetCapabilityCache,
     onResetRecipeCache,
     onResetTranslationCache,
@@ -143,7 +143,7 @@
     {onMaxCacheEntriesChange}
     {onOllamaHealthCheckIntervalChange}
     {onWasmEnabledChange}
-    {onWasmAutoInitializeChange}
+    {onWasmAutoLoadChange}
     {onResetCapabilityCache}
     {onResetRecipeCache}
     {onResetTranslationCache}

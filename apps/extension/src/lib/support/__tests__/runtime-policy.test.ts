@@ -71,8 +71,6 @@ describe("runtime policy", () => {
       ai: DEFAULT_AI_SETTINGS,
     };
 
-    expect(recomposed).not.toHaveProperty("preferredWebllmModel");
-    expect(recomposed).not.toHaveProperty("webllmAutoWarmup");
     expect(getTranslationProviderConfig(recomposed.translationProvider, "webllm").model).toBe(
       "custom-webllm",
     );
@@ -82,7 +80,7 @@ describe("runtime policy", () => {
     expect(recomposed.recipeCacheEnabled).toBe(DEFAULT_SYSTEM_TUNING.recipeCacheEnabled);
   });
 
-  it("preserves critical fallback behavior fields after normalization", () => {
+  it("preserves active provider behavior fields after normalization", () => {
     const settings = normalizeTranslationSettings({
       translationProvider: {
         ...DEFAULT_TRANSLATION_SETTINGS.translationProvider,
@@ -102,9 +100,6 @@ describe("runtime policy", () => {
       },
     });
 
-    expect(settings).not.toHaveProperty("webllmEnabled");
-    expect(settings).not.toHaveProperty("webllmAutoWarmup");
-    expect(settings).not.toHaveProperty("preferredWebllmModel");
     expect(getTranslationProviderConfig(settings.translationProvider, "webllm")).toEqual(
       expect.objectContaining({
         enabled: false,

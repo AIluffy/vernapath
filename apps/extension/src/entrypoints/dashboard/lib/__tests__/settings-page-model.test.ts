@@ -367,8 +367,8 @@ describe("settings page model", () => {
       "recipeCacheTtlHours",
       "maxCacheEntries",
       "ollamaHealthCheckIntervalMinutes",
-      "wasmNmtEnabled",
-      "wasmNmtAutoInitialize",
+      "wasmNmtProviderEnabled",
+      "wasmNmtAutoLoad",
     ]);
   });
 
@@ -510,10 +510,10 @@ describe("settings page model", () => {
     expect(model.providersExperimental.managedProviders.map((provider) => provider.id)).toContain(
       "lmstudio",
     );
-    expect(model.cacheExperimental.wasmNmtEnabled).toBe(true);
+    expect(model.cacheExperimental.wasmNmtProviderEnabled).toBe(true);
   });
 
-  it("groups fallback providers and exposes non-selected provider configuration", () => {
+  it("groups translation providers and exposes non-active provider configuration", () => {
     const model = buildSettingsPageModel(summary, {
       webllmModelOptions: [
         {

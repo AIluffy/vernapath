@@ -250,8 +250,6 @@ export function getActiveProviderSelectionReason(
     : `Selected ${label} because routing was scoped directly to this translation provider.`;
 }
 
-export const resolveSelectedFallbackProvider = resolveActiveTranslationProvider;
-
 export function evaluateProviderPolicy(
   providerId: TranslationProviderId,
   context: TranslationProviderContext,

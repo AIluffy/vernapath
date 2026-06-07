@@ -57,7 +57,7 @@ describe("settings section metadata", () => {
     ].join(" ");
 
     expect(generalCopy).not.toMatch(
-      /nativeFirst|fallback provider|provider config|WebLLM|WASM NMT|Ollama|cache key|diagnostics|runtime state/i,
+      /nativeFirst|provider config|WebLLM|WASM NMT|Ollama|cache key|diagnostics|runtime state/i,
     );
   });
 });

@@ -68,23 +68,15 @@ describe("settings store", () => {
     expect(settings.defaultTargetLanguage).toBe("ja");
   });
 
-  it("updates settings-owned fields and removes translation-owned legacy fields", async () => {
+  it("updates settings-owned fields and preserves translation provider settings", async () => {
     mocks.settingsGetValue.mockResolvedValue({
       defaultTargetLanguage: "ja",
       defaultMode: "balanced",
-      fallbackTranslation: {
-        selection: {
-          selectedProviderId: "ollama",
-        },
-      },
       translationProvider: {
-        mode: "auto-fallback",
         selection: {
           activeProviderId: "webllm",
         },
       },
-      preferredOllamaModel: "legacy-model",
-      webllmEnabled: true,
     });
 
     await updateSettings({
@@ -105,9 +97,5 @@ describe("settings store", () => {
       }),
     );
     expect(storedSettings).toHaveProperty("defaultMode", "balanced");
-    expect(storedSettings).not.toHaveProperty("fallbackTranslation");
-    expect(storedSettings).not.toHaveProperty("preferredOllamaModel");
-    expect(storedSettings).not.toHaveProperty("webllmEnabled");
-    expect(storedSettings.translationProvider).not.toHaveProperty("mode");
   });
 });

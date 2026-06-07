@@ -9,17 +9,17 @@ export function createWebLlmSettingsActionGroup({
   return {
     onEnabledChange: bindAction(
       "WebLLM enable",
-      actions.saveWebllmEnabledValue,
+      actions.saveWebllmProviderEnabledValue,
       "WebLLM enabled state updated.",
     ),
-    onAutoWarmupChange: bindAction(
-      "WebLLM auto warmup",
-      actions.saveWebllmAutoWarmupValue,
-      "WebLLM auto warmup updated.",
+    onAutoLoadChange: bindAction(
+      "WebLLM auto load",
+      actions.saveWebllmAutoLoadValue,
+      "WebLLM auto load updated.",
     ),
     onModelChange: bindAction(
       "WebLLM model",
-      actions.savePreferredWebllmModelValue,
+      actions.saveWebllmModelValue,
       "WebLLM model updated.",
     ),
     onUseAsActiveProvider: bindAction(

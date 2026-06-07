@@ -371,8 +371,8 @@ export interface CacheExperimentalModel {
   recipeCacheTtlHours: number;
   maxCacheEntries: number;
   ollamaHealthCheckIntervalMinutes: number;
-  wasmNmtEnabled: boolean;
-  wasmNmtAutoInitialize: boolean;
+  wasmNmtProviderEnabled: boolean;
+  wasmNmtAutoLoad: boolean;
 }
 
 export type SettingsLogicalSection =

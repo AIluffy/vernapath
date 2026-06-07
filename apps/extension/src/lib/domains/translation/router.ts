@@ -133,5 +133,3 @@ export async function getActiveTranslationProviderStatuses(
     };
   });
 }
-
-export const getFallbackProviderStatuses = getActiveTranslationProviderStatuses;

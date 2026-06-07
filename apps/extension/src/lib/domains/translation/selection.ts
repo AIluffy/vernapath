@@ -31,9 +31,7 @@ export interface TranslationProviderSettings {
   providerConfigs: Partial<Record<TranslationProviderId, TranslationProviderUserConfig>>;
 }
 
-type TranslationProviderSelectionInput = Partial<TranslationProviderSelection> & {
-  selectedProviderId?: string | null;
-};
+type TranslationProviderSelectionInput = Partial<TranslationProviderSelection>;
 
 type TranslationProviderSettingsInput = Omit<
   Partial<TranslationProviderSettings>,
@@ -42,8 +40,6 @@ type TranslationProviderSettingsInput = Omit<
   selection?: TranslationProviderSelectionInput;
   providerConfigs?: Partial<Record<string, TranslationProviderUserConfig | undefined>>;
 };
-
-export type FallbackTranslationSettings = TranslationProviderSettings;
 
 export const DEFAULT_ACTIVE_TRANSLATION_PROVIDER_ID: TranslationProviderId = "wasm-nmt";
 
@@ -163,9 +159,7 @@ function normalizeSelection(
   selection: TranslationProviderSelectionInput | undefined,
 ): TranslationProviderSelection {
   const runtimeProviderIds = getRuntimeTranslationProviderIds();
-  const preferredProviderId = normalizeTranslationProviderId(
-    selection?.activeProviderId ?? selection?.selectedProviderId,
-  );
+  const preferredProviderId = normalizeTranslationProviderId(selection?.activeProviderId);
   const activeProviderId =
     (preferredProviderId && runtimeProviderIds.includes(preferredProviderId)
       ? preferredProviderId
@@ -292,12 +286,3 @@ export function getExecutableTranslationProviderIds(
 
   return enabledProviderIds.includes(activeProviderId) ? [activeProviderId] : [];
 }
-
-export const normalizeFallbackProviderId = normalizeTranslationProviderId;
-export const createDefaultFallbackTranslationSettings = createDefaultTranslationProviderSettings;
-export const DEFAULT_FALLBACK_TRANSLATION_SETTINGS = DEFAULT_TRANSLATION_PROVIDER_SETTINGS;
-export const normalizeFallbackTranslationSettings = normalizeTranslationProviderSettings;
-export const createExclusiveTranslationProviderSettings = createActiveTranslationProviderSettings;
-export const createExclusiveFallbackTranslationSettings = createActiveTranslationProviderSettings;
-export const getFallbackProviderConfig = getTranslationProviderConfig;
-export const getFallbackProviderPriority = getExecutableTranslationProviderIds;

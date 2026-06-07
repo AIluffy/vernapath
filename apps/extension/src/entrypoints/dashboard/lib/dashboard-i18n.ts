@@ -401,7 +401,7 @@ const EN_MESSAGES = {
   "settings.cache.wasmEnabled.title": "WASM NMT enabled",
   "settings.cache.wasmEnabled.description":
     "Enable or disable the offline baseline translation provider.",
-  "settings.cache.wasmAuto.title": "WASM auto initialize",
+  "settings.cache.wasmAuto.title": "WASM auto load",
   "settings.cache.wasmAuto.description":
     "Initialize the offline baseline automatically when the runtime needs it.",
   "settings.cache.reset.title": "Reset Actions",

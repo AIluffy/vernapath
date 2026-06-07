@@ -69,7 +69,7 @@ describe("provider detail header", () => {
   });
 
   it("auto-initializes WASM NMT when on-select exposes a load action", () => {
-    expect(providerDetailSource).toContain("shouldAutoInitializeWasmNmtProvider(item, busy)");
+    expect(providerDetailSource).toContain("shouldAutoLoadWasmNmtProvider(item, busy)");
     expect(providerDetailSource).toContain("actions.onInitializeWasm()");
   });
 

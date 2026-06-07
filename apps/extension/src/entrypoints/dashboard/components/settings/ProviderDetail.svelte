@@ -22,8 +22,8 @@
     WebLlmConnectionModelItem,
   } from "../../lib/settings-page-model";
   import {
-    getWasmNmtAutoInitializeKey,
-    shouldAutoInitializeWasmNmtProvider,
+    getWasmNmtAutoLoadKey,
+    shouldAutoLoadWasmNmtProvider,
   } from "../../lib/provider-workspace-auto-load";
   import SettingRow from "../SettingRow.svelte";
   import StatusBadge from "../StatusBadge.svelte";
@@ -71,7 +71,7 @@
     accordionValue = ["summary"],
   }: Props = $props();
 
-  let lastWasmNmtAutoInitializeKey = "";
+  let lastWasmNmtAutoLoadKey = "";
   let webLlmSelectionSubmitting = $state(false);
   let webLlmModelActionSubmitting = $state(false);
   let webLlmCancelSubmitting = $state(false);
@@ -79,8 +79,8 @@
   const localServerConnection = $derived(item?.ollamaConnection ?? item?.lmstudioConnection ?? null);
   const webllmConnection = $derived(item?.webllmConnection ?? null);
   const genericAiProviderConnection = $derived(localServerConnection ? null : item?.aiProvider);
-  const shouldAutoInitializeWasmNmt = $derived(shouldAutoInitializeWasmNmtProvider(item, busy));
-  const wasmNmtAutoInitializeKey = $derived(getWasmNmtAutoInitializeKey(item, busy));
+  const shouldAutoLoadWasmNmt = $derived(shouldAutoLoadWasmNmtProvider(item, busy));
+  const wasmNmtAutoLoadKey = $derived(getWasmNmtAutoLoadKey(item, busy));
 
   function toTranslationProviderId(providerId: string): TranslationProviderId {
     return providerId as TranslationProviderId;
@@ -220,14 +220,14 @@
 
   $effect(() => {
     if (
-      !shouldAutoInitializeWasmNmt ||
-      !wasmNmtAutoInitializeKey ||
-      wasmNmtAutoInitializeKey === lastWasmNmtAutoInitializeKey
+      !shouldAutoLoadWasmNmt ||
+      !wasmNmtAutoLoadKey ||
+      wasmNmtAutoLoadKey === lastWasmNmtAutoLoadKey
     ) {
       return;
     }
 
-    lastWasmNmtAutoInitializeKey = wasmNmtAutoInitializeKey;
+    lastWasmNmtAutoLoadKey = wasmNmtAutoLoadKey;
     void actions.onInitializeWasm();
   });
 </script>

@@ -243,20 +243,20 @@ export async function getAppSettingsSummary(): Promise<AppSettingsSummary> {
     getAiHealthStore(),
   ]);
   const ollamaSettings = getProviderSettingsEntry(settings, "ollama");
-  const ollamaBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
+  const ollamaProviderBaseUrl = ollamaSettings.baseUrl ?? DEFAULT_OLLAMA_BASE_URL;
   const lmstudioSettings = getProviderSettingsEntry(settings, "lmstudio");
   const localServerInspectionCacheTtlMs = getLocalServerInspectionCacheTtlMs(
     settings.ollamaHealthCheckIntervalMinutes,
   );
   const [ollamaInspection, lmstudioInspection] = await Promise.all([
-    getCachedOllamaEndpointInspection(ollamaBaseUrl, {
+    getCachedOllamaEndpointInspection(ollamaProviderBaseUrl, {
       cacheTtlMs: localServerInspectionCacheTtlMs,
     }),
     getCachedLmStudioEndpointInspection(lmstudioSettings.baseUrl, {
       cacheTtlMs: localServerInspectionCacheTtlMs,
     }),
   ]);
-  const parsedBaseUrl = parseOllamaBaseUrl(ollamaBaseUrl);
+  const parsedBaseUrl = parseOllamaBaseUrl(ollamaProviderBaseUrl);
   const providers = runtime.providers;
   const catalogProviders = listAiCatalogProviders(catalog);
   const modelOptions = listAiCatalogModels(catalog)

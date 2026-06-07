@@ -31,7 +31,7 @@ import {
   setProviderEnabled,
   setProviderModel,
 } from "~/lib/domains/translation/settings-store";
-import { switchPreferredWebllmModel } from "~/lib/support/observability/runtime-actions";
+import { switchWebllmModel } from "~/lib/support/observability/runtime-actions";
 import type { AppSettingsSummary } from "./app-settings-types";
 import {
   getCachedLmStudioEndpointInspection,
@@ -137,40 +137,42 @@ export async function saveMaxCacheEntriesValue(
   });
 }
 
-export async function saveWebllmAutoWarmupValue(
-  webllmAutoWarmup: boolean,
+export async function saveWebllmAutoLoadValue(
+  webllmAutoLoad: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setTranslationProviderConfigField(
       "webllm",
       "loadPolicy",
-      webllmAutoWarmup ? "eager" : "manual",
+      webllmAutoLoad ? "eager" : "manual",
     );
   });
 }
 
-export async function saveWebllmEnabledValue(webllmEnabled: boolean): Promise<AppSettingsSummary> {
-  return refreshAfter(async () => {
-    await setProviderEnabled("webllm", webllmEnabled);
-  });
-}
-
-export async function saveWasmNmtEnabledValue(
-  wasmNmtEnabled: boolean,
+export async function saveWebllmProviderEnabledValue(
+  webllmProviderEnabled: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setProviderEnabled("wasm-nmt", wasmNmtEnabled);
+    await setProviderEnabled("webllm", webllmProviderEnabled);
   });
 }
 
-export async function saveWasmNmtAutoInitializeValue(
-  wasmNmtAutoInitialize: boolean,
+export async function saveWasmNmtProviderEnabledValue(
+  wasmNmtProviderEnabled: boolean,
+): Promise<AppSettingsSummary> {
+  return refreshAfter(async () => {
+    await setProviderEnabled("wasm-nmt", wasmNmtProviderEnabled);
+  });
+}
+
+export async function saveWasmNmtAutoLoadValue(
+  wasmNmtAutoLoad: boolean,
 ): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
     await setTranslationProviderConfigField(
       "wasm-nmt",
       "loadPolicy",
-      wasmNmtAutoInitialize ? "eager" : "on-select",
+      wasmNmtAutoLoad ? "eager" : "on-select",
     );
   });
 }
@@ -203,7 +205,7 @@ export async function saveMaxRecentLogsValue(maxRecentLogs: number): Promise<App
   });
 }
 
-export async function saveOllamaBaseUrlAndPort(
+export async function saveOllamaProviderBaseUrlAndPort(
   baseUrl: string,
   port: string,
 ): Promise<AppSettingsSummary> {
@@ -212,11 +214,9 @@ export async function saveOllamaBaseUrlAndPort(
   });
 }
 
-export async function savePreferredOllamaModelValue(
-  preferredOllamaModel: string,
-): Promise<AppSettingsSummary> {
+export async function saveOllamaModelValue(ollamaModel: string): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await setProviderModel("ollama", preferredOllamaModel);
+    await setProviderModel("ollama", ollamaModel);
   });
 }
 
@@ -228,11 +228,9 @@ export async function saveOllamaHealthCheckIntervalValue(
   });
 }
 
-export async function savePreferredWebllmModelValue(
-  preferredWebllmModel: string,
-): Promise<AppSettingsSummary> {
+export async function saveWebllmModelValue(webllmModel: string): Promise<AppSettingsSummary> {
   return refreshAfter(async () => {
-    await switchPreferredWebllmModel(preferredWebllmModel);
+    await switchWebllmModel(webllmModel);
   });
 }
 

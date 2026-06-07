@@ -305,7 +305,7 @@ vi.mock("~/lib/domains/translation/providers/anylang/transport-policy", () => ({
 
 import {
   clearTranslationRouteInspectionCache,
-  getFallbackProviderStatuses,
+  getActiveTranslationProviderStatuses,
   inspectTranslationProviderCandidate,
   inspectTranslationProviderRoute,
   resolveNativeFirstRoute,
@@ -861,7 +861,7 @@ describe("translation router", () => {
       }),
     );
 
-    const statuses = await getFallbackProviderStatuses({
+    const statuses = await getActiveTranslationProviderStatuses({
       sourceLanguage: "en",
       targetLanguage: "fr",
       settings: createSettings(),

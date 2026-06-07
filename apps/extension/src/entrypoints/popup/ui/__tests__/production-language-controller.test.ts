@@ -780,7 +780,7 @@ describe("production language controller", () => {
   it("localizes route failure detail to Japanese when Japanese is selected", async () => {
     mocks.requestLanguageSwitch.mockRejectedValueOnce(
       new Error(
-        "The selected fallback provider is not ready or compatible with the requested language pair.",
+        "The active translation provider is not ready or compatible with the requested language pair.",
       ),
     );
     const { createProductionLanguageController } =
@@ -802,7 +802,7 @@ describe("production language controller", () => {
     );
     expect(
       controller.languageOptions.find((option) => option.code === "ja")?.errorDetail,
-    ).not.toContain("selected fallback provider");
+    ).not.toContain("active translation provider");
   });
 
   it("exposes progress from language status updates", async () => {
